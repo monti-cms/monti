@@ -1,6 +1,5 @@
 import type { Monti, MontiEvent } from "@monti-cms/core";
-import { sql } from "kysely";
-import { linkedCollections, missingEntry, sweepLinks } from "../db/queries";
+import { hasInboxTables, linkedCollections, missingCollection, missingEntry, sweepLinks } from "../db/queries";
 import type { InboxPluginOptions } from "../types";
 
 /** 글이나 컬렉션이 영구히 사라질 수 있어 연결을 정리해야 하는 작업. */
@@ -12,19 +11,20 @@ function isUndefinedTableError(error: unknown): boolean {
 }
 
 /**
- * 컬렉션 하나의 고아 연결을 짧은 트랜잭션으로 정리한다. 스키마에서 빠진 컬렉션은 연결을 모두 지우고, 남아 있거나 같은 이름으로
- * 다시 만든 컬렉션은 글이 사라진 연결만 지운다. 그사이 컬렉션 테이블이 사라졌으면(`42P01`) 넘어간다: 그 스키마 변경의
- * 이벤트가 다시 정리한다.
+ * 컬렉션 하나의 고아 연결을 짧은 트랜잭션으로 정리한다. 스키마에서 빠진 컬렉션은 삭제 시점에도 테이블이 없을 때만 연결을 지워
+ * 같은 이름으로 다시 만든 컬렉션의 새 연결을 보호하고, 남아 있는 컬렉션은 글이 사라진 연결만 지운다. 동적 컬렉션 테이블 누락
+ * (`42P01`)만 무시하고 인박스 테이블 누락은 그대로 던진다.
  */
 async function sweepCollection(monti: Monti, collection: string): Promise<void> {
 	try {
 		await monti.transaction(async (_tx, trx) => {
 			const { collections } = await monti.schema.get();
 			const exists = Object.hasOwn(collections, collection);
-			await sweepLinks(trx, collection, exists ? missingEntry(collection) : sql.lit(true));
+			await sweepLinks(trx, collection, exists ? missingEntry(collection) : missingCollection(collection));
 		});
 	} catch (error) {
 		if (!isUndefinedTableError(error)) throw error;
+		if (!(await monti.transaction(async (_tx, trx) => hasInboxTables(trx)))) throw error;
 	}
 }
 

@@ -6,7 +6,7 @@ import { columnsOf, rejectEmpty, syncMediaUses } from "./content";
 import { summaryOf } from "./doc";
 import { getItem } from "./get";
 import { updateInput } from "./inputs";
-import { replaceLinks } from "./links";
+import { applyLinks, diffLinks, requireActiveEntries } from "./links";
 import { lockTargets, readTargets } from "./targets";
 
 type UpdateInput = z.infer<typeof updateInput>;
@@ -19,7 +19,7 @@ function rejectStale(expected: string | undefined, current: Date): void {
 	}
 }
 
-/** 보낸 항목만 바꾼다. 영구 삭제와 같은 순서로 미디어 다음에 글을 잠가, 서로 기다리다 멈추지 않는다. */
+/** 보낸 항목만 바꾼다. 글 연결 검증을 먼저 마친 뒤 미디어 사용처와 연결을 반영해, 거절 시 부분 쓰기가 남지 않게 한다. */
 async function updateOne(input: UpdateOneInput, ctx: WriteContext): Promise<InboxItem> {
 	const { id } = input;
 	await lockTargets(ctx, [id]);
@@ -27,8 +27,10 @@ async function updateOne(input: UpdateOneInput, ctx: WriteContext): Promise<Inbo
 	rejectStale(input.expected_updated_at, current.updated_at);
 	const columns = columnsOf(input);
 	rejectEmpty(columns, current);
+	const { added, removed } = diffLinks(current.entries, input.entries ?? current.entries);
+	await requireActiveEntries(ctx, added);
 	await syncMediaUses(ctx, id, columns.body, current.body ?? undefined);
-	const relinked = await replaceLinks(ctx, id, current.entries, input.entries ?? current.entries);
+	const relinked = await applyLinks(ctx, id, added, removed);
 	await updateItem(ctx.db, id, columns, relinked);
 	return getItem({ id }, ctx);
 }

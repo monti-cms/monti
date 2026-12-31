@@ -9,16 +9,16 @@ import { createInput } from "./inputs";
 import { requireActiveEntries, uniqueLinks } from "./links";
 
 /**
- * 조각과 글 연결, 미디어 사용처를 한 트랜잭션에 저장한다. 영구 삭제가 미디어 다음에 글을 잠그므로 같은 순서로 잠가, 서로
- * 기다리다 멈추지 않는다.
+ * 조각과 글 연결, 미디어 사용처를 한 트랜잭션에 저장한다. 읽기 전용 활성 글 검증을 먼저 끝내, 바깥 트랜잭션이 `BAD_REQUEST`를
+ * 잡아도 미디어 사용처가 먼저 남지 않게 한다. `lockActiveEntries`는 활성 행만 잠그므로 휴지통 영구 삭제와 겹치지 않는다.
  */
 async function createItem(input: z.infer<typeof createInput>, ctx: WriteContext): Promise<InboxItem> {
 	const id = randomUUID();
 	const columns = columnsOf(input);
 	const links = uniqueLinks(input.entries ?? []);
 	rejectEmpty(columns, { title: null, link_url: null, body: null });
-	await syncMediaUses(ctx, id, columns.body);
 	await requireActiveEntries(ctx, links);
+	await syncMediaUses(ctx, id, columns.body);
 	await insertItem(ctx.db, id, columns);
 	await insertLinks(ctx.db, id, links);
 	return getItem({ id }, ctx);

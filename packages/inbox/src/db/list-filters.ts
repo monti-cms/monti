@@ -34,6 +34,7 @@ function textMatches(pattern: string): Condition {
 	return sql<boolean>`(
 		select string_agg(t.node ->> 'text', '' order by t.ord)
 		from jsonb_array_elements(coalesce(block -> 'content', '[]'::jsonb)) with ordinality as t(node, ord)
+		where t.node ->> 'type' = 'text'
 	) ilike ${pattern}`;
 }
 

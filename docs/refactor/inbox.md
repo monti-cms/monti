@@ -347,6 +347,7 @@ packages/inbox/src/
 ├── db/                             층 1: 마이그레이션·잠금·조회·저장·정리 SQL
 │   ├── migrations/
 │   │   └── 0001-initial.ts         `inbox` 스키마·`inbox.items`·`inbox.item_entries`
+│   ├── list-filters.ts             목록 필터·`bodyMatches` 검색 조건 SQL
 │   └── queries.ts                  조회·잠금·삽입·수정·삭제·태그 집계·연결·고아 정리 쿼리
 ├── link/                           층 1b: SSRF·DNS 고정 HTTP 조회·HTML 메타 파서 (`types.ts`만)
 │   ├── guard.ts                    URL·IP 대역·고정 연결·리다이렉트 방어
@@ -355,7 +356,10 @@ packages/inbox/src/
 │   └── handler.ts
 ├── operations/                     층 3: Operation 8종 및 요약·본문 병합
 │   ├── inputs.ts                   Zod 입력 스키마 (`z.toJSONSchema` 호환)
+│   ├── content.ts                  컬럼 정규화·빈 조각 검증·`media_uses` 동기화
 │   ├── doc.ts                      `excerpt`·`preview_media_id` 추출, `promote` 조각별 병합·각주 재매핑·미디어 보정
+│   ├── links.ts                    글 연결 중복 제거·활성 잠금 검증·차분 반영
+│   ├── targets.ts                  단건·다건 조각 행 `FOR UPDATE` 잠금·조회
 │   ├── list.ts                     `inbox.list`
 │   ├── get.ts                      `inbox.get`
 │   ├── tags.ts                     `inbox.tags`

@@ -190,6 +190,19 @@ export function missingEntry(collection: string): RawBuilder<boolean> {
 	return sql<boolean>`not exists (select 1 from ${sql.table(collection)} as e where e.id = l.entry_id)`;
 }
 
+/** 삭제 시점에도 `collection` 테이블이 실제로 없는지. 그사이 같은 이름으로 다시 만들어진 컬렉션의 새 연결을 보호한다. */
+export function missingCollection(collection: string): RawBuilder<boolean> {
+	return sql<boolean>`to_regclass(quote_ident(${collection})) is null`;
+}
+
+/** 인박스 기본 테이블 둘(`inbox.items`, `inbox.item_entries`)이 모두 있는지. */
+export async function hasInboxTables(trx: Transaction<Database>): Promise<boolean> {
+	const { rows } = await sql<{ ok: boolean }>`
+		select (to_regclass('inbox.items') is not null and to_regclass('inbox.item_entries') is not null) as ok
+	`.execute(trx);
+	return rows[0]?.ok === true;
+}
+
 /**
  * `collection`의 연결 가운데 `stale`인 것을 지우고 그 조각들의 `updated_at`을 뒤로 옮긴다. 조각을 고치는 쓰기처럼 조각 행을 먼저
  * 잠가 서로 기다리다 멈추지 않고, 잠근 조각의 연결만 지워 그 뒤에 새로 생긴 연결은 건드리지 않는다.

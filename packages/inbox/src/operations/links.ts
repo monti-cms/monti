@@ -32,19 +32,21 @@ function without(links: InboxEntryLink[], others: InboxEntryLink[]): InboxEntryL
 	return links.filter((link) => !keys.has(keyOf(link)));
 }
 
-/**
- * 조각의 글 연결을 `current`에서 `wanted`로 바꾸고, 바뀐 것이 있는지 돌려준다. 새로 더하는 연결만 활성 글인지 확인하므로 이미
- * 저장된 연결은 글이 휴지통에 있거나 지워졌어도 유지할 수 있다.
- */
-export async function replaceLinks(
-	ctx: WriteContext,
-	itemId: string,
+/** `current`에서 `wanted`로 바꿀 때 더할 연결과 뺄 연결. 새로 더하는 연결만 중복을 없앤다. */
+export function diffLinks(
 	current: InboxEntryLink[],
 	wanted: InboxEntryLink[],
+): { added: InboxEntryLink[]; removed: InboxEntryLink[] } {
+	return { added: without(uniqueLinks(wanted), current), removed: without(current, wanted) };
+}
+
+/** 계산해 둔 연결 변경을 반영하고 실제로 바뀐 것이 있는지 돌려준다. */
+export async function applyLinks(
+	ctx: WriteContext,
+	itemId: string,
+	added: InboxEntryLink[],
+	removed: InboxEntryLink[],
 ): Promise<boolean> {
-	const added = without(uniqueLinks(wanted), current);
-	const removed = without(current, wanted);
-	await requireActiveEntries(ctx, added);
 	await deleteLinks(ctx.db, itemId, removed);
 	await insertLinks(ctx.db, itemId, added);
 	return added.length + removed.length > 0;
