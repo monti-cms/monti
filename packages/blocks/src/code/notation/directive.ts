@@ -60,13 +60,16 @@ function lineDirective(name: string, rest: string): Directive | undefined {
 	return name === COLLAPSE ? { kind: "open", attrs } : { kind: "line", effect: { name, start: 0, end: 1, ...extra } };
 }
 
+/** 적을 때 이스케이프한 `/`를 되돌린다. 다른 이스케이프(`\\`)는 그대로 둔다. */
+const readPattern = (source: string) => source.replace(/\\[\s\S]/g, (token) => (token === "\\/" ? "/" : token));
+
 /** `{re:/…/}`를 적은 `@char`와 `@document`. */
 function ruleDirective(scope: CodeRule["scope"], alias: string, rest: string): Directive | undefined {
 	const name = textEffectOf(alias);
 	const [, pattern, flags, tail] = PATTERN.exec(rest) ?? [];
 	const extra = tail === undefined ? undefined : textAttrs(tail);
 	if (!name || !extra) return undefined;
-	const rule: CodeRule = { scope, name, pattern: pattern.replaceAll("\\/", "/"), flags, ...extra };
+	const rule: CodeRule = { scope, name, pattern: readPattern(pattern), flags, ...extra };
 	return ruleRegex(rule) ? { kind: "rule", rule } : undefined;
 }
 

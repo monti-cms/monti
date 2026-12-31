@@ -48,27 +48,39 @@ function splitEffects(text: string, effects: readonly LineEffect[]): [comments: 
 	return [effects.slice(0, at), effects.slice(at)];
 }
 
+/** 줄마다 그 위에 적을 규칙. 문서 전체 규칙은 앞선 한 줄 규칙 곁에 적어, 다시 읽어도 규칙의 차례가 같다. */
+function rulesByLine(rules: readonly CodeRule[], count: number): CodeRule[][] {
+	const byLine: CodeRule[][] = Array.from({ length: count }, () => []);
+	let at = 0;
+	for (const rule of rules) {
+		const line = rule.scope === "line" ? (rule.line ?? -1) : at;
+		if (!byLine[line]) continue;
+		byLine[line].push(rule);
+		at = line;
+	}
+	return byLine;
+}
+
 /** 코드 블록을 펜스로 적는다. `readFence`로 읽으면 같은 블록이 된다. */
 export function writeFence(block: Pick<Block, "attrs" | "content">): { lang: string; meta: string; value: string } {
 	const attrs = (block.attrs ?? {}) as CodeBlockAttrs;
 	const { language = "", lines = [], rules = [] } = attrs;
 	const syntax = commentSyntax(language);
 	const ranges = lineRanges(block.content ?? []);
-	const written = codeOf(block.content)
-		.split("\n")
-		.flatMap((text, line) => {
-			const indent = text.slice(0, text.length - text.trimStart().length);
-			const [comments, marks] = splitEffects(
-				text,
-				lines.filter(({ start }) => start === line),
-			);
-			const above = [
-				...comments.map((effect) => writeEffect(syntax, effect)),
-				...rules.filter((rule) => rule.scope === "line" && rule.line === line).map((rule) => writeRule(syntax, rule)),
-				...ranges[line].map((range) => writeRange(syntax, range)),
-			].map((each) => indent + each);
-			return [...above, marks.length > 0 ? `${text} ${comment(syntax, ...marks.map(writeShiki))}` : text];
-		});
-	const documentRules = rules.filter(({ scope }) => scope === "document").map((rule) => writeRule(syntax, rule));
-	return { lang: language, meta: writeMeta(attrs), value: [...documentRules, ...written].join("\n") };
+	const code = codeOf(block.content).split("\n");
+	const ruled = rulesByLine(rules, code.length);
+	const written = code.flatMap((text, line) => {
+		const indent = text.slice(0, text.length - text.trimStart().length);
+		const [comments, marks] = splitEffects(
+			text,
+			lines.filter(({ start }) => start === line),
+		);
+		const above = [
+			...ruled[line].map((rule) => writeRule(syntax, rule)),
+			...comments.map((effect) => writeEffect(syntax, effect)),
+			...ranges[line].map((range) => writeRange(syntax, range)),
+		].map((each) => indent + each);
+		return [...above, marks.length > 0 ? `${text} ${comment(syntax, ...marks.map(writeShiki))}` : text];
+	});
+	return { lang: language, meta: writeMeta(attrs), value: written.join("\n") };
 }

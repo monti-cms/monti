@@ -238,7 +238,7 @@ describe("펜스 읽기", () => {
 });
 
 describe("펜스 왕복", () => {
-	it("BLK-CNT-3 일반 코드 블록을 펜스로 쓰고 다시 읽으면 속성과 글자 마크가 그대로 복원된다", () => {
+	it("BLK-CNT-3 일반 코드 블록을 펜스로 쓰고 다시 읽으면 속성과 규칙 순서·글자 마크가 그대로 복원된다", () => {
 		const [bold, fold, tip] = [
 			{ type: "bold" },
 			{ type: "codeFold", open: true },
@@ -344,6 +344,23 @@ describe("펜스 왕복", () => {
 		expect(writeFence({ attrs: { lines: sparse.lines.slice(0, 1) }, content: [text("a\nb\nc\nd")] }).value).toBe(
 			"a\nb // [!code ++]\nc\nd",
 		);
+		const inLine = (line: number, pattern: string) => ({ ...rule, scope: "line" as const, line, pattern });
+		const mixed = [
+			{ ...rule, pattern: "/" },
+			inLine(0, "a/b"),
+			{ ...rule, pattern: "[\\\\/]" },
+			inLine(0, "c"),
+			inLine(2, "d"),
+			{ ...rule, pattern: "e" },
+		];
+		// BLK-CNT-3.1
+		expect(reread({ attrs: { rules: mixed }, content: [text("a/b\nc\nd")] }).attrs.rules).toEqual(mixed);
+		// BLK-CNT-3.1
+		expect(reread({ attrs: { rules: [inLine(9, "x"), rule] }, content: [text("a")] }).attrs.rules).toEqual([rule]);
+		// BLK-CNT-3.1
+		expect(readFence({ lang: "ts", value: "// @document bold {re:/[\\\\/]\\/x/g}" }).attrs.rules).toEqual([
+			{ ...rule, pattern: "[\\\\/]/x" },
+		]);
 		// BLK-CNT-3.2
 		expect(
 			writeFence({ content: [text("ab", bold), text("cd", bold, { type: "codeFold", open: undefined })] }).value,

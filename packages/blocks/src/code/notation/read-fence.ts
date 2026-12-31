@@ -26,7 +26,8 @@ function attach({ lines, rules, chars }: Draft, directive: Directive, line: numb
 		const { effect } = directive;
 		lines.push({ ...effect, start: line + effect.start, end: line + effect.end });
 	} else if (directive.kind === "char") chars.push({ ...directive.effect, line });
-	else if (directive.kind === "rule") rules.push({ ...directive.rule, line });
+	else if (directive.kind === "rule")
+		rules.push(directive.rule.scope === "document" ? directive.rule : { ...directive.rule, line });
 }
 
 function keep(draft: Draft, text: string): void {
@@ -45,16 +46,15 @@ function takeDirective(draft: Draft, directive: Directive): void {
 	else if (directive.kind === "open") {
 		const { attrs } = directive;
 		draft.opened.push({ name: COLLAPSE, start: draft.code.length, ...(attrs ? { attrs } : {}) });
-	} else if (directive.kind === "rule" && directive.rule.scope === "document") draft.rules.push(directive.rule);
-	else draft.pending.push(directive);
+	} else draft.pending.push(directive);
 }
 
 /** 코드 줄의 표기는 그 줄부터, 표기만 있는 줄은 다음 코드 줄부터 걸린다. */
 function takeNotation(draft: Draft, { text, effects, rules }: ShikiNotation): void {
-	draft.rules.push(...rules);
-	const directives = effects.map(
-		({ name, count }): Directive => ({ kind: "line", effect: { name, start: 0, end: count } }),
-	);
+	const directives: Directive[] = [
+		...rules.map((rule) => ({ kind: "rule" as const, rule })),
+		...effects.map(({ name, count }) => ({ kind: "line" as const, effect: { name, start: 0, end: count } })),
+	];
 	if (text === "") {
 		draft.pending.push(...directives);
 		return;
@@ -101,11 +101,16 @@ export function readFence(fence: CodeFence): { attrs: CodeBlockAttrs; content: I
 	const syntaxes = readableSyntaxes(language);
 	for (const line of fence.value.split("\n")) readLine(draft, line, syntaxes);
 	const lines = fittedLines(draft);
+	// 문서 전체 규칙은 뒤에 코드 줄이 없어도 규칙이다.
+	const last = draft.pending.flatMap((each) =>
+		each.kind === "rule" && each.rule.scope === "document" ? each.rule : [],
+	);
+	const rules = [...draft.rules, ...last];
 	const attrs: CodeBlockAttrs = {
 		...(language ? { language } : {}),
 		...readMeta(meta),
 		...(lines.length > 0 ? { lines } : {}),
-		...(draft.rules.length > 0 ? { rules: draft.rules } : {}),
+		...(rules.length > 0 ? { rules } : {}),
 	};
 	return { attrs, content: contentOf(draft.code.join("\n"), charRanges(draft)) };
 }
