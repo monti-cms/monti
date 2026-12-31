@@ -42,8 +42,8 @@ it("INB-LST-1 목록 조회는 본문 대신 앞부분 200자 발췌문과 첫 �
 			blocks: [
 				block("paragraph", {
 					content: [
-						{ type: "text", text: lines[0] },
 						{ type: "footnoteRef", id: "각주" },
+						{ type: "text", text: lines[0] },
 						{ type: "hardBreak" },
 						{ type: "text", text: lines[1] },
 					],
