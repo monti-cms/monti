@@ -21,7 +21,7 @@ export interface BodyMarkCardProps {
 /** 커서가 놓인 맞춤 마크의 카드. `수정`을 누르면 그 자리에서 속성을 고친다. 고칠 방법이 없는 마크면 속성을 보고 빼기만 한다. */
 export function BodyMarkCard({ editor, pos, definition, onClose }: BodyMarkCardProps) {
 	const m = useMessages().editor.custom;
-	const { session, open, close } = useEditSession();
+	const { session, open, close } = useEditSession(editor);
 	const range = useEditorState({ editor, selector: ({ editor: now }) => markAround(now.state, pos, definition.type) });
 	const mark = useCustomMark(editor, definition, pos);
 	useFloatingEscape(editor, () => {
@@ -32,6 +32,7 @@ export function BodyMarkCard({ editor, pos, definition, onClose }: BodyMarkCardP
 	if (!range) return null;
 	return (
 		<Anchored
+			key={session ? "edit" : "card"}
 			anchor={textAnchor(editor.view, range.from, range.to)}
 			place="below-start"
 			within={editor.view.dom.parentElement}

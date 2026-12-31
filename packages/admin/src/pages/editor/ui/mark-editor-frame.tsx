@@ -26,8 +26,8 @@ export function MarkEditorFrame({ editor, definition, mark, session, onDone, fal
 		() => (mark.attrs ? validAttrs(definition, mark.attrs) : initialAttrs(definition).attrs),
 		[definition, mark.attrs],
 	);
-	/** 닫힌 창의 `Editor`가 늦게 부른 일은 그때 고른 엉뚱한 글자를 고치게 되므로 버린다. */
-	const isLive = () => session.isLive;
+	// 닫힌 창의 `Editor`가 늦게 부른 일은 그때 고른 엉뚱한 글자를 고치게 되므로 버린다.
+	const { isLive } = session;
 	const Site = siteComponent(mark.Editor);
 	const props: EditorMarkEditorProps = {
 		type: definition.type,
@@ -37,8 +37,9 @@ export function MarkEditorFrame({ editor, definition, mark, session, onDone, fal
 		apply: (patch, { removeEmpty } = {}) => isLive() && mark.change(patch, { focus: false, removeEmpty }) === null,
 		remove: () => {
 			if (!isLive()) return;
-			mark.remove();
+			// 먼저 닫는다. 빼는 트랜잭션 안에서 부른 `apply`가 뺀 마크를 되살리지 못한다.
 			onDone();
+			mark.remove();
 		},
 		close: () => {
 			if (!isLive()) return;

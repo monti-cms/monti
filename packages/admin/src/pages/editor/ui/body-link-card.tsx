@@ -33,6 +33,7 @@ export function BodyLinkCard({ editor, pos, readOnly, onClose }: BodyLinkCardPro
 	};
 	return (
 		<Anchored
+			key={editing ? "edit" : "card"}
 			anchor={textAnchor(editor.view, link.from, link.to)}
 			place="below-start"
 			within={editor.view.dom.parentElement}

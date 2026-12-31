@@ -26,7 +26,7 @@ import { clearFormat, type FormatMark, hasFormat, linkSelected, selectedLink } f
 import { useFloatingEscape } from "./engine/use-dismiss.ts";
 import { LinkForm } from "./link-form.tsx";
 import { MarkEditCard } from "./mark-edit-card.tsx";
-import { type EditSession, useEditSession, useSelectionLeave } from "./use-edit-session.ts";
+import { type EditSession, useEditSession } from "./use-edit-session.ts";
 
 export interface FormattingToolbarProps {
 	editor: Editor;
@@ -77,7 +77,7 @@ function EditCard({ editor, type, session, onDone }: EditCardProps) {
 /** 본문에서 글자를 선택했을 때 뜨는 인라인 서식 막대. 링크나 속성이 있는 마크를 고르면 그 자리에서 고치는 카드로 바뀐다. */
 export function FormattingToolbar({ editor, onClose }: FormattingToolbarProps) {
 	const m = useMessages().editor.toolbar;
-	const { session, open, close } = useEditSession();
+	const { session, open, close } = useEditSession(editor);
 	/** 고치는 것: `LINK`나 맞춤 마크의 `type`. */
 	const [target, setTarget] = useState(LINK);
 	const { marks } = useBodyHost();
@@ -108,10 +108,11 @@ export function FormattingToolbar({ editor, onClose }: FormattingToolbarProps) {
 		onClose();
 		editor.commands.focus();
 	});
-	useSelectionLeave(editor, session, close);
 
 	return (
+		// 막대와 카드는 크기가 달라, 앞의 것이 섰던 자리를 물려받지 않게 따로 세운다.
 		<Anchored
+			key={session ? "edit" : "bar"}
 			anchor={textAnchor(editor.view, active.from, active.to)}
 			place="selection-above"
 			within={editor.view.dom.parentElement}

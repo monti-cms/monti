@@ -1,5 +1,6 @@
 import type { MarkRenderProps, RenderComponents } from "@monti-cms/render";
 import type { Meta, StoryObj } from "@storybook/react-vite";
+import type { Editor } from "@tiptap/react";
 import { forwardRef, lazy, memo } from "react";
 import { expect, screen, userEvent, waitFor, within } from "storybook/test";
 import { z } from "zod";
@@ -643,6 +644,184 @@ export const RegressionSelectionLeaves: Story = {
 		expect(calls).toEqual(refusedWith(KEPT_ATTRS));
 		await noWindow();
 		expect([formatBar() !== null, body.querySelectorAll("[data-mark]").length]).toEqual([true, 1]);
+	},
+};
+
+/** 본문에 붙은 편집기. 고른 자리와 트랜잭션을 그 자리에서 다룬다. */
+const editorOf = (body: HTMLElement) => (body as unknown as { editor: Editor }).editor;
+/** `closing`에서 마크가 걸린 `색칠`과, 그 바깥의 `할`. */
+const COLORED = { from: 1, to: 3 };
+const ELSEWHERE = { from: 3, to: 4 };
+
+/** 서식 막대와 커서 카드를 띄우는 자리. */
+const openings = {
+	bar: COLORED,
+	card: 2,
+};
+/** 서식 막대나 커서 카드에서 `글자색` 창을 연다. */
+async function openColor(body: HTMLElement, from: keyof typeof openings) {
+	editorOf(body).chain().setTextSelection(openings[from]).focus().run();
+	await focusReturns(body);
+	await press(from === "bar" ? "글자색" : "수정");
+	await findWindow("글자색");
+	if (!received) throw new Error("편집 UI가 아직 그려지지 않았다");
+	return received;
+}
+
+/** 창을 떠나는 일. 뒤이어 늦게 부른 것은 모두 거절돼야 한다. */
+const leaves = {
+	"고른 자리가 바뀜": ({ commands }: Editor) => commands.setTextSelection(ELSEWHERE),
+	"본문 밖을 누름": () =>
+		document.body.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, cancelable: true })),
+	remove: (_editor: Editor, props: EditorMarkEditorProps) => props.remove(),
+};
+
+/**
+ * 창을 열고 `leave`로 떠나며 늦게 부른 `apply`의 답들과 그때의 본문. `isHeard`면 창을 열기 전에 등록한 `transaction` 처리기가 떠나는
+ * 트랜잭션 안에서, 아니면 떠난 바로 그 자리에서 부른다.
+ */
+async function lateAnswers(
+	body: HTMLElement,
+	from: keyof typeof openings,
+	leave: (typeof leaves)[keyof typeof leaves],
+	isHeard: boolean,
+) {
+	const editor = editorOf(body);
+	const before = editor.getJSON();
+	const answers = new Set<boolean>();
+	let props: EditorMarkEditorProps | null = null;
+	let isCalling = false;
+	const late = () => {
+		if (!props || isCalling) return;
+		isCalling = true;
+		answers.add(props.apply({ color: "yellow" }));
+		props.remove();
+		isCalling = false;
+	};
+	if (isHeard) editor.on("transaction", late);
+	props = await openColor(body, from);
+	leave(editor, props);
+	if (!isHeard) late();
+	editor.off("transaction", late);
+	const after = JSON.stringify(editor.getJSON());
+	editor.commands.setTextSelection(ELSEWHERE);
+	await noWindow();
+	editor.commands.setContent(before);
+	return { answers: [...answers], body: after === JSON.stringify(before) ? "그대로" : after.includes("yellow") };
+}
+
+export const RegressionLateInTurn: Story = {
+	name: "회귀: 고른 자리가 바뀌거나 본문 밖을 누르거나 `remove`를 부른 바로 그 차례와 먼저 등록된 `transaction` 처리기 안에서도 늦은 `apply`와 `remove`를 듣지 않는다",
+	render: closing.render,
+	play: async ({ canvasElement }) => {
+		const body = await findBody(canvasElement);
+		const kept = { answers: [false], body: "그대로" };
+		const [moves, presses, removes] = ["고른 자리가 바뀜", "본문 밖을 누름", "remove"] as const;
+		const cases = [
+			[moves, false, kept],
+			[moves, true, kept],
+			[presses, false, kept],
+			// 뺀 뒤의 본문에는 색이 하나도 없다. `KEPT`의 배경이 노랑이라 마크가 되살아나면 드러난다.
+			[removes, true, { answers: [false], body: false }],
+		] as const;
+		const [rows, wanted]: unknown[][] = [[], []];
+		for (const from of ["bar", "card"] as const) {
+			for (const [way, isHeard, answer] of cases) {
+				rows?.push([from, way, isHeard, await lateAnswers(body, from, leaves[way], isHeard)]);
+				wanted?.push([from, way, isHeard, answer]);
+			}
+		}
+		expect(rows).toEqual(wanted);
+	},
+};
+
+export const RegressionMoveOnOpen: Story = {
+	name: "회귀: 창을 여는 누름과 같은 차례에 고른 자리가 바뀌면, 새로 고른 글자를 고치는 창이 서지 않고 막대가 남는다",
+	render: closing.render,
+	play: async ({ canvasElement }) => {
+		const { commands } = editorOf(await findBody(canvasElement));
+		commands.setTextSelection(COLORED);
+		(await screen.findByRole("button", { name: "글자색" })).click();
+		commands.setTextSelection(ELSEWHERE);
+		await nextFrame();
+		await nextFrame();
+		expect([screen.queryByRole("dialog"), formatBar() !== null]).toEqual([null, true]);
+	},
+};
+
+const disabledOnly = bodyScene([line("p-1", "부를 글")], [], {
+	site: {
+		marks,
+		components,
+		editorMarks: {
+			mention: {
+				label: "언급",
+				Editor: () => (
+					<button type="button" disabled>
+						불러오는 중
+					</button>
+				),
+			},
+		} as EditorMarkConfigs,
+	},
+});
+
+export const RegressionDisabledFocus: Story = {
+	name: "회귀: 속성 창에 쓸 수 없는 단추만 있으면 창이 초점을 받고, Escape로 막대로 돌아온다",
+	render: disabledOnly.render,
+	play: async ({ canvasElement }) => {
+		const body = await findBody(canvasElement);
+		selectTextInEditor(canvasElement, "부를");
+		await press("언급");
+		const dialog = await screen.findByRole("dialog", { name: "언급" });
+		await waitFor(() => expect(dialog).toHaveFocus());
+		pressEscape();
+		await focusReturns(body);
+		expect(formatBar()).not.toBeNull();
+	},
+};
+
+const edge = bodyScene(
+	[line("p-0", "앞 문단"), line("p-1", `${"글 칸 끝까지 이어지는 문장이에요. ".repeat(6)}끝말`)],
+	[],
+	{
+		site: { marks: [{ ...marks[2], type: "fields" }, ...FILLERS], components },
+	},
+);
+
+export const RegressionFirstFrame: Story = {
+	name: "회귀: 막대와 속성 창이 서로 바뀐 첫 프레임부터 제 크기로 잰 자리에 서서, 고른 글자를 덮거나 다음 프레임에 옮겨 가지 않는다",
+	globals: { viewport: { value: "narrow" } },
+	parameters: { viewport: { options: { narrow: { name: "900×800", styles: { width: "900px", height: "800px" } } } } },
+	render: edge.render,
+	play: async ({ canvasElement }) => {
+		await findBody(canvasElement);
+		selectTextInEditor(canvasElement, "끝말");
+		await screen.findByRole("button", { name: "fields" });
+		for (let count = 0; count < 5; count += 1) await nextFrame();
+		const word = window.getSelection()?.getRangeAt(0).getBoundingClientRect();
+		const placeOf = (element: HTMLElement | null) => {
+			if (!element) throw new Error("바뀐 것이 아직 그려지지 않았다");
+			const { left, top, bottom } = element.getBoundingClientRect();
+			return [left, top, bottom].map(Math.round);
+		};
+		/** `swap`으로 바꾼 뒤 첫 프레임과, 자리가 다 잡힌 뒤의 자리. */
+		const places = async (swap: () => void, find: () => HTMLElement | null) => {
+			// 프레임 밖에서 바꾸고 다음 프레임이 시작될 때, 그리기 직전의 크기 알림(`ResizeObserver`)이 자리를 고치기 전에 잰다.
+			await new Promise((resolve) => setTimeout(resolve, 0));
+			swap();
+			const first = await new Promise<number[]>((resolve) => requestAnimationFrame(() => resolve(placeOf(find()))));
+			for (let count = 0; count < 5; count += 1) await nextFrame();
+			return { first, settled: placeOf(find()) };
+		};
+		const card = await places(
+			() => screen.getByRole("button", { name: "fields" }).click(),
+			() => screen.queryByRole("dialog", { name: "fields" }),
+		);
+		expect(card.first).toEqual(card.settled);
+		expect(card.first[2]).toBeLessThanOrEqual(Math.round(word?.top ?? 0));
+		const bar = await places(pressEscape, formatBar);
+		expect(bar.first).toEqual(bar.settled);
 	},
 };
 

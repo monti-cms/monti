@@ -62,8 +62,8 @@ function LineMarkForm({ field, mark, onDone }: Omit<AutoFormProps, "definition">
 							iconOnly
 							aria-label={m.removeMark}
 							onClick={() => {
-								mark.remove();
 								onDone();
+								mark.remove();
 							}}
 						>
 							<Icon icon={Eraser} size="sm" />
@@ -87,8 +87,8 @@ function AutoMarkForm({ definition, mark, onDone }: AutoFormProps) {
 			variant="quiet"
 			size="sm"
 			onClick={() => {
-				mark.remove();
 				onDone();
+				mark.remove();
 			}}
 		>
 			{m.removeMark}
