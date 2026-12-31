@@ -1,4 +1,4 @@
-import { Anchored, FloatingBar, FloatingBarButton, FloatingBarSeparator, Icon, Popover } from "@monti-cms/ui";
+import { Anchored, FloatingBar, FloatingBarButton, FloatingBarSeparator, FloatingCard, Icon } from "@monti-cms/ui";
 import { type Editor, useEditorState } from "@tiptap/react";
 import {
 	Asterisk,
@@ -25,6 +25,8 @@ import { canInsertFootnote, insertFootnote } from "./engine/footnote-tree.ts";
 import { clearFormat, type FormatMark, hasFormat, linkSelected, selectedLink } from "./engine/mark-edits.ts";
 import { useFloatingEscape } from "./engine/use-dismiss.ts";
 import { LinkForm } from "./link-form.tsx";
+import { MarkEditCard } from "./mark-edit-card.tsx";
+import { type EditSession, useEditSession, useSelectionLeave } from "./use-edit-session.ts";
 
 export interface FormattingToolbarProps {
 	editor: Editor;
@@ -42,38 +44,42 @@ const MARKS: readonly { mark: FormatMark; icon: LucideIcon; instead?: FormatMark
 	{ mark: "sub", icon: Subscript, instead: "sup" },
 ];
 
-/** 링크 주소 팝오버. 열린 동안에도 막대와 고른 글자는 그대로다. */
-function LinkButton({ editor, open, onOpen }: { editor: Editor; open: boolean; onOpen: (open: boolean) => void }) {
+/** 고치는 것이 링크임을 뜻하는 값. 맞춤 마크의 `type`은 내장 마크와 겹치지 않는다. */
+const LINK = "link";
+
+interface EditCardProps {
+	editor: Editor;
+	/** 고치는 것: `LINK`나 맞춤 마크의 `type`. */
+	type: string;
+	session: EditSession;
+	onDone: () => void;
+}
+
+/** 서식 막대 자리에 서서 고른 글자의 링크나 맞춤 마크를 고치는 카드. */
+function EditCard({ editor, type, session, onDone }: EditCardProps) {
 	const m = useMessages().editor.toolbar;
-	const { linked, href } = selectedLink(editor.state);
-	const apply = (next: string) => {
-		editBody(editor, (tr) => linkSelected(editor.state, tr, next));
-		onOpen(false);
-	};
-	const change = (next: boolean) => {
-		onOpen(next);
-		// 팝오버가 닫히면 여는 버튼이 아니라 본문으로 초점을 돌려보내 이어 쓸 수 있게 한다.
-		if (!next) editor.commands.focus();
-	};
+	const { marks } = useBodyHost();
+	const definition = marks.get(type);
+	if (definition) return <MarkEditCard editor={editor} definition={definition} session={session} onDone={onDone} />;
 	return (
-		<FloatingBarButton
-			label={m.link}
-			pressed={linked}
-			trigger={(button) => (
-				<Popover trigger={button} title={m.link} open={open} onOpenChange={change} restoreFocus={false}>
-					<LinkForm initial={href} onApply={apply} />
-				</Popover>
-			)}
-		>
-			<Icon icon={Link2} />
-		</FloatingBarButton>
+		<FloatingCard label={m.link}>
+			<LinkForm
+				initial={selectedLink(editor.state).href}
+				onApply={(href) => {
+					editBody(editor, (tr) => linkSelected(editor.state, tr, href));
+					onDone();
+				}}
+			/>
+		</FloatingCard>
 	);
 }
 
-/** 본문에서 글자를 선택했을 때 뜨는 인라인 서식 막대. */
+/** 본문에서 글자를 선택했을 때 뜨는 인라인 서식 막대. 링크나 속성이 있는 마크를 고르면 그 자리에서 고치는 카드로 바뀐다. */
 export function FormattingToolbar({ editor, onClose }: FormattingToolbarProps) {
 	const m = useMessages().editor.toolbar;
-	const [linkOpen, setLinkOpen] = useState(false);
+	const { session, open, close } = useEditSession();
+	/** 고치는 것: `LINK`나 맞춤 마크의 `type`. */
+	const [target, setTarget] = useState(LINK);
 	const { marks } = useBodyHost();
 	const { editorMarks } = useSiteBlocks();
 	// 자동으로 고칠 수 없는 필수 속성이 있고 전용 `Editor`도 없는 마크는 걸 수 없다. 이미 걸린 것은 본문에 그대로 남는다.
@@ -89,10 +95,20 @@ export function FormattingToolbar({ editor, onClose }: FormattingToolbarProps) {
 			canFootnote: canInsertFootnote(now.state),
 		}),
 	});
+	const edit = (type: string) => {
+		setTarget(type);
+		open();
+	};
+	const finish = () => {
+		close();
+		editor.commands.focus();
+	};
 	useFloatingEscape(editor, () => {
+		if (session) return finish();
 		onClose();
 		editor.commands.focus();
 	});
+	useSelectionLeave(editor, session, close);
 
 	return (
 		<Anchored
@@ -100,45 +116,56 @@ export function FormattingToolbar({ editor, onClose }: FormattingToolbarProps) {
 			place="selection-above"
 			within={editor.view.dom.parentElement}
 		>
-			<FloatingBar label={m.label}>
-				{MARKS.map(({ mark, icon, instead }) => (
-					<FloatingBarButton
-						key={mark}
-						label={m[mark]}
-						pressed={active.marks.includes(mark)}
-						onClick={() => {
-							const chain = editor.chain().focus();
-							(instead ? chain.unsetMark(instead) : chain).toggleMark(mark).run();
-						}}
-					>
-						<Icon icon={icon} />
+			{session ? (
+				<EditCard editor={editor} type={target} session={session} onDone={finish} />
+			) : (
+				<FloatingBar label={m.label}>
+					{MARKS.map(({ mark, icon, instead }) => (
+						<FloatingBarButton
+							key={mark}
+							label={m[mark]}
+							pressed={active.marks.includes(mark)}
+							onClick={() => {
+								const chain = editor.chain().focus();
+								(instead ? chain.unsetMark(instead) : chain).toggleMark(mark).run();
+							}}
+						>
+							<Icon icon={icon} />
+						</FloatingBarButton>
+					))}
+					<FloatingBarButton label={m.clear} disabled={!active.formatted} onClick={() => editBody(editor, clearFormat)}>
+						<Icon icon={RemoveFormatting} />
 					</FloatingBarButton>
-				))}
-				<FloatingBarButton label={m.clear} disabled={!active.formatted} onClick={() => editBody(editor, clearFormat)}>
-					<Icon icon={RemoveFormatting} />
-				</FloatingBarButton>
-				<FloatingBarSeparator />
-				{active.canFootnote ? (
-					<FloatingBarButton label={m.footnote} onClick={() => editBody(editor, insertFootnote)}>
-						<Icon icon={Asterisk} />
+					<FloatingBarSeparator />
+					{active.canFootnote ? (
+						<FloatingBarButton label={m.footnote} onClick={() => editBody(editor, insertFootnote)}>
+							<Icon icon={Asterisk} />
+						</FloatingBarButton>
+					) : null}
+					<FloatingBarButton label={m.link} pressed={active.link} onClick={() => edit(LINK)}>
+						<Icon icon={Link2} />
 					</FloatingBarButton>
-				) : null}
-				<LinkButton editor={editor} open={linkOpen} onOpen={setLinkOpen} />
-				{active.link ? (
-					<FloatingBarButton
-						label={m.linkRemove}
-						onClick={() => editBody(editor, (tr) => linkSelected(editor.state, tr, null))}
-					>
-						<Icon icon={Unlink} />
-					</FloatingBarButton>
-				) : null}
-				{custom.length > 0 ? (
-					<>
-						<FloatingBarSeparator />
-						<CustomMarkButtons key={custom.map(({ type }) => type).join(" ")} editor={editor} definitions={custom} />
-					</>
-				) : null}
-			</FloatingBar>
+					{active.link ? (
+						<FloatingBarButton
+							label={m.linkRemove}
+							onClick={() => editBody(editor, (tr) => linkSelected(editor.state, tr, null))}
+						>
+							<Icon icon={Unlink} />
+						</FloatingBarButton>
+					) : null}
+					{custom.length > 0 ? (
+						<>
+							<FloatingBarSeparator />
+							<CustomMarkButtons
+								key={custom.map(({ type }) => type).join(" ")}
+								editor={editor}
+								definitions={custom}
+								onEdit={edit}
+							/>
+						</>
+					) : null}
+				</FloatingBar>
+			)}
 		</Anchored>
 	);
 }

@@ -53,18 +53,25 @@ export const ApplyLinks: Story = {
 	play: async ({ canvasElement }) => {
 		await findBody(canvasElement);
 		selectTextInEditor(canvasElement, "문서");
-		await press("링크");
-		const input = await screen.findByRole("textbox", { name: "링크" });
-		const bar = within(screen.getByRole("toolbar", { name: "글자 서식", hidden: true }));
+		const bar = within(await screen.findByRole("toolbar", { name: "글자 서식" }));
 		// ADM-INT-10.1
 		expect([
-			bar.getByRole("button", { name: "굵게", hidden: true }).checkVisibility(),
+			bar.getByRole("button", { name: "굵게" }).checkVisibility(),
 			bar.queryByRole("combobox", { hidden: true }),
 			bar.queryByRole("button", { name: /문단|제목|전환/, hidden: true }),
 		]).toEqual([true, null, null]);
+		await press("링크");
+		const input = await within(await screen.findByRole("dialog", { name: "링크" })).findByRole("textbox", {
+			name: "링크",
+		});
+		// ADM-INT-10.1
+		expect([input.checkVisibility(), screen.queryByRole("toolbar", { name: "글자 서식", hidden: true })]).toEqual([
+			true,
+			null,
+		]);
 		await userEvent.type(input, "example.dev/guide{Enter}");
 		await waitFor(() => {
-			if (screen.queryByRole("textbox", { name: "링크" })) throw new Error("팝오버가 아직 열려 있다");
+			if (screen.queryByRole("textbox", { name: "링크" })) throw new Error("링크 입력 창이 아직 열려 있다");
 		});
 
 		selectTextInEditor(canvasElement, "안내");
@@ -332,24 +339,27 @@ const linkCard = () => screen.queryByRole("toolbar", { name: "링크" });
 
 const escaping = bodyScene([line("p-1", "문서 보기 안내")]);
 
-export const EscapeClosesLinkPopoverOnly: Story = {
-	name: "회귀: 링크 팝오버에서 Escape를 누르면 팝오버만 닫히고 막대가 남으며 초점은 본문에 있다",
+export const EscapeClosesLinkEditOnly: Story = {
+	name: "회귀: 막대가 바뀐 링크 입력 창에서 Escape를 누르면 입력 창만 닫혀 막대로 돌아오고 초점은 본문에 있으며, 다시 누르면 막대가 닫힌다",
 	render: escaping.render,
 	play: async ({ canvasElement }) => {
 		const body = await findBody(canvasElement);
 		selectTextInEditor(canvasElement, "문서");
 		await press("링크");
-		await screen.findByRole("textbox", { name: "링크" });
+		await waitFor(() => expect(linkInput()).toHaveFocus());
+		const replaced = formatBar() === null;
 		await userEvent.keyboard("{Escape}");
 		await waitFor(() => expect(linkInput()).toBeNull());
 		await twoFrames();
-		const closed = [formatBar() !== null, document.activeElement === body];
+		const closed = [replaced, formatBar() !== null, document.activeElement === body];
 
 		await press("링크");
 		await userEvent.type(await screen.findByRole("textbox", { name: "링크" }), "example.dev{Enter}");
 		await waitFor(() => expect(linkInput()).toBeNull());
 		await twoFrames();
-		expect([...closed, formatBar() !== null, document.activeElement === body]).toEqual([true, true, true, true]);
+		expect([...closed, formatBar() !== null, document.activeElement === body]).toEqual(Array(5).fill(true));
+		pressEscape();
+		await waitFor(() => expect(formatBar()).toBeNull());
 	},
 };
 

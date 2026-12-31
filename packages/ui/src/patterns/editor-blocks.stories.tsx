@@ -117,6 +117,9 @@ export const DownloadAndFloating: Story = {
 			<FloatingCard>
 				<span className="text-type-body">링크 고치기</span>
 			</FloatingCard>
+			<FloatingCard label="글자색">
+				<span className="text-type-body">색 고르기</span>
+			</FloatingCard>
 			<BlockImage src="data:image/gif;base64,R0lGODlhAQABAAAAACw=" alt="" />
 		</div>
 	),
@@ -127,6 +130,10 @@ export const DownloadAndFloating: Story = {
 		link.focus();
 		await expect(getComputedStyle(link).outlineStyle).toBe("solid");
 		await expect(canvas.getByText("링크 고치기").closest('[data-monti-surface="popover"]')).not.toBeNull();
+		// 이름을 준 판만 창이 되고, 초점을 받아도 테두리를 그리지 않는다.
+		const [card, ...others] = canvas.getAllByRole("dialog");
+		card?.focus();
+		await expect([card?.ariaLabel, others, document.activeElement === card]).toEqual(["글자색", [], true]);
 	},
 };
 

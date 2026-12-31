@@ -10,7 +10,7 @@ export interface LinkFormProps {
 	onApply: (href: string) => void;
 }
 
-/** 링크 주소 한 줄. 서식 막대의 팝오버와 링크 카드의 수정이 함께 쓴다. */
+/** 링크 주소 한 줄. 서식 막대와 링크 카드의 수정이 함께 쓴다. */
 export function LinkForm({ initial, onApply }: LinkFormProps) {
 	const m = useMessages().editor;
 	const [typed, setTyped] = useState(initial);

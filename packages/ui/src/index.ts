@@ -100,6 +100,7 @@ export {
 	FileBlockCard,
 	type FileBlockCardProps,
 	FloatingCard,
+	type FloatingCardProps,
 	LinkCard,
 	type LinkCardLabels,
 	type LinkCardProps,

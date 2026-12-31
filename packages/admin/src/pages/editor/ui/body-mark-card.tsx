@@ -1,13 +1,13 @@
 import type { MarkDefinition } from "@monti-cms/core";
-import { Anchored, FloatingCard, MarkCard } from "@monti-cms/ui";
+import { Anchored, MarkCard } from "@monti-cms/ui";
 import { type Editor, useEditorState } from "@tiptap/react";
 import { useMessages } from "../../../shared/i18n/i18n.tsx";
 import { markSummary } from "../model/mark-form.ts";
 import { useCustomMark } from "./custom-mark.ts";
-import { CustomMarkForm } from "./custom-mark-form.tsx";
 import { textAnchor } from "./engine/floating-position.ts";
 import { markAround } from "./engine/mark-edits.ts";
 import { useFloatingEscape } from "./engine/use-dismiss.ts";
+import { MarkEditCard } from "./mark-edit-card.tsx";
 import { useEditSession } from "./use-edit-session.ts";
 
 export interface BodyMarkCardProps {
@@ -30,9 +30,6 @@ export function BodyMarkCard({ editor, pos, definition, onClose }: BodyMarkCardP
 		editor.commands.focus();
 	});
 	if (!range) return null;
-	const form = (
-		<CustomMarkForm editor={editor} definition={definition} at={pos} session={session} onDone={close} takeFocus />
-	);
 	return (
 		<Anchored
 			anchor={textAnchor(editor.view, range.from, range.to)}
@@ -40,7 +37,7 @@ export function BodyMarkCard({ editor, pos, definition, onClose }: BodyMarkCardP
 			within={editor.view.dom.parentElement}
 		>
 			{session ? (
-				<FloatingCard>{mark.size === "md" ? <div className="w-64 p-2">{form}</div> : form}</FloatingCard>
+				<MarkEditCard editor={editor} definition={definition} at={pos} session={session} onDone={close} />
 			) : (
 				<MarkCard
 					icon={mark.icon}

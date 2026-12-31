@@ -38,7 +38,7 @@ export function BodyLinkCard({ editor, pos, readOnly, onClose }: BodyLinkCardPro
 			within={editor.view.dom.parentElement}
 		>
 			{editing ? (
-				<FloatingCard>
+				<FloatingCard label={m.label}>
 					<LinkForm initial={link.href} onApply={change} />
 				</FloatingCard>
 			) : (

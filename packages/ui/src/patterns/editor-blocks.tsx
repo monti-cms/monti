@@ -99,13 +99,20 @@ export interface LinkCardProps {
 	labels?: Partial<LinkCardLabels>;
 }
 
+export interface FloatingCardProps {
+	/** 판의 이름. 주면 이 이름의 창(`dialog`)이 되고, 안에 초점을 받을 것이 없을 때 판이 초점을 받을 수 있다. */
+	label?: string;
+	children: ReactNode;
+}
+
 /** 본문 위에 떠서 서는 작은 판(링크 고치기 입력 등). `Anchored` 안에 담는다. 떠 있는 판의 바탕 · 그림자에 8px 안쪽 여백. */
-export function FloatingCard({ children }: { children: ReactNode }) {
+export function FloatingCard({ label, children }: FloatingCardProps) {
 	return (
 		<div
 			data-slot="floating-card"
 			data-monti-surface="popover"
-			className="rounded-around-2 bg-popover p-2 shadow-float"
+			{...(label ? { role: "dialog", "aria-label": label, tabIndex: -1 } : null)}
+			className="rounded-around-2 bg-popover p-2 shadow-float outline-hidden"
 		>
 			{children}
 		</div>

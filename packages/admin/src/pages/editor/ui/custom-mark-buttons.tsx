@@ -44,18 +44,30 @@ function useFitCount(group: RefObject<HTMLElement | null>, column: Element | nul
 	return count;
 }
 
+export interface CustomMarkButtonsProps {
+	editor: Editor;
+	definitions: readonly MarkDefinition[];
+	/** 속성을 고칠 마크를 골랐다. */
+	onEdit: (type: string) => void;
+}
+
 /** 서식 막대 끝의 맞춤 마크들. 글 칸에 다 들어가지 않는 것은 `더 보기`에 모은다. */
-export function CustomMarkButtons({ editor, definitions }: { editor: Editor; definitions: readonly MarkDefinition[] }) {
+export function CustomMarkButtons({ editor, definitions, onEdit }: CustomMarkButtonsProps) {
 	const group = useRef<HTMLDivElement>(null);
 	const count = useFitCount(group, editor.view.dom.parentElement, definitions.length);
 	const shown = count ?? definitions.length;
 	return (
 		<div ref={group} className="flex flex-none items-center gap-0.5">
 			{definitions.slice(0, shown).map((definition) => (
-				<CustomMarkButton key={definition.type} editor={editor} definition={definition} />
+				<CustomMarkButton
+					key={definition.type}
+					editor={editor}
+					definition={definition}
+					onEdit={() => onEdit(definition.type)}
+				/>
 			))}
 			{count === null || shown < definitions.length ? (
-				<MoreMarks editor={editor} definitions={definitions.slice(shown)} />
+				<MoreMarks editor={editor} definitions={definitions.slice(shown)} onEdit={onEdit} />
 			) : null}
 		</div>
 	);

@@ -82,6 +82,7 @@ const noWindow = () =>
 	waitFor(() => {
 		if (screen.queryByRole("dialog")) throw new Error("속성 창이 아직 열려 있다");
 	});
+const formatBar = () => screen.queryByRole("toolbar", { name: "글자 서식", hidden: true });
 /** 커서 카드. 서식 막대와 이름으로 가린다. */
 const findCard = (name: string) => screen.findByRole("toolbar", { name });
 const noCard = (name: string) =>
@@ -496,9 +497,8 @@ async function lateEdits(body: HTMLElement, leave: (props: EditorMarkEditorProps
 	await Promise.resolve();
 	calls.push(late());
 	await nextFrame();
-	const isStillDrawn = screen.queryByRole("button", { name: "노랑" }) !== null;
 	calls.push(late());
-	return { before, isStillDrawn, calls };
+	return { before, calls };
 }
 const refusedWith = (attrs: object | null) => Array(3).fill([false, false, attrs && JSON.stringify(attrs)]);
 
@@ -508,7 +508,7 @@ const closing = bodyScene([{ id: "p-1", type: "paragraph", content: [text("색�
 const KEPT_ATTRS = { color: "red", background: "yellow", extra: "keep" };
 
 export const RegressionLateEdits: Story = {
-	name: "회귀: 닫거나 뺀 바로 그때부터 창이 사라지는 동안에도 `apply`는 `false`이고 `remove`도 듣지 않으며, 다시 연 뒤에도 먼저 연 창의 것은 듣지 않는다",
+	name: "회귀: 닫거나 뺀 바로 그때부터 `apply`는 `false`이고 `remove`도 듣지 않으며, 다시 연 뒤에도 먼저 연 창의 것은 듣지 않는다",
 	render: closing.render,
 	play: async ({ canvasElement }) => {
 		const body = await findBody(canvasElement);
@@ -519,7 +519,7 @@ export const RegressionLateEdits: Story = {
 		};
 		await open();
 		const closed = await lateEdits(body, ({ close }) => close());
-		expect([closed.isStillDrawn, closed.calls]).toEqual([true, refusedWith(KEPT_ATTRS)]);
+		expect(closed.calls).toEqual(refusedWith(KEPT_ATTRS));
 		await noWindow();
 
 		await open();
@@ -530,7 +530,7 @@ export const RegressionLateEdits: Story = {
 		expect(attrsOf(drawn(body, "color", "색칠"))).toEqual(KEPT_ATTRS);
 
 		const escaped = await lateEdits(body, () => pressEscape());
-		expect([escaped.isStillDrawn, escaped.calls]).toEqual([true, refusedWith(KEPT_ATTRS)]);
+		expect(escaped.calls).toEqual(refusedWith(KEPT_ATTRS));
 		await noWindow();
 
 		await open();
@@ -572,6 +572,14 @@ const crowded = bodyScene([{ id: "p-1", type: "paragraph", content: [text("색�
 	site: { marks: [...FILLERS, ...marks], components, editorMarks: editorMarks as EditorMarkConfigs },
 });
 
+const inPlace = bodyScene([line("p-1", "색칠할 글")], [], {
+	site: {
+		marks: [{ ...marks[2], type: "fields" }, ...FILLERS, ...marks],
+		components,
+		editorMarks: { ...editorMarks, fields: { label: "색 칸" } } as EditorMarkConfigs,
+	},
+});
+
 export const RegressionLateMoreEdits: Story = {
 	name: "회귀: `더 보기`에서 연 편집 UI도 닫은 바로 그때부터 `apply`와 `remove`를 듣지 않는다",
 	render: crowded.render,
@@ -582,8 +590,59 @@ export const RegressionLateMoreEdits: Story = {
 		await findWindow("더 보기");
 		await press("글자색");
 		await findWindow("글자색");
-		const { isStillDrawn, calls } = await lateEdits(body, ({ close }) => close());
-		expect([isStillDrawn, calls]).toEqual([true, refusedWith(KEPT_ATTRS)]);
+		const { calls } = await lateEdits(body, ({ close }) => close());
+		expect(calls).toEqual(refusedWith(KEPT_ATTRS));
+	},
+};
+
+export const RegressionInPlace: Story = {
+	name: "회귀: 막대와 `더 보기`에서 속성 있는 마크를 고르면 막대가 그 자리에서 속성 창으로 바뀌고, Escape는 안의 목록, 창, 막대 차례로 닫으며 초점을 본문에 돌려준다",
+	render: inPlace.render,
+	play: async ({ canvasElement }) => {
+		const body = await findBody(canvasElement);
+		const barReturns = async () => {
+			await focusReturns(body);
+			await noWindow();
+			expect(formatBar()).not.toBeNull();
+		};
+		selectTextInEditor(canvasElement, "색칠");
+		await press("색 칸");
+		const fields = within(await findWindow("색 칸"));
+		expect(formatBar()).toBeNull();
+		await userEvent.click(fields.getByRole("combobox", { name: "background" }));
+		await screen.findByRole("listbox");
+		pressEscape();
+		await waitFor(() => expect(screen.queryByRole("listbox")).toBeNull());
+		expect([screen.queryByRole("dialog", { name: "색 칸" }) !== null, formatBar()]).toEqual([true, null]);
+		await waitFor(() => expect(fields.getByRole("combobox", { name: "background" })).toHaveFocus());
+		pressEscape();
+		await barReturns();
+
+		await press("더 보기");
+		await findWindow("더 보기");
+		await press("글자색");
+		await findWindow("글자색");
+		expect([formatBar(), screen.queryByRole("dialog", { name: "더 보기" })]).toEqual([null, null]);
+		pressEscape();
+		await barReturns();
+		pressEscape();
+		await waitFor(() => expect(formatBar()).toBeNull());
+		expect(body).toHaveFocus();
+	},
+};
+
+export const RegressionSelectionLeaves: Story = {
+	name: "회귀: 속성 창이 열린 채 고른 글자가 바뀌면 그 순간 창이 닫혀 막대로 돌아오고, 먼저 연 창의 것은 새로 고른 글자를 고치지 않는다",
+	render: closing.render,
+	play: async ({ canvasElement }) => {
+		const body = await findBody(canvasElement);
+		selectTextInEditor(canvasElement, "색칠");
+		await press("글자색");
+		await findWindow("글자색");
+		const { calls } = await lateEdits(body, () => selectTextInEditor(canvasElement, "할"));
+		expect(calls).toEqual(refusedWith(KEPT_ATTRS));
+		await noWindow();
+		expect([formatBar() !== null, body.querySelectorAll("[data-mark]").length]).toEqual([true, 1]);
 	},
 };
 
