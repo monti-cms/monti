@@ -266,7 +266,7 @@ import { components } from "@monti-cms/blocks/react";
 - **공개 타입 (`@monti-cms/admin`)**:
   - `CodeDecoration`: `{ from: number; to: number; attrs: Readonly<Record<string, string>> }` (코드 블록 `textContent` 기준 0-based UTF-16 정수 오프셋).
   - `EditorCodeBlockProps`:
-    - `block: Block`, `code: string`, `selection: { from: number; to: number } | null` (이 `codeBlock` 안의 선택, 밖이면 `null`), `activeMarks: Readonly<Record<string, Readonly<Record<string, unknown>> | true>>`, `allowedCodeMarks: readonly string[]` (현재 편집기에서 `codeBlock` 안에 허용·등록된 마크 타입 목록)
+    - `block: Block`, `code: string`, `selection: { from: number; to: number } | null` (이 `codeBlock` 안의 선택, 밖이면 `null`), `activeMarks: Readonly<Record<string, Readonly<Record<string, unknown>> | true>>`, `allowedCodeMarks: readonly string[]` (현재 편집기에서 `codeBlock` 안에 허용·등록된 마크 타입 목록), `allowedProseMarks: readonly string[]` (현재 편집기에서 `codeBlock` 밖 문단에 허용·등록된 커스텀 마크 타입 목록), `body: EditorBodySession` (본문 전역 작업 손잡이)
     - `setAttrs: (patch: Readonly<Record<string, unknown>>) => boolean` (`!readOnly` 및 `changeCodeAttrs` 통과 시에만 반영, 비객체·프로토타입 키·함수·비유한 숫자·비문자열 `language`·잘못된 `mediaId`/`mediaIds` 거절 시 `false`·무변경)
     - `setCodeMark: (type: string, attrs?: Readonly<Record<string, unknown>> | null) => boolean`
     - `materialize: (next: { content: Inline[]; attrs: Readonly<Record<string, unknown>> }) => boolean` (원시 펜스 주석 블록의 첫 구조화 GUI 편집 시 깨끗한 `content`와 구조화 `attrs`를 **단일 ProseMirror 트랜잭션**으로 교체하고 1회 되돌리기로 원문 복구; `!readOnly`, `changeCodeAttrs(next.attrs)`, 그리고 `next.content`가 텍스트 인라인 배열이며 모든 마크가 `allowedCodeMarks` 및 Zod `fitsDefinition`을 통과할 때만 커밋하고 위반 시 `false`·무변경)

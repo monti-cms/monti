@@ -146,7 +146,7 @@
 <details>
 <summary><strong><code>BLK-CRD-1</code></strong> 유효한 코드 연결 카드의 코드로 이동이 닫힌 접기·비활성 탭·비활성 파일·닫힌 줄 접기를 모두 펼쳐 대상 줄을 강조한다</summary>
 
-- **전제**: 닫힌 `Collapsible` 안 비활성 `Tabs` 탭 안 `CodeExplorer`의 비활성 파일(`src/util.ts`)에 닫힌 `collapse`(1–4줄) 안 3번째 줄 `anchor` `"c1"`이 있고, 별도의 원시 펜스 `codeBlock`(`"// @line anchor {0-0} id=r1\nconst raw = 1;"`)을 가리키는 `codeRef`와 함께 문단에 걸린 초안이 열려 있다
+- **전제**: 닫힌 `Collapsible` 안 비활성 `Tabs` 탭 안 `CodeExplorer`의 비활성 파일(`src/util.ts`)에 닫힌 `collapse`(1–4줄) 안 3번째 줄 `anchor` `"c1"`이 있고, 별도의 원시 펜스 `codeBlock`(`"// @line anchor {0-0} id=\"r1\"\nconst raw = 1;"`)을 가리키는 `codeRef`와 함께 문단에 걸린 초안이 열려 있다
 - **행동**: 첫 `codeRef`의 `CodeRefCard`에서 `코드로 이동`을 클릭한 뒤, 원시 펜스 `codeRef`의 `CodeRefCard`에서 `코드로 이동`을 클릭한다
 - **결과**:
   - `BLK-CRD-1.1` 첫 `CodeRefCard`에 `"src/util.ts"`와 `"3번째 줄"` 요약, `코드로 이동`·`다시 연결`·`연결 해제` 버튼이 표시된다
