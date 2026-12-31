@@ -1,22 +1,26 @@
 "use client";
 
 import type { BlockRenderProps } from "@monti-cms/render";
-import { Check, Copy, PanelLeft } from "lucide-react";
-import { Children, type ReactNode, useEffect, useId, useState } from "react";
+import { PanelLeft } from "lucide-react";
+import { Children, type ReactNode, useId, useState } from "react";
 import type { z } from "zod";
 import type { codeExplorer } from "../../blocks";
+import { resolveCodeBlock } from "../../code/notation/resolve";
+import { codeOf } from "../../code/shape";
 import { type BuiltTree, buildTree, filesOf, normalizePath, type TreeFile } from "../model/file-tree";
+import { CopyButton } from "./copy-button";
 import { FileTree } from "./file-tree";
-import { useNarrow } from "./use-narrow";
+import { useNarrow } from "./use-media";
+import { useReveal } from "./use-reveal";
 
 export type CodeExplorerAttrs = z.input<typeof codeExplorer.attrs>;
 type ExplorerBlock = BlockRenderProps["block"];
 
-/** 직계 자식마다의 경로(`title`)와 코드. */
+/** 직계 자식마다의 경로(`title`)와 적힌 그대로의 코드. */
 export const explorerFiles = ({ children = [] }: ExplorerBlock) =>
-	children.map(({ attrs, content = [] }) => ({
-		path: typeof attrs?.title === "string" ? attrs.title : "",
-		code: content.map((each) => (each.type === "text" ? each.text : "\n")).join(""),
+	children.map((child) => ({
+		path: typeof child.attrs?.title === "string" ? child.attrs.title : "",
+		code: codeOf(child.content),
 	}));
 
 /** 자식들의 트리. */
@@ -67,63 +71,26 @@ interface ExplorerToggleProps {
 	onClick: () => void;
 }
 
-/** 누른 뒤 결과를 보이는 시간. */
-const SHOWN = 1500;
-
-/** 코드를 클립보드에 적는 단추. */
-function CopyButton({ code }: { code: string }) {
-	const [result, setResult] = useState<"복사했어요" | "복사하지 못했어요" | null>(null);
-	useEffect(() => {
-		if (result === null) return;
-		const timer = setTimeout(() => setResult(null), SHOWN);
-		return () => clearTimeout(timer);
-	}, [result]);
-	const copy = async () => {
-		try {
-			await navigator.clipboard.writeText(code);
-			setResult("복사했어요");
-		} catch {
-			setResult("복사하지 못했어요");
-		}
-	};
-	const CopyIcon = result === "복사했어요" ? Check : Copy;
-	return (
-		<>
-			<span role="status" className="monti-block-explorer-copied">
-				{result}
-			</span>
-			<button
-				type="button"
-				className="monti-block-explorer-button"
-				aria-label="코드 복사"
-				title="코드 복사"
-				onClick={copy}
-			>
-				<CopyIcon aria-hidden="true" />
-			</button>
-		</>
-	);
-}
-
 /** 여러 파일의 코드. 트리에 넣지 못한 파일은 탐색기 아래에 그대로 보인다. */
 export function CodeExplorer({ attrs, block, children }: BlockRenderProps<CodeExplorerAttrs>) {
 	const id = useId();
-	const entries = explorerFiles(block);
 	const { nodes, rejected } = explorerTree(block);
 	const files = filesOf(nodes).filter(({ selectable }) => selectable);
 	const [picked, setPicked] = useState<number | null>(null);
 	const shown = files.find(({ index }) => index === picked) ?? openedBy(files, attrs.open) ?? files[0];
 	const { isExpanded, isAuto, toggle } = useTreeToggle();
+	const shownBlock = shown && block.children?.[shown.index];
+	const root = useReveal(setPicked);
 	const panels: ReactNode[] = [];
 	Children.forEach(children, (each) => panels.push(each));
 	return (
-		<div className="monti-block monti-block-explorer">
+		<div ref={root} className="monti-block monti-block-explorer">
 			{nodes.length > 0 ? (
 				<div className="monti-block-explorer-frame">
 					<div className="monti-block-explorer-bar">
 						<TreeToggle isExpanded={isExpanded} controls={`${id}tree`} onClick={toggle} />
 						<span className="monti-block-explorer-path">{shown?.path}</span>
-						{shown ? <CopyButton key={shown.index} code={entries[shown.index]?.code ?? ""} /> : null}
+						{shownBlock ? <CopyButton key={shown.index} code={resolveCodeBlock(shownBlock).code} /> : null}
 					</div>
 					<FileTree
 						id={`${id}tree`}
@@ -135,7 +102,7 @@ export function CodeExplorer({ attrs, block, children }: BlockRenderProps<CodeEx
 					/>
 					<div className="monti-block-explorer-main">
 						{files.map(({ path, index }) => (
-							<section key={path} aria-label={path} hidden={index !== shown?.index}>
+							<section key={path} aria-label={path} data-reveal={index} hidden={index !== shown?.index}>
 								{panels[index]}
 							</section>
 						))}

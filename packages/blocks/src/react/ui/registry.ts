@@ -1,9 +1,12 @@
 import type { RenderComponentsFor } from "@monti-cms/render";
 import type { blocks } from "../../blocks";
-import type { marks } from "../../marks";
+import type { codeMarks, marks } from "../../marks";
 import { Callout } from "./callout";
 import { ChartBlock } from "./chart-block";
+import { CodeBlock } from "./code-block";
 import { CodeExplorer } from "./code-explorer";
+import { CodeFoldMark } from "./code-leaves";
+import { CodeRef } from "./code-ref";
 import { Collapsible } from "./collapsible";
 import { ColorMark } from "./color-mark";
 import { Column, Columns } from "./columns";
@@ -27,4 +30,8 @@ export const components = {
 	chart: ChartBlock,
 	tooltip: TooltipMark,
 	color: ColorMark,
-} satisfies RenderComponentsFor<typeof blocks, typeof marks>;
+	codeBlock: CodeBlock,
+	codeRef: CodeRef,
+	codeTip: TooltipMark,
+	codeFold: CodeFoldMark,
+} satisfies RenderComponentsFor<typeof blocks, readonly [...typeof marks, ...typeof codeMarks]>;

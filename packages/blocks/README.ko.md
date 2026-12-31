@@ -1,12 +1,13 @@
 # `@monti-cms/blocks`
 
-Monti 문서에 더해 쓰는 확장 블록과 마크입니다. 블록 정의 10종과 마크 정의 2종, 그리고 바로 쓸 수 있는 React 컴포넌트와 편집 UI를 내보냅니다.
+Monti 문서에 더해 쓰는 확장 블록과 마크입니다. 블록 정의 10종과 마크 정의 2종, 코드용 마크 3종, 코드 블록 엔진, 그리고 바로 쓸 수 있는 React 컴포넌트와 편집 UI를 내보냅니다.
 
 | 진입점 | 담긴 것 |
 |---|---|
 | `@monti-cms/blocks` | 순수 데이터: 정의(`type`, `holds`, `children`, `attrs`)와 허용 값 상수. `zod`만 필요해 `monti.config.ts`와 서버에서 가져올 수 있습니다 |
 | `@monti-cms/blocks/chart` | 차트 글의 문법만 따로: 읽고 검사하는 순수 함수. React도 DOM도 쓰지 않습니다 |
-| `@monti-cms/blocks/react` | 위의 둘에 더해, 블록을 사이트에 그리는 컴포넌트. `react`와 `lucide-react`가 필요합니다. `katex`와 `mermaid`는 패키지에 딸려 옵니다 |
+| `@monti-cms/blocks/code` | 코드 블록 엔진: 줄 효과와 규칙을 검사하고, 코드 펜스를 읽고 쓰고, Shiki로 색칠하고, 코드 연결이 가리키는 줄을 찾습니다. React도 DOM도 쓰지 않습니다 |
+| `@monti-cms/blocks/react` | 정의와 차트 문법에 더해, 블록과 코드를 사이트에 그리는 컴포넌트. `react`와 `lucide-react`가 필요합니다. `katex`와 `mermaid`, `shiki`는 패키지에 딸려 옵니다 |
 | `@monti-cms/blocks/admin` | 위의 모든 것에 더해, 블록과 마크를 관리자에서 고치는 편집 UI. `@monti-cms/ui`로 만들어 `monti.blocks.tsx`에서만 가져옵니다 |
 | `@monti-cms/blocks/styles.css` | 그 컴포넌트들의 스타일. KaTeX의 스타일도 들어 있습니다 |
 
@@ -61,7 +62,24 @@ const components = {
 
 스타일은 `.dark`와 `[data-theme="dark"]`를 따르고, 사이트가 이것도 `.light` / `[data-theme="light"]`도 정하지 않았으면 시스템의 화면 모드를 따릅니다. 색은 `--monti-callout-<tone>`, `--monti-color-<이름>`, `--monti-background-<이름>`, `--monti-chart-1`부터 `--monti-chart-5`까지를 덮어써 바꿉니다. 사이트에 `--chart-1`부터 `--chart-5`까지가 있으면 차트는 그 색을 씁니다.
 
-### 3. 정의 확장
+### 3. 서버에서 코드 색칠
+
+`components`는 이미 코드 블록을 그리고, 그 페이지가 쓰는 언어만 불러와 브라우저에서 색칠합니다. 서버에서 색칠한 HTML을 보내려면 하이라이터로 컴포넌트를 만듭니다. 모듈 맨 위에서 한 번만 부릅니다:
+
+```tsx
+import { codeHighlighter } from "@monti-cms/blocks/code";
+import { createComponents } from "@monti-cms/blocks/react";
+
+const code = await codeHighlighter({
+	languages: ["ts", "tsx", "bash"],
+	themes: { light: "github-light", dark: "github-dark" },
+});
+const components = createComponents({ code });
+```
+
+`createComponents`는 한 페이지에 있는 여러 문서의 코드 연결을 가르는 이름 `scope`와, 원문 블록의 `id`를 번역본 블록의 `id`로 잇는 `blockLinks`도 받습니다. `createCodeBlock(code, scope)`는 코드 블록만 만듭니다.
+
+### 4. 정의 확장
 
 정의는 동결되어 있으므로 복사해서 바꿉니다:
 
@@ -90,6 +108,29 @@ const myCallout = { ...callout, attrs: callout.attrs.extend({ badge: z.string().
 ### 코드 탐색기
 
 자식 `codeBlock` 하나가 파일 하나이고, `title`이 경로(`src/app/page.tsx`)입니다. `open`은 처음 보일 파일이며, 맞는 것이 없으면 코드가 있는 첫 파일입니다. 파일 트리는 접을 수 있고, 640px보다 좁으면 접힌 채 시작합니다. 쓸 수 없는 경로(빈 경로, `..`이 든 경로, 이미 있는 경로)의 파일은 탐색기 아래에 보입니다.
+
+### 코드 블록
+
+`codeBlock`은 Monti에 원래 있는 블록이고, `components`가 제목 표시줄과 줄 번호, 줄 효과, 복사 버튼을 갖춰 그립니다. 펜스 안에 적습니다:
+
+````md
+```ts title="src/app.ts" showLineNumbers
+const old = 1; // [!code --]
+const next = 2; // [!code ++]
+// @line anchor id="load"
+await load(next);
+// @line collapse
+console.log("start");
+console.log("end");
+// @line collapse end
+```
+````
+
+- 줄 끝에는 `[!code ++]`, `--`, `highlight`, `focus`, `warning`, `error`를 적습니다. 여러 줄이면 `:<줄 수>`를 붙입니다. `[!code word:<글자>]`는 그 글자를 굵게 합니다.
+- 따로 한 줄에는 다음 줄에 걸리는 `@line <효과>`, 줄을 접는 `@line collapse`부터 `@line collapse end`까지, `codeRef`가 가리킬 줄에 이름을 붙이는 `@line anchor id="…"`를 적습니다.
+- `@char <효과> {<시작>-<끝>}`은 다음 줄의 글자에, `@document <효과> {re:/…/}`는 코드에서 찾은 모든 글자에 걸립니다. 효과는 `bold`, `italic`, `strike`, `underline`, `codeFold`, `codeTip`입니다.
+
+주석은 그 코드의 언어대로(`#`, `--`, `<!-- -->` 등) 적습니다. 데이터에 이미 `lines`나 `rules`, 마크가 있는 블록에서는 이런 주석도 코드로 남습니다.
 
 ### 차트
 
@@ -130,9 +171,21 @@ month | visits | signups
 | `tooltip` | `text`(빈 문자열 불가) |
 | `color` | `color?`, `background?`(`COLOR_NAMES`), 둘 중 하나는 필수 |
 
+`codeMarks`는 코드용 마크입니다. 관리자에 아직 편집 UI가 없어 `marks`와 따로 담았습니다. 쓰려면 설정에 둘 다 넣습니다: `marks: [...marks, ...codeMarks]`.
+
+`<MontiAdmin />`은 글을 쓸 때도 발행본을 볼 때도 코드 블록을 자체 코드 편집기로 보여 줍니다. 여기서 설명한 코드 블록은 블로그에 나타나고, 관리자에는 다음 단계에 들어갑니다. 그때까지 관리자의 코드 편집기는 코드 블록의 글자만 간직합니다. 관리자에서 글을 저장하면 코드에 붙은 `codeTip`과 `codeFold` 마크가 지워지므로, 이 둘은 글자와 함께 남는 `@char` 주석으로 적으세요.
+
+| export | `attrs` |
+|---|---|
+| `codeRef` | `block`, `anchor`: 코드 블록의 `id`와 그 블록의 `anchor` 줄 효과에 적은 `id` |
+| `codeTip` | `text`(빈 문자열 불가) |
+| `codeFold` | `open?`(`true`만) |
+
+`codeRef`는 글을 코드 줄에 잇습니다. 마우스를 올리면 그 줄이 화면에 보일 때는 강조하고, 보이지 않을 때는 미리보기를 띄웁니다. 미리보기에서 코드로 옮겨 갔다가 읽던 곳으로 돌아올 수 있습니다. 가리키는 줄이 없으면 일반 글자입니다.
+
 ## 그 밖의 export
 
-- `blocks` / `marks`: 위 순서대로 담은 블록 정의 전체와 마크 정의 전체.
+- `blocks` / `marks` / `codeMarks`: 위 순서대로 담은 블록 정의 전체와 마크 정의 전체, 코드용 마크 정의 전체.
 - `CALLOUT_TONES` / `CalloutTone`: `note`, `tip`, `info`, `warning`, `danger`.
 - `COLOR_NAMES` / `ColorName`: `gray`, `red`, `orange`, `yellow`, `green`, `blue`, `purple`, `pink`.
 
@@ -142,9 +195,21 @@ month | visits | signups
 - `chartErrorMessage(error)`: 오류의 한국어 문장.
 - `CHART_TYPES`, `CHART_THEME_TOKENS`, `chartColor(token)`: 차트의 종류, 색 이름, 색의 CSS 값.
 
+`@monti-cms/blocks/code`에 있는 것:
+
+- `codeHighlighter(config?, { lazy? })`: 라이트와 다크 테마로 색칠하는 하이라이터. 언어를 먼저 모두 불러오고, `lazy`면 `load(language)`로 하나씩 불러옵니다. 이미 있는 Shiki 하이라이터는 `colorsOf`로 감쌉니다.
+- `readFence({ lang, meta, value })`와 `writeFence(block)`: 코드 펜스를 블록으로 읽고 다시 씁니다. `readMeta`와 `writeMeta`는 언어 뒤의 글을 맡습니다.
+- `resolveCodeBlock(block)`: 그릴 것. 표기를 뺀 코드와 제목, 줄 번호, 효과, 규칙입니다.
+- `CodeBlockAttrsShape`와 `codeProblems(block)`: 코드 블록을 검사합니다. 문제는 한국어 문장입니다.
+- `ruleRegex(rule)`와 `ruleRanges(rule, code)`: 규칙의 패턴과 그것이 찾은 자리. 너무 오래 걸릴 수 있는 패턴은 거절합니다.
+- `moveLineEffects`와 `moveLineRules`: 코드를 고쳐도 효과와 규칙이 제 줄에 남게 합니다.
+- `codeBlocksByRef`, `resolveCodeRef`, `brokenCodeRefs`, `codeLineId`: 코드 연결이 가리키는 줄과, 가리키는 줄이 없는 연결을 찾습니다.
+- `codeBlockSettings(config)`: 사이트의 테마와 언어, 도구, 줄 효과에 기본값을 채웁니다.
+
 `@monti-cms/blocks/react`와 `@monti-cms/blocks/admin`에 있는 것:
 
-- `components`: 블록 10종과 마크 2종의 컴포넌트. 하나씩도 내보냅니다: `Callout`, `Tabs`, `Tab`, `Columns`, `Column`, `Collapsible`, `CodeExplorer`, `MathBlock`, `MermaidBlock`, `ChartBlock`, `TooltipMark`, `ColorMark`.
+- `components`: 블록 10종과 마크 2종, 코드용 마크 3종, 그리고 `codeBlock`의 컴포넌트. 하나씩도 내보냅니다: `Callout`, `Tabs`, `Tab`, `Columns`, `Column`, `Collapsible`, `CodeExplorer`, `MathBlock`, `MermaidBlock`, `ChartBlock`, `TooltipMark`, `ColorMark`, `CodeBlock`, `CodeRef`.
+- `createComponents({ code?, blockLinks?, scope? })` / `createCodeBlock(code?, scope?)`: 하이라이터를 넣은 같은 컴포넌트들, 또는 코드 블록만.
 - `parseColumnWidths(value, count)`: `columns`의 `widths`에 적힌 비율(`"60,40"` → `[60, 40]`). 0보다 큰 수가 `count`개가 아니면 `null`입니다.
 - `columnsGridTemplate(widths, count)`: 그 비율의 `grid-template-columns` 값. 비율을 쓸 수 없으면 같은 너비의 `count`열입니다.
 - `parsePath`, `normalizePath`, `buildTree`, `filesOf`, `ancestorsOf`: 코드 탐색기의 경로와 파일 트리.

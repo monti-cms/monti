@@ -1,0 +1,304 @@
+/* 코드 블록의 모양. */
+.monti-block-code {
+	position: relative;
+	overflow: hidden;
+	margin-inline: 0;
+	border: 1px solid var(--monti-block-line);
+	border-radius: 10px;
+	background: var(--monti-block-code-bg);
+}
+
+.monti-block-code-title {
+	display: flex;
+	align-items: center;
+	gap: 0.5rem;
+	min-width: 0;
+	padding: 0.5rem 3rem 0.5rem 1rem;
+	border-bottom: 1px solid var(--monti-block-line);
+	color: var(--monti-block-muted);
+	font-family: ui-monospace, monospace;
+	font-size: 0.8125rem;
+	line-height: 1.25rem;
+}
+
+.monti-block-code-title > svg {
+	flex: none;
+	width: 0.875rem;
+	height: 0.875rem;
+}
+
+.monti-block-code-title > span {
+	min-width: 0;
+	overflow-wrap: anywhere;
+}
+
+.monti-block-code-title strong {
+	color: var(--monti-code-ink);
+	font-weight: 600;
+}
+
+.monti-block-code-copy {
+	position: absolute;
+	z-index: 1;
+	top: 0.25rem;
+	right: 0.375rem;
+	display: flex;
+	align-items: center;
+	gap: 0.375rem;
+}
+
+/* ── 줄 ── */
+.monti-block-code .monti-block-code-pre,
+.monti-block-code-preview {
+	margin: 0;
+	padding: 0.875rem 0;
+	overflow-x: auto;
+	border: 0;
+	border-radius: 0;
+	background: none;
+	font-family: ui-monospace, monospace;
+	font-size: 0.8125rem;
+	line-height: 1.5rem;
+	tab-size: 2;
+}
+
+.monti-block-code-pre > code {
+	display: block;
+	width: fit-content;
+	min-width: 100%;
+	padding: 0;
+	border: 0;
+	background: none;
+	font: inherit;
+	white-space: pre;
+}
+
+.monti-block-code-pre [data-token] {
+	color: var(--monti-code-light, var(--shiki-light, inherit)) var(--monti-code-dark, var(--shiki-dark, inherit));
+}
+
+.monti-block-code-line {
+	position: relative;
+	display: block;
+	min-height: 1lh;
+	padding-inline: 1rem;
+}
+
+.monti-block-code-line[data-line] {
+	padding-inline-start: calc(var(--monti-code-digits, 1) * 1ch + 2.25rem);
+}
+
+.monti-block-code-line[data-line]::before {
+	content: attr(data-line);
+	position: absolute;
+	inset-inline-start: 0;
+	width: calc(var(--monti-code-digits, 1) * 1ch + 1.25rem);
+	color: var(--monti-code-number, color-mix(in oklch, currentColor var(--monti-code-dim), transparent));
+	text-align: end;
+}
+
+/* ── 줄 효과 ── */
+/* 바탕이 짙으면 문법 색이 묻힌다. 초점을 둔 줄은 밝은 바탕과 앞의 띠로 가른다. */
+.monti-block-code-line[data-effect~="focus"] {
+	background: var(--monti-code-focus);
+	box-shadow: inset 2px 0 var(--monti-callout-info);
+}
+.monti-block-code-line[data-effect~="highlight"] {
+	--monti-code-tone: var(--monti-callout-note);
+}
+.monti-block-code-line[data-effect~="warning"] {
+	--monti-code-tone: var(--monti-callout-warning);
+}
+.monti-block-code-line[data-effect~="error"],
+.monti-block-code-line[data-effect~="minus"] {
+	--monti-code-tone: var(--monti-callout-danger);
+}
+.monti-block-code-line[data-effect~="plus"] {
+	--monti-code-tone: var(--monti-callout-tip);
+}
+
+.monti-block-code-line:is(
+	[data-effect~="highlight"],
+	[data-effect~="warning"],
+	[data-effect~="error"],
+	[data-effect~="plus"],
+	[data-effect~="minus"]
+) {
+	background: color-mix(in oklch, var(--monti-code-tone) 14%, transparent);
+	box-shadow: inset 2px 0 var(--monti-code-tone);
+}
+
+/* 글이 가리키는 동안에는 줄 효과의 바탕보다 앞선다. */
+.monti-block-code-line[data-focused] {
+	background: var(--monti-code-focus);
+	box-shadow: inset 2px 0 var(--monti-callout-info);
+}
+
+.monti-block-code-line:is([data-effect~="plus"], [data-effect~="minus"])::after {
+	content: "+";
+	position: absolute;
+	inset-block-start: 0;
+	inset-inline-start: 0.375rem;
+	color: var(--monti-code-tone);
+}
+
+.monti-block-code-line[data-line]:is([data-effect~="plus"], [data-effect~="minus"])::after {
+	inset-inline-start: calc(var(--monti-code-digits, 1) * 1ch + 1.5rem);
+}
+
+.monti-block-code-line[data-effect~="minus"]::after {
+	content: "−";
+}
+
+/* 초점을 둔 줄이나 글이 가리키는 줄이 있으면 나머지는 문법 색을 빼고 흐린 글자색 하나로 그린다. */
+.monti-block-code-pre:not([data-code-focus]) > code:has([data-effect~="focus"])
+	.monti-block-code-line:not([data-effect~="focus"]),
+.monti-block-code-pre:is([data-code-focus], .monti-block-code-preview) .monti-block-code-line:not([data-focused]) {
+	--monti-code-light: currentColor;
+	--monti-code-dark: ;
+	--monti-code-number: currentColor;
+	color: color-mix(in oklch, currentColor var(--monti-code-dim), transparent);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+	.monti-block-code-line::before,
+	.monti-block-code-pre [data-token] {
+		transition: color 0.15s;
+	}
+}
+
+/* ── 접은 줄 ── */
+.monti-block-code-collapse > summary {
+	position: relative;
+	display: block;
+	cursor: pointer;
+	list-style: none;
+}
+
+.monti-block-code-collapse > summary::-webkit-details-marker {
+	display: none;
+}
+
+.monti-block-code-collapse > summary:hover {
+	background: color-mix(in oklch, currentColor 6%, transparent);
+}
+
+.monti-block-code .monti-block-code-collapse > summary:focus-visible {
+	outline-offset: -2px;
+}
+
+.monti-block-code-collapse-icon {
+	position: absolute;
+	z-index: 1;
+	inset-block-start: 0;
+	inset-inline-start: 0.125rem;
+	width: 0.75rem;
+	height: 1lh;
+	opacity: 0.6;
+}
+
+.monti-block-code-collapse[open] > summary > .monti-block-code-collapse-icon {
+	rotate: 90deg;
+}
+
+/* ── 글자 효과 ── */
+.monti-block-code-fold-button {
+	margin-inline: 0.125rem;
+	padding: 0 0.375rem;
+	border: 0;
+	border-radius: 0.25rem;
+	background: color-mix(in oklch, currentColor 12%, transparent);
+	color: inherit;
+	cursor: pointer;
+	font: inherit;
+	line-height: 1.25;
+	user-select: none;
+}
+
+.monti-block-code-fold-button:hover {
+	background: color-mix(in oklch, currentColor 22%, transparent);
+}
+
+.monti-block-code-tip {
+	text-decoration: underline dotted;
+	text-underline-offset: 0.25em;
+	cursor: help;
+}
+
+.monti-block-code-tip:focus-visible {
+	outline: 2px solid currentColor;
+	outline-offset: 2px;
+	border-radius: 0.25rem;
+}
+
+.monti-block-code-bubble {
+	box-sizing: border-box;
+	position: fixed;
+	inset: auto;
+	width: max-content;
+	max-width: min(20rem, 100vw - 16px);
+	margin: 0;
+	padding: 0.375rem 0.625rem;
+	border: 0;
+	border-radius: 0.375rem;
+	background: var(--monti-tooltip-fill);
+	color: var(--monti-tooltip-ink);
+	font-family: system-ui, sans-serif;
+	font-size: 0.8125rem;
+	font-style: normal;
+	font-weight: 400;
+	line-height: 1.25rem;
+	overflow: visible;
+	overflow-wrap: anywhere;
+	text-align: start;
+	white-space: pre-line;
+}
+
+/* 글자에서 말풍선으로 가는 사이에 닫히지 않게 틈을 메운다. */
+.monti-block-code-bubble::before,
+.monti-block-code-popover::before {
+	content: "";
+	position: absolute;
+	inset: -7px 0;
+	z-index: -1;
+}
+
+/* 말풍선을 올릴 마우스가 없는 기기에서만 번호와 설명 목록이 보인다. */
+.monti-block-code-notes {
+	display: none;
+	margin: 0;
+	padding: 0.625rem 1rem 0.75rem 2.5rem;
+	border-top: 1px solid var(--monti-block-line);
+	color: var(--monti-block-muted);
+	font-size: 0.8125rem;
+	line-height: 1.25rem;
+	list-style: decimal;
+	white-space: pre-line;
+	overflow-wrap: anywhere;
+}
+
+@media (hover: none), (pointer: coarse) {
+	.monti-block-code-notes {
+		display: block;
+	}
+
+	.monti-block-code-tip::after {
+		content: attr(data-number);
+		margin-inline-start: 0.125rem;
+		font-size: 0.6875em;
+		vertical-align: super;
+		line-height: 1;
+	}
+}
+
+/* ── 탐색기 안 ── */
+.monti-block-explorer-main .monti-block-code {
+	margin: 0;
+	border: 0;
+	border-radius: 0;
+	background: none;
+}
+
+.monti-block-explorer-main .monti-block-code > :is(.monti-block-code-title, .monti-block-code-copy) {
+	display: none;
+}

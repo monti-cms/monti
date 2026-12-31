@@ -1,11 +1,12 @@
 /// <reference types="vite/client" />
+/// <reference types="@vitest/browser-playwright" />
 import "@monti-cms/blocks/styles.css";
 import { components } from "@monti-cms/blocks/react";
 import type { Block } from "@monti-cms/core";
 import { MontiDoc, type RenderComponents } from "@monti-cms/render";
 import { createRoot } from "react-dom/client";
 import { onTestFinished, vi } from "vitest";
-import { page } from "vitest/browser";
+import { cdp, page, userEvent } from "vitest/browser";
 
 // 블로그처럼 `<MontiDoc />`에 `components`와 `styles.css`를 연결해 그리는 도구.
 
@@ -39,3 +40,21 @@ export const styleOf = (element: Element | undefined, ...names: string[]) => {
 	const style = getComputedStyle(element ?? document.body);
 	return names.map((name) => style.getPropertyValue(name));
 };
+
+/** 시험하는 탭이 클립보드에 적을 수 있게 한다. */
+export async function allowClipboard() {
+	const { targetInfo } = await cdp().send("Target.getTargetInfo");
+	await cdp().send("Browser.grantPermissions", {
+		browserContextId: targetInfo.browserContextId,
+		permissions: ["clipboardReadWrite", "clipboardSanitizedWrite"],
+	});
+}
+
+/** 클립보드에 있는 글자를 빈 칸에 붙여 읽는다. */
+export async function pasted(): Promise<string> {
+	const paper = document.body.appendChild(document.createElement("textarea"));
+	paper.focus();
+	await userEvent.paste();
+	paper.remove();
+	return paper.value;
+}
