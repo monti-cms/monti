@@ -87,7 +87,7 @@ export interface CartesianChartSpec {
 	};
 }
 
-/** 원 차트. 조각의 색은 행의 `fill`이다. */
+/** 원 차트. 행마다 `fill`에 테마의 색(`var(--chart-1)`)을 담는다. */
 export interface PieChartSpec {
 	type: "pie";
 	labelKey: string;

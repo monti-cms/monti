@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { type ChartDslErrorCode, chartErrorMessage, normalizeChartDsl, parseChartDsl } from "./index";
+import { type ChartDslErrorCode, chartColor, chartErrorMessage, normalizeChartDsl, parseChartDsl } from "./index";
 
 const read = (...lines: string[]) => normalizeChartDsl(parseChartDsl(lines.join("\n")));
 
@@ -95,14 +95,17 @@ describe("차트 글", () => {
 				data: slices.map((name, index) => ({
 					언어: name,
 					비율: index,
-					fill: `var(--monti-chart-${(index % 5) + 1}, var(--chart-${(index % 5) + 1}))`,
+					fill: `var(--chart-${(index % 5) + 1})`,
 				})),
 				series: [],
 				options: { showTooltip: true, showLegend: true },
 			},
 		});
+		const one = read(...pie("data", "언어 | 비율", "ko | 1")).spec;
 		// BLK-VIS-2.1
-		expect(read(...pie("data", "언어 | 비율", "ko | 1")).spec?.options.showLegend).toBe(false);
+		expect([one?.options.showLegend, one?.data[0]?.fill]).toEqual([false, "var(--chart-1)"]);
+		// BLK-VIS-2.1
+		expect(chartColor("chart-1")).toBe("var(--monti-chart-1, var(--chart-1))");
 
 		const names = ["constructor", "toString"];
 		const { spec } = read(

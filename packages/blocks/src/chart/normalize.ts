@@ -6,7 +6,7 @@ import type {
 	NormalizeChartResult,
 	PieChartSpec,
 } from "./types";
-import { CHART_THEME_TOKENS, chartColor } from "./values";
+import { CHART_THEME_TOKENS } from "./values";
 
 /** 원 차트에 쓸 수 없는 설정과, 그것이 적힌 줄을 담은 자리. */
 const CARTESIAN_ONLY = [
@@ -54,7 +54,7 @@ function normalizePie(parsed: ChartDslParseResult): NormalizeChartResult {
 		rowOf([
 			[labelKey, cellAt(parsed, index, labelKey)],
 			[valueKey, numberAt(parsed, index, valueKey, errors)],
-			["fill", chartColor(CHART_THEME_TOKENS[index % CHART_THEME_TOKENS.length] ?? "chart-1")],
+			["fill", `var(--${CHART_THEME_TOKENS[index % CHART_THEME_TOKENS.length]})`],
 		]),
 	);
 	const options = { showTooltip: true, showLegend: data.length > 1 };

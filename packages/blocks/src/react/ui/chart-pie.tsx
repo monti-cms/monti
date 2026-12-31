@@ -1,6 +1,7 @@
 "use client";
 
 import type { PieChartSpec } from "../../chart/types";
+import { CHART_THEME_TOKENS, chartColor } from "../../chart/values";
 import { type ChartName, type ChartSpot, ChartSpots } from "./chart-parts";
 import { formatNumber, numberIn, point, textIn } from "./chart-scale";
 
@@ -19,21 +20,23 @@ interface Slice extends ChartName {
 const around = (turn: number, radius: number) =>
 	[CENTER + radius * Math.sin(turn * 2 * Math.PI), CENTER - radius * Math.cos(turn * 2 * Math.PI)] as const;
 
-/** 행마다의 조각. 음수는 `0`으로 센다. 합이 `0`이면 비어 있다. */
+/** 행마다의 조각. 음수는 `0`으로 센다. 적힌 값의 합이 `0` 이하면 비어 있다. */
 export function slicesOf({ data, labelKey, valueKey }: PieChartSpec): Slice[] {
-	const values = data.map((row) => Math.max(0, numberIn(row, valueKey)));
-	const top = Math.max(0, ...values);
-	if (top === 0) return [];
+	const written = data.map((row) => numberIn(row, valueKey));
 	// 가장 큰 값으로 먼저 나누면 합이 넘치지 않는다.
-	const total = values.reduce((sum, value) => sum + value / top, 0);
+	const top = Math.max(...written.map(Math.abs));
+	// 값이 모두 `0`이면 합이 `NaN`이라 `<=`로는 거르지 못한다.
+	if (!(written.reduce((sum, value) => sum + value / top, 0) > 0)) return [];
+	const values = written.map((value) => Math.max(0, value) / top);
+	const total = values.reduce((sum, value) => sum + value, 0);
 	let from = 0;
 	return data.map((row, index) => {
 		const start = from;
-		from += (values[index] ?? 0) / top / total;
+		from += (values[index] ?? 0) / total;
 		return {
 			key: String(index),
 			name: textIn(row, labelKey),
-			color: textIn(row, "fill"),
+			color: chartColor(CHART_THEME_TOKENS[index % CHART_THEME_TOKENS.length] ?? "chart-1"),
 			value: numberIn(row, valueKey),
 			from: start,
 			to: from,

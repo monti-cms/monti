@@ -149,12 +149,13 @@ test("BLK-VIS-5 `<MontiDoc />`의 `ChartBlock`이 4종 차트를 순수 SVG 도�
 		chart("pie", ...PIE, "ko | 60", "en | 40"),
 		chart("bar", ...ONE, "data", "월 | 글"),
 		chart("pie", ...PIE, "ko | 0", "en | 0"),
+		chart("pie", ...PIE, "ko | 5", "en | -5"),
 		chart("line", ...ONE, "data", "월 | 글", "1월 | 50", "2월 | 50"),
 		chart("bar", ...ONE, "color red", "legend top", "data", "월 | 글"),
 		chart("bar", ...ONE, "data", "월 | 글", `${HTML} | 3`),
 	);
 	const figures = find("figure");
-	const [bar, line, area, pie, empty, zero, constant, html] = figures;
+	const [bar, line, area, pie, empty, zero, canceled, constant, html] = figures;
 	const texts = (figure: HTMLElement | undefined, selector: string) =>
 		[...(figure?.querySelectorAll(selector) ?? [])].map((each) => each.textContent);
 	const count = (figure: HTMLElement | undefined, selector: string) => texts(figure, selector).length;
@@ -176,6 +177,12 @@ test("BLK-VIS-5 `<MontiDoc />`의 `ChartBlock`이 4종 차트를 순수 SVG 도�
 		count(area, ".monti-block-chart-area"),
 		count(pie, ".monti-block-chart-slice"),
 	]).toEqual([6, 2, 2, 2]);
+	const slices = [...(pie?.querySelectorAll(".monti-block-chart-slice") ?? [])];
+	// BLK-VIS-5.1
+	expect(slices.map((each) => each.getAttribute("fill"))).toEqual([
+		"var(--monti-chart-1, var(--chart-1))",
+		"var(--monti-chart-2, var(--chart-2))",
+	]);
 	const grid = (figure: HTMLElement | undefined) => [...(figure?.querySelectorAll(".monti-block-chart-grid") ?? [])];
 	// BLK-VIS-5.1
 	expect([
@@ -218,7 +225,8 @@ test("BLK-VIS-5 `<MontiDoc />`의 `ChartBlock`이 4종 차트를 순수 SVG 도�
 	await expect.poll(tooltip).toEqual(["1월새로 쓴 글10고친 글4"]);
 
 	// BLK-VIS-5.2
-	expect([empty, zero].map((each) => [each?.textContent, count(each, "svg")])).toEqual([
+	expect([empty, zero, canceled].map((each) => [each?.textContent, count(each, "svg")])).toEqual([
+		["표시할 데이터가 없어요", 0],
 		["표시할 데이터가 없어요", 0],
 		["표시할 데이터가 없어요", 0],
 	]);
