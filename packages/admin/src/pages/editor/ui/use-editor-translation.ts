@@ -2,7 +2,7 @@ import { type RefObject, useCallback, useEffect, useLayoutEffect, useMemo, useRe
 import { NEW_ENTRY } from "../../../entities/entry/model/entry.ts";
 import { isComposingKey } from "../../../shared/lib/keyboard.ts";
 import { useSiteBlocks } from "../../../shared/lib/site-blocks.ts";
-import { blockIdSet, blocksById, type SourceUnit } from "../model/translation-model.ts";
+import { blockIdSet, blockLinksOf, blocksById, NO_LINKS, type SourceUnit } from "../model/translation-model.ts";
 import { type BlockPlaceholder, hasBlockContent, linkableUnitIds } from "../model/translation-skeleton.ts";
 import type { BodyEditorHandle } from "./engine/use-body-handle.ts";
 import type { CursorBlock } from "./engine/use-cursor-block.ts";
@@ -50,6 +50,12 @@ export function useEditorTranslation({
 		titleIn: data.hasBody ? "pane" : "form",
 		openSettings,
 	});
+	/** 원문 블록에 이어진 번역 블록. 원문 글이면 비었고, 번역 글에서 아직 읽지 못했으면 `null`이다. */
+	const isTranslation = translation !== null;
+	const blockLinks = useMemo(
+		() => (isTranslation ? (status ? blockLinksOf(status) : null) : NO_LINKS),
+		[isTranslation, status],
+	);
 	const draftBody = state?.draft.body;
 	const draftBlockIds = useMemo(() => blockIdSet(draftBody), [draftBody]);
 	/** 연결할 수 있는 번역 블록: 컨테이너와 구분선을 뺀 말단 블록. */
@@ -145,7 +151,8 @@ export function useEditorTranslation({
 		...confirmation,
 		schema: data.schema,
 		entry,
-		isTranslation: translation !== null,
+		isTranslation,
+		blockLinks,
 		siteLocales,
 		/** 발행본 보기: 원문은 읽을 수 있고 쓰는 도구만 없다. */
 		readOnly: ctrl.isPublishedView,

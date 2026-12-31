@@ -1,6 +1,6 @@
 import type { RenderComponentsFor } from "@monti-cms/render";
 import type { blocks } from "../../blocks";
-import type { codeMarks, marks } from "../../marks";
+import type { marks } from "../../marks";
 import { Callout } from "./callout";
 import { ChartBlock } from "./chart-block";
 import { CodeBlock } from "./code-block";
@@ -34,4 +34,4 @@ export const components = {
 	codeRef: CodeRef,
 	codeTip: TooltipMark,
 	codeFold: CodeFoldMark,
-} satisfies RenderComponentsFor<typeof blocks, readonly [...typeof marks, ...typeof codeMarks]>;
+} satisfies RenderComponentsFor<typeof blocks, typeof marks>;

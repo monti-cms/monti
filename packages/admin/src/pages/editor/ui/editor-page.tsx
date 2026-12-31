@@ -23,6 +23,7 @@ import { fieldSourceNote } from "./field-source-note.tsx";
 import type { LeaveGuard } from "./leave-guard.ts";
 import { EditorLocaleMenu } from "./locale-switcher.tsx";
 import { type EditorToast, useEditorToast } from "./notice-text.ts";
+import { PublishCheckDialog } from "./publish-check-dialog.tsx";
 import { SettingsPanel } from "./settings-panel.tsx";
 import { TranslationDialogs } from "./translation-dialogs.tsx";
 import { SourceHeader, SourceOpenButton, TranslationFrame, useSourcePane } from "./translation-frame.tsx";
@@ -30,6 +31,7 @@ import { UntranslatedEntry } from "./untranslated-entry.tsx";
 import { useEditorController } from "./use-editor-controller.ts";
 import { useSessionKey } from "./use-editor-session.ts";
 import { useEditorTranslation } from "./use-editor-translation.ts";
+import { usePublishCheck } from "./use-publish-check.ts";
 import { useSourceAligned } from "./use-split-ratio.ts";
 
 export interface EditorPageProps {
@@ -148,7 +150,9 @@ function EditorScreen({
 	});
 	const translation = useEditorTranslation({ ctrl, openSettings, onOpenEntry, pushToast, bodyEditorRef });
 	const { data, session, state, version, setVersion, isPublishedView } = ctrl;
-	const issues = useEditorStatusBar({ ctrl, translation, collection: collectionKey, id, locale });
+	const publishCheck = usePublishCheck({ ctrl, translation });
+	const bodyDiagnostics = publishCheck.diagnostics;
+	const issues = useEditorStatusBar({ ctrl, translation, collection: collectionKey, id, locale, bodyDiagnostics });
 	const { isTranslation, jump } = translation;
 	const pane = useSourcePane(translation.entry?.source_locale ?? "", jump.setPaneOpen);
 
@@ -231,6 +235,7 @@ function EditorScreen({
 					onToggleSettings={() => setSettingsOpen((prev) => !prev)}
 					extraItems={isPersisted ? <EditorViewItems /> : undefined}
 					{...ctrl.publishProps}
+					{...publishCheck.publishProps}
 				/>
 				<TranslationFrame
 					translation={translation}
@@ -245,6 +250,7 @@ function EditorScreen({
 								titleKey={data.titleKey}
 								meta={statusMeta}
 								publishedEntry={data.publishedEntry}
+								blockLinks={translation.blockLinks}
 								isLoading={data.isPublishedLoading}
 								isError={data.isPublishedError}
 								onRetry={data.retryPublished}
@@ -261,6 +267,7 @@ function EditorScreen({
 								onPickBlock={translation.pickLinkTarget}
 								linkable={translation.linkableBlockIds}
 								placeholders={translation.placeholders}
+								blockLinks={translation.blockLinks}
 								removedBlocks={translation.removedBlocks}
 								openRemovedId={translation.jump.openRemoved}
 								onOpenRemovedChange={translation.jump.setOpenRemoved}
@@ -289,6 +296,7 @@ function EditorScreen({
 				</TranslationFrame>
 			</EditorShell>
 			<EditorDialogs {...ctrl.dialogProps} />
+			<PublishCheckDialog {...publishCheck.dialogProps} />
 			<TranslationDialogs translation={translation} />
 			{/* 상태 줄 왼쪽: 다국어 저장된 글일 때 언어 메뉴만 둔다. */}
 			{translation.entry ? (

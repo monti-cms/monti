@@ -40,6 +40,11 @@ export function useFolds(folds: readonly LineEffect[], caret: CodeLines | null) 
 		closed,
 		isOpen: (start: number) => shown.open.has(start),
 		isHidden: (line: number) => closed.some(({ start, end }) => start < line && line < end),
+		/** `lines`를 가린 접기를 모두 펼친다. */
+		reveal: (lines: CodeLines) => {
+			const covering = folds.filter((fold) => isInside(fold, lines)).map(({ start }) => start);
+			setState({ ...shown, open: new Set([...shown.open, ...covering]) });
+		},
 		toggle: (start: number) => {
 			const open = new Set(shown.open);
 			if (!open.delete(start)) open.add(start);

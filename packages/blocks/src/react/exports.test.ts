@@ -52,8 +52,7 @@ describe("진입점", () => {
 		const { callout, collapsible, tabs, tab, columns, column } = editorComponents;
 		// BLK-EXP-2.2
 		expect(kindsOf({ callout, collapsible, tabs, tab, columns, column })).toEqual(functions(6));
-		type CodeMarks = readonly [...Marks, ...typeof root.codeMarks];
-		const { tooltip, color } = admin.editorMarks satisfies EditorMarkConfigsFor<CodeMarks>;
+		const { tooltip, color, codeRef, codeTip, codeFold } = admin.editorMarks satisfies EditorMarkConfigsFor<Marks>;
 		// BLK-EXP-2.3
 		expect(
 			Object.entries({ tooltip, color }).map(([type, { icon, label, Editor }]) => [
@@ -66,12 +65,25 @@ describe("진입점", () => {
 			["tooltip", true, true, "function"],
 			["color", true, true, "function"],
 		]);
+		const { icon, label, ...ways } = codeRef;
+		// BLK-EXP-2.3
+		expect([Boolean(icon), label.length > 0]).toEqual([true, true]);
+		// BLK-EXP-2.3
+		expect(Object.fromEntries(Object.entries(ways).map(([name, each]) => [name, typeof each]))).toEqual({
+			available: "function",
+			onAction: "function",
+			Card: "function",
+			DraftView: "function",
+			ReadView: "function",
+			diagnose: "function",
+		});
+		// BLK-EXP-2.3
+		expect([codeTip.scope, codeFold.scope]).toEqual(["code", "code"]);
 	});
 
 	it("BLK-CMK-4 블로그와 관리자 진입점이 코드 블록과 코드 마크를 포함한 16개 컴포넌트와 팩토리를 내보낸다", () => {
-		type CodeMarks = readonly [...Marks, ...typeof root.codeMarks];
-		const components = react.components satisfies RenderComponentsFor<Blocks, CodeMarks>;
-		const custom = [...root.blocks, ...root.marks, ...root.codeMarks].map(({ type }) => type);
+		const components = react.components satisfies RenderComponentsFor<Blocks, Marks>;
+		const custom = [...root.blocks, ...root.marks].map(({ type }) => type);
 		// BLK-CMK-4.1
 		expect(Object.keys(components).sort()).toEqual([...custom, "codeBlock"].sort());
 		// BLK-CMK-4.1

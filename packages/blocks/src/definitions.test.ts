@@ -13,6 +13,9 @@ import {
 	callout,
 	chart,
 	codeExplorer,
+	codeFold,
+	codeRef,
+	codeTip,
 	collapsible,
 	color,
 	column,
@@ -30,7 +33,7 @@ const MEDIA_ID = "0198a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5b";
 const body = () => paragraph(text("본문"));
 
 describe("묶음과 상수", () => {
-	it("BLK-PKG-1 전체 블록 10종과 마크 2종, 상수 목록을 빠짐없이 제공하고 각 정의에는 데이터 계약 항목만 담는다", () => {
+	it("BLK-PKG-1 전체 블록 10종과 마크 5종, 상수 목록을 빠짐없이 제공하고 각 정의에는 데이터 계약 항목만 담는다", () => {
 		const ownBlocks: readonly unknown[] = [
 			callout,
 			tabs,
@@ -43,7 +46,7 @@ describe("묶음과 상수", () => {
 			mermaid,
 			chart,
 		];
-		const ownMarks: readonly unknown[] = [tooltip, color];
+		const ownMarks: readonly unknown[] = [tooltip, color, codeRef, codeTip, codeFold];
 		const extraKeys = (definitions: readonly object[], allowed: readonly string[]) =>
 			definitions.flatMap((definition) => Object.keys(definition).filter((key) => !allowed.includes(key)));
 
@@ -65,7 +68,7 @@ describe("묶음과 상수", () => {
 		// BLK-PKG-1.2
 		expect(marks.map((definition, index) => definition === ownMarks[index])).toEqual(ownMarks.map(() => true));
 		// BLK-PKG-1.2
-		expect(marks.map(({ type }) => type)).toEqual(["tooltip", "color"]);
+		expect(marks.map(({ type }) => type)).toEqual(["tooltip", "color", "codeRef", "codeTip", "codeFold"]);
 		// BLK-PKG-1.3
 		expect({ CALLOUT_TONES, COLOR_NAMES }).toEqual({
 			CALLOUT_TONES: ["note", "tip", "info", "warning", "danger"],
@@ -261,6 +264,9 @@ interface ExpectedAttrs {
 	chart: { source: string };
 	tooltip: { text: string };
 	color: { color?: ExpectedColor; background?: ExpectedColor };
+	codeRef: { block: string; anchor: string };
+	codeTip: { text: string };
+	codeFold: { open?: true };
 }
 
 describe("렌더러 · MDX 호환", () => {
@@ -306,7 +312,7 @@ describe("렌더러 · MDX 호환", () => {
 		expect(withoutIds(result.doc.blocks)).toEqual(withoutIds(doc.blocks));
 	});
 
-	it("BLK-INT-2 @monti-cms/render의 RenderComponentsFor에 blocks와 marks를 넘기면 10종 블록과 2종 마크의 키와 속성 타입이 정확히 추론된다", () => {
+	it("BLK-INT-2 `@monti-cms/render`의 `RenderComponentsFor`에 `blocks`와 `marks`를 넘기면 10종 블록과 5종 마크의 키와 속성 타입이 정확히 추론된다", () => {
 		const components = {
 			callout: ({ attrs }) => `${attrs.tone}${attrs.title}`,
 			tabs: ({ attrs }) => attrs.defaultValue,
@@ -320,6 +326,9 @@ describe("렌더러 · MDX 호환", () => {
 			chart: ({ attrs }) => attrs.source,
 			tooltip: ({ attrs }) => attrs.text,
 			color: ({ attrs }) => `${attrs.color}${attrs.background}`,
+			codeRef: ({ attrs }) => `${attrs.block}${attrs.anchor}`,
+			codeTip: ({ attrs }) => attrs.text,
+			codeFold: ({ attrs }) => String(attrs.open),
 		} satisfies Components;
 		// 아래 값들의 타입은 추론한 타입이 기대와 다르면 `false`가 되어 타입 검사가 실패한다.
 		const config = { name: "site", blocks, marks } satisfies MontiConfig;
@@ -338,6 +347,9 @@ describe("렌더러 · MDX 호환", () => {
 			chart: true,
 			tooltip: true,
 			color: true,
+			codeRef: true,
+			codeTip: true,
+			codeFold: true,
 		};
 
 		const types = [...blocks, ...marks].map(({ type }) => type);

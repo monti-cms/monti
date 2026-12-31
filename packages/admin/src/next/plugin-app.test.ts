@@ -56,8 +56,8 @@ export default plugin;`,
 const POST_ID = "00000001-0000-4000-8000-000000000001";
 /** 표기를 풀지 않은 코드. 툴팁은 다음 줄의 `name`에 걸린다. */
 const FENCE = '// @char tooltip {6-10} text="설명"\nconst name = 1;';
-/** 맞춤 블록 · 마크와 코드가 든 글 하나. */
-const POST = {
+/** 맞춤 블록 · 마크와 코드가 든 글 하나. `linked`는 첫 문단에 든 글자들이다. */
+const postWith = (linked: readonly object[]) => ({
 	id: POST_ID,
 	collection: "posts",
 	locale: "ko",
@@ -71,6 +71,7 @@ const POST = {
 	fields: { title: "맞춤 글" },
 	body: {
 		blocks: [
+			{ id: "p-2", type: "paragraph", content: [{ type: "text", text: "이을 " }, ...linked] },
 			{
 				id: "callout-1",
 				type: "callout",
@@ -85,10 +86,10 @@ const POST = {
 			{ id: "code-1", type: "codeBlock", attrs: { language: "ts" }, content: [{ type: "text", text: FENCE }] },
 		],
 	},
-};
+});
 
-/** `@monti-cms/blocks`를 이은 사이트에 더하는 파일. 저장하면 진짜 서버의 검증을 거친다. */
-const BLOCKS_SITE = {
+/** `@monti-cms/blocks`를 이은 사이트에 `post`를 두는 파일. 저장하면 진짜 서버의 검증을 거친다. */
+const siteOf = (post: object) => ({
 	"monti.config.ts": `import { blocks, marks } from "@monti-cms/blocks";
 export default { name: "시험 사이트", blocks, marks };`,
 	"monti.blocks.tsx": `import "@monti-cms/blocks/styles.css";
@@ -97,7 +98,7 @@ export * from "@monti-cms/blocks/admin";`,
 export const GET = () => Response.json({ locales: ["ko"], collections: { posts } });`,
 	"app/api/entries/[id]/route.js": `import { validateDoc } from "@monti-cms/core";
 import config from "../../../../monti.config";
-let post = ${JSON.stringify(POST)};
+let post = ${JSON.stringify(post)};
 export const GET = () => Response.json(post);
 export async function PATCH(request) {
 	const { body } = await request.json();
@@ -106,17 +107,22 @@ export async function PATCH(request) {
 	post = { ...post, body, updated_at: new Date().toISOString() };
 	return Response.json(post);
 }`,
-};
+});
 
-/** 코드 전용 마크까지 두 파일에 등록한 구성. */
-const CODE_MARKS_SITE = {
-	...BLOCKS_SITE,
-	"monti.config.ts": `import { blocks, codeMarks, marks } from "@monti-cms/blocks";
-export default { name: "시험 사이트", blocks, marks: [...marks, ...codeMarks] };`,
+/** 두 줄만 이은 기본 구성. 글에는 끊긴 코드 연결이 있다. */
+const BASIC_SITE = siteOf(
+	postWith([{ type: "text", text: "끊긴 글", marks: [{ type: "codeRef", block: "none", anchor: "c1" }] }]),
+);
+
+/** 코드 마크를 뺀 마크만 두 파일에 등록한 구성. */
+const PARTIAL_SITE = {
+	...siteOf(postWith([])),
+	"monti.config.ts": `import { blocks, color, tooltip } from "@monti-cms/blocks";
+export default { name: "시험 사이트", blocks, marks: [tooltip, color] };`,
 	"monti.blocks.tsx": `import "@monti-cms/blocks/styles.css";
-import { codeMarks, marks as base } from "@monti-cms/blocks/admin";
+import { color, tooltip } from "@monti-cms/blocks";
 export * from "@monti-cms/blocks/admin";
-export const marks = [...base, ...codeMarks];`,
+export const marks = [tooltip, color];`,
 };
 
 let parent: string;
@@ -154,7 +160,7 @@ async function editCode(dir: string, edit: (page: Page, code: Locator) => Promis
 		await page.getByRole("button", { name: "저장", exact: true }).click();
 		const response = await answer;
 		const { body: saved } = await response.json();
-		return { drawn, status: response.status(), saved: saved?.blocks[1] };
+		return { drawn, status: response.status(), saved: saved?.blocks.find(({ id }: { id: string }) => id === "code-1") };
 	} finally {
 		await server.stop();
 	}
@@ -212,36 +218,30 @@ afterAll(async () => {
 }, 30_000);
 
 describe("맞춤 블록 자동 연결: 실제 Next.js 사이트", () => {
-	it("ADM-NXT-78 실제 Next.js 앱에서 monti.blocks.tsx와 <AdminPage />만 두면 기본 2줄 연결로 코드 블록 편집기가 동작하고 확장 마크 등록 시 코드 마크까지 저장한다", async () => {
+	it("ADM-NXT-78 실제 Next.js 앱에서 monti.blocks.tsx와 <AdminPage />만 두면 기본 2줄 연결로 코드 블록 편집기·코드 마크·코드 링크 진단이 모두 동작하고, 코드 마크를 제외한 부분 구성에서도 원시 펜스 저장이 안전하게 통과한다", async () => {
 		const basic = makeSite("blocks");
-		writeFiles(basic, BLOCKS_SITE);
-		const highlighted = await editCode(basic, async (page, code) => {
-			await code.getByText("const", { exact: true }).click();
-			await page.getByRole("button", { name: "줄 효과", exact: true }).click();
-			await page.getByRole("checkbox", { name: "강조" }).click();
-		});
-		// ADM-NXT-78.1
-		expect(highlighted).toEqual({
-			drawn: { callout: 1, color: "알림 글", code: 1 },
-			status: 200,
-			saved: {
-				id: "code-1",
-				type: "codeBlock",
-				attrs: { language: "ts", lines: [{ name: "highlight", start: 0, end: 1 }] },
-				content: [{ type: "text", text: "const name = 1;" }],
-			},
-		});
-
-		const extended = makeSite("code-marks");
-		writeFiles(extended, CODE_MARKS_SITE);
-		const bold = await editCode(extended, async (page, code) => {
+		writeFiles(basic, BASIC_SITE);
+		const seen: (string | null)[] = [];
+		const bold = await editCode(basic, async (page, code) => {
+			await page.getByRole("button", { name: /^확인할 일/ }).click();
+			seen.push(await page.getByRole("region", { name: "확인할 일" }).getByText("끊긴 코드 연결").textContent());
+			await page
+				.locator('[data-block-id="p-2"]')
+				.getByText("이을")
+				.dblclick({ position: { x: 8, y: 8 } });
+			await page.getByRole("button", { name: "코드 연결", exact: true }).click();
+			seen.push(await page.locator('[data-slot="mode-bar"] [role="status"]').textContent());
+			await page.locator('[data-slot="mode-bar"]').getByRole("button", { name: /^취소/ }).click();
 			await code.getByText("const", { exact: true }).dblclick();
 			await page.getByRole("button", { name: "굵게", exact: true }).click();
 		});
-		// ADM-NXT-78.2
-		expect([bold.status, bold.saved]).toEqual([
-			200,
-			{
+		// ADM-NXT-78.1
+		expect(seen).toEqual(["끊긴 코드 연결", "연결할 코드 줄을 선택하세요"]);
+		// ADM-NXT-78.1
+		expect(bold).toEqual({
+			drawn: { callout: 1, color: "알림 글", code: 1 },
+			status: 200,
+			saved: {
 				id: "code-1",
 				type: "codeBlock",
 				attrs: { language: "ts" },
@@ -252,7 +252,26 @@ describe("맞춤 블록 자동 연결: 실제 Next.js 사이트", () => {
 					{ type: "text", text: " = 1;" },
 				],
 			},
-		]);
+		});
+
+		const partial = makeSite("partial-marks");
+		writeFiles(partial, PARTIAL_SITE);
+		const highlighted = await editCode(partial, async (page, code) => {
+			await code.getByText("const", { exact: true }).click();
+			await page.getByRole("button", { name: "줄 효과", exact: true }).click();
+			await page.getByRole("checkbox", { name: "강조" }).click();
+		});
+		// ADM-NXT-78.2
+		expect(highlighted).toEqual({
+			drawn: { callout: 1, color: "알림 글", code: 1 },
+			status: 200,
+			saved: {
+				id: "code-1",
+				type: "codeBlock",
+				attrs: { language: "ts", lines: [{ name: "highlight", start: 0, end: 1 }] },
+				content: [{ type: "text", text: "const name = 1;" }],
+			},
+		});
 	}, 240_000);
 });
 

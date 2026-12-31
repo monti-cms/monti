@@ -1,4 +1,5 @@
 // 공개 출구: 코드 블록의 모양과 검증, 표기 왕복, 하이라이터, 코드 연결 해석. React도 DOM도 쓰지 않는다.
+export { ensureAnchor, nextAnchorId, removeAnchor } from "./anchors";
 export { codeHighlighter, colorsOf, knownLanguage, languageName, loadLanguage } from "./highlight";
 export { brokenCodeRefs, codeBlocksByRef, codeLineId, resolveCodeRef } from "./links";
 export { moveLineEffects, moveLineRules } from "./move";

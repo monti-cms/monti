@@ -23,7 +23,7 @@ export function TabsEditor(props: EditorBlockViewProps<TabsAttrs>) {
 	}
 	const shown = Math.min(picked, Math.max(0, items.length - 1));
 	const idOf = useTabIds();
-	const { ref, show } = useShownChild<HTMLDivElement>(shown, { idOf });
+	const { ref, show } = useShownChild<HTMLDivElement>(shown, { idOf, onReveal: setPicked });
 	/** `index`번째 탭을 보이고 커서도 옮긴다. 숨은 탭에는 커서가 서지 못해 먼저 보인다. */
 	const open = (index: number) => {
 		show(index);

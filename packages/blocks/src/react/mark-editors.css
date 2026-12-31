@@ -87,3 +87,38 @@
 		inset 0 0 0 1.5px var(--monti-ink, currentColor),
 		0 0 0 2px var(--monti-focus);
 }
+
+/* 고치는 본문의 코드 연결. 끊겼으면 글자색은 그대로 두고 밑줄만 붉은 점선이다. */
+[data-code-ref] {
+	text-decoration: underline;
+	text-decoration-color: color-mix(in oklch, currentColor 45%, transparent);
+	text-underline-offset: 0.2em;
+}
+
+[data-code-ref="broken"] {
+	text-decoration-style: dotted;
+	text-decoration-color: var(--monti-danger, var(--monti-callout-danger));
+	text-decoration-thickness: 2px;
+}
+
+.monti-block-ref-place {
+	display: flex;
+	align-items: center;
+	gap: 0.375rem;
+	min-width: 0;
+	padding-inline: 0.5rem 0.375rem;
+	font-size: var(--monti-text-label-size, 0.75rem);
+	line-height: var(--monti-text-label-line, 1rem);
+	font-variant-numeric: tabular-nums;
+}
+
+.monti-block-ref-place > span {
+	max-width: 16rem;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.monti-block-ref-place[data-broken] > svg {
+	color: var(--monti-status-changed, var(--monti-callout-warning));
+}

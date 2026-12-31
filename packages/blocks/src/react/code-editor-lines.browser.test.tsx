@@ -2,7 +2,7 @@ import type { Block } from "@monti-cms/core";
 import { expect, test, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { codeAs, effect, holding, paragraph, text } from "../__test__/docs";
-import { button, CODE_SITE, caretBefore, openPost, pasteText, selectText } from "./__test__/admin";
+import { button, caretBefore, openPost, pasteText, SITE, selectText } from "./__test__/admin";
 import { allIn, checkbox, numberAt, numbersOf, redo, toolNames, undo } from "./__test__/code-editor";
 
 // 공개 `<MontiAdmin />`에 연결한 코드 블록 편집기: 줄 고르기 · 줄 효과 · 접기 · 글을 따라 움직이는 줄.
@@ -28,7 +28,7 @@ test("BLK-CLN-1 줄 번호 선택과 우클릭·키보드 도구 행으로 줄 �
 			holding("codeExplorer", undefined, codeAs("nested", { title: "src/run.ts" }, text(FIVE))),
 		],
 		undefined,
-		CODE_SITE,
+		SITE,
 	);
 	const ways = [
 		() => numberAt("code", 2).dropTo(numberAt("code", 3)),
@@ -103,7 +103,7 @@ const edges = (id: string) => allIn(id, "[data-edge]").map(({ dataset }) => data
 const shownLines = (id: string) => numbersOf(id).map(([line]) => line);
 
 test("BLK-CLN-2 줄 효과 메뉴로 여러 줄을 접고 처음부터 펼치기·접기 해제를 제어하며 닫힌 접기 안에 커서가 들어가면 임시로 펼쳐진다", async () => {
-	const { save, saved } = await openPost([codeAs("code", { lineNumbers: true }, text(LETTERS))], undefined, CODE_SITE);
+	const { save, saved } = await openPost([codeAs("code", { lineNumbers: true }, text(LETTERS))], undefined, SITE);
 	await numberAt("code", 2).dropTo(numberAt("code", 4));
 	await fold("이 줄들 접기").click();
 	await close();
@@ -137,7 +137,7 @@ test("BLK-CLN-2 줄 효과 메뉴로 여러 줄을 접고 처음부터 펼치기
 
 test("BLK-CLN-3 기존 접기와 교차하거나 시작 줄이 같은 범위는 줄 효과 메뉴에서 접기가 비활성화된다", async () => {
 	const lines = [effect("collapse", 1, 4, { open: true })];
-	await openPost([codeAs("code", { lineNumbers: true, lines }, text(LETTERS))], undefined, CODE_SITE);
+	await openPost([codeAs("code", { lineNumbers: true, lines }, text(LETTERS))], undefined, SITE);
 	for (const [from, to] of [
 		[3, 5],
 		[2, 5],
@@ -166,7 +166,7 @@ test("BLK-CLN-4 중첩 코드 블록에서 여러 줄을 붙여넣거나 삭제�
 	const { save } = await openPost(
 		[paragraph(text("글")), holding("codeExplorer", undefined, codeAs("code", movedBy(0), text(LETTERS)))],
 		undefined,
-		CODE_SITE,
+		SITE,
 	);
 	const nested = async () => {
 		const [, explorer] = await save();

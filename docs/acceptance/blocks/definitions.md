@@ -4,9 +4,9 @@
 
 | 영역 | 하는 일 | 주요 경계 · 거절 |
 |---|---|---|
-| 묶음 · 상수 (`blocks`, `marks`, `CALLOUT_TONES`, `COLOR_NAMES`) | 10종 블록 정의(`callout`, `tabs`, `tab`, `columns`, `column`, `collapsible`, `codeExplorer`, `math`, `mermaid`, `chart`), 2종 마크 정의(`tooltip`, `color`), 허용 값 상수를 일반 npm 패키지로 내보내고 화면 컴포넌트 칸 없이 순수 데이터 계약만 유지한다 | 허용되지 않은 정의 키(옛 `Site`·`Editor`·`Icon` 등) 금지, 공개 상수·묶음·정의 객체·`children` 배열 동결(`Object.isFrozen`) |
-| 문서 검증 (`validateDoc` 연동) | 10종 블록과 2종 마크를 포함한 유효한 문서를 `@monti-cms/core`의 `validateDoc`으로 통과시킨다(예약 속성 `mediaId`·`mediaIds` 및 하위 블록 포함) | 허용 목록 밖의 `tone`·`color`·`background`(프로토타입 키 포함) 거절, `color`의 둘 다 비움 거절, 필수 속성 누락·타입 불일치·빈 `tooltip.text` 거절, `children`·`holds` 위반 거절 |
-| 생태계 호환 (`@monti-cms/mdx`, `@monti-cms/render`, 확장) | `@monti-cms/mdx` 지원 경계 내 기본 JSX 문법 왕복, `@monti-cms/render`의 `RenderComponentsFor` 필수 커스텀 키 12개·`attrs` 타입 추론, 개별 정의의 `attrs` 확장 검증이 동작한다 | JSX 태그명 충돌·`kept` 잔류 없음, 불리언(`true`/`false`) 속성 타입 보존, 확장 스키마의 잘못된 값 거절 |
+| 묶음 · 상수 (`blocks`, `marks`, `CALLOUT_TONES`, `COLOR_NAMES`) | 10종 블록 정의(`callout`, `tabs`, `tab`, `columns`, `column`, `collapsible`, `codeExplorer`, `math`, `mermaid`, `chart`), 5종 마크 정의(`tooltip`, `color`, `codeRef`, `codeTip`, `codeFold`), 허용 값 상수를 일반 npm 패키지로 내보내고 화면 컴포넌트 칸 없이 순수 데이터 계약만 유지한다 | 허용되지 않은 정의 키(옛 `Site`·`Editor`·`Icon` 등) 금지, 공개 상수·묶음·정의 객체·`children` 배열 동결(`Object.isFrozen`) |
+| 문서 검증 (`validateDoc` 연동) | 10종 블록과 마크를 포함한 유효한 문서를 `@monti-cms/core`의 `validateDoc`으로 통과시킨다(예약 속성 `mediaId`·`mediaIds` 및 하위 블록 포함) | 허용 목록 밖의 `tone`·`color`·`background`(프로토타입 키 포함) 거절, `color`의 둘 다 비움 거절, 필수 속성 누락·타입 불일치·빈 `tooltip.text` 거절, `children`·`holds` 위반 거절 |
+| 생태계 호환 (`@monti-cms/mdx`, `@monti-cms/render`, 확장) | `@monti-cms/mdx` 지원 경계 내 기본 JSX 문법 왕복, `@monti-cms/render`의 `RenderComponentsFor` 필수 커스텀 키 15개·`attrs` 타입 추론, 개별 정의의 `attrs` 확장 검증이 동작한다 | JSX 태그명 충돌·`kept` 잔류 없음, 불리언(`true`/`false`) 속성 타입 보존, 확장 스키마의 잘못된 값 거절 |
 
 ---
 
@@ -15,13 +15,13 @@
 ### 핵심 요구사항
 
 <details>
-<summary><strong><code>BLK-PKG-1</code></strong> 전체 블록 10종과 마크 2종, 상수 목록을 빠짐없이 제공하고 각 정의에는 데이터 계약 항목만 담는다</summary>
+<summary><strong><code>BLK-PKG-1</code></strong> 전체 블록 10종과 마크 5종, 상수 목록을 빠짐없이 제공하고 각 정의에는 데이터 계약 항목만 담는다</summary>
 
-- **전제**: `@monti-cms/blocks`의 개별 정의(`callout`, `tabs`, `tab`, `columns`, `column`, `collapsible`, `codeExplorer`, `math`, `mermaid`, `chart`, `tooltip`, `color`), 묶음(`blocks`, `marks`), 상수(`CALLOUT_TONES`, `COLOR_NAMES`)가 준비되어 있다
+- **전제**: `@monti-cms/blocks`의 개별 정의(`callout`, `tabs`, `tab`, `columns`, `column`, `collapsible`, `codeExplorer`, `math`, `mermaid`, `chart`, `tooltip`, `color`, `codeRef`, `codeTip`, `codeFold`), 묶음(`blocks`, `marks`), 상수(`CALLOUT_TONES`, `COLOR_NAMES`)가 준비되어 있다
 - **행동**: 묶음, 상수, 각 정의 객체의 키 목록을 확인한다
 - **결과**:
   - `BLK-PKG-1.1` `blocks`가 10개 블록 정의(`callout`, `tabs`, `tab`, `columns`, `column`, `collapsible`, `codeExplorer`, `math`, `mermaid`, `chart`)를 개별 export와 동일한 참조로 순서대로 담는다
-  - `BLK-PKG-1.2` `marks`가 2개 마크 정의(`tooltip`, `color`)를 개별 export와 동일한 참조로 순서대로 담는다
+  - `BLK-PKG-1.2` `marks`가 5개 마크 정의(`tooltip`, `color`, `codeRef`, `codeTip`, `codeFold`)를 개별 export와 동일한 참조로 순서대로 담는다
   - `BLK-PKG-1.3` `CALLOUT_TONES`가 `["note", "tip", "info", "warning", "danger"]`, `COLOR_NAMES`가 `["gray", "red", "orange", "yellow", "green", "blue", "purple", "pink"]`이다
   - `BLK-PKG-1.4` 모든 블록 정의 객체는 `type`, `holds`, `children`, `attrs` 외의 키를 갖지 않으며, 모든 마크 정의 객체는 `type`, `attrs` 외의 키를 갖지 않는다
 
@@ -139,12 +139,12 @@
 </details>
 
 <details>
-<summary><strong><code>BLK-INT-2</code></strong> `@monti-cms/render`의 `RenderComponentsFor`에 `blocks`와 `marks`를 넘기면 10종 블록과 2종 마크의 키와 속성 타입이 정확히 추론된다</summary>
+<summary><strong><code>BLK-INT-2</code></strong> `@monti-cms/render`의 `RenderComponentsFor`에 `blocks`와 `marks`를 넘기면 10종 블록과 5종 마크의 키와 속성 타입이 정확히 추론된다</summary>
 
 - **전제**: `@monti-cms/blocks`의 `blocks`·`marks`와 `@monti-cms/render`의 `RenderComponentsFor` 타입이 준비되어 있다
 - **행동**: `RenderComponentsFor<typeof blocks, typeof marks>`를 충족하는 컴포넌트 맵과 필수 커스텀 키·각 `attrs` 타입 동등성 검사를 선언해 확인한다
 - **결과**:
-  - `BLK-INT-2.1` `RenderComponentsFor<typeof blocks, typeof marks>`의 필수 커스텀 키가 정확히 10종 블록과 2종 마크 12개이고, `callout`(`tone?: CalloutTone; title?: string`), `tabs`(`defaultValue?: string`), `tab`(`label: string`), `columns`(`widths?: string`), `column`(`Record<string, unknown>`), `collapsible`(`title?: string; defaultOpen?: boolean`), `codeExplorer`(`open?: string`), `math`·`mermaid`·`chart`(`source: string`), `tooltip`(`text: string`), `color`(`color?: ColorName; background?: ColorName`)의 `attrs` 타입이 정확히 추론된다
+  - `BLK-INT-2.1` `RenderComponentsFor<typeof blocks, typeof marks>`의 필수 커스텀 키가 정확히 10종 블록과 5종 마크 15개이고, `callout`(`tone?: CalloutTone; title?: string`), `tabs`(`defaultValue?: string`), `tab`(`label: string`), `columns`(`widths?: string`), `column`(`Record<string, unknown>`), `collapsible`(`title?: string; defaultOpen?: boolean`), `codeExplorer`(`open?: string`), `math`·`mermaid`·`chart`(`source: string`), `tooltip`(`text: string`), `color`(`color?: ColorName; background?: ColorName`), `codeRef`(`block: string; anchor: string`), `codeTip`(`text: string`), `codeFold`(`open?: true`)의 `attrs` 타입이 정확히 추론된다
 
 </details>
 

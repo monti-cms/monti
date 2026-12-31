@@ -241,6 +241,7 @@ export const RegressionCustomEditor: Story = {
 
 		await press("되돌리기");
 		await waitFor(() => expect(attrsOf(drawn(body, "color", "색칠")).color).toBe("red"));
+		await focusReturns(body);
 
 		selectTextInEditor(canvasElement, "색칠");
 		await press("글자색");
@@ -1023,6 +1024,7 @@ export const RegressionOldAttrs: Story = {
 
 		await press("되돌리기");
 		await waitFor(() => expect(attrsOf(drawn(body, "mention", "부른"))).toEqual({ target: {}, extra: "keep" }));
+		await focusReturns(body);
 		selectTextInEditor(canvasElement, "부른");
 		await press("언급");
 		expect((await findWindow("언급")).textContent).toBe("아직 없음");

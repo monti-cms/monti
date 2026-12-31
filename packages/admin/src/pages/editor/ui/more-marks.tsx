@@ -10,20 +10,20 @@ import { customMarkOn, selectedRanges } from "./engine/mark-edits.ts";
 interface MarkItemProps {
 	editor: Editor;
 	definition: MarkDefinition;
-	/** 이 마크의 속성을 고치려 한다. */
+	/** 이 마크의 속성을 고치거나 사이트가 준 일(`onAction`)을 하려 한다. */
 	onEdit: () => void;
 	/** 켜거나 껐다. */
 	onDone: () => void;
 }
 
 function MarkItem({ editor, definition, onEdit, onDone }: MarkItemProps) {
-	const { icon, label, form, active, toggle } = useCustomMark(editor, definition);
+	const { icon, label, form, active, toggle, onAction } = useCustomMark(editor, definition);
 	const press = () => {
 		toggle();
 		onDone();
 	};
 	return (
-		<PopoverItem selected={active} aria-pressed={active} onClick={form.canEdit ? onEdit : press}>
+		<PopoverItem selected={active} aria-pressed={active} onClick={onAction || form.canEdit ? onEdit : press}>
 			<Icon icon={icon} />
 			<span className="min-w-0 flex-1 truncate">{label}</span>
 			{active ? <Icon icon={Check} size="sm" /> : null}

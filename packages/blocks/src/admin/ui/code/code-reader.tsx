@@ -2,7 +2,8 @@
 
 import type { EditorCodeBlockProps } from "@monti-cms/admin";
 import { CodeEditorFrame } from "@monti-cms/ui";
-import { Fragment, useMemo } from "react";
+import { Fragment, useEffect, useMemo, useRef } from "react";
+import { nameToken } from "../../../code/links";
 import { resolveCodeBlock } from "../../../code/notation/resolve";
 import type { CodeColors, CodeToken, ResolvedCodeBlock } from "../../../code/types";
 import { COLLAPSE } from "../../../code/values";
@@ -14,11 +15,13 @@ import { readableToken } from "../../model/code-contrast";
 import { foldsIn } from "../../model/code-lines";
 import { groundOf, isDimmed, waveOf } from "../../model/code-look";
 import { cutAtMarks, siteRanges, withSiteMarks } from "../../model/code-site-marks";
+import { useRevealed } from "../use-revealed";
 import { CodeBody, CodeHead } from "./code-body";
+import { announceReader } from "./drawn-readers";
 import { useFolds } from "./use-folds";
 
 export interface CodeReaderProps
-	extends Pick<EditorCodeBlockProps, "block" | "parentType" | "renderMark" | "children"> {
+	extends Pick<EditorCodeBlockProps, "block" | "body" | "parentType" | "renderMark" | "children"> {
 	open: () => Promise<CodeColors>;
 }
 
@@ -40,24 +43,48 @@ function drawnLines(source: ResolvedCodeBlock, painted: readonly CodeToken[][] |
 }
 
 /** 읽기만 하는 코드 블록. 표기를 모두 푼 코드를 그리고, 접은 줄과 글자 · 툴팁은 블로그처럼 여닫는다. */
-export function CodeReader({ block, parentType, renderMark, open, children }: CodeReaderProps) {
+export function CodeReader({ block, body, parentType, renderMark, open, children }: CodeReaderProps) {
 	const source = useMemo(() => resolveCodeBlock(block), [block]);
 	const { code, language, lines, lineNumbers } = source;
 	const painted = useCodeColors(code, language, undefined, open);
 	const folds = useFolds(foldsIn(lines), null);
 	const all = useMemo(() => drawnLines(source, painted), [source, painted]);
-	const rows = all.filter(({ number }) => !folds.isHidden(number - 1));
+	const frame = useRef<HTMLDivElement>(null);
+	useRevealed(frame, (target) => {
+		const line = Number(target.closest<HTMLElement>("[data-line]")?.dataset.line ?? 0) - 1;
+		folds.reveal({ start: line, end: line + 1 });
+	});
+	useEffect(() => {
+		if (source) announceReader();
+	}, [source]);
 	return (
-		<CodeEditorFrame head={<CodeHead source={source} parentType={parentType} copies />}>
+		<CodeEditorFrame
+			ref={frame}
+			data-code-block={block.id}
+			data-code-scope={body.scope}
+			head={<CodeHead source={source} parentType={parentType} copies />}
+		>
 			<CodeBody lineCount={all.length} effects={lines} folds={folds} numbers={lineNumbers} readOnly>
 				<SiteMarkContext value={renderMark}>
 					<code>
-						{rows.map(({ number, pieces }, index) => (
-							<Fragment key={number}>
-								{index > 0 ? "\n" : null}
-								<span data-code-wavy={waveOf(lines, number - 1)}>{drawPieces(pieces, CODE_LEAVES)}</span>
-							</Fragment>
-						))}
+						{/* 접은 줄도 숨긴 채 남겨, 글의 코드 연결이 찾아 펼칠 수 있다. */}
+						{all.map(({ number, anchors, pieces }) => {
+							const hidden = folds.isHidden(number - 1) ? "" : undefined;
+							return (
+								<Fragment key={number}>
+									{number > 1 ? <span data-code-hidden={hidden}>{"\n"}</span> : null}
+									<span
+										className="monti-block-code-row"
+										data-line={number}
+										data-anchor={anchors.map(nameToken).join(" ") || undefined}
+										data-code-hidden={hidden}
+										data-code-wavy={waveOf(lines, number - 1)}
+									>
+										{drawPieces(pieces, CODE_LEAVES)}
+									</span>
+								</Fragment>
+							);
+						})}
 					</code>
 				</SiteMarkContext>
 			</CodeBody>

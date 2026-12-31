@@ -2,7 +2,7 @@ import * as admin from "@monti-cms/blocks/admin";
 import { expect, test, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { codeAs, effect, holding, paragraph, text } from "../__test__/docs";
-import { button, CODE_SITE, composingEnter, openPost, openPublished, selectText, typeOver } from "./__test__/admin";
+import { button, composingEnter, openPost, openPublished, SITE, selectText, typeOver } from "./__test__/admin";
 import { allowClipboard, pasted, styleOf } from "./__test__/blog";
 import {
 	allIn,
@@ -63,7 +63,7 @@ test("BLK-CED-1 관리자 진입점이 코드 블록 편집기·설정 팩토리
 		codeAs("tones", { lines: tones, lineNumbers: true }, all),
 	];
 	const draft = [folded("top"), holding("callout", { tone: "note" }, folded("nested")), ...contrasted];
-	await openPost(draft, contrasted, CODE_SITE);
+	await openPost(draft, contrasted, SITE);
 	for (const id of ["top", "nested"]) {
 		// BLK-CED-1.2
 		await expect.poll(() => [headOf(id), colored(id).includes("function")], SLOW).toEqual(["TypeScript", true]);
@@ -109,7 +109,7 @@ test("BLK-CED-1 관리자 진입점이 코드 블록 편집기·설정 팩토리
 });
 
 test("BLK-CED-2 검색 가능 언어 선택기로 사이트 언어를 골라 저장하고 목록 밖 언어도 안전하게 표시한다", async () => {
-	const site = { ...CODE_SITE, codeEditor: admin.createCodeEditor({ languages: ["ts", "python", "rust"] }) };
+	const site = { ...SITE, codeEditor: admin.createCodeEditor({ languages: ["ts", "python", "rust"] }) };
 	const { save } = await openPost(
 		[
 			codeAs("b1", { language: undefined }, text("def run(): pass")),
@@ -142,7 +142,7 @@ test("BLK-CED-2 검색 가능 언어 선택기로 사이트 언어를 골라 저
 });
 
 test("BLK-CED-3 도구 행의 파일 이름 카드가 IME 조합을 지키며 파일 이름을 저장한다", async () => {
-	const { save, saved } = await openPost([codeAs("b1", {}, text("run();"))], undefined, CODE_SITE);
+	const { save, saved } = await openPost([codeAs("b1", {}, text("run();"))], undefined, SITE);
 	await useTool("b1", "파일 이름");
 	const name = field("파일 이름");
 	await name.fill("한");
@@ -152,10 +152,32 @@ test("BLK-CED-3 도구 행의 파일 이름 카드가 IME 조합을 지키며 �
 	await typeOver(name, "src/app.ts");
 	await userEvent.keyboard("{Enter}");
 	// BLK-CED-3.1
-	await expect.poll(() => [name.query(), headOf("b1")]).toEqual([null, "TypeScript\nsrc/app.ts"]);
+	await expect.poll(() => [name.query(), headOf("b1")]).toEqual([null, "src/app.ts\nTypeScript"]);
 	const [block] = await save();
 	// BLK-CED-3.1
 	expect(block?.attrs).toEqual({ language: "ts", title: "src/app.ts" });
+	// 헤더의 파일 이름을 직접 클릭해 바로 수정하고, Ctrl/Meta+A 뒤 Escape 취소 및 초점 복귀와 언어 선택기를 확인한다.
+	await page.getByRole("button", { name: "src/app.ts" }).click();
+	const inline = page.getByRole("textbox", { name: "파일 이름 수정" });
+	await typeOver(inline, "src/main.ts");
+	await userEvent.keyboard("{Enter}");
+	// BLK-CED-3.1
+	await expect
+		.poll(() => [headOf("b1"), document.activeElement?.textContent])
+		.toEqual(["src/main.ts\nTypeScript", "src/main.ts"]);
+	await page.getByRole("button", { name: "src/main.ts" }).click();
+	const retry = page.getByRole("textbox", { name: "파일 이름 수정" });
+	await typeOver(retry, "src/aborted.ts");
+	retry.element().dispatchEvent(new KeyboardEvent("keydown", { key: "a", metaKey: true, bubbles: true }));
+	await userEvent.keyboard("{Escape}");
+	// BLK-CED-3.1
+	await expect
+		.poll(() => [headOf("b1"), document.activeElement?.textContent])
+		.toEqual(["src/main.ts\nTypeScript", "src/main.ts"]);
+	await page.getByRole("button", { name: "TypeScript" }).click();
+	// BLK-CED-3.1
+	await expect.element(page.getByRole("combobox", { name: "언어 찾기" })).toHaveFocus();
+	await userEvent.keyboard("{Escape}");
 });
 
 const digits = (id: string) =>
@@ -164,7 +186,7 @@ const digits = (id: string) =>
 	);
 
 test("BLK-CED-4 도구 행의 줄 번호 토글이 화면과 저장 문서에 반영된다", async () => {
-	const { save } = await openPost([codeAs("b1", {}, text("run();\nend();"))], undefined, CODE_SITE);
+	const { save } = await openPost([codeAs("b1", {}, text("run();\nend();"))], undefined, SITE);
 	await vi.waitUntil(() => digits("b1").join() === "false,false");
 	await useTool("b1", "줄 번호");
 	// BLK-CED-4.1
@@ -176,7 +198,7 @@ test("BLK-CED-4 도구 행의 줄 번호 토글이 화면과 저장 문서에 �
 
 test("BLK-CED-5 도구 행의 복사 버튼이 UI 기호가 빠진 순수 코드만 클립보드에 복사한다", async () => {
 	const content = [text("run("), text("a, b", { type: "codeFold" }), text(").then", { type: "codeTip", text: "뒤" })];
-	await openPost([codeAs("b1", {}, ...content)], undefined, CODE_SITE);
+	await openPost([codeAs("b1", {}, ...content)], undefined, SITE);
 	await allowClipboard();
 	await useTool("b1", "복사");
 	await expect.element(await tool("b1", "복사했어요")).toBeVisible();
@@ -191,7 +213,7 @@ test("BLK-CED-6 코드 탐색기 직계 자식 코드 블록만 중복 파일명
 			holding("callout", { tone: "note" }, codeAs("note", { title: "src/note.ts" }, text("note();"))),
 		],
 		undefined,
-		CODE_SITE,
+		SITE,
 	);
 	await vi.waitUntil(() => headOf("run") === "TypeScript");
 	const bar = (await tool("run", "언어")).element().closest('[role="toolbar"]') as HTMLElement;
@@ -205,7 +227,7 @@ test("BLK-CED-6 코드 탐색기 직계 자식 코드 블록만 중복 파일명
 	]).toEqual([false, ["0px", "0px", "0px"], [true, true]]);
 	await expect.element(await tool("note", "파일 이름")).toBeVisible();
 	// BLK-CED-6.2
-	expect([headOf("note"), styleOf(frameOf("note"), "border-top-width")]).toEqual(["TypeScript\nsrc/note.ts", ["1px"]]);
+	expect([headOf("note"), styleOf(frameOf("note"), "border-top-width")]).toEqual(["src/note.ts\nTypeScript", ["1px"]]);
 });
 
 const RAW = "// [!code ++]\nconst a = 1;";
@@ -213,7 +235,7 @@ const RAW_ATTRS = { language: "ts", meta: "lnum" };
 
 test("BLK-CED-7 원시 펜스 주석이 든 코드 블록은 열기만 하면 원문을 보존하고 첫 구조화 편집 시 단일 이력으로 전환하며 1회 되돌리기로 복구한다", async () => {
 	const raw = (id: string) => codeAs(id, { meta: "lnum" }, text(RAW));
-	const { save } = await openPost([raw("b1"), raw("b2"), paragraph(text("글"))], undefined, CODE_SITE);
+	const { save } = await openPost([raw("b1"), raw("b2"), paragraph(text("글"))], undefined, SITE);
 	const codeIn = async () => (await save()).slice(0, 2).map(({ attrs, content }) => [attrs, content]);
 	const before = [RAW_ATTRS, [text(RAW)]];
 	await vi.waitUntil(() => colored("b1").length > 0, SLOW);
@@ -269,7 +291,7 @@ test("BLK-CED-8 발행본 보기에서는 쓰기 컨트롤 없이 구조화 블�
 	];
 	const { color, tooltip } = admin.editorMarks;
 	const site = {
-		...CODE_SITE,
+		...SITE,
 		editorMarks: {
 			...admin.editorMarks,
 			color: { ...color, scope: "both" as const },
@@ -286,7 +308,7 @@ test("BLK-CED-8 발행본 보기에서는 쓰기 컨트롤 없이 구조화 블�
 	expect([
 		document.querySelectorAll('[role="toolbar"][aria-label="코드 블록"], [role="dialog"]').length,
 		headOf("b1"),
-	]).toEqual([0, "TypeScript\nsrc/run.ts"]);
+	]).toEqual([0, "src/run.ts\nTypeScript"]);
 	// BLK-CED-8.1
 	expect([numbersOf("b1"), digits("b1"), numbersOf("b2"), digits("b2"), shownCode("b2")]).toEqual([
 		[

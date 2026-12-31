@@ -13,45 +13,95 @@ import { type Locator, page, userEvent } from "vitest/browser";
 const ID = "00000001-0000-4000-8000-000000000001";
 const NOW = "2026-12-31T00:00:00.000Z";
 
-const schema = {
-	locales: ["ko"],
+/** 원문이 따로 있는 번역 글로 열 때의 원문 본문과, 원문 블록 `id`에 이어진 번역 블록 `id`. */
+export interface Translated {
+	source: readonly Block[];
+	links?: Readonly<Record<string, string>>;
+	/** 원문이 바뀐 뒤 아직 확인하지 않은 블록 `id`. */
+	outdated?: readonly string[];
+}
+
+const schemaOf = (locales: readonly string[]) => ({
+	locales,
 	collections: {
 		posts: { label: "글", body: true, fields: { title: { type: "text", label: "제목", required: true } } },
 	},
-};
+});
 
-/** 글 하나를 읽고 고치는 서버. `published`가 있으면 발행한 뒤 고친 글이다. */
-function postServer(draft: readonly Block[], published?: readonly Block[]) {
+const allBlocks = (blocks: readonly Block[]): Block[] =>
+	blocks.flatMap((block) => [block, ...allBlocks(block.children ?? [])]);
+
+/** 원문 블록마다의 확인 상태. 원문이 바뀐 블록은 다른 글을 확인한 것이다. */
+const statusOf = ({ source, links = {}, outdated = [] }: Translated) => ({
+	id: ID,
+	collection: "posts",
+	locale: "en",
+	source_locale: "ko",
+	fields: { title: { status: "seen", seen_value: "첫 글" } },
+	blocks: allBlocks(source).map((block) => {
+		const link = links[block.id];
+		if (link === undefined) return { id: block.id, status: "unseen" };
+		const isOld = outdated.includes(block.id);
+		const seen_value = isOld ? { ...block, content: [{ type: "text", text: "예전 글" }] } : block;
+		return { id: block.id, status: isOld ? "outdated" : "seen", link, seen_value };
+	}),
+	removed_blocks: [],
+});
+
+/** 글 하나를 읽고 고치고 발행하는 서버. `published`가 있으면 발행한 뒤 고친 글이고, `translated`가 있으면 그 글의 영어 번역이다. */
+function postServer(draft: readonly Block[], published?: readonly Block[], translated?: Translated) {
 	const saved: Doc[] = [];
+	const publishes: unknown[] = [];
+	const locale = translated ? "en" : "ko";
 	const post = {
 		id: ID,
 		collection: "posts",
-		locale: "ko",
+		locale,
 		source_locale: "ko",
 		folder_id: null,
 		slug: "first",
 		published_at: published ? NOW : null,
 		created_at: NOW,
 		updated_at: NOW,
-		locales: { ko: published ? "changed" : "draft" },
+		locales: { ko: "draft", [locale]: published ? "changed" : "draft" },
 		fields: { title: "첫 글" },
 		body: { blocks: [...draft] } as Doc,
 	};
+	const source = {
+		...post,
+		locale: "ko",
+		slug: "source",
+		published_at: null,
+		body: { blocks: translated?.source ?? [] },
+	};
+	const touch = () => {
+		post.updated_at = new Date(Date.parse(post.updated_at) + 1000).toISOString();
+		return { ...post };
+	};
 	const answers: Record<string, (query: URLSearchParams, body: { body?: Doc }) => unknown> = {
 		"GET /session": () => ({ admin: { id: ID, email: "admin@example.dev" } }),
-		"GET /schema": () => schema,
+		"GET /schema": () => schemaOf(translated ? ["ko", "en"] : ["ko"]),
 		"GET /config": () => ({ name: "블로그", dev: false, storage: false, site: {} }),
 		"GET /entries": () => ({ items: [post], next: null, total: 1 }),
 		"GET /media": () => ({ items: [], next: null }),
-		[`GET /entries/${ID}`]: (query) =>
-			query.get("draft") === "true" ? post : { ...post, body: { blocks: [...(published ?? draft)] } },
+		[`GET /translationStatus/${ID}`]: () => translated && statusOf(translated),
+		[`GET /entries/${ID}`]: (query) => {
+			if (translated && query.get("locale") !== "en") return source;
+			return query.get("draft") === "true" ? post : { ...post, body: { blocks: [...(published ?? draft)] } };
+		},
 		[`PATCH /entries/${ID}`]: (_query, { body }) => {
 			if (body) {
 				saved.push(body);
 				post.body = body;
+				if (post.published_at) post.locales = { ...post.locales, [locale]: "changed" };
 			}
-			post.updated_at = new Date(Date.parse(post.updated_at) + 1000).toISOString();
-			return post;
+			return touch();
+		},
+		"POST /entries/publish": (_query, input) => {
+			publishes.push(input);
+			post.published_at = NOW;
+			post.locales = { ...post.locales, [locale]: "published" };
+			return touch();
 		},
 	};
 	const fetch: MontiAdminProps["fetch"] = async (input, init = {}) => {
@@ -60,7 +110,7 @@ function postServer(draft: readonly Block[], published?: readonly Block[]) {
 		const body = typeof init.body === "string" ? JSON.parse(init.body) : {};
 		return Response.json(answers[path]?.(url.searchParams, body) ?? []);
 	};
-	return { fetch, saved };
+	return { fetch, saved, publishes, locale };
 }
 
 export const button = (name: string): Locator => page.getByRole("button", { name, exact: true });
@@ -81,19 +131,22 @@ export type Site = Pick<
 	"blocks" | "marks" | "components" | "editorComponents" | "editorMarks" | "codeEditor"
 >;
 
-const { blocks, marks, components, editorComponents, editorMarks } = site;
-const SITE: Site = { blocks, marks, components, editorComponents, editorMarks };
-
-/** 코드 블록 편집기와 코드 전용 마크까지 이은 구성. */
-export const CODE_SITE: Site = { ...SITE, marks: [...marks, ...site.codeMarks], codeEditor: site.codeEditor };
+/** `@monti-cms/blocks/admin`을 그대로 이은 구성. */
+const { blocks, marks, components, editorComponents, editorMarks, codeEditor } = site;
+export const SITE: Site = { blocks, marks, components, editorComponents, editorMarks, codeEditor };
 
 /** `draft`가 본문인 글을 `@monti-cms/blocks/admin`이 연결된 관리자로 연다. */
-export async function openPost(draft: readonly Block[], published?: readonly Block[], connected: Site = SITE) {
+export async function openPost(
+	draft: readonly Block[],
+	published?: readonly Block[],
+	connected: Site = SITE,
+	translated?: Translated,
+) {
 	await page.viewport(1440, 900);
 	const { href } = window.location;
 	localStorage.clear();
-	window.history.replaceState(null, "", `/admin/c/posts/${ID}`);
-	const server = postServer(draft, published);
+	const server = postServer(draft, published, translated);
+	window.history.replaceState(null, "", `/admin/c/posts/${ID}?locale=${server.locale}`);
 	const container = document.body.appendChild(document.createElement("div"));
 	const root = createRoot(container);
 	onTestFinished(() => {
@@ -105,6 +158,8 @@ export async function openPost(draft: readonly Block[], published?: readonly Blo
 	await vi.waitUntil(() => body().query(), { timeout: 8000 });
 	return {
 		saved: server.saved,
+		/** 서버로 간 발행 요청들. */
+		publishes: server.publishes,
 		/** `저장`을 누르고 서버로 간 본문 블록들을 돌려준다. */
 		save: async (): Promise<Block[]> => {
 			const before = server.saved.length;

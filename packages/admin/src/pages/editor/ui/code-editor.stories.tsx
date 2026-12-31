@@ -16,6 +16,7 @@ import {
 	editorOf,
 	editorScene,
 	findBody,
+	focusReturns,
 	line,
 	press,
 	saveBody,
@@ -273,6 +274,7 @@ export const TextTracking: Story = {
 		window.addEventListener("error", note);
 		for (const id of ["throws", "invalid", "getter", "fickle", "instance"]) {
 			selectIn(body, id, 1);
+			await focusReturns(body);
 			await userEvent.keyboard("y");
 		}
 		for (const id of ["getter", "instance", "topInstance"]) {

@@ -22,7 +22,7 @@ type Attrs = Readonly<Record<string, unknown>>;
 /** 맞춤 마크를 보일 아이콘 · 이름과 고치는 방법. `size`는 속성 창의 크기다. */
 export function markView(editorMarks: EditorMarkConfigs | undefined, definition: MarkDefinition) {
 	const look = markLook(editorMarks, definition.type);
-	const form = markForm(definition, look.Editor !== undefined);
+	const form = markForm(definition, look);
 	return { ...look, form, size: form.auto === "fields" && !look.Editor ? ("md" as const) : ("sm" as const) };
 }
 

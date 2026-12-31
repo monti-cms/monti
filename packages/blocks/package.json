@@ -22,7 +22,7 @@
 		"lint:unused": "knip --no-config-hints",
 		"typecheck": "tsc --noEmit -p .",
 		"test": "vitest run --project unit",
-		"test:stories": "vitest run --project browser",
+		"test:stories": "vitest run --project browser --no-file-parallelism",
 		"test:mutation": "stryker run"
 	},
 	"peerDependencies": {

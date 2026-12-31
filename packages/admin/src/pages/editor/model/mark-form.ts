@@ -6,25 +6,33 @@ export interface MarkForm {
 	/** 자동 폼의 모양: 한 줄 글 하나(`line`), 칸 목록(`fields`), 칸이 없음(`none`). */
 	auto: "none" | "line" | "fields";
 	fields: readonly AttrField[];
-	/** 마크가 없는 글자에 새로 걸 수 있는지. 자동으로 채울 수 없는 필수 속성이 있으면 전용 `Editor`가 있어야 한다. */
+	/** 마크가 없는 글자에 새로 걸 수 있는지. 자동으로 채울 수 없는 필수 속성이 있으면 전용 `Editor`나 `onAction`이 있어야 한다. */
 	canAdd: boolean;
 	/** 고칠 것이 있는지. 없으면 켜고 끄기만 하는 마크다. 속성 정의가 없으면 전용 `Editor`가 있어도 고칠 것이 없다. */
 	canEdit: boolean;
-	/** 커서를 두면 카드로 속성을 보일지. 고칠 방법이 없어도 속성이 있으면 보인다. */
+	/** 커서를 두면 카드로 속성을 보일지. 고칠 방법이 없어도 속성이 있거나 전용 `Card`가 있으면 보인다. */
 	hasCard: boolean;
 }
 
-/** 정의와 전용 `Editor`가 있는지로 마크를 고치는 방법을 정한다. */
-export function markForm(definition: MarkDefinition, hasEditor: boolean): MarkForm {
+/** 사이트가 마크에 준 것: 속성을 고치는 `Editor`, 단추가 대신 하는 일(`onAction`), 커서 카드(`Card`). */
+interface MarkParts {
+	Editor?: unknown;
+	onAction?: unknown;
+	Card?: unknown;
+}
+
+/** 정의와 사이트가 준 것으로 마크를 거는 방법과 고치는 방법을 정한다. */
+export function markForm(definition: MarkDefinition, { Editor, onAction, Card }: MarkParts = {}): MarkForm {
+	const hasEditor = Editor !== undefined;
 	const fields = attrFields(definition);
 	const hasAttrs = definition.attrs !== undefined;
 	const isLine = fields.length === 1 && fields[0]?.kind === "string";
 	return {
 		auto: fields.length === 0 ? "none" : isLine ? "line" : "fields",
 		fields,
-		canAdd: hasEditor || initialAttrs(definition).status !== "unsupported",
+		canAdd: hasEditor || onAction !== undefined || initialAttrs(definition).status !== "unsupported",
 		canEdit: hasAttrs && (hasEditor || fields.length > 0),
-		hasCard: hasAttrs,
+		hasCard: hasAttrs || Card !== undefined,
 	};
 }
 

@@ -55,7 +55,7 @@ export function CodeExplorerEditor(props: EditorBlockViewProps<CodeExplorerAttrs
 	const { isExpanded, isAuto, toggle } = useTreeToggle();
 	/** 탐색기 아래에 그대로 보일 자식. */
 	const below = readOnly ? rejected : [];
-	const { ref, show } = useShownChild<HTMLDivElement>(shown, { kept: below });
+	const { ref, show } = useShownChild<HTMLDivElement>(shown, { kept: below, onReveal: setPicked });
 	const frame = useRef<HTMLDivElement>(null);
 	useEffect(() => {
 		// 편집기가 누른 것을 받으면 블록을 고르고 초점을 본문으로 가져가, 트리에서 화살표 키를 쓸 수 없다.

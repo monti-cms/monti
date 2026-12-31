@@ -38,6 +38,15 @@ export function blocksById(blocks: readonly Block[], found = new Map<string, Blo
 	return found;
 }
 
+/** 원문 블록 `id`마다 이어진 번역 블록 `id`. */
+export type BlockLinks = Readonly<Record<string, string>>;
+
+/** 원문 글의 이어진 블록. */
+export const NO_LINKS: BlockLinks = {};
+
+export const blockLinksOf = ({ blocks }: Pick<TranslationStatus, "blocks">): BlockLinks =>
+	Object.fromEntries(blocks.flatMap(({ id, link }) => (link === undefined ? [] : [[id, link]])));
+
 /** 본문의 모든 블록 `id`(컨테이너 포함). */
 export const blockIdSet = (doc: Doc | undefined): ReadonlySet<string> => new Set(blocksById(doc?.blocks ?? []).keys());
 

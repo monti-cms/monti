@@ -15,7 +15,7 @@ import { usePublishCopy } from "../../../entities/schema/ui/publish-copy.tsx";
 import { useMessages } from "../../../shared/i18n/i18n.tsx";
 import type { ConflictState } from "../model/editor-session.ts";
 import { TITLE_ALIGN_KEY } from "../model/row-align.ts";
-import { BodyEditor } from "./body-editor.tsx";
+import { BodyEditor, type BodyEditorProps } from "./body-editor.tsx";
 import { ConflictDialog } from "./conflict-dialog.tsx";
 import type { EditorToast } from "./notice-text.ts";
 
@@ -64,7 +64,7 @@ export function EntryStatusMeta({
 	);
 }
 
-export interface PublishedEntryViewProps {
+export interface PublishedEntryViewProps extends Pick<BodyEditorProps, "blockLinks"> {
 	titleKey: string;
 	meta?: ReactNode;
 	publishedEntry: Entry | undefined;
@@ -78,6 +78,7 @@ export function PublishedEntryView({
 	titleKey,
 	meta,
 	publishedEntry,
+	blockLinks,
 	isLoading,
 	isError,
 	onRetry,
@@ -111,6 +112,7 @@ export function PublishedEntryView({
 					// 발행본은 발행할 때의 작업본 `updated_at`을 물려받으므로(core `publishEntry`), 내용이 바뀐 발행이면 이 값도 바뀐다.
 					key={publishedEntry.updated_at}
 					doc={publishedEntry.body}
+					blockLinks={blockLinks}
 					readOnly
 				/>
 			) : null}

@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { type CSSProperties, type ReactNode, useState } from "react";
-import { expect } from "storybook/test";
+import { expect, fn } from "storybook/test";
 import { CodeBlockActions, CodeBlockCopyButton, CodeBlockLanguage, CodeBlockTitle } from "./code-block.tsx";
 import {
 	CodeAside,
@@ -12,7 +12,7 @@ import {
 	type CodeNumberProps,
 } from "./code-editor.tsx";
 
-interface DemoLine extends Pick<CodeNumberProps, "mark" | "edge" | "picked"> {
+interface DemoLine extends Pick<CodeNumberProps, "mark" | "edge" | "picked" | "linked"> {
 	text: ReactNode;
 	tone?: CodeLineTone;
 	/** 이 줄에서 시작하는 접기의 마지막 줄 번호. */
@@ -27,6 +27,8 @@ interface DemoProps {
 	numbersOff?: boolean;
 	readOnly?: boolean;
 	picking?: boolean;
+	/** 주면 줄을 고르는 중이고, 고른 줄의 번호로 부른다. */
+	onPick?: (number: number) => void;
 }
 
 /** 하이라이터가 붙이는 두 테마의 색. */
@@ -38,7 +40,7 @@ const Keyword = ({ children }: { children: ReactNode }) => (
 );
 
 /** 접기를 여닫을 수 있는 코드 블록. 부품은 상태가 없어 쓰는 쪽이 이렇게 잇는다. */
-function Demo({ lines, title, numbersOff, readOnly, picking }: DemoProps) {
+function Demo({ lines, title, numbersOff, readOnly, picking, onPick }: DemoProps) {
 	const [closed, setClosed] = useState(() => new Set(lines.flatMap((line, at) => (line.closed ? [at] : []))));
 	const toggle = (at: number) =>
 		setClosed((was) => new Set(was.has(at) ? [...was].filter((each) => each !== at) : [...was, at]));
@@ -61,11 +63,13 @@ function Demo({ lines, title, numbersOff, readOnly, picking }: DemoProps) {
 		>
 			<CodeEditorArea
 				picking={picking}
-				gutter={shown.map(({ at, tone, mark, edge, picked, foldTo }) => (
+				gutter={shown.map(({ at, tone, mark, edge, picked, linked, foldTo }) => (
 					<CodeNumber
 						key={at}
 						number={at + 1}
-						{...{ tone, mark, edge, picked, numbersOff, readOnly }}
+						{...{ tone, mark, edge, picked, linked, numbersOff, readOnly }}
+						pickable={onPick !== undefined}
+						onClick={() => onPick?.(at + 1)}
 						folds={lines.some((line) => line.foldTo)}
 						fold={
 							foldTo ? { open: !closed.has(at), label: `${at + 1}번째 줄 접기`, onToggle: () => toggle(at) } : undefined
@@ -262,6 +266,44 @@ export const Picking: Story = {
 		await expect(two?.top).toBe(one?.bottom);
 	},
 };
+
+const LINKED: DemoLine[] = [
+	{ text: "const a = 1;", linked: true },
+	{ text: "const b = 2;", tone: "plus", mark: "+", linked: true },
+	{ text: "const c = 3;" },
+];
+
+export const Linked: Story = {
+	name: "글과 이어진 줄",
+	render: () => <Demo lines={LINKED} />,
+	play: async ({ canvas, canvasElement }) => {
+		await expectAligned(canvasElement);
+		await expect(canvasElement.querySelectorAll('[data-slot="code-number-link"]')).toHaveLength(2);
+		// 고르는 중이 아니면 번호는 Tab으로 닿지 않는다.
+		await expect(canvas.queryByRole("button")).toBeNull();
+	},
+};
+
+const onPick = fn();
+const pickable: Story = {
+	render: () => <Demo picking numbersOff lines={LINKED} onPick={onPick} />,
+	play: async ({ canvas, canvasElement, userEvent }) => {
+		onPick.mockClear();
+		await expectAligned(canvasElement);
+		await userEvent.tab();
+		const [first, second] = canvas.getAllByRole("button");
+		await expect(first).toHaveFocus();
+		await expect(first).toHaveAccessibleName("1번째 줄");
+		await expect(first).toBeVisible();
+		await userEvent.keyboard("{Enter}");
+		await userEvent.tab();
+		await expect(second).toHaveFocus();
+		await userEvent.keyboard(" ");
+		await expect(onPick.mock.calls).toEqual([[1], [2]]);
+	},
+};
+export const PickableLight: Story = { ...pickable, name: "이을 줄 고르기 · 밝게", globals: { theme: "light" } };
+export const PickableDark: Story = { ...pickable, name: "이을 줄 고르기 · 어둡게", globals: { theme: "dark" } };
 
 export const Marks: Story = {
 	name: "글자 효과",

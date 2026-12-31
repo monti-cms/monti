@@ -162,7 +162,7 @@
 <details>
 <summary><strong><code>BLK-CMR-1</code></strong> 코드 안에서 허용 서식과 툴팁·글자 접기를 걸고 지워 저장하며 문단 서식 막대에서는 코드 전용 마크가 숨겨진다</summary>
 
-- **전제**: 문단 1개와 3줄 TypeScript `codeBlock`이 담긴 초안에 `blocks`, `marks: [...marks, ...codeMarks]`, `editorMarks`, `codeEditor`가 연결되어 있다
+- **전제**: 문단 1개와 3줄 TypeScript `codeBlock`이 담긴 초안에 `blocks`, `marks`, `editorMarks`, `codeEditor`가 연결되어 있다
 - **행동**: 문단 글자 선택 시 서식 막대를 확인한 뒤, `codeBlock` 안에서 `"options"`에 `bold`와 `툴팁`(`"옵션 설명"`)을 걸고 `"queue"`에 `글자 접기`·`"처음부터 펼치기"`를 켜 저장하며, 이어서 `"options"`의 `툴팁` 입력을 비워 `Enter`로 제거해 저장한다
 - **결과**:
   - `BLK-CMR-1.1` 문단 서식 막대에는 `codeTip`·`codeFold`가 보이지 않고, 첫 저장 후 `codeBlock.content`에 `"options"`의 `bold`·`codeTip({ text: "옵션 설명" })`과 `"queue"`의 `codeFold({ open: true })`가 보존되며 점선 밑줄·점선 테두리가 표시된다

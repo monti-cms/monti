@@ -4,6 +4,7 @@ import { type ReactNode, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { localeName } from "../../../shared/i18n/format.ts";
 import { useMessages } from "../../../shared/i18n/i18n.tsx";
+import { ModeDockProvider } from "./mode-dock.tsx";
 import { SourcePane } from "./source-pane.tsx";
 import type { EditorTranslation } from "./use-editor-translation.ts";
 import { useRowAlign } from "./use-row-align.ts";
@@ -134,7 +135,7 @@ export function SourceFrame({
 }
 
 /**
- * 편집 화면의 번역 틀: 원문 언어 글은 판을 나누지 않아 세로 공간을 다 쓰고, 번역 언어일 때만 원문 칸과 판 아래의 클릭 연결 안내 막대를 띄운다.
+ * 편집 화면의 번역 틀: 원문 언어 글은 판을 나누지 않아 세로 공간을 다 쓰고, 번역 언어일 때만 원문 칸을 연다. 클릭 연결과 본문에서 고르기를 기다리는 안내 막대는 판 아래에 뜬다.
  * `행 맞춤` · 닫기는 원문 칸 모서리의 원문 머리에, 닫힌 칸을 여는 단추는 상단 막대에, 언어 메뉴 · `확인할 일`은 하단 상태 줄에 선다. 막대는 글쇠를 받지 않는다. `Esc`는 `useEditorTranslation`이 받는다.
  */
 export function TranslationFrame({
@@ -149,37 +150,37 @@ export function TranslationFrame({
 	children: ReactNode;
 }) {
 	const m = useMessages().editor.translation.block;
-	const { entry, isTranslation, jump, linkingSourceId, cancelLinking } = translation;
-	const [split] = useState(entry !== null);
+	const { isTranslation, jump, linkingSourceId, cancelLinking } = translation;
 	const hostRef = useRef<HTMLDivElement>(null);
 	useRowAlign({
 		containerRef: hostRef,
-		active: split && isTranslation && jump.paneOpen && aligned,
+		active: isTranslation && jump.paneOpen && aligned,
 		paneOpen: jump.paneOpen,
 		status: translation.status,
 		draftBlockIds: translation.draftBlockIds,
 		pendingPairs: translation.pendingPairs,
 	});
+	/** 본문이 띄운 막대. 번역 블록을 잇는 중에는 본문이 막대를 띄우지 않는다. */
+	const [bodyBar, setBodyBar] = useState<ReactNode>(null);
 	const floatingBar =
 		linkingSourceId !== null ? (
 			<ModeBar icon={Link2} shortcut="Esc" cancelLabel={m.linkCancel} onCancel={cancelLinking}>
 				{m.linkBanner}
 			</ModeBar>
-		) : undefined;
-	if (split) {
-		return (
-			<div ref={hostRef} className="flex min-h-0 flex-1 flex-col">
-				<SourceFrame
-					source={isTranslation ? <SourcePane translation={translation} /> : undefined}
-					header={header}
-					open={jump.paneOpen}
-					aligned={aligned}
-					floatingBar={floatingBar}
-				>
-					{children}
-				</SourceFrame>
-			</div>
+		) : (
+			(bodyBar ?? undefined)
 		);
-	}
-	return <div className="flex min-h-0 flex-1 flex-col">{children}</div>;
+	return (
+		<div ref={hostRef} className="flex min-h-0 flex-1 flex-col">
+			<SourceFrame
+				source={isTranslation ? <SourcePane translation={translation} /> : undefined}
+				header={header}
+				open={jump.paneOpen}
+				aligned={aligned}
+				floatingBar={floatingBar}
+			>
+				<ModeDockProvider value={setBodyBar}>{children}</ModeDockProvider>
+			</SourceFrame>
+		</div>
+	);
 }

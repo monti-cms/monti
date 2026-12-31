@@ -15,7 +15,7 @@ export const nameToken = (text: string) =>
 export const codeLineId = (block: string, anchor: string): string => `code-${nameToken(block)}--${nameToken(anchor)}`;
 
 /** `MAX_DEPTH`까지의 모든 블록. */
-function blocksWithin(blocks: readonly Block[], depth = 1): Block[] {
+export function blocksWithin(blocks: readonly Block[], depth = 1): Block[] {
 	if (depth > MAX_DEPTH) return [];
 	return blocks.flatMap((block) => [block, ...blocksWithin(block.children ?? [], depth + 1)]);
 }
@@ -53,17 +53,24 @@ export function resolveCodeRef(
 	return found && lines ? { block: found.id, anchor, ...lines } : null;
 }
 
-/** 블록의 글. 표는 칸마다의 글이다. */
-function inlinesOf({ type, attrs, content = [] }: Block): Inline[] {
+/** 블록에서 이어진 글마다의 조각들. 표는 칸마다 따로다. */
+export function inlineGroups({ type, attrs, content = [] }: Block): Inline[][] {
 	const rows = type === "table" ? ownValue(attrs, "rows") : undefined;
-	return Array.isArray(rows) ? rows.flat(2) : content;
+	return Array.isArray(rows) ? rows.flat() : [content];
 }
 
+/** 코드 연결의 속성이 가리키는 곳. */
+export const refTarget = ({ block, anchor }: Readonly<Record<string, unknown>>): CodeRefTarget => ({
+	block: String(block ?? ""),
+	anchor: String(anchor ?? ""),
+});
+
 const refsIn = (block: Block): CodeRefTarget[] =>
-	inlinesOf(block)
+	inlineGroups(block)
+		.flat()
 		.flatMap((part) => (part.type === "text" ? (part.marks ?? []) : []))
 		.filter(({ type }) => type === "codeRef")
-		.map((mark) => ({ block: String(mark.block ?? ""), anchor: String(mark.anchor ?? "") }));
+		.map(refTarget);
 
 /** 대상 블록이나 이름이 없는 코드 연결들. `block`은 연결이 적힌 블록의 `id`다. */
 export function brokenCodeRefs(doc: Doc, options?: CodeRefOptions): { block: string; ref: CodeRefTarget }[] {
