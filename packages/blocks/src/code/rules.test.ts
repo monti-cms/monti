@@ -58,6 +58,13 @@ describe("정규식 규칙", () => {
 			["b+a+?b+", "bab", 3],
 			["a+b+c|[ab]+c[ab]+d", "aabc", 4],
 			["\\p{Lu}+\\d+", "A1", 2, "u"],
+			["\\p{Script=Greek}+\\d+", "αβ12", 4, "u"],
+			["\\p{Lu}+\\p{Ll}+", "Ab", 2, "u"],
+			["\\p{L}+\\s+\\p{L}+", "é 글", 3, "u"],
+			["[가-힣]+\\s+[α-ω]+", "글 β", 3],
+			["[가-힣]+[α-ω]+", "글β", 2],
+			["[\\u{10000}-\\u{10ffff}]+a+", "😀a", 3, "u"],
+			["\\p{Pf}+\\p{L}+", "”a", 2, "u"],
 			["\\cj+j+", "\nj", 2],
 			["\\x61+1+", "a11", 3],
 			["\\u{2192}+\\u{2193}+", "→↓", 2, "u"],
@@ -169,10 +176,24 @@ describe("정규식 규칙", () => {
 			"\\s+[^\\x00-\\x7f]+b",
 			"[가-힣]+[^가힣]+b",
 			"[😀]+[😀]+b",
+			"[\\u0400-\\u0450]+[\\u0420-\\u04ff]+!",
+			"[^αω]+[α-ω]+!",
+			"[^가]+[^나]+!",
+			"\\s+[\\u1fff-\\u2100]+!",
 			"[a😀]+[b😀]+c",
 		].map((pattern) => find(pattern));
 		refused.push(find("a+A+b", "i"), find(".+\\n+b", "s"), find("\\p{L}+가+b", "u"), find("😀+\\u{1f600}+b", "u"));
-		refused.push(...["\\p{Ll}+[^\\x00-\\x7f]+b", "\\p{Script=Greek}+\\p{L}+b"].map((pattern) => find(pattern, "u")));
+		refused.push(
+			...[
+				"\\p{Ll}+[^\\x00-\\x7f]+b",
+				"\\p{Script=Greek}+\\p{L}+b",
+				"[a\\p{Script=Greek}]+[b\\p{Script=Greek}]+!",
+				"\\p{Script=Greek}+\\p{Script=Greek}+!",
+				"\\p{Pf}+\\p{Pf}+!",
+				"\\p{Pf}+[^a]+!",
+				"\\P{L}+[α-ω!]+b",
+			].map((pattern) => find(pattern, "u")),
+		);
 		// BLK-CRL-3.1
 		expect(refused.filter((rule) => ruleRegex(rule) !== null)).toEqual([]);
 		// BLK-CRL-3.2

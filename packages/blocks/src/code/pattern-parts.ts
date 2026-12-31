@@ -20,27 +20,38 @@ const LOOKAROUND = /^\(\?<?[=!]/;
 const ANCHOR = /^(?:[$^]|\\b)/i;
 const ESCAPED_CHAR = /\\(?:u\{([\da-f]+)\}|u([\da-f]{4})|x([\da-f]{2}))/gi;
 
-/** 글자 종류마다의 견본. 아스키 전부와 그 밖의 글자 몇이다. */
-const SAMPLES = [...Array.from({ length: 128 }, (_, code) => String.fromCharCode(code)), "\u00a0", "é", "글"];
+const PROPERTY = /\\p/i;
+
+const LAST_CODE = 0x10ffff;
+const codesFrom = (start: number, end: number, step: number) =>
+	Array.from({ length: Math.ceil((end - start) / step) }, (_, at) => start + at * step);
+/** 아스키 전부와, 아스키가 아닌 빈칸이 이어지는 곳마다의 첫 글자. */
+const COMMON_CODES = [...codesFrom(0, 0x80, 1), 0xa0, 0x1680, 0x2000, 0x2028, 0x202f, 0x205f, 0x3000, 0xfeff];
+/** 유니코드 속성(`\p{…}`)이 맞는 글자를 찾는 성긴 견본. 다섯 글자 넘게 이어진 것은 모두 걸린다. */
+const PROPERTY_CODES = codesFrom(0x80, 0x20000, 5);
+/** 견본에 걸리지 않은 글자들을 대신하는 것. 글자로 쓰지 않는 번호라, 무엇을 뺀 나머지(`[^…]`, `.`)만 맞는다. */
+const UNSAMPLED = "\uffff";
 
 /** 괄호와 수량자, 이스케이프, `[…]`를 통째로 한 토큰으로 나눈다. */
 export const tokensOf = (pattern: string): string[] => pattern.match(TOKEN) ?? [];
 
-/** 두 조각이 같은 글자에 맞는지 견줄 글자들. 정규식에 적은 글자를 견본에 더한다. */
+/**
+ * 두 조각이 같은 글자에 맞는지 견줄 글자들. 정규식에 적은 글자와 그 다음 글자를 넣으므로, 범위끼리는 겹치는 곳이 있으면 반드시 걸린다.
+ */
 function samplesOf(pattern: string): string[] {
-	const escaped = [...pattern.matchAll(ESCAPED_CHAR)].map(([, ...codes]) =>
-		String.fromCodePoint(Number.parseInt(codes.join(""), 16)),
-	);
-	return [...new Set([...SAMPLES, ...pattern, ...pattern.split(""), ...escaped])];
+	const escaped = [...pattern.matchAll(ESCAPED_CHAR)].map(([, ...codes]) => Number.parseInt(codes.join(""), 16));
+	const written = [...pattern, ...pattern.split("")].map((char) => char.codePointAt(0) ?? 0);
+	const near = [...written, ...escaped].flatMap((code) => [code, Math.min(code + 1, LAST_CODE)]);
+	const codes = [...COMMON_CODES, ...near, ...(PROPERTY.test(pattern) ? PROPERTY_CODES : [])];
+	return [...new Set(codes.map((code) => String.fromCodePoint(code))), UNSAMPLED];
 }
 
-/** 토큰이 맞는 글자들을 찾는 함수. 견본에 없는 글자만 맞으면 무엇이든 맞는다고 본다. */
+/** 토큰이 맞는 글자들을 찾는 함수. 견본에 맞는 것이 없으면 `UNSAMPLED`의 비트만 켠다. */
 function charFinder(pattern: string, flags: string): (token: string) => bigint {
 	const samples = samplesOf(pattern);
-	const every = (1n << BigInt(samples.length)) - 1n;
 	return (token) => {
 		const regex = new RegExp(`^(?:${token})$`, flags.replace(/[gy]/g, ""));
-		return samples.reduce((bits, char, at) => (regex.test(char) ? bits | (1n << BigInt(at)) : bits), 0n) || every;
+		return BigInt(`0b${samples.map((char) => Number(regex.test(char))).join("")}`) || 1n;
 	};
 }
 
