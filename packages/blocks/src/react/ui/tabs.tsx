@@ -5,6 +5,7 @@ import { Children, useState } from "react";
 import type { z } from "zod";
 import type { tabs } from "../../blocks";
 import { defaultTab, TabList, tabItems, useTabIds } from "./tab-list";
+import { useReveal } from "./use-reveal";
 
 export type TabsAttrs = z.input<typeof tabs.attrs>;
 
@@ -13,8 +14,9 @@ export function Tabs({ attrs, block, children }: BlockRenderProps<TabsAttrs>) {
 	const items = tabItems(block);
 	const [shown, setShown] = useState(() => defaultTab(items, attrs.defaultValue));
 	const idOf = useTabIds();
+	const root = useReveal(setShown);
 	return (
-		<div className="monti-block monti-block-tabs">
+		<div ref={root} className="monti-block monti-block-tabs">
 			<TabList items={items} shown={shown} onShow={setShown} idOf={idOf} />
 			{Children.map(children, (panel, index) => (
 				<div
@@ -22,6 +24,7 @@ export function Tabs({ attrs, block, children }: BlockRenderProps<TabsAttrs>) {
 					id={idOf("panel", index)}
 					className="monti-block-tabs-body"
 					aria-labelledby={idOf("tab", index)}
+					data-reveal={index}
 					hidden={index !== shown}
 				>
 					{panel}

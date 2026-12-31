@@ -1,0 +1,83 @@
+import type { CodeRefTarget, CodeToken } from "../../code/types";
+import { REVEAL } from "./use-reveal";
+
+// 글의 코드 연결이 화면에 그려진 코드 줄을 찾고 다루는 함수들. 이름은 모두 문자열로 견주어 선택자에 넣지 않는다.
+
+export interface CodeRefSource {
+	/** 원문 블록의 `id`를 번역본 블록의 `id`로 잇는 표. 문서에 원문 블록이 없을 때만 쓴다. */
+	blockLinks?: Readonly<Record<string, string>>;
+	/** 문서를 가르는 이름. 같은 이름의 `CodeBlock`에서만 찾는다. */
+	scope?: string;
+}
+
+/** 연결이 가리키는 코드 줄들. 끊긴 연결이면 비어 있다. */
+export function findLines({ block, anchor }: CodeRefTarget, { blockLinks = {}, scope }: CodeRefSource): HTMLElement[] {
+	const figures = [...document.querySelectorAll<HTMLElement>("[data-code-block]")].filter(
+		({ dataset }) => dataset.codeScope === scope,
+	);
+	const figureOf = (id: string) => figures.find(({ dataset }) => dataset.codeBlock === id);
+	const linked = Object.hasOwn(blockLinks, block) ? figureOf(blockLinks[block]) : undefined;
+	const lines = (figureOf(block) ?? linked)?.querySelectorAll<HTMLElement>("[data-anchor]") ?? [];
+	return [...lines].filter(({ dataset }) => dataset.anchor?.split("\n").includes(anchor));
+}
+
+/** 한 줄이라도 화면 안에 보이는지. 숨긴 패널이나 닫힌 접기 안의 줄은 보이지 않는다. */
+export const isOnScreen = (lines: readonly HTMLElement[]): boolean =>
+	lines.some((line) => {
+		const { top, bottom } = line.getBoundingClientRect();
+		return line.checkVisibility() && bottom > 0 && top < document.documentElement.clientHeight;
+	});
+
+/** 줄들을 강조하고 같은 코드의 나머지 줄을 흐린다. 돌려준 함수가 되돌린다. */
+export function focusLines(lines: readonly HTMLElement[]): () => void {
+	const code = lines[0]?.closest("pre");
+	code?.toggleAttribute("data-code-focus", true);
+	for (const line of lines) line.toggleAttribute("data-focused", true);
+	return () => {
+		code?.removeAttribute("data-code-focus");
+		for (const line of lines) line.removeAttribute("data-focused");
+	};
+}
+
+function ancestorsOf(element: HTMLElement): HTMLElement[] {
+	const { parentElement } = element;
+	return parentElement ? [...ancestorsOf(parentElement), parentElement] : [];
+}
+
+/** 사용자가 움직임을 줄였으면 곧바로 옮긴다. */
+export const scrollBehavior = (): ScrollBehavior =>
+	window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth";
+
+/** 줄을 감춘 탭과 파일, 접기를 바깥부터 열고 그 줄로 옮겨 간다. */
+export function revealLines(lines: readonly HTMLElement[]): void {
+	for (const line of lines)
+		for (const box of ancestorsOf(line)) {
+			if (box.hidden) box.dispatchEvent(new CustomEvent(REVEAL, { bubbles: true }));
+			if (box instanceof HTMLDetailsElement) box.open = true;
+		}
+	lines[0]?.scrollIntoView({ block: "center", behavior: scrollBehavior() });
+}
+
+export interface PreviewLine {
+	number: number;
+	isLinked: boolean;
+	tokens: CodeToken[];
+}
+
+/** 그려진 줄에서 읽은 글자와 두 테마의 색. */
+const tokensIn = (line: HTMLElement): CodeToken[] =>
+	[...line.querySelectorAll<HTMLElement>("[data-token]")].map(({ textContent, style }) => ({
+		text: textContent,
+		light: style.getPropertyValue("--shiki-light"),
+		dark: style.getPropertyValue("--shiki-dark"),
+	}));
+
+/** 연결된 줄과 그 앞뒤 한 줄. */
+export function previewOf(lines: readonly HTMLElement[]): PreviewLine[] {
+	const all = [...(lines[0]?.closest("pre")?.querySelectorAll<HTMLElement>(".monti-block-code-line") ?? [])];
+	const linked = new Set(lines);
+	const isNear = (index: number) => [index - 1, index, index + 1].some((each) => linked.has(all[each]));
+	return all.flatMap((line, index) =>
+		isNear(index) ? [{ number: index + 1, isLinked: linked.has(line), tokens: tokensIn(line) }] : [],
+	);
+}

@@ -1,0 +1,144 @@
+/// <reference types="@vitest/browser-playwright" />
+import { createComponents } from "@monti-cms/blocks/react";
+import type { Block } from "@monti-cms/core";
+import { expect, onTestFinished, test, vi } from "vitest";
+import { cdp, page, userEvent } from "vitest/browser";
+import { codeAs, effect, holding, paragraph, text } from "../__test__/docs";
+import { mountDoc, openDoc } from "./__test__/blog";
+
+// 글의 글자가 코드 줄을 가리키는 연결.
+
+const HTML = "<img src=x onerror=alert(1)>";
+const FIVE = ["one();", "two();", "three();", "four();", "five();"].join("\n");
+const ref = (block: string, anchor = "c1") => paragraph(text(`${block} 보기`, { type: "codeRef", block, anchor }));
+/** 셋째 줄에 앵커가 달린 다섯 줄짜리 코드. */
+const target = (id: string, attrs: object = {}, lines: object[] = []) =>
+	codeAs(id, { ...attrs, lines: [effect("anchor", 2, 3, { id: "c1" }), ...lines] }, text(FIVE));
+const spacer = (): Block[] => Array.from({ length: 60 }, () => paragraph(text("빈 줄")));
+
+const inPage = (selector: string) => document.querySelector<HTMLElement>(selector) ?? undefined;
+const buttonIn = (root: ParentNode, name: string) =>
+	[...root.querySelectorAll("button")].find((each) => each.textContent === name) as HTMLElement;
+const preview = () => inPage(".monti-block-code-popover");
+const leave = () => userEvent.hover(document.documentElement, { position: { x: 1270, y: 5 } });
+const isInView = (element: Element | undefined) => {
+	const { top = -1, bottom = Infinity } = element?.getBoundingClientRect() ?? {};
+	return element?.checkVisibility() === true && top >= 0 && bottom <= window.innerHeight;
+};
+/** `element`를 감싼 접기들. */
+const foldsAround = (element: Element | undefined) =>
+	[...document.querySelectorAll("details")].filter((each) => element !== undefined && each.contains(element));
+/** 강조된 코드 블록과 그 안에서 강조된 줄. */
+const focused = () =>
+	[...document.querySelectorAll<HTMLElement>("[data-code-block] pre[data-code-focus]")].map((pre) => {
+		const { dataset } = pre.closest<HTMLElement>("[data-code-block]") ?? pre;
+		const lines = [...pre.querySelectorAll("[data-focused]")].map((each) => each.textContent.trim());
+		return [dataset.codeScope, dataset.codeBlock, ...lines];
+	});
+
+test("BLK-CRF-1 연결된 코드가 화면 안에 보이면 마우스를 올린 동안 그 줄만 강조하고 나머지 줄을 흐린다", async () => {
+	const find = await openDoc(ref("b1"), target("b1"));
+	await userEvent.hover(buttonIn(document, "b1 보기"));
+	// BLK-CRF-1.1
+	await expect.poll(focused).toEqual([[undefined, "b1", "three();"]]);
+	await leave();
+	// BLK-CRF-1.2
+	await expect.poll(() => find("[data-code-focus], [data-focused]").length).toBe(0);
+});
+
+test("BLK-CRF-2 데스크톱에서 화면 밖 코드에 마우스를 올리면 미리보기가 열리고 전체 보기로 숨긴 탭·파일·접기를 펼쳐 이동한 뒤 읽던 곳으로 돌아온다", async () => {
+	const find = await openDoc(
+		ref("b1"),
+		ref("b2"),
+		...spacer(),
+		holding(
+			"tabs",
+			undefined,
+			holding("tab", { label: "첫째" }, paragraph(text("첫째"))),
+			holding(
+				"tab",
+				{ label: "둘째" },
+				holding("collapsible", { title: "접은 코드" }, target("b1", {}, [effect("collapse", 1, 4)])),
+			),
+		),
+		...spacer(),
+		holding("codeExplorer", undefined, codeAs("b0", { title: "a.ts" }, text("a")), target("b2", { title: "b.ts" })),
+		...spacer(),
+	);
+	onTestFinished(() => window.scrollTo(0, 0));
+	for (const id of ["b1", "b2"]) {
+		const start = window.scrollY;
+		await userEvent.hover(buttonIn(document, `${id} 보기`));
+		// BLK-CRF-2.1
+		await expect
+			.poll(() => [preview()?.checkVisibility(), preview()?.querySelector("code")?.textContent])
+			.toEqual([true, "two();\nthree();\nfour();\n"]);
+		const line = find(`[data-code-block="${id}"] [data-anchor]`)[0];
+		// BLK-CRF-2.2
+		expect(line?.checkVisibility()).toBe(false);
+		await userEvent.click(buttonIn(preview() as HTMLElement, "코드 전체 보기"));
+		// BLK-CRF-2.2
+		await expect.poll(() => [isInView(line), preview()], { timeout: 5000 }).toEqual([true, undefined]);
+		// BLK-CRF-2.2
+		expect(foldsAround(line).map(({ open }) => open)).toEqual(id === "b1" ? [true, true] : []);
+		await userEvent.click(buttonIn(document, "읽던 곳으로"));
+		// BLK-CRF-2.3
+		await expect
+			.poll(() => [Math.abs(window.scrollY - start) <= 1, buttonIn(document, "읽던 곳으로")], { timeout: 5000 })
+			.toEqual([true, undefined]);
+		await leave();
+	}
+});
+
+test("BLK-CRF-3 터치 기기에서 화면 밖 코드를 누르면 페이지를 움직이지 않고 미리보기 대화상자를 연다", async () => {
+	const touch = (enabled: boolean) =>
+		cdp().send("Emulation.setTouchEmulationEnabled", { enabled, ...(enabled ? { maxTouchPoints: 1 } : {}) });
+	onTestFinished(() => touch(false).then(() => {}));
+	await touch(true);
+	await openDoc(ref("b1"), ...spacer(), target("b1"));
+	await userEvent.click(buttonIn(document, "b1 보기"));
+	const dialog = page.getByRole("dialog", { name: "연결된 코드" });
+	// BLK-CRF-3.1
+	await expect.poll(() => dialog.query()?.querySelector("code")?.textContent).toBe("two();\nthree();\nfour();\n");
+	await new Promise((resolve) => setTimeout(resolve, 300));
+	// BLK-CRF-3.1
+	expect(window.scrollY).toBe(0);
+});
+
+test("BLK-CRF-4 대상이 없는 끊긴 코드 연결은 마운트 뒤 버튼 없이 일반 글자로만 표시된다", async () => {
+	const find = await openDoc(ref("없는 블록"), paragraph(text("끝")));
+	// BLK-CRF-4.1
+	await expect.poll(() => [find("button").length, find("p")[0]?.innerHTML]).toEqual([0, "없는 블록 보기"]);
+});
+
+test("BLK-CRF-5 같은 페이지의 다른 문서와 번역 매핑 대상 블록이 격리되고 특수문자 ID와 코드 안 HTML 문자열도 안전하게 처리한다", async () => {
+	await page.viewport(1280, 900);
+	const code = (id: string, anchor: string, value: string) =>
+		codeAs(id, { lines: [effect("anchor", 0, 1, { id: anchor })] }, text(value));
+	const blockLinks = { b_src: "b2", b2: "b_other" };
+	await mountDoc(
+		[
+			ref("b2", "c2"),
+			ref("b_src", "c2"),
+			ref('b"1]', 'c"1]'),
+			code("b2", "c2", "mine"),
+			code("b_other", "c2", "other"),
+			...spacer(),
+			code('b"1]', 'c"1]', HTML),
+		],
+		createComponents({ scope: "doc-a", blockLinks }),
+	);
+	await mountDoc([code("b2", "c2", "theirs")], createComponents({ scope: "doc-b" }));
+	for (const id of ["b2", "b_src"]) {
+		await userEvent.hover(buttonIn(document, `${id} 보기`));
+		// BLK-CRF-5.1
+		await expect.poll(focused).toEqual([["doc-a", "b2", "mine"]]);
+		await leave();
+		await vi.waitUntil(() => focused().length === 0);
+	}
+	await userEvent.hover(buttonIn(document, 'b"1] 보기'));
+	// BLK-CRF-5.2
+	await expect.poll(() => preview()?.querySelector("code")?.textContent).toBe(`${HTML}\n`);
+	// BLK-CRF-5.2
+	expect(document.querySelectorAll("img").length).toBe(0);
+});

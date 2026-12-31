@@ -25,6 +25,12 @@
 	--monti-background-pink: #fce7f3;
 	--monti-tooltip-fill: oklch(0.25 0.01 260);
 	--monti-tooltip-ink: oklch(0.98 0 0);
+	--monti-block-code-bg: oklch(0.55 0.01 260 / 0.07);
+	--monti-code-float: oklch(0.985 0.002 260);
+	--monti-code-ink: oklch(0.25 0.01 260);
+	/* 문법 색에서 밝은 쪽을 고른다. 빈 값은 그쪽을 지우고 `initial`은 살린다. */
+	--monti-code-light: initial;
+	--monti-code-dark: ;
 }
 
 .dark,
@@ -52,6 +58,11 @@
 	--monti-background-pink: #4a1d38;
 	--monti-tooltip-fill: oklch(0.93 0.005 260);
 	--monti-tooltip-ink: oklch(0.22 0.01 260);
+	--monti-block-code-bg: oklch(0.8 0.01 260 / 0.08);
+	--monti-code-float: oklch(0.24 0.008 260);
+	--monti-code-ink: oklch(0.93 0.005 260);
+	--monti-code-light: ;
+	--monti-code-dark: initial;
 }
 
 /* 사이트가 화면 모드를 정하지 않았으면 시스템을 따른다. */
@@ -80,6 +91,11 @@
 		--monti-background-pink: #4a1d38;
 		--monti-tooltip-fill: oklch(0.93 0.005 260);
 		--monti-tooltip-ink: oklch(0.22 0.01 260);
+		--monti-block-code-bg: oklch(0.8 0.01 260 / 0.08);
+		--monti-code-float: oklch(0.24 0.008 260);
+		--monti-code-ink: oklch(0.93 0.005 260);
+		--monti-code-light: ;
+		--monti-code-dark: initial;
 	}
 }
 

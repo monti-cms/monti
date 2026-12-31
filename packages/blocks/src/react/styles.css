@@ -3,6 +3,8 @@
 @import "./theme.css";
 @import "./blocks.css";
 @import "./explorer.css";
+@import "./code.css";
+@import "./code-ref.css";
 @import "./chart.css";
 @import "./visuals.css";
 @import "./marks.css";

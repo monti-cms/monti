@@ -27,7 +27,7 @@ export type {
 	PieChartSpec,
 } from "../chart/types";
 export { CHART_THEME_TOKENS, CHART_TYPES, type ChartThemeToken, type ChartType, chartColor } from "../chart/values";
-export { color, marks, tooltip } from "../marks";
+export { codeFold, codeMarks, codeRef, codeTip, color, marks, tooltip } from "../marks";
 export { CALLOUT_TONES, type CalloutTone, COLOR_NAMES, type ColorName } from "../values";
 export { columnsGridTemplate, parseColumnWidths } from "./model/column-widths";
 export {
@@ -45,10 +45,13 @@ export {
 } from "./model/file-tree";
 export { Callout } from "./ui/callout";
 export { ChartBlock } from "./ui/chart-block";
+export { CodeBlock, type CodeBlockProps } from "./ui/code-block";
 export { CodeExplorer } from "./ui/code-explorer";
+export { CodeRef, type CodeRefProps } from "./ui/code-ref";
 export { Collapsible } from "./ui/collapsible";
 export { ColorMark } from "./ui/color-mark";
 export { Column, Columns } from "./ui/columns";
+export { type CreateComponentsOptions, createCodeBlock, createComponents } from "./ui/create";
 export { MathBlock } from "./ui/math-block";
 export { MermaidBlock } from "./ui/mermaid-block";
 export { components } from "./ui/registry";
