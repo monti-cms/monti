@@ -5,7 +5,7 @@
 | 영역 | 하는 일 | 주요 경계 · 거절 |
 |---|---|---|
 | 순수 계산 (`parseColumnWidths`, `columnsGridTemplate`) | 쉼표 구분 열 너비 비율(`"60,40"` 등)을 숫자 배열과 CSS 그리드 템플릿(`minmax(0, Nfr)`)으로 변환한다 | 빈 문자열, 개수 불일치, 0·음수·`NaN`·`Infinity`, CSS 주입 문자열, `count <= 0`과 직접 넘긴 잘못된 배열은 안전 폴백(`null`, `""`, 균등 `repeat`) |
-| 진입점 · 타입 계약 (`@monti-cms/blocks/react` · `@monti-cms/blocks/admin`) | `./react`는 순수 블로그 `blocks`·`marks`·`components`(12키)·개별 컴포넌트·헬퍼를, `./admin`은 이에 더해 `@monti-cms/ui` 기반 `editorComponents`·`editorMarks`(2종)를 내보낸다 | 루트 `@monti-cms/blocks`와 `./react`의 순수성 유지(`@monti-cms/ui` 비의존), 공개 export 실존 및 `RenderComponentsFor`·`EditorBlockComponentsFor`·`EditorMarkConfigsFor` 타입 충족 |
+| 진입점 · 타입 계약 (`@monti-cms/blocks/react` · `@monti-cms/blocks/admin`) | `./react`는 순수 블로그 `blocks`·`marks`(5종)·`components`(16키: 10종 블록 + 5종 마크 + 내장 `codeBlock`)·개별 컴포넌트·팩토리·헬퍼를, `./admin`은 이에 더해 `@monti-cms/ui` 기반 `editorComponents`·`editorMarks`를 내보낸다 | 루트 `@monti-cms/blocks`와 `./react`의 순수성 유지(`@monti-cms/ui` 비의존), 공개 export 실존 및 `RenderComponentsFor`·`EditorBlockComponentsFor`·`EditorMarkConfigsFor` 타입 충족 |
 | 블로그 렌더링 (`<MontiDoc />` + `styles.css`, 브라우저) | 확정 디자인(`callout` D안 6% 톤 면+1px 선+기본 이름표 없음, `collapsible` 위아래 선만, `tabs` 글자 밑줄 탭+내용 상자 없음, `columns` 다단 그리드, `tooltip`, `color` 라이트·다크 토큰)을 렌더링한다 | 허용 밖 `tone`·`color`·`background`·프로토타입 키 무시/폴백, 빈 `tabs`·빈 `columns` 크래시 없음, HTML 문자열 주입 실행 없음 |
 | 에디터 UI (`@monti-cms/blocks/admin` + `<MontiAdmin />`, 브라우저) | `@monti-cms/ui` 디자인 시스템으로 만든 `callout`·`collapsible`·`tabs`+`tab`·`columns`+`column`의 인플레이스 편집과 `TooltipEditor`(2줄 `<Textarea>` + `<Button>`)·`ColorEditor`(2줄 동심원 스와치)가 실제 편집기에서 동작한다 | `발행본 보기`(`readOnly`) 쓰기 차단, 제목·툴팁 IME 조합 중 `Enter` 차단, 공백·빈 툴팁 `role="alert"` 거절, `setAttrs`/`apply` 실패(`false`) 무예외 유지, 혼합 선택 색 비우기 시 남은 조각 보존 + 1회 되돌리기 |
 
@@ -27,12 +27,12 @@
 </details>
 
 <details>
-<summary><strong><code>BLK-RCT-2</code></strong> `@monti-cms/blocks/react`와 `@monti-cms/blocks/admin`이 `blocks`·`marks`·`components`(12키)·2B-1 기본 `editorComponents`·`editorMarks`(2종)와 모든 개별 공개 export를 계약에 맞게 내보낸다</summary>
+<summary><strong><code>BLK-RCT-2</code></strong> `@monti-cms/blocks/react`와 `@monti-cms/blocks/admin`이 `blocks`·`marks`·`components`(16키)·2B-1 기본 `editorComponents`·`editorMarks`와 모든 개별 공개 export를 계약에 맞게 내보낸다</summary>
 
 - **전제**: `@monti-cms/blocks`, `@monti-cms/blocks/react`, `@monti-cms/blocks/admin`, `@monti-cms/render`의 `RenderComponentsFor`, `@monti-cms/admin`의 `EditorBlockComponentsFor`·`EditorMarkConfigsFor`가 준비되어 있다
 - **행동**: `@monti-cms/blocks/react`와 `@monti-cms/blocks/admin`의 런타임 export 값과 타입 호환성(`satisfies`)을 확인한다
 - **결과**:
-  - `BLK-RCT-2.1` `@monti-cms/blocks/react`의 `blocks`·`marks`·`CALLOUT_TONES`·`COLOR_NAMES`와 개별 정의 12종(`callout`..`color`)이 `@monti-cms/blocks`와 동일한 참조이고, `components`가 `RenderComponentsFor<typeof blocks, typeof marks>`를 충족하며 12개 필수 커스텀 키와 개별 컴포넌트 12종(`Callout`, `Tabs`, `Tab`, `Columns`, `Column`, `Collapsible`, `CodeExplorer`, `MathBlock`, `MermaidBlock`, `ChartBlock`, `TooltipMark`, `ColorMark`), 순수 헬퍼(`parseColumnWidths`, `columnsGridTemplate`)가 모두 런타임에 존재한다
+  - `BLK-RCT-2.1` `@monti-cms/blocks/react`의 `blocks`·`marks`·`CALLOUT_TONES`·`COLOR_NAMES`와 개별 정의 15종(`callout`..`codeFold`)이 `@monti-cms/blocks`와 동일한 참조이고, `components`가 `RenderComponentsFor<typeof blocks, typeof marks>`를 충족하며 15개 필수 커스텀 키와 내장 `codeBlock` 오버라이드(총 16키), 개별 컴포넌트(`Callout`, `Tabs`, `Tab`, `Columns`, `Column`, `Collapsible`, `CodeExplorer`, `CodeBlock`, `CodeRef`, `MathBlock`, `MermaidBlock`, `ChartBlock`, `TooltipMark`, `ColorMark`), 팩토리(`createCodeBlock`, `createComponents`), 순수 헬퍼(`parseColumnWidths`, `columnsGridTemplate`)가 모두 런타임에 존재한다
   - `BLK-RCT-2.2` `@monti-cms/blocks/admin`이 `blocks`·`marks`·`components`를 동일 참조로 re-export하고, `editorComponents`가 `EditorBlockComponentsFor<typeof blocks>`를 충족하며 2B-1 6종(`callout`, `collapsible`, `tabs`, `tab`, `columns`, `column`)이 모두 함수로 존재하고(전체 10키 완결은 `BLK-VIS-3`이 검증), `editorMarks`가 `EditorMarkConfigsFor<typeof marks>`를 충족하며 `tooltip`·`color` 각각에 `icon`·`label`·`Editor`가 존재한다
 
 </details>

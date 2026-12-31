@@ -1,15 +1,15 @@
 # `@monti-cms/blocks` 설계
 
-상태: 1단계(순수 데이터 계약) 완료 · 2B-1단계 완료 · 2B-2단계(비주얼 블록 4종 · Chart DSL · 에디터 UI) 설계 (2026-12-31).
+상태: 1단계(순수 데이터 계약) 완료 · 2B-1단계 완료 · 2B-2단계 완료 · 3A단계(코드 블록 엔진 · 블로그 `CodeBlock` · `CodeRef`) 설계 (2026-12-31).
 
 ## 1. 책임과 경계
 
-`@monti-cms/blocks`는 블로그·기술 문서에서 자주 쓰는 확장 블록 10종과 인라인 마크 2종의 **순수 데이터 계약(`@monti-cms/blocks`)**, 블로그용 **기본 React 컴포넌트(`@monti-cms/blocks/react`, `@monti-cms/blocks/styles.css`)**, 그리고 `@monti-cms/ui` 디자인 시스템으로 만든 **어드민 편집기 UI(`@monti-cms/blocks/admin`)**를 제공하는 일반 npm 패키지다.
+`@monti-cms/blocks`는 블로그·기술 문서에서 자주 쓰는 확장 블록 10종과 인라인 마크 5종(`tooltip`, `color`, `codeRef`, `codeTip`, `codeFold`)의 **순수 데이터 계약(`@monti-cms/blocks`)**, 순수 Chart DSL(`@monti-cms/blocks/chart`), **코드 블록 엔진(`@monti-cms/blocks/code`, Shiki JS 엔진)**, 블로그용 **기본 React 컴포넌트(`@monti-cms/blocks/react`, `@monti-cms/blocks/styles.css`)**, 그리고 `@monti-cms/ui` 디자인 시스템으로 만든 **어드민 편집기 UI(`@monti-cms/blocks/admin`)**를 제공하는 일반 npm 패키지다.
 
-- **일반 npm 직접 import**: 예전의 복사 레지스트리(`monti add`, `registry.json`, `blocks/` 폴더)는 폐기한다. 리팩토링된 Monti는 데이터 계약(`@monti-cms/blocks`), 블로그 표현(`@monti-cms/blocks/react` + `<MontiDoc />`), 어드민 편집기 UI(`@monti-cms/blocks/admin` + `<MontiAdmin />`)가 역할별로 나뉘어 있다. `monti.config.ts`(서버·CLI)는 React 없는 `@monti-cms/blocks`만, 공개 블로그 페이지는 `@monti-cms/ui` 의존이 없는 `@monti-cms/blocks/react`만, 어드민 `monti.blocks.tsx`는 `@monti-cms/blocks/admin`을 import해 2줄로 연결한다.
-- **데이터 계약 진입점 순수성 유지 (`@monti-cms/blocks`)**: 루트 진입점의 블록·서식 정의에는 `@monti-cms/core`의 `BlockDefinition` · `MarkDefinition` 데이터 키(`type`, `holds`, `children`, `attrs` / `type`, `attrs`)만 둔다. 루트 진입점은 `zod`만 런타임 의존성으로 유지하고 `react`, `react-dom`, `next`, `katex`, `mermaid`, `lucide-react`, `@monti-cms/admin`, `@monti-cms/ui`를 import하지 않는다.
-- **후속 범위 (3단계)**:
-  - **3단계**: 기존 `core/code` 이관(Shiki 문법 색칠, 언어·테마 처리, 줄 강조·집중·접기·글자 효과·코드 줄 참조).
+- **일반 npm 직접 import**: 예전의 복사 레지스트리(`monti add`, `registry.json`, `blocks/` 폴더)는 폐기한다. 리팩토링된 Monti는 데이터 계약(`@monti-cms/blocks`), 코드 엔진(`@monti-cms/blocks/code`), 블로그 표현(`@monti-cms/blocks/react` + `<MontiDoc />`), 어드민 편집기 UI(`@monti-cms/blocks/admin` + `<MontiAdmin />`)가 역할별로 나뉘어 있다. `monti.config.ts`(서버·CLI)는 React·Shiki 없는 `@monti-cms/blocks`만, 공개 블로그 페이지는 `@monti-cms/ui` 의존이 없는 `@monti-cms/blocks/react`만(서버 사전 하이라이트가 필요하면 `@monti-cms/blocks/code`와 조합), 어드민 `monti.blocks.tsx`는 `@monti-cms/blocks/admin`을 import해 2줄로 연결한다.
+- **데이터 계약 진입점 순수성 유지 (`@monti-cms/blocks`)**: 루트 진입점의 블록·서식 정의에는 `@monti-cms/core`의 `BlockDefinition` · `MarkDefinition` 데이터 키(`type`, `holds`, `children`, `attrs` / `type`, `attrs`)만 둔다. 루트 진입점은 `zod`만 런타임 의존성으로 유지하고 `react`, `react-dom`, `next`, `katex`, `mermaid`, `shiki`, `lucide-react`, `@monti-cms/admin`, `@monti-cms/ui`를 import하지 않는다.
+- **후속 범위 (3B단계)**:
+  - **3B단계**: 어드민 GUI 코드 블록 편집기(`@monti-cms/ui` `CodeFrame` 부품 + 실시간 Shiki 색칠 + `FloatingBar` 도구 행 + 검색 가능 언어 선택기 + 줄 번호 드래그 `LineMenu` + `RulesCard` + 2단계 `CodeLinkBanner` + `codeTip`/`codeFold` 문단 툴바 숨김).
   - 코드 펜스(```` ```mermaid ```` 등)는 `@monti-cms/mdx`에서 별도 펜스 매핑 없이 표준 `codeBlock`으로 왕복하며, 블록 계약으로 등록된 `math`·`mermaid`·`chart`는 JSX(`<Math source="..." />`) 또는 지시자(`::math{source="..."}`)로 왕복한다.
 
 ---
@@ -43,7 +43,7 @@ export type ColorName = (typeof COLOR_NAMES)[number];
 | `mermaid` | `"mermaid"` | `"nothing"` | 생략 | `z.object({ source: z.string() })` |
 | `chart` | `"chart"` | `"nothing"` | 생략 | `z.object({ source: z.string() })` |
 
-### 2.3 마크 정의 2종 (`MarkDefinition`)
+### 2.3 마크 정의 5종 (`MarkDefinition`)
 
 모든 개별 마크 정의도 `@monti-cms/core`의 `MarkDefinition`을 충족하면서 리터럴 `type`과 구체적 Zod `attrs` 스키마 타입을 보존한다.
 
@@ -51,28 +51,31 @@ export type ColorName = (typeof COLOR_NAMES)[number];
 |---|---|---|
 | `tooltip` | `"tooltip"` | `z.object({ text: z.string().min(1) })` |
 | `color` | `"color"` | `z.object({ color: z.enum(COLOR_NAMES).optional(), background: z.enum(COLOR_NAMES).optional() }).refine((v) => v.color !== undefined || v.background !== undefined, "글자 색(color)이나 배경 색(background) 중 하나 이상이 있어야 합니다.")` |
+| `codeRef` | `"codeRef"` | `z.object({ block: z.string().min(1), anchor: z.string().min(1) })` |
+| `codeTip` | `"codeTip"` | `z.object({ text: z.string().min(1) })` |
+| `codeFold` | `"codeFold"` | `z.object({ open: z.literal(true).optional() })` |
 
 ### 2.4 묶음 내보내기
 
 - `blocks`: `[callout, tabs, tab, columns, column, collapsible, codeExplorer, math, mermaid, chart] as const` (`readonly BlockDefinition[]` 충족)
-- `marks`: `[tooltip, color] as const` (`readonly MarkDefinition[]` 충족)
+- `marks`: `[tooltip, color, codeRef, codeTip, codeFold] as const` (`readonly MarkDefinition[]` 충족)
 
 ### 2.5 불변성 · 확장성 · 생태계 호환 규칙
 
 - **공유 상수 불변성**: 공개 상수 배열(`CALLOUT_TONES`, `COLOR_NAMES`), 묶음 배열(`blocks`, `marks`), 각 정의 객체와 `children` 배열은 `Object.freeze`로 동결해 실행 중 변이를 차단한다.
 - **예약 속성 및 확장 호환**: `attrs` 스키마는 `z.strictObject`가 아닌 `z.object`를 사용한다. `@monti-cms/core`의 `validateDoc`이 모든 블록에서 허용하는 예약 속성(`mediaId`, `mediaIds`)과 충돌하지 않으며, 소비자가 `{ ...callout, attrs: callout.attrs.extend({ ... }) }` 형태로 손쉽게 속성을 확장할 수 있다.
-- **MDX 왕복 호환**: 10종 블록과 2종 마크의 `type`은 서로 및 내장 `<File>`과 PascalCase JSX 태그명이 충돌하지 않는다. `@monti-cms/mdx`가 지원하는 입력 경계(NUL 없음, 기본 `maxBytes`·중첩 깊이 상한 이내) 안에서 기본 JSX 문법(`toMdx` → `readMarkdown(..., { blocks, marks })`)으로 왕복하면 `kept`가 남지 않고 정규화 이후 의미 구조(블록 `type`·계층·`collapsible.defaultOpen`의 `true`/`false` 불리언을 포함한 속성·마크 속성)가 보존된다(블록 `id` 재발급, 빈 `attrs` 생략, 빈 `children: []` 보완 등 MDX 정규화 규칙은 `docs/refactor/mdx.md`를 따른다).
-- **렌더러 타입 호환**: `RenderComponentsFor<typeof blocks, typeof marks>`에 넘기면 필수 커스텀 키가 정확히 10종 블록 + 2종 마크(12개)로 추론되고 각 `attrs`의 입력 타입(`CalloutTone`, `ColorName`, `boolean`, `string`, `column`은 `Record<string, unknown>`)이 정확히 추론된다.
+- **MDX 왕복 호환**: 10종 블록과 5종 마크의 `type`은 서로 및 내장 `<File>`과 PascalCase JSX 태그명이 충돌하지 않는다. `@monti-cms/mdx`가 지원하는 입력 경계(NUL 없음, 기본 `maxBytes`·중첩 깊이 상한 이내) 안에서 기본 JSX 문법(`toMdx` → `readMarkdown(..., { blocks, marks })`)으로 왕복하면 `kept`가 남지 않고 정규화 이후 의미 구조(블록 `type`·계층·`collapsible.defaultOpen`의 `true`/`false` 불리언을 포함한 속성·마크 속성)가 보존된다(블록 `id` 재발급, 빈 `attrs` 생략, 빈 `children: []` 보완 등 MDX 정규화 규칙은 `docs/refactor/mdx.md`를 따른다).
+- **렌더러 타입 호환**: `RenderComponentsFor<typeof blocks, typeof marks>`에 넘기면 필수 커스텀 키가 정확히 10종 블록 + 5종 마크(15개)로 추론되고 각 `attrs`의 입력 타입(`CalloutTone`, `ColorName`, `boolean`, `true | undefined`, `string`, `column`은 `Record<string, unknown>`)이 정확히 추론된다.
 
 ---
 
 ## 3. 패키지 품질 · 의존 규칙
 
-- `packages/blocks/src/`에 소스를 두고 `package.json`의 `exports`는 `"."`(순수 데이터 계약), `"./chart"`(순수 TypeScript Chart DSL 파서·정규화·오류 메시지), `"./react"`(블로그용 React 컴포넌트 · 편의 re-export), `"./admin"`(`@monti-cms/ui` 기반 어드민 편집기 UI · 편의 re-export), `"./styles.css"`(블록 스타일시트 + KaTeX 스타일)로 노출한다. `sideEffects`는 `["./src/react/*.css"]`만 선언한다.
+- `packages/blocks/src/`에 소스를 두고 `package.json`의 `exports`는 `"."`(순수 데이터 계약), `"./chart"`(순수 TypeScript Chart DSL 파서·정규화·오류 메시지), `"./code"`(순수 TypeScript 코드 블록 검증·표기 왕복·Shiki 듀얼 테마 엔진·링크 해석), `"./react"`(블로그용 React 컴포넌트 · 편의 re-export), `"./admin"`(`@monti-cms/ui` 기반 어드민 편집기 UI · 편의 re-export), `"./styles.css"`(블록 스타일시트 + KaTeX 스타일)로 노출한다. `sideEffects`는 `["./src/react/*.css"]`만 선언한다.
 - 루트 `package.json`의 `test`, `test:stories`, `typecheck`, `lint:deps`, `lint:unused`, `lint:dup`과 `.github/workflows/ci.yml`의 억제 주석·`stories` 검사 대상에 `@monti-cms/blocks`를 포함한다.
-- `biome.json`의 `noRestrictedImports`는 루트 데이터 소스(`src/**`, `!src/react/**`, `!src/admin/**`, 테스트 제외 — `src/chart/**` 포함)에서 `react`, `react-dom`, `next`, `katex`, `mermaid`, `lucide-react`, `@monti-cms/admin`, `@monti-cms/ui` import를 계속 금지한다. `src/react/**` 운영 코드(블로그 렌더러, 테스트 제외)는 순수 React + `lucide-react` + `katex`(동기 수식 렌더) + 동적 `import("mermaid")`(클라이언트 전용 지연 청크) + 타입 전용 `@monti-cms/render`로 구성한다(`@monti-cms/ui`, `@base-ui/react`, `next`, DB 패키지 import 금지, 파일 300줄 상한, `src/react/model/**`·`src/chart/**` 함수 30줄 상한). `src/admin/**` 운영 코드(어드민 편집기 UI, 테스트 제외)는 외부 배포 디자인 시스템 `@monti-cms/ui`의 부품(`<Textarea>`, `<Button>`, `<Tooltip>`, `<Icon>` 등)과 `--monti-*` 토큰을 직접 사용해 어드민 화면과 모서리·여백·색상·포커스 링을 자동 일치시킨다(`@base-ui/react` 직접 import 및 서버 패키지 import 금지, 파일 300줄 상한). 브라우저 통합 테스트(`src/**/*.browser.test.{ts,tsx}`)는 실제 `<MontiDoc />`·`<MontiAdmin />` 검증을 위해 `@monti-cms/render`·`@monti-cms/admin` 런타임 import를 허용한다.
-- `.dependency-cruiser.cjs`로 순환 의존, 루트 데이터·`src/chart/`→`src/react/`·`src/admin/` 역참조, `src/react/`→`src/admin/`·`@monti-cms/ui` 역참조, 운영 코드(`src/**`, 테스트 제외)의 `@monti-cms/core`/`@monti-cms/render`/`@monti-cms/admin` 런타임 import(타입 전용만 허용), 프로덕션→테스트 헬퍼 참조를 차단한다(`src/react/index.ts`, `src/admin/index.ts`, `src/chart/index.ts`는 `src/index.ts`를 거치지 않고 정의 모듈에서 직접 re-export해 기존 `nobody-imports-root-index` 규칙을 그대로 유지한다).
-- `knip.jsonc`는 진입점 `["src/index.ts", "src/chart/index.ts", "src/react/index.ts", "src/admin/index.ts"]`과 프로젝트 `["src/**/*.{ts,tsx}"]`를 검사한다. Vitest는 `@monti-cms/mdx`와 동일하게 `unit`(Node)과 `browser`(Playwright Chromium, `src/**/*.browser.test.{ts,tsx}`) 프로젝트로 분리하고, Stryker(`stryker.config.mjs`)는 `vitest.unit.config.ts`로 순수 로직(`src/**/*.ts`, `src/react/ui/**`·`src/admin/**`·`*.browser.test.*` 제외)만 변이 검사한다.
+- `biome.json`의 `noRestrictedImports`는 루트 데이터 소스·`src/chart/**`(테스트 제외)에서 `react`, `react-dom`, `next`, `katex`, `mermaid`, `shiki`, `lucide-react`, `@monti-cms/admin`, `@monti-cms/ui` import를 금지하고, `src/code/**`(테스트 제외)에서는 `shiki`만 허용하며 React·UI·KaTeX·Mermaid import를 금지한다(함수 30줄 상한 적용). `src/react/**` 운영 코드(블로그 렌더러, 테스트 제외)는 순수 React + `lucide-react` + `katex`(동기 수식 렌더) + 동적 `import("mermaid")`(클라이언트 전용 지연 청크) + `src/code/**`(Shiki JS 엔진 지연 로드) + 타입 전용 `@monti-cms/render`로 구성한다(`@monti-cms/ui`, `@base-ui/react`, `next`, DB 패키지 import 금지, 파일 300줄 상한, `src/react/model/**`·`src/chart/**`·`src/code/**` 함수 30줄 상한). `src/admin/**` 운영 코드(어드민 편집기 UI, 테스트 제외)는 외부 배포 디자인 시스템 `@monti-cms/ui`의 부품(`<Textarea>`, `<Button>`, `<Tooltip>`, `<Icon>` 등)과 `--monti-*` 토큰을 직접 사용해 어드민 화면과 모서리·여백·색상·포커스 링을 자동 일치시킨다(`@base-ui/react` 직접 import 및 서버 패키지 import 금지, 파일 300줄 상한). 브라우저 통합 테스트(`src/**/*.browser.test.{ts,tsx}`)는 실제 `<MontiDoc />`·`<MontiAdmin />` 검증을 위해 `@monti-cms/render`·`@monti-cms/admin` 런타임 import를 허용한다.
+- `.dependency-cruiser.cjs`로 순환 의존, 루트 데이터·`src/chart/`→`src/code/`·`src/react/`·`src/admin/` 역참조, `src/code/`→`src/react/`·`src/admin/` 역참조, `src/react/`→`src/admin/`·`@monti-cms/ui` 역참조, 운영 코드(`src/**`, 테스트 제외)의 `@monti-cms/core`/`@monti-cms/render`/`@monti-cms/admin` 런타임 import(타입 전용만 허용), 프로덕션→테스트 헬퍼 참조를 차단한다(`src/react/index.ts`, `src/admin/index.ts`, `src/chart/index.ts`, `src/code/index.ts`는 `src/index.ts`를 거치지 않고 정의 모듈에서 직접 re-export해 기존 `nobody-imports-root-index` 규칙을 그대로 유지한다).
+- `knip.jsonc`는 진입점 `["src/index.ts", "src/chart/index.ts", "src/code/index.ts", "src/react/index.ts", "src/admin/index.ts"]`과 프로젝트 `["src/**/*.{ts,tsx}"]`를 검사한다. Vitest는 `@monti-cms/mdx`와 동일하게 `unit`(Node)과 `browser`(Playwright Chromium, `src/**/*.browser.test.{ts,tsx}`) 프로젝트로 분리하고, Stryker(`stryker.config.mjs`)는 `vitest.unit.config.ts`로 순수 로직(`src/**/*.ts`, `src/react/ui/**`·`src/admin/**`·`*.browser.test.*` 및 진입점 배럴 제외)만 변이 검사한다.
 
 ---
 
@@ -142,3 +145,66 @@ import { components } from "@monti-cms/blocks/react";
 - **`MermaidBlock`**: `securityLevel: "strict"` · `maxTextSize: 50_000`을 매 렌더마다 고정 적용하고 결과 SVG에서 위험 노드·속성(`<script>`, `on*`, `javascript:`)을 차단하며, 다중 인스턴스 고유 ID 격리 및 비동기 요청 경합·언마운트 정리를 보장한다.
 - **`CodeExplorer`**: `parsePath`가 `..` 세그먼트를 포함한 상위 경로 이탈을 거절하고, 모든 파일명·경로는 평문 텍스트로만 렌더링한다.
 - **`Chart`**: `parseChartDsl` · `normalizeChartDsl`은 프로토타입 키(`__proto__`, `constructor`, `toString`)를 `Object.defineProperty` / `Object.hasOwn`으로 안전하게 자체 속성 보존하고(`Object.prototype` 미오염), 데이터·라벨·오류 메시지는 모두 React 텍스트 노드로만 출력한다.
+
+---
+
+## 6. 3A단계: 고급 코드 블록 엔진(`@monti-cms/blocks/code`) · 블로그 `CodeBlock` · `CodeRef`
+
+**디자인 및 아키텍처 기준 (2026-12-31 오너 확정)**:
+- 옛 Monti(`core/code`, `17-code-tools`)의 순수 데이터 모양·줄 이동·Shiki 표기 왕복·듀얼 테마 하이라이터·코드 링크 해석과 `bh2980/bh2980_blog`의 정갈한 블로그 `CodeBlock` · `CodeRef` 시각/인터랙션을 결합한다.
+- 루트 `@monti-cms/blocks`는 `zod`만 유지하고, `shiki`(`shiki/core` + `createJavaScriptRegexEngine`, WASM 없음, 언어별 동적 import)는 `@monti-cms/blocks/code`에 임베딩한다.
+
+### 6.1 순수 코드 블록 엔진 (`@monti-cms/blocks/code`)
+
+1. **데이터 모양 · 검증 · 줄 이동 (`shape`)**
+   - `CODE_TEXT_EFFECTS = ["bold", "italic", "strike", "underline", "codeFold", "codeTip"] as const` (`Object.freeze`), `COLLAPSE = "collapse"`, `ANCHOR = "anchor"`, `MAX_RULE_MATCHES = 500`.
+   - `LineEffect`: `{ name: string; start: number; end: number; attrs?: { open?: true; id?: string } }` (0-based `[start, end)`).
+   - `CodeRule`: `{ scope: "document" | "line"; line?: number; name: CodeTextEffect; pattern: string; flags: string; attrs?: { open?: true; text?: string } }`.
+   - `CodeBlockAttrs` · `CodeBlockAttrsShape`: `{ language?, title?, lineNumbers?: true, meta?, lines?: LineEffect[], rules?: CodeRule[] }`.
+   - `codeOf(content)`, `lineStarts(code)`, `fontStyleCss(fontStyle)`.
+   - `ruleRegex(rule)`: 항상 `g` 플래그를 포함한 `RegExp`를 반환한다. 빈 패턴, 문법 오류, 허용 외 플래그(`[^dgimsuy]`), 빈 문자열에 일치하는 패턴(`regex.test("")`)은 `null`을 반환한다.
+   - `ruleRanges(rule, code)`: 코드 전체(`scope: "document"`) 또는 지정 줄(`scope: "line"`)에서 일치하는 `{ from, to }` 오프셋 목록을 반환한다. 잘못된 정규식·범위 밖 `line`은 `[]`, 한 규칙당 `MAX_RULE_MATCHES`개에서 안전하게 멈춘다.
+   - `codeProblems(block)`: 범위 밖 줄(`start < 0`, `end <= start`, `end > lineCount`), 잘못된 효과 이름, `id` 없는 `anchor`, 같은 블록 내 중복 `anchor` `id`, 서로 교차하거나 시작 줄이 겹치는 `collapse` 접기, 잘못된 `CodeRule`(깨진 정규식·범위 밖 `line`), `CODE_TEXT_EFFECTS` 밖의 코드 내 마크가 있으면 첫 문제 문자열을, 정상이면 `null`을 반환한다.
+   - `moveLineEffects(effects, before, from, to, inserted)` · `moveLineRules(rules, before, from, to, inserted)`: 코드 편집 시 줄 효과와 한 줄 규칙을 따라 이동시키고, 줄이 모두 지워진 효과·규칙은 제거하며, 줄 병합으로 교차하거나 시작이 겹치게 된 뒤쪽 `collapse`는 제거한다.
+
+2. **사이트 설정 (`settings`)**
+   - `DEFAULT_CODE_LANGUAGES`(26종, `Object.freeze`), `DEFAULT_CODE_THEMES = Object.freeze({ light: "github-light", dark: "github-dark" })`, `CORE_LINE_EFFECTS`(`highlight`, `focus`, `plus`, `minus`, `warning`, `error`, `Object.freeze`).
+   - `codeBlockSettings(config?)`: 기본 설정과 사이트 `themes`, `languages`(중복 제거), `tools`(`rules`, `fold`, `tooltip`, `textStyles`, `links`, 기본 `true`), `omitLineEffects`, `lineEffects`(같은 이름은 덮어쓰기, 새 이름은 뒤에 추가)를 병합한다. 효과 이름이 `/^[a-z][a-z0-9-]*$/`를 벗어나거나 예약 이름(`"collapse"`, `"anchor"`)이면 오류를 던진다.
+
+3. **Shiki · Monti 주석 표기 왕복 (`notation`)**
+   - `commentSyntax(language)`: 언어별 주석 구문(`#`, `--`, `<!-- -->`, `{/* */}`, `/* */`, `;`, `%`, `%%`, 기본 `//`).
+   - `readMeta(meta)` · `writeMeta(attrs)`: `title="..."`/`title='...'`, `showLineNumbers` 및 `lnum`(`lnum=false`·`showLineNumbers=false`는 줄 번호 끔)을 읽고, 알 수 없는 나머지 메타 토큰은 `meta`에 보존한다.
+   - `contentOf(code, effects)`: 오프셋 범위 글자 효과 목록을 병합된 `Inline[]` 텍스트 마크 조각으로 변환한다.
+   - `readFence({ lang, meta, value })` · `writeFence(block)` · `resolveCodeBlock(block)`:
+     - Shiki 표기(`[!code ++]`, `--`, `highlight`/`hl`, `focus`, `warning`, `error`, `:count`, `word:...`)와 Monti 주석(`@line`·`@char`·`@document`, 언어별 주석 구문 + `//` 폴백, 옛 별칭 `strong`/`em`/`del`/`u`/`fold`/`Tooltip`/`content=`, `@line collapse`..`@line collapse end` 쌍 및 범위 생략 단축 줄 효과)을 모두 읽어 구조화 `CodeBlockAttrs`와 `Inline[]` `content`로 변환하고, `writeFence`는 Shiki에 있는 무속성 줄 효과를 Shiki 표기로, 나머지를 Monti 주석으로 직렬화해 왕복 시 동일한 블록으로 복원한다.
+     - `resolveCodeBlock(block)`은 이미 구조화된 `attrs.lines`/`attrs.rules`/코드 마크가 있는 블록은 그 구조를 그대로 쓰고(`attrs.meta`의 `title`/`lineNumbers`만 명시 속성이 없을 때 보완), 없는 일반 코드 블록은 `readFence`로 주석 지시자·메타를 해석해 `{ code, language, title, lineNumbers, lines, rules, content }`를 돌려준다.
+
+4. **Shiki 듀얼 테마 하이라이터 (`highlight`)**
+   - `MAX_HIGHLIGHT_CHARS = 100_000`.
+   - `codeHighlighter(config?, { lazy?: boolean })`: `shiki/core` + `createJavaScriptRegexEngine({ forgiving: true })`로 라이트/다크 듀얼 테마(`config.themes`, 알 수 없는 테마는 기본값 폴백) 하이라이터를 생성한다. `lazy: false`(기본, 서버/RSC)는 `settings.languages`를 미리 불러오고, `lazy: true`(클라이언트/편집기)는 언어를 미리 불러오지 않고 `load(lang)` 호출 시 동적 import로 1개씩 불러온다(같은 언어 동시 `load` 호출은 진행 중인 요청을 공유해 중복 로드를 막는다).
+   - `colorsOf`, `loadLanguage`, `languageName`, `knownLanguage`: `lines(code, language)`는 동기이며 미로드 언어·알 수 없는 언어·`MAX_HIGHLIGHT_CHARS` 초과 코드는 예외 없이 평문 토큰으로 폴백한다.
+
+5. **코드 링크 해석 (`links`)**
+   - `codeLineId(block, anchor)` → `` `code-${block}-${anchor}` ``.
+   - `codeBlocksByRef(doc)`: `MAX_DEPTH = 32` 깊이 상한 안에서 문서 트리의 모든 `codeBlock`(`codeExplorer`·`tabs`·`callout` 등 중첩 포함)과 그 `anchor` 범위를 수집한다(구조화 `attrs.lines`와 원문 `@line anchor` 주석 모두 `resolveCodeBlock`으로 인식, 번역본 블록의 `link.from`도 함께 매핑).
+   - `resolveCodeRef(blocks, ref)` · `brokenCodeRefs(doc)`: 각 `codeRef` 마크(`{ block, anchor }`)의 대상을 해석하고, 대상 블록이나 앵커가 없는 끊긴 링크 목록을 반환한다.
+
+### 6.2 블로그 컴포넌트 (`@monti-cms/blocks/react` · `@monti-cms/blocks/styles.css`)
+
+- **공개 export**:
+  - `@monti-cms/blocks/react`의 `components`는 기존 10종 블록 + 5종 마크(`tooltip`, `color`, `codeRef`, `codeTip`, `codeFold`) + 내장 `codeBlock` 오버라이드(`CodeBlock`) 총 **16키**를 제공한다(`RenderComponentsFor<typeof blocks, typeof marks>` 충족).
+  - 개별 컴포넌트 `CodeBlock`, `CodeRef`, 팩토리 `createCodeBlock(colors?)`, `createComponents({ code?: CodeColors })`를 내보낸다.
+  - 서버(RSC)에서는 `const code = await codeHighlighter(); <MontiDoc doc={doc} components={createComponents({ code })} />`로 첫 렌더부터 Shiki 색칠된 HTML을 내보내고, `components`만 바로 넘겨도 클라이언트에서 쓰인 언어만 지연 로드해 색칠한다(빠른 언어/소스 교체 시 이전 비동기 요청과 언마운트 완료가 최신 화면을 덮어쓰지 않도록 방어한다).
+- **`CodeBlock` 디자인 및 동작**:
+  - `10px` 둥근 프레임 + `1px` 테두리 + 종이보다 한 톤 짙은 바탕(`--monti-block-code-bg`, 라이트·다크 자동 대응).
+  - `title`이 있으면 상단에 `Folder` 아이콘 + `/` 경로 빵부스러기(파일명 굵게) 표시. 우상단 복사 버튼은 지시자(`// [!code ...]`, `// @line ...`, `// @char ...`)와 접기/툴팁 UI 기호를 제외한 순수 코드만 클립보드에 복사한다.
+  - 줄 번호(`lineNumbers`)가 켜져 있으면 줄마다 실제 1-based `data-line` 속성을 달아 접힌 구간 뒤에서도 번호가 밀리지 않는다.
+  - 줄 효과 6종(`highlight`, `focus`, `plus`, `minus`, `warning`, `error`)과 `collapse`(`<details><summary>{첫 줄}</summary>{나머지 줄}</details>`, JS 없이 여닫힘), `anchor`(`data-anchor="id"`)를 그린다.
+  - 글자 효과 6종(`bold`, `italic`, `strike`, `underline`, `codeFold` `...` 인라인 토글, `codeTip` 점선 밑줄 + 호버/포커스 `role="tooltip"` + `Escape` 닫힘 + 터치 기기용 번호 및 하단 `<ol aria-label="코드 주석">`)과 정규식 `rules`를 함께 적용한다.
+  - `CodeExplorer` 내부(`.monti-block-explorer-main`)에서는 바깥 테두리·중복 제목 표시줄·중복 복사 버튼을 숨기고 Shiki 코드·줄 번호·효과만 자연스럽게 표시하며, `CodeExplorer` 자체 복사 버튼도 `resolveCodeBlock`의 순수 코드를 복사한다.
+- **`CodeRef` 디자인 및 동작**:
+  - 본문 인라인 마크 `{ block, anchor }`로, 안전한 DOM 순회(`figure[data-code-block]`·`.monti-block-code-line[data-anchor]` 속성 문자열 일치 비교 — CSS 셀렉터 주입 차단)로 대상 줄을 찾는다.
+  - 대상을 찾지 못한 끊긴 링크는 버튼 없이 일반 글자(`{children}`)로만 표시한다.
+  - 대상 코드 줄이 현재 화면 안에 보이면 호버·포커스·클릭 시 페이지 스크롤 없이 해당 코드 블록의 연결된 줄을 강조(`data-focused`)하고 나머지 줄을 흐린다(`data-code-focus`).
+  - 대상이 화면 밖에 있으면 데스크톱에서는 호버/포커스 시 연결된 줄 ±1줄 미리보기 팝오버와 `"코드 전체 보기"` 버튼을, 터치 기기(`hover: none` 또는 `pointer: coarse`)에서는 탭 시 하단 미리보기 대화상자(`role="dialog"`)와 `"닫기"`·`"코드 전체 보기"` 버튼을 띄운다. `"코드 전체 보기"`(또는 데스크톱 직접 클릭) 시 감싼 `<details>` 접기를 자동으로 펼치고 대상 줄로 스크롤하며 하단에 `"읽던 곳으로"` 복귀 버튼을 띄운다.
+  - `CodeBlock`·`CodeRef` 어디에도 `dangerouslySetInnerHTML`을 쓰지 않고, 미리보기 줄도 안전한 React 노드로만 그린다.
