@@ -66,7 +66,7 @@ export type ColorName = (typeof COLOR_NAMES)[number];
 
 - **공유 상수 불변성**: 공개 상수 배열(`CALLOUT_TONES`, `COLOR_NAMES`), 묶음 배열(`blocks`, `marks`, `codeMarks`), 각 정의 객체와 `children` 배열은 `Object.freeze`로 동결해 실행 중 변이를 차단한다.
 - **예약 속성 및 확장 호환**: `attrs` 스키마는 `z.strictObject`가 아닌 `z.object`를 사용한다. `@monti-cms/core`의 `validateDoc`이 모든 블록에서 허용하는 예약 속성(`mediaId`, `mediaIds`)과 충돌하지 않으며, 소비자가 `{ ...callout, attrs: callout.attrs.extend({ ... }) }` 형태로 손쉽게 속성을 확장할 수 있다.
-- **MDX 왕복 호환**: 10종 블록과 5종 마크(`marks` + `codeMarks`)의 `type`은 서로 및 내장 `<File>`과 PascalCase JSX 태그명이 충돌하지 않는다. `@monti-cms/mdx`가 지원하는 입력 경계(NUL 없음, 기본 `maxBytes`·중첩 깊이 상한 이내) 안에서 기본 JSX 문법(`toMdx` → `readMarkdown(..., { blocks, marks })`)으로 왕복하면 `kept`가 남지 않고 정규화 이후 의미 구조(블록 `type`·계층·`collapsible.defaultOpen`의 `true`/`false` 불리언을 포함한 속성·마크 속성)가 보존된다(블록 `id` 재발급, 빈 `attrs` 생략, 빈 `children: []` 보완 등 MDX 정규화 규칙은 `docs/refactor/mdx.md`를 따른다; `codeBlock`의 구조화 효과 펜스 왕복은 `@monti-cms/blocks/code`의 `readFence`·`writeFence`가 담당하며 `codeRef`의 `block` 속성은 MDX가 재발급한 새 블록 ID로 자동 재매핑하지 않고 원래 문자열 값을 보존한다).
+- **MDX 왕복 호환**: 10종 블록과 5종 마크(`marks` + `codeMarks`)의 `type`은 서로 및 내장 `<File>`과 PascalCase JSX 태그명이 충돌하지 않는다. `@monti-cms/mdx`가 지원하는 입력 경계(NUL 없음, 기본 `maxBytes`·중첩 깊이 상한 이내) 안에서 기본 JSX 문법(`toMdx` → `readMarkdown(..., { blocks, marks: [...marks, ...codeMarks] })`)으로 왕복하면 `kept`가 남지 않고 정규화 이후 의미 구조(블록 `type`·계층·`collapsible.defaultOpen`의 `true`/`false` 불리언을 포함한 속성·마크 속성)가 보존된다(블록 `id` 재발급, 빈 `attrs` 생략, 빈 `children: []` 보완 등 MDX 정규화 규칙은 `docs/refactor/mdx.md`를 따른다; `codeBlock`의 구조화 효과 펜스 왕복은 `@monti-cms/blocks/code`의 `readFence`·`writeFence`가 담당하며 `codeRef`의 `block` 속성은 MDX가 재발급한 새 블록 ID로 자동 재매핑하지 않고 원래 문자열 값을 보존한다).
 - **렌더러 타입 호환**: `RenderComponentsFor<typeof blocks, typeof marks>`는 필수 커스텀 키 12개를, `RenderComponentsFor<typeof blocks, readonly [...typeof marks, ...typeof codeMarks]>`는 필수 커스텀 키 15개와 각 `attrs` 입력 타입을 정확히 추론한다.
 
 ---
@@ -104,8 +104,8 @@ import { components } from "@monti-cms/blocks/react";
   - **편의 re-export**: `blocks`, `marks`, `CALLOUT_TONES`, `COLOR_NAMES`, 개별 정의 12종(`callout`..`color`)
   - **블로그·공용 컴포넌트**: `components` (`RenderComponentsFor<typeof blocks, typeof marks>` 충족, 12키 완결) 및 개별 컴포넌트(`Callout`, `Tabs`, `Tab`, `Columns`, `Column`, `Collapsible`, `CodeExplorer`, `MathBlock`, `MermaidBlock`, `ChartBlock`, `TooltipMark`, `ColorMark`)
   - **순수 헬퍼**: `parseColumnWidths`, `columnsGridTemplate`
-- `@monti-cms/blocks/admin`은 위 공용 내보내기에 더해 `@monti-cms/ui` 기반 에디터 전용 구성을 함께 제공한다:
-  - **편의 re-export**: `blocks`, `marks`, `components` 및 `@monti-cms/blocks/react`의 공용 export 전체
+- `@monti-cms/blocks/admin`은 위 공용 내보내기(`export * from "../react/index"` — 3A의 `codeMarks` · 16키 `components` · `CodeBlock` · `CodeRef` · `createCodeBlock` · `createComponents` 포함)에 더해 `@monti-cms/ui` 기반 에디터 전용 구성을 함께 제공한다:
+  - **편의 re-export**: `blocks`, `marks`, `components` 및 `@monti-cms/blocks/react`의 공용 export 전체(`marks` 2종과 `editorMarks` 2종은 3A에서 그대로 유지해 기존 `<MontiAdmin marks={marks} editorMarks={editorMarks} />` 동작을 변경하지 않는다)
   - **에디터 전용 컴포넌트 · 마크 설정**: `editorComponents` (`EditorBlockComponentsFor<typeof blocks>` 충족, 10종 완결: `callout`, `collapsible`, `tabs`, `tab`, `columns`, `column`, `codeExplorer`, `chart`, `math`, `mermaid`), `editorMarks` (`EditorMarkConfigsFor<typeof marks>` 충족: `tooltip`, `color`)
 
 ### 4.2 2B-1 컴포넌트 명세 (확정 디자인 기준)
@@ -163,10 +163,10 @@ import { components } from "@monti-cms/blocks/react";
    - 안전 상한 상수: `MAX_RULE_MATCHES = 500`, `MAX_RULE_PATTERN_CHARS = 256`, `MAX_RULE_CODE_CHARS = 100_000`.
    - `LineEffect`: `{ name: string; start: number; end: number; attrs?: { open?: true; id?: string } }` (0-based `[start, end)`).
    - `CodeRule`: `{ scope: "document" | "line"; line?: number; name: CodeTextEffect; pattern: string; flags: string; attrs?: { open?: true; text?: string } }`.
-   - `CodeBlockAttrs` · `CodeBlockAttrsShape`: `{ language?, title?, lineNumbers?: true, meta?, lines?: LineEffect[], rules?: CodeRule[] }`.
+   - `CodeBlockAttrs` · `CodeBlockAttrsShape`: 저장 정규화 모양 `{ language?, title?, lineNumbers?: true, meta?, lines?: LineEffect[], rules?: CodeRule[] }` (`false`는 저장 JSON에 남기지 않는다). 반면 `resolveCodeBlock(block)`은 외부 `Block` 입력의 명시적 `lineNumbers: false` · `showLineNumbers: false` · `lnum: false`까지 받아 정규화 결과 `ResolvedCodeBlock` (`{ code, language?, title?, lineNumbers: boolean, meta?, lines, rules, content }`)을 반환한다.
    - `codeOf(content)`, `lineStarts(code)`, `fontStyleCss(fontStyle)`.
-   - `ruleRegex(rule)`: 항상 `g` 플래그를 포함한 `RegExp`를 반환한다. 빈 패턴, `MAX_RULE_PATTERN_CHARS` 초과 패턴, 문법 오류, 허용 외 플래그(`[^dgimsuy]`), 빈 문자열에 일치하는 패턴(`regex.test("")`), 중첩 수량자 등 명백한 지수 역추적(ReDoS) 구조(`(a+)+`, `(a*)*`, `(.+)*`, `(a|aa)+` 등 수량자가 붙은 그룹 안에 수량자 또는 중복 분기가 들어 있는 패턴)는 `null`을 반환한다.
-   - `ruleRanges(rule, code)`: 코드 전체(`scope: "document"`) 또는 지정 줄(`scope: "line"`)에서 일치하는 `{ from, to }` 오프셋 목록을 반환한다. 잘못된 정규식·범위 밖 `line`·`MAX_RULE_CODE_CHARS` 초과 코드는 `[]`를 반환하며, 실제 텍스트에서 발생한 길이 0 매칭(`(?=\w)`·`\b` 등)은 결과에 넣지 않고 `lastIndex`를 1 전진해 무한 루프를 막고 한 규칙당 `MAX_RULE_MATCHES`개에서 안전하게 멈춘다.
+   - `ruleRegex(rule)`: 항상 `g` 플래그를 포함한 `RegExp`를 반환한다. 빈 패턴, `MAX_RULE_PATTERN_CHARS` 초과 패턴, 문법 오류, 허용 외 플래그(`[^dgimsuy]`), 빈 문자열에 일치하는 패턴(`regex.test("")`), 역참조(`\1`–`\9`, `\k<...>`), 그리고 수량자가 붙은 그룹 안에 수량자·분기(`|`)·전후방탐색이 중첩된 지수·다항 역추적(ReDoS) 구조(`(a+)+`, `(a*)*`, `(.+)*`, `(a|aa)+` 등)는 `null`을 반환한다.
+   - `ruleRanges(rule, code)`: 코드 전체(`scope: "document"`) 또는 지정 줄(`scope: "line"`)에서 일치하는 `{ from, to }` 오프셋 목록을 반환한다. 잘못된 정규식·범위 밖 `line`·`MAX_RULE_CODE_CHARS` 초과 코드는 `[]`를 반환하며, 실제 텍스트에서 발생한 길이 0 매칭(`(?=\w)`·`\b` 등)은 결과에 넣지 않고 `u` 플래그의 서로게이트 쌍을 포함해 온전한 유니코드 코드 포인트 단위(`code.codePointAt(i) > 0xffff ? 2 : 1`)로 `lastIndex`를 전진해 무한 루프를 막고 한 규칙당 `MAX_RULE_MATCHES`개에서 안전하게 멈춘다.
    - `codeProblems(block)`: 아래 조건 중 하나라도 위반하면 첫 문제 문자열을, 정상이면 `null`을 반환한다(속성 조회는 자체 속성 `Object.hasOwn`만 본다):
      - `LineEffect`: `name`이 `/^[a-z][a-z0-9-]*$/` 불일치(사이트 커스텀 줄 효과도 패턴만 맞으면 통과), `start`/`end`가 정수가 아니거나 `start < 0`·`end <= start`·`end > lineCount`(`end === lineCount`는 허용).
      - `anchor`: `attrs.id`가 비어 있거나 공백만 있음, 또는 같은 블록 내 중복 `anchor` `id`.
@@ -209,17 +209,17 @@ import { components } from "@monti-cms/blocks/react";
    - `colorsOf`, `loadLanguage`, `languageName`, `knownLanguage`: `lines(code, language)`는 동기이며 미로드 언어·알 수 없는 언어·`MAX_HIGHLIGHT_CHARS` 초과 코드는 예외 없이 평문 토큰으로 폴백한다.
 
 5. **코드 링크 해석 (`links`)**
-   - `codeLineId(block, anchor)`: `encodeURIComponent` 결과의 `-`를 `%2D`로 치환해 `` `code-${esc(block)}--${esc(anchor)}` ``를 반환한다(서로 다른 `(block, anchor)` 쌍 간 충돌 없는 단사 매핑).
-   - `codeBlocksByRef(doc, options?: { blockLinks?: Readonly<Record<string, string>> })`: `MAX_DEPTH = 32` 깊이 상한 안에서 문서 트리의 모든 `codeBlock`(`codeExplorer`·`tabs`·`callout` 등 중첩 포함)과 그 `anchor` 범위를 `resolveCodeBlock`으로 수집한다. `options.blockLinks`(번역 상태 `translationStatus.get`의 `sourceBlockId → translatedBlockId` 매핑)가 주어지면 `sourceBlockId`도 대응 번역 블록(해당 ID가 문서에 존재할 때)으로 함께 매핑한다(문서에 이미 같은 ID의 블록이 있으면 그 블록을 우선).
+   - `codeLineId(block, anchor)`: `[A-Za-z0-9_]` 외 모든 UTF-16 코드 단위(`~`, `-`, 고립 서로게이트 포함)를 `~<4자리소문자16진수>`로 이스케이프한 뒤 `--`로 이어 `` `code-${enc(block)}--${enc(anchor)}` ``를 반환한다(고립 서로게이트에서도 예외를 던지지 않으며 서로 다른 `(block, anchor)` 쌍 간 충돌 없는 단사 매핑).
+   - `codeBlocksByRef(doc, options?: { blockLinks?: Readonly<Record<string, string>> })`: `MAX_DEPTH = 32` 깊이 상한 안에서 문서 트리의 모든 `codeBlock`(`codeExplorer`·`tabs`·`callout` 등 중첩 포함)과 그 `anchor` 범위를 `resolveCodeBlock`으로 수집한다. `options.blockLinks`(번역 상태 `translationStatus.get`의 `sourceBlockId → translatedBlockId` 매핑)가 주어지면 자체 속성(`Object.hasOwn`)만 읽어, 문서에 `sourceBlockId` 블록이 직접 존재하지 않고 대응 `translatedBlockId` 블록이 존재할 때만 `sourceBlockId`를 그 번역 블록으로 매핑한다(문서에 `sourceBlockId` 블록이 직접 있으면 항상 직접 ID가 우선한다).
    - `resolveCodeRef(blocks, ref)` · `brokenCodeRefs(doc, options?)`: `MAX_DEPTH = 32` 안에서 문서 전체의 `codeRef` 마크(`{ block, anchor }`)를 해석하고, 대상 블록이나 앵커가 없는 끊긴 링크 목록을 반환한다.
 
 ### 6.2 블로그 컴포넌트 (`@monti-cms/blocks/react` · `@monti-cms/blocks/styles.css`)
 
 - **공개 export**:
-  - `@monti-cms/blocks/react`의 `components`는 기존 10종 블록 + `marks` 2종(`tooltip`, `color`) + `codeMarks` 3종(`codeRef`, `codeTip`, `codeFold`) + 내장 `codeBlock` 오버라이드(`CodeBlock`) 총 **16키**를 제공한다(`RenderComponentsFor<typeof blocks, typeof marks>`와 `RenderComponentsFor<typeof blocks, readonly [...typeof marks, ...typeof codeMarks]>`를 모두 충족).
+  - `@monti-cms/blocks/react`의 `components`는 기존 10종 블록 + `marks` 2종(`tooltip`, `color`) + `codeMarks` 3종(`codeRef`, `codeTip`, `codeFold`) + 내장 `codeBlock` 오버라이드(`CodeBlock`) 총 **16키**를 제공한다(`RenderComponentsFor<typeof blocks, typeof marks>`와 `RenderComponentsFor<typeof blocks, readonly [...typeof marks, ...typeof codeMarks]>`를 모두 충족). `@monti-cms/blocks/admin`은 `./react`의 공용 export를 그대로 re-export한다.
   - 편의 re-export로 `codeRef`, `codeTip`, `codeFold`, `codeMarks`를 루트 `@monti-cms/blocks`와 동일 참조로 내보낸다.
   - 개별 컴포넌트 `CodeBlock`, `CodeRef`, 팩토리 `createCodeBlock(colors?, scope?)`, `createComponents({ code?: CodeColors; blockLinks?: Readonly<Record<string, string>>; scope?: string })`를 내보낸다.
-  - **SSR / RSC 직렬화 경계**: `createComponents({ code })`로 서버에서 사전 하이라이트한 경우 `CodeBlock`은 `colors.lines(code, language)`를 동기 계산해 직렬화 가능한 순수 `CodeToken[][]`만 클라이언트 상호작용 잎(`CopyButton`, `CodeFold`, `CodeTip`)과 공유하므로, 하이드레이션 전 서버 HTML(`renderToStaticMarkup` / RSC)에 `--shiki-light` · `--shiki-dark` 토큰이 이미 포함된다. `components`만 바로 넘긴 클라이언트 렌더에서는 쓰인 언어만 지연 로드해 색칠하며, 빠른 언어/소스 전환 및 언마운트 시 시퀀스 번호·취소 플래그로 이전 요청 결과가 최신 화면을 덮어쓰지 않도록 방어한다.
+  - **SSR / RSC 직렬화 경계**: `createComponents({ code })`는 서버에서 `colors.lines(code, language)`를 동기 계산해 함수·하이라이터 인스턴스가 없는 순수 JSON 직렬화 가능 데이터(`CodeToken[][]` 및 정규화 코드 속성)만 클라이언트 상호작용 잎(`CopyButton`, `CodeFold`, `CodeTip`)에 넘기도록 분리한다. 하이드레이션 전 서버 HTML(`renderToStaticMarkup`)에 `--shiki-light` · `--shiki-dark` 토큰이 이미 포함되며, `components`만 바로 넘긴 클라이언트 렌더에서는 쓰인 언어만 지연 로드해 색칠하고 빠른 언어/소스 전환 및 언마운트 시 시퀀스 번호·취소 플래그로 이전 요청 결과가 최신 화면을 덮어쓰지 않도록 방어한다.
 - **`CodeBlock` 디자인 및 동작**:
   - `10px` 둥근 프레임 + `1px` 테두리 + 종이보다 한 톤 짙은 바탕(`--monti-block-code-bg`, 라이트·다크 자동 대응). `<figure data-code-block={block.id} data-code-scope={scope}>`를 사용한다.
   - `title`이 있으면 상단에 `Folder` 아이콘 + `/` 경로 빵부스러기(파일명 굵게) 표시. 우상단 복사 버튼은 `resolveCodeBlock`이 추출한 지시자·UI 기호 없는 순수 코드만 클립보드에 복사한다.
@@ -228,7 +228,7 @@ import { components } from "@monti-cms/blocks/react";
   - 글자 효과 6종(`bold`, `italic`, `strike`, `underline`, `codeFold` `...` 인라인 토글, `codeTip` 점선 밑줄 + 호버/포커스 `role="tooltip"` + `Escape` 닫힘 + 터치 기기용 번호 및 하단 `<ol aria-label="코드 주석">`)과 정규식 `rules`를 함께 적용한다.
   - `CodeExplorer` 내부(`.monti-block-explorer-main`)에서는 바깥 테두리·중복 제목 표시줄·중복 복사 버튼을 숨기고 Shiki 코드·줄 번호·효과만 자연스럽게 표시하며, `CodeExplorer`는 사이트 커스텀 `components.codeBlock` 오버라이드(`children`)를 그대로 유지하되 탐색기 복사 버튼만 `resolveCodeBlock`의 순수 코드를 복사한다.
 - **`CodeRef` 디자인 및 동작**:
-  - 본문 인라인 마크 `{ block, anchor }`로, `blockLinks`가 있으면 `blockLinks[attrs.block] ?? attrs.block`으로 대상 블록 ID를 치환한 뒤, 안전한 DOM 순회(`figure[data-code-block]`·`.monti-block-code-line[data-anchor]`의 속성 문자열 일치 비교 + `data-code-scope` 일치 — CSS 셀렉터 주입 차단 및 다중 `<MontiDoc />` 격리)로 대상 줄을 찾는다.
+  - 본문 인라인 마크 `{ block, anchor }`로, 순수 링크 해석(`codeBlocksByRef`)과 동일한 우선순위를 따른다: 같은 `data-code-scope` 안에서 ① 먼저 `data-code-block === attrs.block`인 코드 블록을 찾고, ② 문서(DOM)에 그 블록이 없을 때만 `blockLinks`의 자체 속성(`Object.hasOwn(blockLinks, attrs.block)`)으로 치환한 블록 ID를 찾는다(안전한 DOM 속성 문자열 비교로 CSS 셀렉터 주입 차단 및 다중 `<MontiDoc />` 격리).
   - SSR/초기 마운트 시에는 트리거를 렌더해 하이드레이션 불일치를 피하고, 마운트 후 `useEffect`에서 대상 줄 존재 여부를 판정해 대상이 없는 끊긴 링크는 버튼 없이 일반 글자(`{children}`)로만 표시한다.
   - 대상 코드 줄이 현재 화면 안에 보이면 호버·포커스·클릭 시 페이지 스크롤 없이 해당 코드 블록의 연결된 줄을 강조(`data-focused`)하고 나머지 줄을 흐린다(`data-code-focus`).
   - 대상이 화면 밖에 있으면 데스크톱에서는 호버/포커스 시 연결된 줄 ±1줄 미리보기 팝오버와 `"코드 전체 보기"` 버튼을, 터치 기기(`hover: none` 또는 `pointer: coarse`)에서는 탭 시 하단 미리보기 대화상자(`role="dialog"`)와 `"닫기"`·`"코드 전체 보기"` 버튼을 띄운다.

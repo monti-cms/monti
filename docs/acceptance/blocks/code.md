@@ -26,9 +26,9 @@
 - **전제**: `@monti-cms/blocks`의 `blocks`·`marks`·`codeMarks`·`codeRef`·`codeTip`·`codeFold`, `@monti-cms/blocks/react`의 `components`·`CodeBlock`·`CodeRef`·`createCodeBlock`·`createComponents`가 준비되어 있다
 - **행동**: ① `codeMarks`와 `marks`의 구성·동결 상태를 확인하고, ② 정상·오류 `codeMarks` 사례에 `validateDoc(doc, { blocks, marks: [...marks, ...codeMarks] })`를 실행하며, ③ `codeRef`·`codeTip`·`codeFold`(`open: true`와 속성 없음)를 담은 문단을 `toMdx` → `readMarkdown(..., { blocks, marks: [...marks, ...codeMarks] })`로 왕복하고, ④ `./react`의 `components` 16키 및 `RenderComponentsFor` 타입 호환을 확인한다
 - **결과**:
-  - `BLK-COD-1.1` `marks`는 기존 2종(`tooltip`, `color`)을 유지하고 `codeMarks`가 동결된 3종(`codeRef`, `codeTip`, `codeFold`)을 개별 export와 동일 참조로 담으며 `./react`가 이를 동일 참조로 re-export한다
+  - `BLK-COD-1.1` `marks`는 기존 2종(`tooltip`, `color`)을 유지하고 `codeMarks`가 동결된 3종(`codeRef`, `codeTip`, `codeFold`)을 개별 export와 동일 참조로 담으며 `./react`와 `./admin`이 이를 동일 참조로 re-export한다
   - `BLK-COD-1.2` 정상 `codeRef`·`codeTip`·`codeFold`는 `validateDoc`을 통과하고, 잘못된 7건(`codeRef` 빈 `block`·누락/빈 `anchor`, `codeTip` 누락/빈 `text`, `codeFold` `open: false`·`open: "true"`)은 모두 마크 경로 문제로 거절된다
-  - `BLK-COD-1.3` 3종 마크를 포함한 문단이 `toMdx` → `readMarkdown` 왕복에서 `kept: []`로 속성 값과 타입이 보존되고, `./react`의 `components`가 16키(`codeBlock`·`codeRef`·`codeTip`·`codeFold` 포함) 및 `CodeBlock`·`CodeRef`·`createCodeBlock`·`createComponents`를 내보낸다
+  - `BLK-COD-1.3` 3종 마크를 포함한 문단이 `toMdx` → `readMarkdown` 왕복에서 `kept: []`로 속성 값과 타입이 보존되고, `./react`와 `./admin`의 `components`가 16키(`codeBlock`·`codeRef`·`codeTip`·`codeFold` 포함) 및 `CodeBlock`·`CodeRef`·`createCodeBlock`·`createComponents`를 내보낸다
 
 </details>
 
@@ -57,23 +57,23 @@
 <details>
 <summary><strong><code>BLK-COD-4</code></strong> Shiki 표기·Monti 주석 지시자·메타 옵션을 읽고 다시 써도 같은 코드 블록으로 왕복되며 구조화 블록의 리터럴 주석은 보존된다</summary>
 
-- **전제**: ① Shiki 표기(`// [!code ++]`, `--`, `highlight:2`, `focus`, `warning`, `error`, `word:useState`)와 이스케이프 따옴표·역슬래시 `title="src/\"a\"\\b.ts" showLineNumbers {1,3}` 메타를 담은 TypeScript 펜스, ② Python `#` 주석 구문(`# @document Tooltip {re:/use\w+/g} content="hook"`, `# @line collapse {0-1} open`, `# @char strong {4-10}`)과 `bh2980_blog` 호환 `lnum`·`lnum=false`·`// @line collapse`..`// @line collapse end`·범위 생략 `// @line plus` 펜스, ③ 일반 코드로 된 구조화 `codeBlock`(언어 없는 메타-우선 펜스 포함), ④ 구조화된 `attrs.lines`와 리터럴 `// [!code ++]` 텍스트를 함께 가진 `codeBlock`, ⑤ `attrs.title`만 있고 본문에 `// [!code ++]`가 든 `codeBlock`이 있다
+- **전제**: ① Shiki 표기(`// [!code ++]`, `--`, `highlight:2`, `focus`, `warning`, `error`, `word:useState`)와 이스케이프 따옴표·역슬래시 `title="src/\"a\"\\b.ts" showLineNumbers {1,3}` 메타를 담은 TypeScript 펜스, ② Python `#` 주석 구문(`# @document Tooltip {re:/use\w+/g} content="hook"`, `# @line collapse {0-1} open`, `# @char strong {4-10}`)과 `bh2980_blog` 호환 `lnum`·`lnum=false`·`// @line collapse`..`// @line collapse end`·범위 생략 `// @line plus` 펜스, ③ 일반 코드로 된 구조화 `codeBlock`(언어 없는 메타-우선 펜스 포함), ④ 구조화된 `attrs.lines`와 리터럴 `// [!code ++]` 텍스트를 함께 가진 `codeBlock`, ⑤ `attrs: { title: "override.ts", lineNumbers: false, meta: 'title="from-meta.ts" showLineNumbers' }`와 본문 `// [!code ++]`가 충돌하는 `codeBlock`이 있다
 - **행동**: 각 펜스에 `readFence`·`readMeta`를, ③에 `writeFence` → `readFence` 왕복을, ④·⑤에 `resolveCodeBlock`을 호출한다
 - **결과**:
   - `BLK-COD-4.1` Shiki 표기, 언어별 Monti 주석(별칭 포함), `collapse`..`collapse end` 쌍, 단축 `@line plus`, 이스케이프 `title`, `lnum`/`showLineNumbers`와 `lnum=false`, 알 수 없는 메타 `{1,3}`이 모두 명세대로 파싱된다
   - `BLK-COD-4.2` 일반 코드 블록을 `writeFence` → `readFence`로 왕복(언어 없는 메타-우선 펜스 포함)하면 `language`·`title`·`lineNumbers`·`meta`·`lines`·`rules`·`content`가 원래 블록과 일치한다
-  - `BLK-COD-4.3` `resolveCodeBlock`은 `attrs.lines`가 있는 ④의 리터럴 `// [!code ++]`는 원문 그대로 보존하고, `attrs.title`만 있는 ⑤에서는 `// [!code ++]`를 `plus` 줄 효과로 해석하며 명시적 `attrs.title`을 유지한다
+  - `BLK-COD-4.3` `resolveCodeBlock`은 `attrs.lines`가 있는 ④의 리터럴 `// [!code ++]`는 원문 그대로 보존하고, ⑤에서는 `// [!code ++]`를 `plus` 줄 효과로 해석하면서 명시적 `attrs.title: "override.ts"`와 `attrs.lineNumbers: false`가 `meta`보다 우선한다
 
 </details>
 
 <details>
 <summary><strong><code>BLK-COD-5</code></strong> 문서와 번역본(`blockLinks`)의 코드 링크를 해석하고 충돌 없는 줄 ID 생성과 끊긴 링크·깊이 상한을 처리한다</summary>
 
-- **전제**: ① 최상위 `codeBlock`(구조화 `anchor` `"c1"`), `callout` 안에 중첩된 `codeBlock`(원문 주석 `// @line anchor {0-0} id="c2"`), 번역본 `codeBlock`(`id: "b_tr"`, `anchor: "c1"`)과 `blockLinks: { b_src: "b_tr" }`, 이를 가리키는 정상 `codeRef` 3건(`b_src` 참조 포함) 및 끊긴 `codeRef` 2건(없는 블록 ID, 없는 앵커 ID)을 담은 `Doc`, ② 32단계를 초과해 중첩된 블록 트리 끝에 `codeBlock`이 놓인 `Doc`이 있다
-- **행동**: 두 문서에 `codeBlocksByRef`, `resolveCodeRef`, `brokenCodeRefs`를 호출하고 `codeLineId("a-b", "c")`와 `codeLineId("a", "b-c")`를 비교한다
+- **전제**: ① 최상위 `codeBlock`(`id: "b1"`, 구조화 `anchor` `"c1"`), `callout` 안에 중첩된 `codeBlock`(`id: "b2"`, 원문 주석 `// @line anchor {0-0} id="c2"`), 번역본 `codeBlock`(`id: "b_tr"`, `anchor: "c1"`)과 `blockLinks: { b_src: "b_tr", b1: "b_tr", b_missing: "b_none" }` (`b1`은 직접 존재해 직접 ID가 우선, `b_src`는 문서에 없어 `b_tr`로 매핑, `b_missing`의 대상은 문서에 없음), 이를 가리키는 `codeRef`들(정상 4건 + 끊긴 3건: 없는 블록, 없는 앵커, 대상 없는 `b_missing` 매핑 및 프로토타입 키 `"toString"`)을 담은 `Doc`, ② 32단계를 초과해 중첩된 블록 트리 끝에 `codeBlock`이 놓인 `Doc`이 있다
+- **행동**: 두 문서에 `codeBlocksByRef`, `resolveCodeRef`, `brokenCodeRefs`를 호출하고 `codeLineId("a-b", "c")`, `codeLineId("a", "b-c")`, 고립 서로게이트 `codeLineId("\uD800", "c1")`을 확인한다
 - **결과**:
-  - `BLK-COD-5.1` 최상위·중첩·주석 앵커·`blockLinks` 번역 매핑 참조 3건이 모두 실제 블록 ID와 줄 범위로 해석되고, `codeLineId("a-b", "c")`와 `codeLineId("a", "b-c")`가 서로 다른 유효한 ID를 반환한다
-  - `BLK-COD-5.2` 끊긴 `codeRef` 2건만 `brokenCodeRefs`에 보고되고, 32단계를 초과한 깊은 중첩 문서에서도 스택 오류 없이 상한까지만 탐색한다
+  - `BLK-COD-5.1` 최상위(`b1`은 `blockLinks`보다 직접 ID 우선)·중첩 주석 앵커(`b2`)·번역 매핑(`b_src`→`b_tr`)이 모두 실제 블록 ID와 줄 범위로 해석되고, `codeLineId("a-b", "c")`와 `codeLineId("a", "b-c")`가 서로 다른 ID를 반환하며 고립 서로게이트 `"\uD800"`도 예외 없이 인코딩된다
+  - `BLK-COD-5.2` 끊긴 `codeRef`(없는 블록, 없는 앵커, 대상 없는 매핑, 프로토타입 키)만 `brokenCodeRefs`에 보고되고, 32단계를 초과한 깊은 중첩 문서에서도 스택 오류 없이 상한까지만 탐색한다
 
 </details>
 
@@ -82,11 +82,11 @@
 <details>
 <summary><strong><code>BLK-COD-6</code></strong> 정규식 규칙 엔진이 깨진 패턴·ReDoS 패턴·길이 0 매칭·매칭 수와 코드 크기 상한을 안전하게 차단한다</summary>
 
-- **전제**: ① 정상 `document`·`line` 규칙, ② 빈 패턴 `""`, `MAX_RULE_PATTERN_CHARS` 초과 패턴, 문법 오류 `"("`, 허용 외 플래그 `"z"`, 빈 문자열 매칭 `"a*"`, 중첩 수량자 ReDoS 패턴 `"(a+)+b"`, ③ 실제 텍스트에서 길이 0으로 일치하는 전방탐색 `"(?=a)"`, ④ 일치 항목이 600개 있는 코드와 `MAX_RULE_CODE_CHARS`를 초과하는 코드가 있다
+- **전제**: ① 정상 `document` 규칙(`foo` 전체 일치)과 정상 `line` 규칙(2번째 줄의 `bar` 일치), ② 빈 패턴 `""`, `MAX_RULE_PATTERN_CHARS` 초과 패턴, 문법 오류 `"("`, 허용 외 플래그 `"z"`, 빈 문자열 매칭 `"a*"`, 역참조 `"(\\w+)\\1"`, 중첩 수량자 ReDoS 패턴 `"(a+)+b"`, ③ 실제 텍스트에서 길이 0으로 일치하는 전방탐색 `"(?=a)"` 및 `u` 플래그 서로게이트 텍스트 `"😀a"`에 대한 `"(?=a)"`, ④ 일치 항목이 600개 있는 코드와 `MAX_RULE_CODE_CHARS`를 초과하는 코드가 있다
 - **행동**: 각 규칙과 코드에 `ruleRegex`와 `ruleRanges`를 호출한다
 - **결과**:
-  - `BLK-COD-6.1` 빈 패턴, 길이 상한 초과, 문법 오류, 허용 외 플래그, 빈 문자열 매칭, 중첩 수량자 `"(a+)+b"`는 모두 `ruleRegex`가 `null`을 반환하고 `ruleRanges`가 빈 배열을 반환한다
-  - `BLK-COD-6.2` `"(?=a)"` 같은 길이 0 매칭 패턴은 무한 루프나 빈 범위 없이 안전하게 종료하며, 600개 일치 코드는 `MAX_RULE_MATCHES`개에서 멈추고 `MAX_RULE_CODE_CHARS` 초과 코드는 빈 배열을 반환한다
+  - `BLK-COD-6.1` 정상 `document` 규칙과 `line` 규칙이 기대한 정확한 `{ from, to }` 오프셋 배열을 반환하고, 빈 패턴·길이 상한 초과·문법 오류·허용 외 플래그·빈 문자열 매칭·역참조·중첩 수량자 `"(a+)+b"`는 모두 `ruleRegex`가 `null`을, `ruleRanges`가 빈 배열을 반환한다
+  - `BLK-COD-6.2` `"(?=a)"`와 `u` 플래그 서로게이트 텍스트 `"😀a"`의 길이 0 매칭이 무한 루프나 빈 범위 없이 안전하게 종료하며, 600개 일치 코드는 `MAX_RULE_MATCHES`개에서 멈추고 `MAX_RULE_CODE_CHARS` 초과 코드는 빈 배열을 반환한다
 
 </details>
 
@@ -96,7 +96,7 @@
 - **전제**: ① 사전 로드 하이라이터(`codeHighlighter({ languages: ["ts"] })`)와 이를 연결한 `createComponents({ code })`, ② `loadLanguage` 호출 횟수를 세는 지연/실패 제어 하이라이터(`colorsOf`), ③ 알 수 없는 테마 이름을 넘긴 지연 하이라이터(`codeHighlighter({ themes: { light: "no-such-theme", dark: "github-dark" } }, { lazy: true })`), ④ HTML 문자열 `"<img src=x onerror=alert(1)>"`이 포함된 TypeScript `codeBlock`과 `MAX_HIGHLIGHT_CHARS` 초과 코드가 있다
 - **행동**: ① `renderToStaticMarkup(<MontiDoc doc={doc} components={createComponents({ code })} />)`로 서버 HTML을 생성하고, ② `colorsOf`의 `load("ts")`를 동시에 2회 호출한 뒤 실패 후 재시도를 실행하며, ③ `languageName`·`knownLanguage`, 알 수 없는 언어 `load("not-a-lang")`, `MAX_HIGHLIGHT_CHARS` 초과 코드의 `lines`를 호출한다
 - **결과**:
-  - `BLK-COD-7.1` 하이드레이션 전 서버 HTML(`renderToStaticMarkup`)에 `--shiki-light`·`--shiki-dark` 듀얼 테마 토큰, `data-line`, `<details>`, `data-effect`가 이미 포함되고 `<img` 태그가 주입되지 않으며, `languageName("ts")`는 `"TypeScript"`, `knownLanguage("ts")`는 `true`, `knownLanguage("not-a-lang")`은 `false`를 반환한다
+  - `BLK-COD-7.1` 하이드레이션 전 서버 HTML(`renderToStaticMarkup`)에 `--shiki-light`·`--shiki-dark` 듀얼 테마 토큰, `data-line`, `<details>`, `data-effect`가 이미 포함되고 `<img` 태그가 주입되지 않으며, `code.lines` 토큰 배열은 함수·인스턴스 없이 JSON 직렬화 왕복이 동일하고, `languageName("ts")`는 `"TypeScript"`, `knownLanguage("ts")`는 `true`, `knownLanguage("not-a-lang")`은 `false`를 반환한다
   - `BLK-COD-7.2` 동시 2회 `load("ts")` 호출은 `highlighter.loadLanguage`를 정확히 1회만 호출하고 두 프로미스 모두 `true`를 반환하며, 첫 `load`가 실패해 `false`를 반환한 뒤 다음 `load` 호출은 다시 로드를 시도해 성공한다
   - `BLK-COD-7.3` 알 수 없는 테마는 기본 테마로 폴백하고, `load("not-a-lang")`은 `false`를 반환하며, 미로드 언어와 `MAX_HIGHLIGHT_CHARS` 초과 코드는 예외 없이 평문 토큰으로 폴백한다
 
@@ -136,10 +136,10 @@
 <details>
 <summary><strong><code>BLK-COD-10</code></strong> `<MontiDoc />`의 `CodeRef`가 화면 안 강조·화면 밖 미리보기와 숨긴 패널 펼침 이동·복귀·다중 문서 격리·끊긴 링크 폴백과 셀렉터·XSS 방어를 처리한다</summary>
 
-- **전제**: ① `scope: "doc-a"` 문서에 `id: 'b"1]'`, `anchor: 'c"1]'`(셀렉터 특수문자 포함)이 비활성 `Tabs` 패널 안의 `<details>` 접기에 들어 있는 `codeBlock`(코드 본문에 `"<img src=x onerror=alert(1)>"` 포함), 일반 `id: "b2"`·`anchor: "c2"`가 `CodeExplorer` 비활성 파일에 들어 있는 `codeBlock`, 이를 가리키는 `codeRef` 2건, 존재하지 않는 대상을 가리키는 끊긴 `codeRef` 1건이 있고, ② 같은 페이지에 같은 `id: "b2"`를 가진 `scope: "doc-b"` `<MontiDoc />`가 함께 렌더링된다
-- **행동**: ① 대상 줄이 화면 안에 보일 때 `codeRef`에 마우스를 올렸다 떼고, ② 대상 줄이 화면 밖에 있을 때 데스크톱에서 호버 미리보기 팝오버(HTML 평문 확인)와 `"코드 전체 보기"` 클릭(비활성 `Tabs`·`CodeExplorer` 패널과 `<details>` 자동 펼침 + `scrollIntoView` + `"읽던 곳으로"` 복귀)을 실행하며, ③ 터치 환경(`hover: none` / `pointer: coarse`)에서 탭 시 스크롤 없이 `role="dialog"` 미리보기가 열리는지 확인하고, ④ 끊긴 `codeRef`와 `scope: "doc-b"` 격리를 확인한다
+- **전제**: ① `scope: "doc-a"` 및 `blockLinks: { b_src: "b2", b2: "b_other" }`(`b2`가 문서에 직접 존재해 직접 ID 우선, `b_src`는 문서에 없어 `b2`로 매핑) 문서에 `id: 'b"1]'`, `anchor: 'c"1]'`(셀렉터 특수문자 포함)이 비활성 `Tabs` 패널 안의 `<details>` 접기에 들어 있는 `codeBlock`(코드 본문에 `"<img src=x onerror=alert(1)>"` 포함), 일반 `id: "b2"`·`anchor: "c2"`가 `CodeExplorer` 비활성 파일에 들어 있는 `codeBlock`, 이를 가리키는 `codeRef` 3건(`b"1]`, `b2`, 번역 매핑 `b_src`), 존재하지 않는 대상을 가리키는 끊긴 `codeRef` 1건이 있고, ② 같은 페이지에 같은 `id: "b2"`와 같은 `anchor: "c2"`를 가진 `scope: "doc-b"` `<MontiDoc />`가 함께 렌더링된다
+- **행동**: ① 대상 줄이 화면 안에 보일 때 `doc-a`의 `b2`·`b_src` `codeRef`에 마우스를 올렸다 떼고, ② 대상 줄이 화면 밖에 있을 때 데스크톱에서 호버 미리보기 팝오버(HTML 평문 확인)와 `"코드 전체 보기"` 클릭(비활성 `Tabs`·`CodeExplorer` 패널과 `<details>` 자동 펼침 + `scrollIntoView` + `"읽던 곳으로"` 복귀)을 실행하며, ③ 터치 환경(`hover: none` / `pointer: coarse`)에서 탭 시 스크롤 없이 `role="dialog"` 미리보기가 열리는지 확인하고, ④ 끊긴 `codeRef`와 `scope: "doc-b"` 격리를 확인한다
 - **결과**:
-  - `BLK-COD-10.1` 화면 안 코드에서는 호버 동안 `scope: "doc-a"`의 `<pre data-code-focus>`와 대상 줄 `data-focused`만 켜지고 `scope: "doc-b"`의 같은 ID 블록은 영향받지 않으며, 특수문자 `block`/`anchor` 대상도 셀렉터 오류 없이 매칭된다
+  - `BLK-COD-10.1` 화면 안 코드에서는 호버 동안 `scope: "doc-a"`의 `b2`(직접 ID 우선 및 `b_src`→`b2` 매핑 동일) `<pre data-code-focus>`와 대상 줄 `data-focused`만 켜지고 같은 `id: "b2"`·`anchor: "c2"`를 가진 `scope: "doc-b"`는 영향받지 않으며, 특수문자 `block`/`anchor` 대상도 셀렉터 오류 없이 매칭된다
   - `BLK-COD-10.2` 화면 밖 코드에서는 데스크톱 호버 시 대상 ±1줄 미리보기 팝오버가 열리고(코드 안 HTML 문자열은 `<img>` 없이 평문 렌더) `"코드 전체 보기"` 클릭 시 비활성 `Tabs`·`CodeExplorer` 패널과 `<details>`가 모두 열리며 스크롤 이동 후 `"읽던 곳으로"` 버튼으로 복귀한다
   - `BLK-COD-10.3` 터치 환경에서 화면 밖 `codeRef`를 탭하면 즉시 스크롤하지 않고 `role="dialog"` 미리보기가 열리며, 끊긴 `codeRef`는 마운트 후 버튼 없이 일반 글자로만 표시된다
 

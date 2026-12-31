@@ -32,7 +32,7 @@
 - **전제**: `@monti-cms/blocks`, `@monti-cms/blocks/react`, `@monti-cms/blocks/admin`, `@monti-cms/render`의 `RenderComponentsFor`, `@monti-cms/admin`의 `EditorBlockComponentsFor`·`EditorMarkConfigsFor`가 준비되어 있다
 - **행동**: `@monti-cms/blocks/react`와 `@monti-cms/blocks/admin`의 런타임 export 값과 타입 호환성(`satisfies`)을 확인한다
 - **결과**:
-  - `BLK-RCT-2.1` `@monti-cms/blocks/react`의 `blocks`·`marks`·`CALLOUT_TONES`·`COLOR_NAMES`와 개별 정의 12종(`callout`..`color`)이 `@monti-cms/blocks`와 동일한 참조이고, `components`가 `RenderComponentsFor<typeof blocks, typeof marks>`를 충족하며 12개 필수 커스텀 키와 개별 컴포넌트 12종(`Callout`, `Tabs`, `Tab`, `Columns`, `Column`, `Collapsible`, `CodeExplorer`, `MathBlock`, `MermaidBlock`, `ChartBlock`, `TooltipMark`, `ColorMark`), 순수 헬퍼(`parseColumnWidths`, `columnsGridTemplate`)가 모두 런타임에 존재한다
+  - `BLK-RCT-2.1` `@monti-cms/blocks/react`의 `blocks`·`marks`·`CALLOUT_TONES`·`COLOR_NAMES`와 개별 정의 12종(`callout`..`color`)이 `@monti-cms/blocks`와 동일한 참조이고, `components`가 `RenderComponentsFor<typeof blocks, typeof marks>`를 충족하며 2B-1 필수 커스텀 키 12개를 모두 포함하고(3A의 `codeBlock`·`codeMarks` 추가 4키는 `BLK-COD-1`이 검증) 개별 컴포넌트 12종(`Callout`, `Tabs`, `Tab`, `Columns`, `Column`, `Collapsible`, `CodeExplorer`, `MathBlock`, `MermaidBlock`, `ChartBlock`, `TooltipMark`, `ColorMark`), 순수 헬퍼(`parseColumnWidths`, `columnsGridTemplate`)가 모두 런타임에 존재한다
   - `BLK-RCT-2.2` `@monti-cms/blocks/admin`이 `blocks`·`marks`·`components`를 동일 참조로 re-export하고, `editorComponents`가 `EditorBlockComponentsFor<typeof blocks>`를 충족하며 2B-1 6종(`callout`, `collapsible`, `tabs`, `tab`, `columns`, `column`)이 모두 함수로 존재하고(전체 10키 완결은 `BLK-VIS-3`이 검증), `editorMarks`가 `EditorMarkConfigsFor<typeof marks>`를 충족하며 `tooltip`·`color` 각각에 `icon`·`label`·`Editor`가 존재한다
 
 </details>
