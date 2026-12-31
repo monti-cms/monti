@@ -13,21 +13,23 @@ export interface PatternPart {
 
 const TOKEN =
 	/\((?:\?(?:<?[=!]|:|<[^>]*>))?|\[(?:\\[\s\S]|[^\]\\])*\]|\\(?:u\{[^}]*\}|u[\da-f]{4}|x[\da-f]{2}|c[a-z]|p\{[^}]*\}|k<|[\s\S])|(?:[*+?]|\{\d+(?:,\d*)?\})\??|[\s\S]/giu;
-const QUANTIFIER = /^(?:[*+?]|\{(\d+)(,?)(\d*)\})\??$/;
-const LOOKAROUND = /^\(\?<?[=!]$/;
-const ANCHOR = /^(?:[$^]|\\b)$/i;
-const ESCAPED_CHAR = /\\u(?:\{([\da-f]+)\}|([\da-f]{4}))/gi;
+const QUANTIFIER = /^(?:[*+?]|\{\d)/;
+/** 기호로 적은 수량자의 최소와 최대 횟수. 비어 있으면 끝이 없다. */
+const SIGNS: Readonly<Record<string, readonly string[]>> = { "*": ["0", ""], "+": ["1", ""], "?": ["0", "1"] };
+const LOOKAROUND = /^\(\?<?[=!]/;
+const ANCHOR = /^(?:[$^]|\\b)/i;
+const ESCAPED_CHAR = /\\(?:u\{([\da-f]+)\}|u([\da-f]{4})|x([\da-f]{2}))/gi;
 
 /** 글자 종류마다의 견본. 아스키 전부와 그 밖의 글자 몇이다. */
-const SAMPLES = [...Array.from({ length: 128 }, (_, code) => String.fromCharCode(code)), "\u00a0", "é", "글", "😀"];
+const SAMPLES = [...Array.from({ length: 128 }, (_, code) => String.fromCharCode(code)), "\u00a0", "é", "글"];
 
 /** 괄호와 수량자, 이스케이프, `[…]`를 통째로 한 토큰으로 나눈다. */
 export const tokensOf = (pattern: string): string[] => pattern.match(TOKEN) ?? [];
 
 /** 두 조각이 같은 글자에 맞는지 견줄 글자들. 정규식에 적은 글자를 견본에 더한다. */
 function samplesOf(pattern: string): string[] {
-	const escaped = [...pattern.matchAll(ESCAPED_CHAR)].map(([, long, short]) =>
-		String.fromCodePoint(Number.parseInt(long ?? short, 16)),
+	const escaped = [...pattern.matchAll(ESCAPED_CHAR)].map(([, ...codes]) =>
+		String.fromCodePoint(Number.parseInt(codes.join(""), 16)),
 	);
 	return [...new Set([...SAMPLES, ...pattern, ...pattern.split(""), ...escaped])];
 }
@@ -43,9 +45,8 @@ function charFinder(pattern: string, flags: string): (token: string) => bigint {
 }
 
 function countsOf(quantifier: string): Pick<PatternPart, "min" | "max"> {
-	const [mark, min, comma, max] = QUANTIFIER.exec(quantifier) ?? [];
-	if (min !== undefined) return { min: Number(min), max: comma ? Number(max || Infinity) : Number(min) };
-	return { min: mark?.startsWith("+") ? 1 : 0, max: mark?.startsWith("?") ? 1 : Infinity };
+	const [min, max = min] = SIGNS[quantifier[0]] ?? quantifier.slice(1, quantifier.indexOf("}")).split(",");
+	return { min: Number(min), max: Number(max || Infinity) };
 }
 
 /** 토큰을 앞에서부터 읽어 나가는 자리. */

@@ -356,7 +356,12 @@ describe("펜스 왕복", () => {
 		// BLK-CNT-3.1
 		expect(reread({ attrs: { rules: mixed }, content: [text("a/b\nc\nd")] }).attrs.rules).toEqual(mixed);
 		// BLK-CNT-3.1
-		expect(reread({ attrs: { rules: [inLine(9, "x"), rule] }, content: [text("a")] }).attrs.rules).toEqual([rule]);
+		expect(
+			reread({ attrs: { rules: [inLine(9, "x"), { ...rule, scope: "line" }, rule] }, content: [text("a\nb")] }).attrs
+				.rules,
+		).toEqual([rule]);
+		// BLK-CNT-3.1
+		expect(readFence({ value: "a\n// @char bold {re:/a/g}\n// @document bold {re:/a/g}" }).attrs.rules).toEqual([rule]);
 		// BLK-CNT-3.1
 		expect(readFence({ lang: "ts", value: "// @document bold {re:/[\\\\/]\\/x/g}" }).attrs.rules).toEqual([
 			{ ...rule, pattern: "[\\\\/]/x" },

@@ -31,7 +31,7 @@ describe("정규식 규칙", () => {
 		]);
 		// BLK-CRL-1.1
 		expect([ruleRegex(find("a", "i"))?.flags, ruleRegex(find("a", "gi"))?.flags]).toEqual(["gi", "gi"]);
-		const safe: [pattern: string, code: string, to: number][] = [
+		const safe: [pattern: string, code: string, to: number, flags?: string][] = [
 			["(?:ab)+", "ababc", 4],
 			["(a+)?b", "aab", 3],
 			["(a+){1}b", "aab", 3],
@@ -49,6 +49,18 @@ describe("정규식 규칙", () => {
 			["((a)b)+", "abab", 4],
 			["([\\ +]x)+", " x+x", 4],
 			["(\\ba,)+", "a,a,", 4],
+			["(a\\+)+", "a+a+", 4],
+			["[\\1]a", "\u0001a", 2],
+			["a\\\n", "a\n", 2],
+			["_?\\w+", "_a", 2],
+			["a{1,3}b", "aab", 3],
+			["a+ a+", "a a", 3],
+			["b+a+?b+", "bab", 3],
+			["a+b+c|[ab]+c[ab]+d", "aabc", 4],
+			["\\p{Lu}+\\d+", "A1", 2, "u"],
+			["\\cj+j+", "\nj", 2],
+			["\\x61+1+", "a11", 3],
+			["\\u{2192}+\\u{2193}+", "→↓", 2, "u"],
 			["use\\w+", "useState", 8],
 			["const\\s+\\w+\\s*=", "const a =", 9],
 			["foo\\s+bar", "foo  bar", 8],
@@ -70,7 +82,8 @@ describe("정규식 규칙", () => {
 			["\\w+\\u2192\\w+", "a→b", 3],
 		];
 		// BLK-CRL-1.1
-		for (const [pattern, code, to] of safe) expect(ruleRanges(find(pattern), code)).toEqual([{ from: 0, to }]);
+		for (const [pattern, code, to, flags] of safe)
+			expect(ruleRanges(find(pattern, flags), code)).toEqual([{ from: 0, to }]);
 		// BLK-CRL-1.1
 		expect(ruleRegex(find("a".repeat(MAX_RULE_PATTERN_CHARS)))).not.toBeNull();
 	});
@@ -149,8 +162,17 @@ describe("정규식 규칙", () => {
 			"\\uac00+\\uac00+",
 			"→+\\W+a",
 			"\\d+\\w+;",
+			"(a+)?a+b",
+			"\\x61+\\x61+b",
+			"\\cj+\\cj+b",
+			"[a\\xe8]+[b\\xe8]+c",
+			"\\s+[^\\x00-\\x7f]+b",
+			"[가-힣]+[^가힣]+b",
+			"[😀]+[😀]+b",
+			"[a😀]+[b😀]+c",
 		].map((pattern) => find(pattern));
 		refused.push(find("a+A+b", "i"), find(".+\\n+b", "s"), find("\\p{L}+가+b", "u"), find("😀+\\u{1f600}+b", "u"));
+		refused.push(...["\\p{Ll}+[^\\x00-\\x7f]+b", "\\p{Script=Greek}+\\p{L}+b"].map((pattern) => find(pattern, "u")));
 		// BLK-CRL-3.1
 		expect(refused.filter((rule) => ruleRegex(rule) !== null)).toEqual([]);
 		// BLK-CRL-3.2

@@ -47,8 +47,8 @@ function hasChain(branches: PatternPart[][], common: bigint): boolean {
 /** 겹치는 글자로 이어지는 반복이 둘 이상 있는지. */
 function hasOverlap(branches: PatternPart[][], parts: readonly PatternPart[]): boolean {
 	const repeats = parts.filter(isRepeat).map(unionOf);
-	const commons = new Set(repeats.flatMap((one, at) => repeats.slice(at + 1).map((other) => one & other)));
-	return [...commons].some((common) => common !== 0n && hasChain(branches, common));
+	const commons = new Set(repeats.flatMap((one) => repeats.map((other) => one & other)));
+	return [...commons].some((common) => hasChain(branches, common));
 }
 
 /**

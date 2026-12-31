@@ -73,11 +73,10 @@ describe("하이라이터", () => {
 			PLAIN,
 		]);
 		await colors.load("ts");
-		const huge = "a".repeat(MAX_HIGHLIGHT_CHARS + 1);
 		const longest = "a();\n".repeat(MAX_HIGHLIGHT_CHARS / 5);
 		// BLK-CSH-5.2
-		expect([colors.lines(huge, "ts"), colors.lines(longest, "ts")[0][0].light]).toEqual([
-			[[{ text: huge }]],
+		expect([colors.lines(`${longest}a`, "ts")[0], colors.lines(longest, "ts")[0][0].light]).toEqual([
+			[{ text: "a();" }],
 			expect.stringMatching(/^#/),
 		]);
 		// BLK-CSH-5.2
