@@ -7,7 +7,7 @@
 | 앵커 할당 · 정리 (`BLK-ANC`) | `@monti-cms/blocks/code`의 `nextAnchorId`·`ensureAnchor`·`removeAnchor`가 `c1`/`c2` 앵커를 재사용·할당·제거한다 | 끊긴 `codeRef`가 예약한 ID 건너뛰기(우연 재연결 방지), 동일 `[start, end)` 재사용, 다른 앵커·줄 효과 보존 |
 | 2단계 시각적 코드 링크 (`BLK-LNK`) | 본문→코드(`FormattingToolbar` `코드 연결`)와 코드→본문(`LineMenu` `"본문 글자와 연결"`)이 `CodeLinkBanner`를 통해 단일 트랜잭션으로 `anchor`와 `codeRef`를 연결한다 | 키보드 `CodeNumber`·`Shift+Arrow`+`Enter`, IME 조합 무시, `Escape`/`취소` 무변경, 코드 안/교차·빈 클릭 무시, 원시 펜스 전환 1회 되돌리기, 번역 연결·`발행본 보기`·`tr.docChanged` 자동 취소 |
 | `CodeRefCard` · 끊긴 링크 · 발행본 (`BLK-CRD`) | 커서 시 `CodeRefCard`로 대상 요약·중첩 숨긴 패널 펼침 이동·다시 연결·연결 해제를 제공하고, 끊긴 링크는 초안 빨간 점선·발행본 일반 글자로 표시한다 | 공유 앵커 보존 vs 마지막 해제 시 미참조 앵커 정리(1회 되돌리기), 같은 블록 내/다른 블록 간 재연결, 닫힌 접기 줄과 중복 블록 ID 분할 화면 격리, 번역 `blockLinks`, 파일명·앵커 HTML 평문 |
-| 발행 전 검사 · 설정 (`BLK-PUB`) | 끊긴 코드 링크를 `확인할 일` 경고와 발행 전 `ConfirmDialog`로 알리고, `tools.links: false` 설정을 따른다 | 굵게 분할 단일 링크 1건 집계, `"돌아가서 확인"` 발행 차단+이동, `"그대로 발행"` 완료, 수정 후 즉시 발행, 번역 `blockLinks` 오경고 0건, `tools.links: false` 양쪽 숨김 |
+| 발행 전 검사 · 설정 (`BLK-PUB`) | 끊긴 코드 링크를 `확인할 일` 경고와 발행 전 `ConfirmDialog`로 알리고, `tools.links: false` 설정을 따른다 | 굵게 분할 단일 런 1건·떨어진 두 링크 2건 집계, `"돌아가서 확인"` 발행 차단+이동, `"그대로 발행"` 완료, 수정 후 즉시 발행, 번역 `blockLinks` 오경고 0건, `tools.links: false` 3곳(줄 메뉴·서식 막대·카드 `다시 연결`) 숨김 |
 
 ---
 
@@ -63,68 +63,77 @@
 </details>
 
 <details>
-<summary><strong><code>BLK-LNK-2</code></strong> 본문에서 이미 앵커가 있는 같은 코드 줄 범위에 연결하면 기존 앵커 ID를 재사용하고 끊긴 참조 ID는 재사용하지 않는다</summary>
+<summary><strong><code>BLK-LNK-2</code></strong> 이미 앵커가 있는 같은 코드 줄 범위에 연결하면 기존 앵커 ID를 중복 없이 재사용한다</summary>
 
-- **전제**: 2–3번째 줄에 `"c1"` 앵커가 걸려 있고 문단에 삭제된 `"c2"`를 가리키는 끊긴 `codeRef`가 남아 있는 `codeBlock` 초안이 열려 있다
-- **행동**: 새 단어를 같은 2–3번째 줄에 연결한 뒤 다른 단어를 5번째 줄에 연결해 저장한다
+- **전제**: 2–3번째 줄에 `"c1"` 앵커가 이미 걸려 있는 `codeBlock`과 문단이 담긴 초안이 열려 있다
+- **행동**: 문단 새 단어를 선택해 `코드 연결`로 같은 2–3번째 줄 범위에 연결해 저장한다
 - **결과**:
-  - `BLK-LNK-2.1` 2–3번째 줄 연결은 중복 앵커 없이 기존 `"c1"`을 재사용한다
-  - `BLK-LNK-2.2` 5번째 줄 연결은 끊긴 참조가 예약한 `"c2"`를 건너뛰고 `"c3"`을 부여해 기존 끊긴 `codeRef`가 새 줄에 연결되지 않는다
+  - `BLK-LNK-2.1` 중복 앵커를 추가하지 않고 기존 `"c1"`을 재사용해 `codeRef({ block, anchor: "c1" })`를 저장한다
 
 </details>
 
 <details>
-<summary><strong><code>BLK-LNK-3</code></strong> 코드 줄 효과 메뉴의 본문 글자와 연결에서 마우스 드래그로 본문 글자에 연결하고 코드 안이나 빈 클릭은 무시한다</summary>
+<summary><strong><code>BLK-LNK-3</code></strong> 새 코드 줄에 연결할 때 끊긴 <code>codeRef</code>가 여전히 참조하는 예약 ID를 재사용하지 않는다</summary>
+
+- **전제**: 1번째 줄에 `"c1"` 앵커가 있고 문단에 삭제된 `"c2"`를 가리키는 끊긴 `codeRef`가 남아 있는 `codeBlock` 초안이 열려 있다
+- **행동**: 문단 새 단어를 선택해 `코드 연결`로 5번째 줄에 연결해 저장한다
+- **결과**:
+  - `BLK-LNK-3.1` 끊긴 참조가 예약한 `"c2"`를 건너뛰고 `"c3"`을 부여해 기존 끊긴 `codeRef`가 새 줄에 우연히 연결되지 않는다
+
+</details>
+
+<details>
+<summary><strong><code>BLK-LNK-4</code></strong> 코드 줄 효과 메뉴의 본문 글자와 연결에서 마우스 드래그로 본문 글자에 연결하고 코드 안이나 빈 클릭은 무시한다</summary>
 
 - **전제**: 문단과 4줄 TypeScript `codeBlock`이 담긴 초안이 열려 있다
 - **행동**: 1번째 줄의 `LineMenu`에서 `"본문 글자와 연결"`을 눌러 `CodeLinkBanner`를 띄운 뒤 코드 블록 안 클릭과 문단 빈 클릭을 시도하고, 이어서 문단 첫 단어를 마우스로 드래그해 저장한 뒤 1회 `되돌리기`를 실행한다
 - **결과**:
-  - `BLK-LNK-3.1` 코드 블록 안 클릭과 문단 빈 클릭에서는 연결 모드가 유지되고, 마우스 드래그 뗌으로 첫 단어의 `codeRef`와 1번째 줄 `"c1"` 앵커가 함께 저장된다
-  - `BLK-LNK-3.2` 1회 `되돌리기`로 `codeRef`와 `"c1"` 앵커가 함께 복구된다
+  - `BLK-LNK-4.1` 코드 블록 안 클릭과 문단 빈 클릭에서는 연결 모드가 유지되고, 마우스 드래그 뗌으로 첫 단어의 `codeRef`와 1번째 줄 `"c1"` 앵커가 함께 저장된다
+  - `BLK-LNK-4.2` 1회 `되돌리기`로 `codeRef`와 `"c1"` 앵커가 함께 복구된다
 
 </details>
 
 <details>
-<summary><strong><code>BLK-LNK-4</code></strong> 코드에서 본문 연결 시 키보드 선택과 <code>ModeBar</code> 연결 버튼 또는 <code>Enter</code>로 확정한다</summary>
+<summary><strong><code>BLK-LNK-5</code></strong> 코드에서 본문 연결 시 키보드 선택과 <code>ModeBar</code> 연결 버튼 또는 <code>Enter</code>로 확정한다</summary>
 
 - **전제**: 문단과 4줄 TypeScript `codeBlock`이 담긴 초안이 열려 있다
 - **행동**: 3번째 줄의 `LineMenu`에서 `"본문 글자와 연결"`을 눌러 `CodeLinkBanner`를 띄운 뒤 키보드 `Shift+ArrowRight`로 문단 단어를 선택하고 IME 조합 중 `Enter`를 거친 다음 `ModeBar`의 `연결` 버튼(또는 일반 `Enter`)으로 확정해 저장한다
 - **결과**:
-  - `BLK-LNK-4.1` `Shift+ArrowRight` 첫 글자와 IME 조합 중 `Enter`에서는 조기 확정되지 않으며, `연결` 버튼 클릭 시 선택이 유지된 채 해당 단어의 `codeRef`와 3번째 줄 `"c1"` 앵커가 함께 저장된다
+  - `BLK-LNK-5.1` `Shift+ArrowRight` 첫 글자와 IME 조합 중 `Enter`에서는 조기 확정되지 않으며, `연결` 버튼 클릭 시 선택이 유지된 채 해당 단어의 `codeRef`와 3번째 줄 `"c1"` 앵커가 함께 저장된다
 
 </details>
 
 <details>
-<summary><strong><code>BLK-LNK-5</code></strong> 키보드 <code>CodeNumber</code> <code>Enter</code>로 코드 줄에 연결하고 <code>Escape</code>와 취소 버튼은 문서를 바꾸지 않고 초점을 돌려준다</summary>
+<summary><strong><code>BLK-LNK-6</code></strong> 키보드 <code>CodeNumber</code> <code>Enter</code>로 코드 줄에 연결하고 <code>Escape</code>와 취소 버튼은 문서를 바꾸지 않고 초점을 돌려준다</summary>
 
 - **전제**: 문단과 TypeScript `codeBlock`이 담긴 초안이 열려 있다
 - **행동**: 문단 단어를 선택해 `코드 연결`을 연 뒤 `Escape`와 `취소` 버튼으로 각각 취소하고, 다시 열어 키보드로 코드 블록 2번째 줄 `CodeNumber`에 초점을 옮겨 `Enter`로 연결해 저장한다
 - **결과**:
-  - `BLK-LNK-5.1` `Escape`와 `취소` 버튼 모두 문서를 바꾸지 않고 `CodeLinkBanner`를 닫으며 본문 초점을 복구한다
-  - `BLK-LNK-5.2` 키보드 `CodeNumber` `Enter`로 `codeRef`와 2번째 줄 `anchor`가 함께 저장된다
+  - `BLK-LNK-6.1` `Escape`와 `취소` 버튼 모두 문서를 바꾸지 않고 `CodeLinkBanner`를 닫으며 본문 초점을 복구한다
+  - `BLK-LNK-6.2` 키보드 `CodeNumber` `Enter`로 `codeRef`와 2번째 줄 `anchor`가 함께 저장된다
 
 </details>
 
 ### 경계 · 방어 검증
 
 <details>
-<summary><strong><code>BLK-LNK-6</code></strong> 원시 펜스 코드 블록에 첫 시각적 코드 링크를 걸면 정제 줄로 구조화되고 1회 되돌리기로 원시 펜스까지 복구된다</summary>
+<summary><strong><code>BLK-LNK-7</code></strong> 원시 펜스 코드 블록에 첫 시각적 코드 링크를 걸면 정제 줄로 구조화되고 1회 되돌리기로 원시 펜스까지 복구된다</summary>
 
 - **전제**: 문단과 `attrs: { language: "ts", meta: "lnum" }`·`"// [!code ++]\nconst x = 1;\nconst y = 2;"` 원시 펜스 `codeBlock`이 담긴 초안이 열려 있다
 - **행동**: 문단 단어를 선택해 `코드 연결`로 코드 블록의 `const y = 2;` 줄(원시 3번째 줄)에 연결해 저장한 뒤 1회 `되돌리기`를 실행한다
 - **결과**:
-  - `BLK-LNK-6.1` 주석 줄이 제거되고 기존 `plus`(`0..1`)와 새 `anchor` `"c1"`(`1..2`) 및 `codeRef`가 단일 트랜잭션으로 저장된다
-  - `BLK-LNK-6.2` 1회 `되돌리기`로 `codeRef`가 제거되고 원시 펜스 텍스트 `"// [!code ++]\nconst x = 1;\nconst y = 2;"`와 `meta: "lnum"`이 그대로 복구된다
+  - `BLK-LNK-7.1` 주석 줄이 제거되고 기존 `plus`(`0..1`)와 새 `anchor` `"c1"`(`1..2`) 및 `codeRef`가 단일 트랜잭션으로 저장된다
+  - `BLK-LNK-7.2` 1회 `되돌리기`로 `codeRef`가 제거되고 원시 펜스 텍스트 `"// [!code ++]\nconst x = 1;\nconst y = 2;"`와 `meta: "lnum"`이 그대로 복구된다
 
 </details>
 
 <details>
-<summary><strong><code>BLK-LNK-7</code></strong> 번역 클릭 연결·발행본 보기 전환·진행 중 문서 변경이 발생하면 코드 링크 모드가 즉시 취소된다</summary>
+<summary><strong><code>BLK-LNK-8</code></strong> 번역 클릭 연결·발행본 보기 전환·진행 중 문서 변경이 발생하면 코드 링크 모드가 즉시 취소된다</summary>
 
 - **전제**: 번역 편집 화면에서 `바뀜` 상태 글이 열려 있고 문단과 `codeBlock`이 들어 있다
 - **행동**: `코드 연결` 모드를 연 상태에서 각각 `발행본 보기` 전환, 원문 칸의 번역 클릭 연결 시작, 그리고 본문 키보드 입력을 실행한다
 - **결과**:
-  - `BLK-LNK-7.1` 세 경우 모두 `CodeLinkBanner`가 즉시 닫히고 의도하지 않은 `codeRef`나 `anchor`가 남지 않는다
+  - `BLK-LNK-8.1` 세 경우 모두 `CodeLinkBanner`가 즉시 닫히고 의도하지 않은 `codeRef`나 `anchor`가 남지 않는다
 
 </details>
 
@@ -137,11 +146,11 @@
 <details>
 <summary><strong><code>BLK-CRD-1</code></strong> 유효한 코드 연결 카드의 코드로 이동이 닫힌 접기·비활성 탭·비활성 파일·닫힌 줄 접기를 모두 펼쳐 대상 줄을 강조한다</summary>
 
-- **전제**: 닫힌 `Collapsible` 안 비활성 `Tabs` 탭 안 `CodeExplorer`의 비활성 파일(`src/util.ts`)에 닫힌 `collapse`(1–4줄) 안 3번째 줄 `anchor` `"c1"`이 있고, 문단에 그 앵커를 가리키는 `codeRef`가 걸린 초안이 열려 있다
-- **행동**: 문단의 `codeRef` 글자에 커서를 두어 `CodeRefCard`를 연 뒤 `코드로 이동` 버튼을 클릭한다
+- **전제**: 닫힌 `Collapsible` 안 비활성 `Tabs` 탭 안 `CodeExplorer`의 비활성 파일(`src/util.ts`)에 닫힌 `collapse`(1–4줄) 안 3번째 줄 `anchor` `"c1"`이 있고, 별도의 원시 펜스 `codeBlock`(`"// @line anchor {0-0} id=r1\nconst raw = 1;"`)을 가리키는 `codeRef`와 함께 문단에 걸린 초안이 열려 있다
+- **행동**: 첫 `codeRef`의 `CodeRefCard`에서 `코드로 이동`을 클릭한 뒤, 원시 펜스 `codeRef`의 `CodeRefCard`에서 `코드로 이동`을 클릭한다
 - **결과**:
-  - `BLK-CRD-1.1` `CodeRefCard`에 `"src/util.ts"`와 `"3번째 줄"` 요약, `코드로 이동`·`다시 연결`·`연결 해제` 버튼이 표시된다
-  - `BLK-CRD-1.2` `코드로 이동` 클릭 시 닫힌 `Collapsible`·비활성 `Tabs` 탭·비활성 `CodeExplorer` 파일·닫힌 `collapse`가 문서를 바꾸지 않고 모두 펼쳐지며 대상 3번째 줄이 화면에 보이고 강조된다
+  - `BLK-CRD-1.1` 첫 `CodeRefCard`에 `"src/util.ts"`와 `"3번째 줄"` 요약, `코드로 이동`·`다시 연결`·`연결 해제` 버튼이 표시된다
+  - `BLK-CRD-1.2` `코드로 이동` 클릭 시 닫힌 `Collapsible`·비활성 `Tabs` 탭·비활성 `CodeExplorer` 파일·닫힌 `collapse`가 문서를 바꾸지 않고 모두 펼쳐져 대상 3번째 줄이 강조되며, 원시 펜스 `codeRef` 이동 시 지시자 줄(화면 1번째 줄)이 아닌 실제 코드 줄(화면 2번째 줄 `const raw = 1;`)이 강조된다
 
 </details>
 
@@ -209,13 +218,13 @@
 ### 핵심 요구사항
 
 <details>
-<summary><strong><code>BLK-PUB-1</code></strong> 끊긴 코드 연결이 확인할 일에 1건으로 집계되고 발행 전 확인 대화창의 돌아가서 확인이 발행을 막고 블록으로 이동한다</summary>
+<summary><strong><code>BLK-PUB-1</code></strong> 끊긴 코드 연결이 연속 런 단위로 확인할 일에 집계되고 발행 전 확인 대화창의 돌아가서 확인이 발행을 막고 블록으로 이동한다</summary>
 
-- **전제**: 필수 필드가 모두 채워지고 중간에 `bold`가 섞여 조각이 나뉜 끊긴 `codeRef` 1건이 들어 있는 초안 글이 `<MontiAdmin />`에 열려 있다
+- **전제**: 필수 필드가 모두 채워지고, 한 문단 안에 중간에 `bold`가 섞여 조각이 나뉜 연속 끊긴 `codeRef` 1개와 일반 글자를 사이에 두고 떨어져 같은 끊긴 대상을 가리키는 별개 `codeRef` 1개(총 2건)가 들어 있는 초안 글이 `<MontiAdmin />`에 열려 있다
 - **행동**: 하단 상태 줄의 `확인할 일`을 열어 `"끊긴 코드 연결"` 항목을 클릭한 뒤, 상단 `발행` 버튼을 눌러 확인 대화창에서 `"돌아가서 확인"`을 클릭한다
 - **결과**:
-  - `BLK-PUB-1.1` 굵게로 나뉜 단일 끊긴 `codeRef`가 `확인할 일`에 1건의 `"끊긴 코드 연결"` 경고로 표시되고 클릭 시 해당 문단 블록으로 스크롤된다
-  - `BLK-PUB-1.2` `발행` 클릭 시 발행 요청이 전송되지 않고 1건을 알리는 확인 대화창이 열리며, `"돌아가서 확인"` 클릭 시 대화창이 닫히고 문제 블록으로 이동하며 글 상태는 초안으로 유지된다
+  - `BLK-PUB-1.1` `확인할 일`에 굵게 분할 연속 연결이 1건으로, 떨어진 별개 연결이 별도 1건으로 합계 2건의 `"끊긴 코드 연결"` 경고가 표시되고 클릭 시 해당 문단 블록으로 스크롤된다
+  - `BLK-PUB-1.2` `발행` 클릭 시 발행 요청이 전송되지 않고 2건을 알리는 확인 대화창이 열리며, `"돌아가서 확인"` 클릭 시 대화창이 닫히고 문제 블록으로 이동하며 글 상태는 초안으로 유지된다
 
 </details>
 
@@ -252,11 +261,11 @@
 </details>
 
 <details>
-<summary><strong><code>BLK-PUB-5</code></strong> <code>createCodeEditor({ tools: { links: false } })</code> 설정은 줄 메뉴와 서식 막대 양쪽에서 코드 링크 도구를 숨긴다</summary>
+<summary><strong><code>BLK-PUB-5</code></strong> <code>createCodeEditor({ tools: { links: false } })</code> 설정은 줄 메뉴·서식 막대·카드 다시 연결에서 코드 링크 생성을 모두 숨긴다</summary>
 
-- **전제**: `createCodeEditor({ tools: { links: false } })`가 연결된 초안 글에 문단과 `codeBlock`이 열려 있다
-- **행동**: `codeBlock`의 줄 번호를 눌러 `LineMenu`를 열고, 문단 단어를 선택해 `FormattingToolbar`를 확인한다
+- **전제**: `createCodeEditor({ tools: { links: false } })`가 연결된 초안 글에 기존 `codeRef`가 걸린 문단과 `codeBlock`이 열려 있다
+- **행동**: `codeBlock`의 줄 번호를 눌러 `LineMenu`를 열고, 일반 문단 단어를 선택해 `FormattingToolbar`를 확인하며, 기존 `codeRef`에 커서를 두어 `CodeRefCard`를 연다
 - **결과**:
-  - `BLK-PUB-5.1` `LineMenu`에 `"본문 글자와 연결"` 항목이 표시되지 않고 `FormattingToolbar`에도 `코드 연결` 단추가 표시되지 않는다
+  - `BLK-PUB-5.1` `LineMenu`에 `"본문 글자와 연결"`, `FormattingToolbar`에 `코드 연결`, `CodeRefCard`에 `다시 연결`이 모두 표시되지 않고 `CodeRefCard`의 `코드로 이동`·`연결 해제`만 남는다
 
 </details>

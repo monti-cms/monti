@@ -263,7 +263,7 @@
 - **전제**: `available`, `onAction`, `Card`, `DraftView`, `ReadView`를 등록한 커스텀 마크(`refMark`)와 `codeEditor`가 연결된 `<MontiAdmin />` 초안(본문 앞 원시 펜스 `codeBlock` + 중첩 `codeBlock` + 문단)·`발행본 보기`, 그리고 동기 예외·거절 Promise를 내는 `onAction`과 렌더 예외·비동기 Promise를 내는 `Card`·`DraftView`·`ReadView` 시험 구성이 준비되어 있다
 - **행동**: 문단 글자를 선택해 `FormattingToolbar`와 `더 보기`(`MoreMarks`)에서 `refMark` `onAction` 실행과 `startMode("pick-target")`·`ModeBar` 표시·`tr.docChanged` 자동 취소·`Escape` 취소 후 초점 복귀를 확인하고, `startMode("pick-prose")`에서 코드 블록 교차 선택·IME 조합 `Enter` 무시 및 마우스 드래그/더블클릭과 키보드 `Shift+Arrow`+`ModeBar` `연결` 버튼 확정을 확인하며, 본문 앞 원시 펜스 `materialize`와 두 번째 중첩 `codeBlock`과 문단 `mark`를 한 번의 `applyEdit`으로 커밋한 뒤 직전 타이핑과 분리된 1회 `되돌리기`를 실행하고, 커서 `Card`(닫힘 후 늦은 쓰기 콜백 포함)·`DraftView`·`ReadView`(`scope`·`blockLinks` 전달)·`revealBlock`(현재 편집기 DOM 한정)을 확인한 뒤, `applyEdit`에 `readOnly`·없는/중복 ID·프로토타입 키·무효 `codeBlocks`·코드 블록 교차/스키마 위반 `mark`를 호출하고 예외·비동기 `onAction`·`Card`·`DraftView`·`ReadView`를 실행한다
 - **결과**:
-  - `ADM-CBL-29.1` `onAction`은 자동 폼/`Editor` 없이도 `FormattingToolbar`와 `더 보기` 양쪽에서 같은 선택으로 실행되고 `available: () => false`이면 두 곳에서 숨겨지며, `startMode` 중에는 `ModeBar`가 뜨고 편집 도구가 숨겨지며 `Escape`·`취소`·`tr.docChanged`·번역 연결 전환·`발행본 보기` 전환 시 문서 변경 없이 종료된다
+  - `ADM-CBL-29.1` `onAction`은 자동 폼/`Editor` 없이도 `FormattingToolbar`와 `더 보기` 양쪽에서 같은 선택으로 실행되고 `available: () => false`이면 두 곳에서 숨겨지며, `startMode` 중에는 `ModeBar`가 뜨고 편집 도구가 숨겨지며 `Escape`·`취소`·번역 연결 전환·`발행본 보기` 전환 시 문서 변경 없이, `tr.docChanged` 시에는 원인 편집만 유지한 채 추가 링크 변경 없이 종료된다
   - `ADM-CBL-29.2` `pick-prose`는 코드 블록 안/교차 선택·IME 조합 `Enter`를 무시하고 마우스 드래그/더블클릭 및 키보드+`ModeBar` 버튼(선택 유지)으로 확정하며, `applyEdit`은 앞쪽 원시 펜스 `materialize`·뒤쪽 중첩 `codeBlock`·문단 `mark`를 독립된 1개 이력으로 커밋해 1회 `되돌리기`로 세 변경만 함께 복구하고, `marksOf`·`revealBlock`·`ReadView`(`scope`·`blockLinks`)가 정확히 동작한다
   - `ADM-CBL-29.3` `applyEdit`의 모든 무효 입력(`readOnly`, 없는/중복 ID, 프로토타입 키, 무효 `codeBlocks`, 범위 밖·코드 블록 교차·스키마 위반 `mark`)과 닫힌 `Card`의 늦은 쓰기 콜백은 모두 `false`/무변경으로 거절되며, 예외·비동기 `onAction`·`Card`·`DraftView`·`ReadView`는 미처리 거절 없이 기본 `MarkCard`·평문·`<SiteMark>` 폴백으로 안전하게 격리된다
 
@@ -276,8 +276,8 @@
 - **행동**: 초안에서 `확인할 일` 목록의 평문 표시와 블록 이동을 확인하고, 필수 필드 누락 상태의 `발행`, 필수 필드 충족 상태의 `발행`·`지금 시각으로 다시 발행` 확인 대화창(`돌아가서 확인` → 블록 이동, 대화창 열린 사이 초안 변경 후 `그대로 발행` → 재진단, 변경 없는 상태에서 `그대로 발행` → 발행 완료), 번역 글의 `blockLinksLoaded`·`blockLinks` 전달, 본문 없는 `EntrySideEditor` 발행, 그리고 예외·비정상 반환 `diagnose`에서의 `발행`을 각각 확인한다
 - **결과**:
   - `ADM-CBL-30.1` `diagnose` 경고 문구가 HTML 실행 없이 평문으로 `확인할 일`에 표시되어 클릭 시 해당 `blockId` 블록으로 이동하고, 필수 필드 누락·업로드 대기 상태에서는 발행 전 확인 대화창보다 기존 검사가 우선하며 본문 없는 `EntrySideEditor`는 진단 없이 즉시 발행된다
-  - `ADM-CBL-30.2` 필수 필드 충족 상태에서 `warnOnPublish: true` 경고가 있으면 `발행`·`지금 시각으로 다시 발행`이 확인 대화창을 열어 `돌아가서 확인`은 발행을 막고 첫 문제 블록으로 이동하며, 확인 전 초안·`blockLinks`가 바뀌면 재진단 결과를 반영하고 변경이 없으면 `그대로 발행`으로 발행을 완료한다
-  - `ADM-CBL-30.3` 번역 글에서는 상태 로딩 완료 전 `blockLinksLoaded: false`가, 완료 후 `blockLinksLoaded: true`와 `blockLinks`가 전달되며, `diagnose`가 예외나 비배열·잘못된 항목을 반환해도 편집기·`확인할 일`·발행이 깨지지 않고 정상 동작한다
+  - `ADM-CBL-30.2` 필수 필드 충족 상태에서 `warnOnPublish: true` 경고가 있으면 `발행`·`지금 시각으로 다시 발행`이 확인 대화창을 열어 `돌아가서 확인`은 발행을 막고 첫 문제 블록으로 이동하며, 확인 전이나 발행 큐 대기 중 `ensureSaved()` 직전에 초안·`blockLinks`가 바뀌면 재진단해 미확인 경고를 차단하고 변경이 없으면 `그대로 발행`으로 발행을 완료한다
+  - `ADM-CBL-30.3` 번역 글에서는 상태 로딩 완료 전 `blockLinksLoaded: false`가 전달되고 로딩 중 발행 요청은 상태 조회 완료를 기다린 뒤 진단하며, 완료 후 `blockLinksLoaded: true`와 `blockLinks`가 전달되고, `diagnose`가 예외나 비배열·잘못된 항목을 반환해도 편집기·`확인할 일`·발행이 깨지지 않고 정상 동작한다
 
 </details>
 
