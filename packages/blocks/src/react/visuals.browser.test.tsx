@@ -7,6 +7,7 @@ import { cdp, page, userEvent } from "vitest/browser";
 import { block, code, holding } from "../__test__/docs";
 import { mountDoc, openDoc, styleOf } from "./__test__/blog";
 import { valueScale } from "./ui/chart-scale";
+import { isSumPositive } from "./ui/exact-sum";
 
 // 블로그의 비주얼 블록 4종.
 
@@ -141,6 +142,12 @@ const TWO = ["x 월", "series 새 글 | 새로 쓴 글 | chart-1", "series 고�
 const ROWS = ["data", "월 | 새 글 | 고친 글", "1월 | 10 | 4", "2월 | 30 | 12", "3월 | 20 | 8"];
 const PIE = ["label 언어", "value 비율", "data", "언어 | 비율"];
 const MANY = Array.from({ length: 140_000 }, (_, index) => (index % 2 ? -1 : 1));
+/** 소수점 아래로 5만 자리인 `±1.00…01`과, 그것을 거의 지우는 정수 2,001개. */
+const long = (sign: string, rest: string) => [
+	`${sign}1.${"0".repeat(49_999)}1`,
+	rest,
+	...MANY.slice(0, 2000).map(String),
+];
 /** 그릴 것이 없는 값들: 더하면 `0`이거나 너무 작아 `0`으로 읽힌다. 그냥 더하면 오차가 남거나 넘친다. */
 const CANCELED = [
 	[5, -5],
@@ -154,6 +161,7 @@ const CANCELED = [
 	["1e-999999999"],
 	["1e308", "-1e308", "-1e-999999999"],
 	MANY,
+	long("-", "1"),
 ];
 /** 합이 `0`보다 아주 조금 크거나 넘칠 만큼 큰 값들. */
 const BARELY = [
@@ -261,6 +269,11 @@ test("BLK-VIS-5 `<MontiDoc />`의 `ChartBlock`이 4종 차트를 순수 SVG 도�
 	const { min, max } = valueScale(MANY);
 	// BLK-VIS-5.2
 	expect([min, max]).toEqual([-1, 1]);
+	const start = performance.now();
+	// BLK-VIS-5.2
+	expect([isSumPositive(long("", "-1")), isSumPositive(long("-", "1"))]).toEqual([true, false]);
+	// BLK-VIS-5.2
+	expect(performance.now() - start).toBeLessThan(1000);
 	// BLK-VIS-5.2
 	expect(count(constant, ".monti-block-chart-line")).toBe(1);
 	// BLK-VIS-5.2
