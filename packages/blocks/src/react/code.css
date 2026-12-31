@@ -93,11 +93,16 @@
 	position: absolute;
 	inset-inline-start: 0;
 	width: calc(var(--monti-code-digits, 1) * 1ch + 1.25rem);
-	opacity: 0.45;
+	color: var(--monti-code-number, color-mix(in oklch, currentColor 65%, transparent));
 	text-align: end;
 }
 
 /* ── 줄 효과 ── */
+/* 바탕이 짙으면 문법 색이 묻힌다. 초점을 둔 줄은 옅은 바탕과 앞의 띠로만 가른다. */
+.monti-block-code-line:is([data-effect~="focus"], [data-focused]) {
+	background: color-mix(in oklch, var(--monti-callout-info) 5%, transparent);
+	box-shadow: inset 2px 0 var(--monti-callout-info);
+}
 .monti-block-code-line[data-effect~="highlight"] {
 	--monti-code-tone: var(--monti-callout-note);
 }
@@ -139,20 +144,20 @@
 	content: "−";
 }
 
-/* 초점을 둔 줄이나 글이 가리키는 줄이 있으면 나머지를 흐린다. */
+/* 초점을 둔 줄이나 글이 가리키는 줄이 있으면 나머지는 문법 색을 빼고 흐린 글자색 하나로 그린다. */
 .monti-block-code-pre:not([data-code-focus]) > code:has([data-effect~="focus"])
 	.monti-block-code-line:not([data-effect~="focus"]),
 .monti-block-code-pre:is([data-code-focus], .monti-block-code-preview) .monti-block-code-line:not([data-focused]) {
-	opacity: 0.45;
-}
-
-.monti-block-code-pre[data-code-focus] .monti-block-code-line[data-focused] {
-	background: color-mix(in oklch, var(--monti-callout-info) 16%, transparent);
+	--monti-code-light: currentColor;
+	--monti-code-dark: ;
+	--monti-code-number: currentColor;
+	color: color-mix(in oklch, currentColor 60%, transparent);
 }
 
 @media (prefers-reduced-motion: no-preference) {
-	.monti-block-code-line {
-		transition: opacity 0.15s;
+	.monti-block-code-line::before,
+	.monti-block-code-pre [data-token] {
+		transition: color 0.15s;
 	}
 }
 
