@@ -271,6 +271,7 @@ import { components } from "@monti-cms/blocks/react";
     - `setCodeMark: (type: string, attrs?: Readonly<Record<string, unknown>> | null) => boolean`
     - `materialize: (next: { content: Inline[]; attrs: Readonly<Record<string, unknown>> }) => boolean` (원시 펜스 주석 블록의 첫 구조화 GUI 편집 시 깨끗한 `content`와 구조화 `attrs`를 **단일 ProseMirror 트랜잭션**으로 교체하고 1회 되돌리기로 원문 복구; `!readOnly`, `changeCodeAttrs(next.attrs)`, 그리고 `next.content`가 텍스트 인라인 배열이며 모든 마크가 `allowedCodeMarks` 및 Zod `fitsDefinition`을 통과할 때만 커밋하고 위반 시 `false`·무변경)
     - `setDecorations: (decorations: readonly CodeDecoration[], expected?: { code: string; language: string | null }) => void`
+    - `renderMark?: (mark: Readonly<Record<string, unknown>> & { type: string }, children: ReactNode) => ReactNode` (읽기 전용 `CodeReader`가 코드 블록 안의 사이트 커스텀 마크를 `SiteFrame` 오류 경계 안에서 블로그 `components[mark.type]`으로 감싸 그릴 때 사용; 규칙 `codeFold`·`codeTip`과 사이트 마크가 공존해도 동일하게 동작)
     - `parentType: string | null` (직계 부모 블록 타입 — 예: `codeExplorer` 직계 자식이면 `"codeExplorer"`, 최상위면 `null`, `callout` 안이면 `"callout"`)
     - `readOnly: boolean`, `selected: boolean`, `children: ReactNode`
   - `EditorCodeBlockConfig`:
