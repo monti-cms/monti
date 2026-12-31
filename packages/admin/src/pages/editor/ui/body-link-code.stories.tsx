@@ -5,6 +5,7 @@ import { ENTRY_ID, mediaFile } from "./story-fixtures.ts";
 import {
 	bodyScene,
 	EditorHarness,
+	editorOf,
 	editorScene,
 	findBody,
 	line,
@@ -426,6 +427,42 @@ export const EscapeStepsOutOfCardEdit: Story = {
 		pressEscape();
 		await waitFor(() => expect(linkCard()).toBeNull());
 		expect(document.activeElement === body).toBe(true);
+	},
+};
+
+const moving = bodyScene([
+	{ ...line("p-1", ""), content: [text("처음"), text(" 링크", [link("https://old.example")]), text(" 다음")] },
+]);
+
+export const StaleLinkSubmit: Story = {
+	name: "회귀: 링크 입력 창을 연 채 고른 자리가 바뀐 바로 그 차례에 폼을 내도, 새로 고른 글자와 처음 고른 글자 모두 그대로다",
+	render: moving.render,
+	play: async ({ canvasElement }) => {
+		const body = await findBody(canvasElement);
+		const editor = editorOf(body);
+		const before = JSON.stringify(editor.getJSON());
+		const rows: unknown[] = [];
+		// 막대는 `처음`을 골라, 카드는 ` 링크` 안에 커서를 두고 연다.
+		for (const [button, place] of [
+			["링크", { from: 1, to: 3 }],
+			["링크 수정", 5],
+		] as const) {
+			editor.chain().setTextSelection(place).focus().run();
+			await waitFor(() => expect(body).toHaveFocus());
+			await press(button);
+			const input = await screen.findByRole<HTMLInputElement>("textbox", { name: "링크" });
+			await userEvent.clear(input);
+			await userEvent.type(input, "https://new.example");
+			editor.commands.setTextSelection({ from: 7, to: 9 });
+			input.form?.requestSubmit();
+			rows.push([button, JSON.stringify(editor.getJSON()) === before]);
+			await waitFor(() => expect(linkInput()).toBeNull());
+			editor.commands.setContent(JSON.parse(before));
+		}
+		expect(rows).toEqual([
+			["링크", true],
+			["링크 수정", true],
+		]);
 	},
 };
 

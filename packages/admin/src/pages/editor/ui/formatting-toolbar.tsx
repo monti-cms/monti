@@ -26,7 +26,7 @@ import { clearFormat, type FormatMark, hasFormat, linkSelected, selectedLink } f
 import { useFloatingEscape } from "./engine/use-dismiss.ts";
 import { LinkForm } from "./link-form.tsx";
 import { MarkEditCard } from "./mark-edit-card.tsx";
-import { type EditSession, useEditSession } from "./use-edit-session.ts";
+import { type EditSession, finishEdit, useEditSession } from "./use-edit-session.ts";
 
 export interface FormattingToolbarProps {
 	editor: Editor;
@@ -65,10 +65,9 @@ function EditCard({ editor, type, session, onDone }: EditCardProps) {
 		<FloatingCard label={m.link}>
 			<LinkForm
 				initial={selectedLink(editor.state).href}
-				onApply={(href) => {
-					editBody(editor, (tr) => linkSelected(editor.state, tr, href));
-					onDone();
-				}}
+				onApply={(href) =>
+					finishEdit(session, () => editBody(editor, (tr) => linkSelected(editor.state, tr, href)), onDone)
+				}
 			/>
 		</FloatingCard>
 	);

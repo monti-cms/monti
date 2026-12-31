@@ -6,7 +6,7 @@ import { SiteFrame, siteComponent } from "../../../shared/ui/site-component.tsx"
 import { initialAttrs, validAttrs } from "../model/zod-attrs.ts";
 import type { CustomMark } from "./custom-mark.ts";
 import { FocusFirst } from "./focus-first.tsx";
-import type { EditSession } from "./use-edit-session.ts";
+import { type EditSession, finishEdit } from "./use-edit-session.ts";
 
 export interface MarkEditorFrameProps {
 	editor: Editor;
@@ -35,12 +35,7 @@ export function MarkEditorFrame({ editor, definition, mark, session, onDone, fal
 		active: mark.active,
 		// 창이 열린 채 거듭 고칠 수 있게 초점을 본문으로 옮기지 않는다.
 		apply: (patch, { removeEmpty } = {}) => isLive() && mark.change(patch, { focus: false, removeEmpty }) === null,
-		remove: () => {
-			if (!isLive()) return;
-			// 먼저 닫는다. 빼는 트랜잭션 안에서 부른 `apply`가 뺀 마크를 되살리지 못한다.
-			onDone();
-			mark.remove();
-		},
+		remove: () => finishEdit(session, mark.remove, onDone),
 		close: () => {
 			if (!isLive()) return;
 			onDone();

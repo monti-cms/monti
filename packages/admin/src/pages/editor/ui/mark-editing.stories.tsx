@@ -13,6 +13,7 @@ import { ENTRY_ID } from "./story-fixtures.ts";
 import {
 	bodyScene,
 	EditorHarness,
+	editorOf,
 	editorScene,
 	findBody,
 	focusReturns,
@@ -647,8 +648,6 @@ export const RegressionSelectionLeaves: Story = {
 	},
 };
 
-/** 본문에 붙은 편집기. 고른 자리와 트랜잭션을 그 자리에서 다룬다. */
-const editorOf = (body: HTMLElement) => (body as unknown as { editor: Editor }).editor;
 /** `closing`에서 마크가 걸린 `색칠`과, 그 바깥의 `할`. */
 const COLORED = { from: 1, to: 3 };
 const ELSEWHERE = { from: 3, to: 4 };
@@ -746,6 +745,94 @@ export const RegressionMoveOnOpen: Story = {
 		await nextFrame();
 		await nextFrame();
 		expect([screen.queryByRole("dialog"), formatBar() !== null]).toEqual([null, true]);
+	},
+};
+
+/** 자동 폼 둘(`tooltip`은 한 줄, `fields`는 칸 목록)과 사이트의 `Editor`(`color`). */
+const TWINS = [TIP, { type: "fields", color: "red" }, COLOR];
+const FIRST = { from: 1, to: 3 };
+const SECOND = { from: 8, to: 10 };
+const twins = bodyScene(
+	[{ id: "p-1", type: "paragraph", content: [text("처음", TWINS), text(" 그리고 "), text("다음", TWINS)] }],
+	[],
+	{
+		site: {
+			marks: [...marks, { ...marks[2], type: "fields" }],
+			components,
+			editorMarks: { color: { label: "글자색", Editor: Swatches } } as EditorMarkConfigs,
+		},
+	},
+);
+/** `처음`을 고르고 막대에서 `name` 창을 연다. */
+async function openFirst(body: HTMLElement, name: string) {
+	editorOf(body).chain().setTextSelection(FIRST).focus().run();
+	await focusReturns(body);
+	await press(name);
+	return within(await findWindow(name));
+}
+
+export const RegressionRemoveBound: Story = {
+	name: "회귀: 속성 창에서 마크를 빼는 동안 `transaction` 처리기가 고른 자리를 옮겨도 연 때 고른 글자의 마크만 빠지고, 그 안에서 부른 `apply`는 듣지 않는다",
+	render: twins.render,
+	play: async ({ canvasElement }) => {
+		const body = await findBody(canvasElement);
+		const editor = editorOf(body);
+		const before = editor.getJSON();
+		const rows: unknown[] = [];
+		for (const [name, button] of [
+			["tooltip", "제거"],
+			["fields", "제거"],
+			["글자색", "색 빼기"],
+		] as const) {
+			const remove = (await openFirst(body, name)).getByRole("button", { name: button });
+			const props = received;
+			let answer: boolean | null = null;
+			const move = () => {
+				editor.off("transaction", move);
+				editor.commands.setTextSelection(SECOND);
+				if (name === "글자색") answer = props?.apply({ color: "yellow" }) ?? null;
+			};
+			editor.on("transaction", move);
+			remove.click();
+			const marksAt = (pos: number) => editor.state.doc.nodeAt(pos)?.marks.length;
+			rows.push([name, marksAt(FIRST.from), marksAt(SECOND.from), answer]);
+			await noWindow();
+			editor.commands.setContent(before);
+		}
+		expect(rows).toEqual([
+			["tooltip", 2, 3, null],
+			["fields", 2, 3, null],
+			["글자색", 2, 3, false],
+		]);
+	},
+};
+
+export const RegressionStaleSubmit: Story = {
+	name: "회귀: 속성 창을 연 채 고른 자리가 바뀐 바로 그 차례에 폼을 내도, 새로 고른 글자와 처음 고른 글자 모두 그대로다",
+	render: twins.render,
+	play: async ({ canvasElement }) => {
+		const body = await findBody(canvasElement);
+		const editor = editorOf(body);
+		const before = JSON.stringify(editor.getJSON());
+		const rows: unknown[] = [];
+		for (const name of ["tooltip", "fields"]) {
+			const form = (await openFirst(body, name)).getByRole<HTMLFormElement>("form", { name });
+			if (name === "tooltip") await userEvent.type(within(form).getByRole("textbox"), " 더");
+			else {
+				await userEvent.click(within(form).getByRole("combobox", { name: "color" }));
+				await userEvent.click(await screen.findByRole("option", { name: "yellow" }));
+				await waitFor(() => expect(screen.queryByRole("listbox")).toBeNull());
+			}
+			editor.commands.setTextSelection(SECOND);
+			form.requestSubmit();
+			rows.push([name, JSON.stringify(editor.getJSON()) === before]);
+			await noWindow();
+			editor.commands.setContent(JSON.parse(before));
+		}
+		expect(rows).toEqual([
+			["tooltip", true],
+			["fields", true],
+		]);
 	},
 };
 

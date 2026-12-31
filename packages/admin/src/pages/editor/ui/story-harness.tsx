@@ -2,6 +2,7 @@
 
 import { WorkspaceShell } from "@monti-cms/ui";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import type { Editor } from "@tiptap/react";
 import { type ReactNode, useState } from "react";
 import { configure, fn, screen, userEvent, waitFor, within } from "storybook/test";
 import type { Block, Doc } from "../../../data/types.ts";
@@ -255,6 +256,9 @@ export async function saveBody(canvasElement: HTMLElement, scene: ReturnType<typ
 /** 본문 칸. */
 export const findBody = (canvasElement: HTMLElement) =>
 	within(canvasElement).findByRole<HTMLElement>("textbox", { name: "본문" });
+
+/** 본문에 붙은 편집기. 고른 자리와 트랜잭션을 그 자리에서 다룬다. */
+export const editorOf = (body: HTMLElement) => (body as unknown as { editor: Editor }).editor;
 
 /** 본문의 `element` 안 글 끝(`start`면 맨 앞)에 커서를 둔다. */
 export async function putCaret(element: Element | null | undefined, edge: "start" | "end" = "end") {
