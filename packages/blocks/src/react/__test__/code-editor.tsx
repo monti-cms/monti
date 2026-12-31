@@ -16,6 +16,44 @@ export const shownCode = (id: string) => allIn(id, "pre code, pre [data-node-vie
 /** 두 테마의 문법 색이 담긴 조각의 글. */
 export const colored = (id: string) =>
 	allIn(id, '[data-token][style*="--shiki-light"][style*="--shiki-dark"]').map((each) => each.textContent);
+/** 색을 화면에 찍히는 sRGB로. */
+function rgbOf(color: string): number[] {
+	const canvas = new OffscreenCanvas(1, 1).getContext("2d", { willReadFrequently: true });
+	if (!canvas) throw new Error("캔버스를 열지 못했다");
+	canvas.fillStyle = color;
+	canvas.fillRect(0, 0, 1, 1);
+	return [...canvas.getImageData(0, 0, 1, 1).data].slice(0, 3);
+}
+
+function luminance(color: string): number {
+	const [r = 0, g = 0, b = 0] = rgbOf(color).map((each) => {
+		const part = each / 255;
+		return part <= 0.04045 ? part / 12.92 : ((part + 0.055) / 1.055) ** 2.4;
+	});
+	return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+}
+
+/** 문법 색이 붙은 글자마다, 그 줄의 바탕과 이루는 명암비 가운데 가장 낮은 것을 줄의 결마다. */
+export function lowestContrasts(id: string): Record<string, number> {
+	const grounds = allIn(id, '[data-slot="code-ground"]');
+	const block = getComputedStyle(frameOf(id)).backgroundColor;
+	const lowest: Record<string, number> = {};
+	for (const token of allIn(id, "[data-token]")) {
+		const { top, bottom } = token.getBoundingClientRect();
+		const ground = grounds.find((each) => {
+			const box = each.getBoundingClientRect();
+			return box.top <= (top + bottom) / 2 && (top + bottom) / 2 < box.bottom;
+		});
+		if (!ground || !token.textContent?.trim()) continue;
+		const own = getComputedStyle(ground).backgroundColor;
+		const [a, b] = [getComputedStyle(token).color, own === "rgba(0, 0, 0, 0)" ? block : own].map(luminance);
+		const ratio = (Math.max(a ?? 0, b ?? 0) + 0.05) / (Math.min(a ?? 0, b ?? 0) + 0.05);
+		const tone = ground.dataset.tone ?? "default";
+		lowest[tone] = Math.min(lowest[tone] ?? 21, ratio);
+	}
+	return lowest;
+}
+
 /** 보이는 줄마다의 번호와 결. */
 export const numbersOf = (id: string) =>
 	allIn(id, '[data-slot="code-number"]').map(({ dataset }) => [Number(dataset.line), dataset.tone]);

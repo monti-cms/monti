@@ -15,6 +15,7 @@ import { useCodePaint } from "./use-code-paint";
 import { useFolds } from "./use-folds";
 import { NUMBER, useLinePicks } from "./use-line-picks";
 import { useShownTools } from "./use-shown-tools";
+import { useToolKeys } from "./use-tool-keys";
 
 export interface CodeWriterProps {
 	host: EditorCodeBlockProps;
@@ -28,9 +29,9 @@ function fitted({ start, end }: CodeLines, count: number): CodeLines {
 	return { start: first, end: Math.max(first + 1, Math.min(end, count)) };
 }
 
-/** 편집기의 글 칸에 그리는 코드 블록. 읽기만 할 때는 도구 없이 그린다. */
+/** 편집기의 글 칸에 그리는, 고칠 수 있는 코드 블록. */
 export function CodeWriter({ host, settings, open }: CodeWriterProps) {
-	const { block, code, selection, parentType, readOnly, children } = host;
+	const { block, code, selection, parentType, children } = host;
 	const frame = useRef<HTMLDivElement>(null);
 	const languageButton = useRef<HTMLButtonElement>(null);
 	const linesButton = useRef<HTMLButtonElement>(null);
@@ -43,7 +44,6 @@ export function CodeWriter({ host, settings, open }: CodeWriterProps) {
 	const lineCount = draft.lines.length;
 	const caret = selection && linesOf(code, selection);
 	const folds = useFolds(foldsIn(effects), caret);
-	useCodePaint({ host, draft, effects, closed: folds.closed, open });
 	const { isShown, hover, tools } = useShownTools(frame, selection !== null);
 
 	const picks = useLinePicks(frame, () => {
@@ -52,6 +52,7 @@ export function CodeWriter({ host, settings, open }: CodeWriterProps) {
 	});
 	const { setPicked, picking, numberProps } = picks;
 	const picked = opened === "lines" || picking ? picks.picked && fitted(picks.picked, lineCount) : null;
+	useCodePaint({ host, draft, effects, picked, closed: folds.closed, open });
 	const openTool = (name: ToolName, isOpen: boolean) => {
 		if (name === "lines" && isOpen) {
 			returnsToButton.current = true;
@@ -61,6 +62,7 @@ export function CodeWriter({ host, settings, open }: CodeWriterProps) {
 	};
 	const focusBody = () =>
 		frame.current?.closest<HTMLElement>('[contenteditable="true"]')?.focus({ preventScroll: true });
+	const keys = useToolKeys({ frame, hasCaret: selection !== null, hasPanel: opened !== null, onLeave: focusBody });
 
 	const changeLines = (lines: LineEffect[]) => {
 		if (!picked) return;
@@ -77,25 +79,25 @@ export function CodeWriter({ host, settings, open }: CodeWriterProps) {
 		<>
 			<CodeEditorFrame
 				ref={frame}
-				{...(readOnly ? null : hover)}
-				head={<CodeHead source={draft.source} parentType={parentType} copies={readOnly} />}
+				{...hover}
+				head={<CodeHead source={draft.source} parentType={parentType} copies={false} />}
 			>
 				<CodeBody
 					lineCount={lineCount}
 					effects={effects}
 					folds={folds}
 					numbers={draft.source.lineNumbers}
-					readOnly={readOnly}
+					readOnly={false}
 					picked={picked}
 					picking={picking}
-					numberProps={readOnly ? undefined : numberProps}
+					numberProps={numberProps}
 				>
 					{children}
 				</CodeBody>
 			</CodeEditorFrame>
-			{!readOnly && (isShown || opened !== null) ? (
+			{isShown || opened !== null ? (
 				<Anchored anchor={frame.current} place="selection-above">
-					<div {...tools}>
+					<div {...tools} {...keys}>
 						<CodeTools {...{ host, draft, settings, opened, languageButton, linesButton }} onOpen={openTool} />
 					</div>
 				</Anchored>

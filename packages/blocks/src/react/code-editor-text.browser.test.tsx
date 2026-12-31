@@ -95,7 +95,7 @@ test("BLK-CMR-2 정규식 규칙 카드에서 선택한 글자로 기본 효과 
 	const draft = [codeAs("code", {}, ...content)];
 	const { save } = await openPost(draft, draft, BADGE_SITE);
 	const look = () => [
-		allIn("code", "[data-badge=new]").map((each) => each.textContent),
+		allIn("code", '[data-slot="code-editor-text"] [data-badge=new]').map((each) => each.textContent),
 		allIn("code", '[data-slot="code-editor-text"]')[0]?.textContent,
 	];
 	const kept = [["const"], SOURCE];

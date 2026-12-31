@@ -7,7 +7,7 @@ import { codeBlockSettings } from "../../../code/settings";
 import { CodeRuleShape, LineEffectShape } from "../../../code/shape";
 import type { CodeBlockConfig, CodeColors } from "../../../code/types";
 import { settleFirstMark } from "../../model/code-draft";
-import { CodeReader, hasSiteMark } from "./code-reader";
+import { CodeReader } from "./code-reader";
 import { CodeWriter } from "./code-writer";
 
 type TextEdit = Parameters<NonNullable<EditorCodeBlockConfig["onTextEdit"]>>[0];
@@ -36,10 +36,8 @@ export function createCodeEditor(config: CodeBlockConfig = {}): EditorCodeBlockC
 		return colors;
 	};
 	const Editor = (props: EditorCodeBlockProps) =>
-		props.readOnly && !hasSiteMark(props.block) ? (
-			<CodeReader block={props.block} parentType={props.parentType} open={open}>
-				{props.children}
-			</CodeReader>
+		props.readOnly ? (
+			<CodeReader {...props} open={open} />
 		) : (
 			<CodeWriter host={props} settings={settings} open={open} />
 		);

@@ -11,6 +11,7 @@ import {
 	field,
 	frameOf,
 	headOf,
+	lowestContrasts,
 	numberAt,
 	numbersOf,
 	oneIn,
@@ -23,6 +24,8 @@ import {
 
 // 공개 `<MontiAdmin />`에 연결한 코드 블록 편집기: 상자 · 도구 행 · 표기가 남은 블록 · 발행본.
 
+/** 주석 · 예약어 · 글자 · 수 · 함수의 색이 모두 있는 줄. */
+const LINE = 'const a = run("b", 1, null); // 주석';
 const SLOW = { timeout: 10_000 };
 
 /** 보이는 줄마다의 위쪽 자리와 높이. */
@@ -53,7 +56,14 @@ test("BLK-CED-1 관리자 진입점이 코드 블록 편집기·설정 팩토리
 	const long = `const long = "${"x".repeat(200)}";`;
 	const source = ["run();", long, "", "function run() {", "  return 1;", "}", "end();"].join("\n");
 	const folded = (id: string) => codeAs(id, { lines: [effect("collapse", 3, 6)] }, text(source));
-	await openPost([folded("top"), holding("callout", { tone: "note" }, folded("nested"))], undefined, CODE_SITE);
+	const tones = ["highlight", "plus", "minus", "warning", "error"].map((name, line) => effect(name, line, line + 1));
+	const all = text([...tones, LINE, LINE].map(() => LINE).join("\n"));
+	const contrasted = [
+		codeAs("focused", { lines: [effect("focus", 0, 1)] }, text(`${LINE}\n${LINE}`)),
+		codeAs("tones", { lines: tones, lineNumbers: true }, all),
+	];
+	const draft = [folded("top"), holding("callout", { tone: "note" }, folded("nested")), ...contrasted];
+	await openPost(draft, contrasted, CODE_SITE);
 	for (const id of ["top", "nested"]) {
 		// BLK-CED-1.2
 		await expect.poll(() => [headOf(id), colored(id).includes("function")], SLOW).toEqual(["TypeScript", true]);
@@ -71,6 +81,31 @@ test("BLK-CED-1 관리자 진입점이 코드 블록 편집기·설정 팩토리
 		// BLK-CED-1.2
 		expect([boxes(id, '[data-slot="code-ground"]'), lineCenters(id)]).toEqual([rows, rows.map(([top]) => top)]);
 	}
+
+	const least = async (picks: boolean) => {
+		await vi.waitUntil(() => colored("tones").includes("const") && colored("focused").includes("const"), SLOW);
+		if (picks) await numberAt("tones", 7).click();
+		if (picks) await vi.waitUntil(() => allIn("tones", '[data-slot="code-ground"][data-tone=picked]').length === 1);
+		const seen = [];
+		for (const isDark of [false, true]) {
+			document.documentElement.classList.toggle("dark", isDark);
+			await vi.waitUntil(() => document.getAnimations().length === 0);
+			seen.push({ ...lowestContrasts("focused"), ...lowestContrasts("tones") });
+		}
+		document.documentElement.classList.remove("dark");
+		if (picks) await userEvent.keyboard("{Escape}");
+		return seen.map((each) => Object.entries(each).map(([tone, ratio]) => [tone, ratio >= 4.5 || ratio]));
+	};
+	const passing = ["focus", "dim", "neutral", "plus", "minus", "warning", "error", "default"].map((tone) => [
+		tone,
+		true,
+	]);
+	const picked = [...passing, ["picked", true]];
+	// BLK-CED-1.2
+	expect(await least(true)).toEqual([picked, picked]);
+	await openPublished();
+	// BLK-CED-1.2
+	expect(await least(false)).toEqual([passing, passing]);
 });
 
 test("BLK-CED-2 검색 가능 언어 선택기로 사이트 언어를 골라 저장하고 목록 밖 언어도 안전하게 표시한다", async () => {
@@ -221,8 +256,17 @@ test("BLK-CED-8 발행본 보기에서는 쓰기 컨트롤 없이 구조화 블�
 			text(";\nif (a) {\n  b();\n}\nend();"),
 		),
 		codeAs("b2", { meta: "lnum" }, text("// [!code ++]\nconst raw = 1;")),
+		codeAs(
+			"b3",
+			{ rules: [{ scope: "document", name: "codeFold", pattern: "className", flags: "" }] },
+			text("const "),
+			text("a = className", { type: "color", color: "red" }),
+			text(";"),
+		),
 	];
-	await openPost([codeAs("b1", {}, text("초안"))], published, CODE_SITE);
+	const { color } = admin.editorMarks;
+	const site = { ...CODE_SITE, editorMarks: { ...admin.editorMarks, color: { ...color, scope: "both" as const } } };
+	await openPost([codeAs("b1", {}, text("초안"))], published, site);
 	await openPublished();
 	// BLK-CED-8.1
 	await expect.poll(() => [colored("b1").includes("if"), colored("b2").includes("const")], SLOW).toEqual([true, true]);
@@ -249,7 +293,13 @@ test("BLK-CED-8 발행본 보기에서는 쓰기 컨트롤 없이 구조화 블�
 	await button("접힌 2줄").click();
 	// BLK-CED-8.2
 	await expect.poll(() => numbersOf("b1").map(([line]) => line)).toEqual([1, 2, 3, 4, 5]);
-	await button("접은 글자 펼치기").click();
+	const reds = () => allIn("b3", "pre .monti-block-color[data-color=red]").map((each) => each.textContent);
+	// BLK-CED-8.2
+	expect([reds().join(""), shownCode("b3")]).toEqual(["a = ", "const a = …;"]);
+	await oneIn("b3", '[aria-label="접은 글자 펼치기"]').click();
+	// BLK-CED-8.2
+	await expect.poll(() => [reds().join(""), shownCode("b3")]).toEqual(["a = className", "const a = className‹;"]);
+	await oneIn("b1", '[aria-label="접은 글자 펼치기"]').click();
 	// BLK-CED-8.2
 	await expect.poll(() => shownCode("b1")?.startsWith("run(a, b")).toBe(true);
 	await oneIn("b1", "[aria-describedby]").hover();

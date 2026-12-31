@@ -140,6 +140,20 @@ export function selectText(from: string, to = from) {
 	document.dispatchEvent(new Event("selectionchange"));
 }
 
+/** 코드 블록 `id`에서 `word` 앞에 커서를 둔다. */
+export function caretBefore(id: string, word: string) {
+	const walker = document.createTreeWalker(inBody(`[data-block-id="${id}"] pre`), NodeFilter.SHOW_TEXT);
+	while (walker.nextNode()) {
+		const node = walker.currentNode as Text;
+		if (!node.data.includes(word)) continue;
+		body().query()?.focus();
+		window.getSelection()?.collapse(node, node.data.indexOf(word));
+		document.dispatchEvent(new Event("selectionchange"));
+		return;
+	}
+	throw new Error(`코드에 '${word}'이(가) 없다`);
+}
+
 /** 입력기가 글자를 조합하는 중에 누른 Enter. */
 export function composingEnter(target: Element) {
 	const init = { key: "Enter", code: "Enter", isComposing: true, bubbles: true, cancelable: true };

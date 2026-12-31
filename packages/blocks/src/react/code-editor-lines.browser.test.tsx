@@ -2,12 +2,17 @@ import type { Block } from "@monti-cms/core";
 import { expect, test, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { codeAs, effect, holding, paragraph, text } from "../__test__/docs";
-import { button, CODE_SITE, openPost, pasteText, selectText } from "./__test__/admin";
-import { allIn, checkbox, numberAt, numbersOf, redo, tool, undo } from "./__test__/code-editor";
+import { button, CODE_SITE, caretBefore, openPost, pasteText, selectText } from "./__test__/admin";
+import { allIn, checkbox, numberAt, numbersOf, redo, toolNames, undo } from "./__test__/code-editor";
 
 // 공개 `<MontiAdmin />`에 연결한 코드 블록 편집기: 줄 고르기 · 줄 효과 · 접기 · 글을 따라 움직이는 줄.
 
 const LETTERS = "alpha\nbravo\ncharlie\ndelta\necho\nfoxtrot";
+const FIVE = "alpha\nbravo\ncharlie\ndelta\necho";
+const focusedName = () => document.activeElement?.ariaLabel;
+const isInBody = () => document.activeElement?.classList.contains("ProseMirror");
+const selected = () => window.getSelection()?.toString();
+const shownBars = () => [...document.querySelectorAll('[role="toolbar"][aria-label="코드 블록"]')];
 const linesOf = (block: Block | undefined) => block?.attrs?.lines;
 /** 줄 효과 판의 이름. */
 const menuTitle = () => document.querySelector('[role="dialog"]')?.ariaLabel ?? null;
@@ -18,7 +23,10 @@ const fold = (name: string) => page.getByRole("button", { name, exact: true });
 
 test("BLK-CLN-1 줄 번호 선택과 우클릭·키보드 도구 행으로 줄 효과 메뉴를 열어 6종 줄 효과를 부분 선택 포함해 토글하고 저장한다", async () => {
 	const { save } = await openPost(
-		[codeAs("code", { lineNumbers: true, lines: [effect("plus", 1, 2)] }, text("alpha\nbravo\ncharlie\ndelta\necho"))],
+		[
+			codeAs("code", { lineNumbers: true, lines: [effect("plus", 1, 2)] }, text(FIVE)),
+			holding("codeExplorer", undefined, codeAs("nested", { title: "src/run.ts" }, text(FIVE))),
+		],
 		undefined,
 		CODE_SITE,
 	);
@@ -50,26 +58,45 @@ test("BLK-CLN-1 줄 번호 선택과 우클릭·키보드 도구 행으로 줄 �
 	// BLK-CLN-1.1
 	expect(linesOf(first)).toEqual(expect.arrayContaining(painted));
 
-	selectText("delta", "echo");
-	const lines = await tool("code", "줄 효과");
-	(lines.element() as HTMLElement).focus();
-	await userEvent.keyboard("{Enter}");
-	// BLK-CLN-1.2
-	await expect.poll(menuTitle).toBe("4–5번째 줄 효과");
-	await checkbox("오류").click();
-	// BLK-CLN-1.2
-	await expect
-		.poll(() => numbersOf("code").slice(3))
-		.toEqual([
-			[4, "error"],
-			[5, "error"],
-		]);
-	await close();
-	// BLK-CLN-1.2
-	await expect.poll(() => [menuTitle(), document.activeElement === lines.element()]).toEqual([null, true]);
-	const [second] = await save();
+	for (const id of ["code", "nested"]) {
+		// 편집기는 제가 고른 자리를 옮긴 직후의 변경을 잠시 듣지 않는다.
+		await vi.waitUntil(() => {
+			caretBefore(id, "lta");
+			return toolNames(id).length > 0;
+		});
+		await userEvent.keyboard("{Shift>}{ArrowDown}{/Shift}");
+		await vi.waitUntil(() => shownBars().length === 1);
+		await userEvent.keyboard("{Tab}");
+		// BLK-CLN-1.2
+		expect([focusedName(), selected()]).toEqual(["언어", "lta\nec"]);
+		await userEvent.keyboard("{Shift>}{Tab}{/Shift}");
+		// BLK-CLN-1.2
+		expect([isInBody(), selected()]).toEqual([true, "lta\nec"]);
+		await userEvent.keyboard("{Tab}");
+		for (let left = 6; left > 0 && focusedName() !== "줄 효과"; left -= 1) await userEvent.keyboard("{Tab}");
+		await userEvent.keyboard("{Enter}");
+		// BLK-CLN-1.2
+		await expect.poll(menuTitle).toBe("4–5번째 줄 효과");
+		await checkbox("오류").click();
+		// BLK-CLN-1.2
+		await expect
+			.poll(() => numbersOf(id).slice(3))
+			.toEqual([
+				[4, "error"],
+				[5, "error"],
+			]);
+		await close();
+		// BLK-CLN-1.2
+		await expect.poll(() => [menuTitle(), focusedName()]).toEqual([null, "줄 효과"]);
+		await close();
+		// BLK-CLN-1.2
+		await expect.poll(() => [isInBody(), selected()]).toEqual([true, "lta\nec"]);
+	}
+	const [second, explorer] = await save();
 	// BLK-CLN-1.2
 	expect(linesOf(second)).toEqual(expect.arrayContaining([...painted, effect("error", 3, 5)]));
+	// BLK-CLN-1.2
+	expect(linesOf(explorer?.children?.[0])).toEqual([effect("error", 3, 5)]);
 });
 
 const edges = (id: string) => allIn(id, "[data-edge]").map(({ dataset }) => dataset.edge);

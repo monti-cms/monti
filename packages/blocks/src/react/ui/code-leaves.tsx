@@ -1,8 +1,9 @@
 "use client";
 
 import type { MarkRenderProps } from "@monti-cms/render";
-import { type ReactNode, useId, useState } from "react";
+import { createContext, type ReactNode, useContext, useId, useState } from "react";
 import type { z } from "zod";
+import type { Mark } from "../../code/types";
 import type { codeFold } from "../../marks";
 import type { CodePiece } from "../model/code-view";
 import { type CodeLeaves, drawPieces } from "./code-pieces";
@@ -39,7 +40,7 @@ export const CodeFoldMark = ({ attrs, children }: MarkRenderProps<z.input<typeof
 
 /** 코드 안에서 접어 둔 글자. */
 export const CodeFold = ({ open, pieces }: { open: boolean; pieces: CodePiece[] }) => (
-	<FoldedText open={open}>{drawPieces(pieces, LEAVES)}</FoldedText>
+	<FoldedText open={open}>{drawPieces(pieces, CODE_LEAVES)}</FoldedText>
 );
 
 /** 코드 안에서 설명이 붙은 글자. 코드 상자가 넘친 것을 자르므로 말풍선은 모든 것 위에 띄운다. */
@@ -50,7 +51,7 @@ export function CodeTip({ note, number, pieces }: { note: string; number: number
 	return (
 		<span ref={root} {...handlers}>
 			<span className="monti-block-code-tip" data-number={number} tabIndex={tabIndex} aria-describedby={id}>
-				{drawPieces(pieces, LEAVES)}
+				{drawPieces(pieces, CODE_LEAVES)}
 			</span>
 			<span ref={bubble} role="tooltip" id={id} popover="manual" className="monti-block-code-bubble">
 				{note}
@@ -59,4 +60,11 @@ export function CodeTip({ note, number, pieces }: { note: string; number: number
 	);
 }
 
-const LEAVES: CodeLeaves = { Fold: CodeFold, Tip: CodeTip };
+/** 사이트의 마크를 감싸 그리는 함수. 관리자 화면의 발행본만 준다. */
+export const SiteMarkContext = createContext<((mark: Mark, children: ReactNode) => ReactNode) | undefined>(undefined);
+
+/** 코드 안에서 사이트가 더한 마크가 걸린 글자. */
+const CodeSite = ({ mark, children }: { mark: Mark; children: ReactNode }) =>
+	useContext(SiteMarkContext)?.(mark, children) ?? children;
+
+export const CODE_LEAVES: CodeLeaves = { Fold: CodeFold, Tip: CodeTip, Site: CodeSite };

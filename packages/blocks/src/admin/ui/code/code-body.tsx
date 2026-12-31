@@ -8,16 +8,14 @@ import {
 	CodeBlockTitle,
 	CodeEditorArea,
 	CodeGround,
-	type CodeLineTone,
 	CodeNumber,
 	type CodeNumberProps,
 } from "@monti-cms/ui";
 import type { ReactNode } from "react";
 import { languageName } from "../../../code/highlight";
 import type { LineEffect, ResolvedCodeBlock } from "../../../code/types";
-import { COLLAPSE } from "../../../code/values";
 import { type CodeLines, foldsIn } from "../../model/code-lines";
-import { isDimmed } from "../../model/code-paint";
+import { groundOf, lookOf } from "../../model/code-look";
 import type { Folds } from "./use-folds";
 
 /** 언어를 정하지 않은 코드. */
@@ -47,25 +45,6 @@ export function CodeHead({ source, parentType, copies }: CodeHeadProps) {
 	);
 }
 
-/** 한 줄에 효과가 여럿이면 앞의 것을 보인다. */
-const TONES: readonly (readonly [effect: string, tone: CodeLineTone])[] = [
-	["error", "error"],
-	["warning", "warning"],
-	["minus", "minus"],
-	["plus", "plus"],
-	["focus", "focus"],
-];
-
-/** 줄 하나의 결과 표시. 사이트가 더한 효과는 강조처럼 보인다. */
-function lookOf(effects: readonly LineEffect[], line: number): { tone?: CodeLineTone; mark?: "+" | "−" } {
-	const own = effects.filter(({ name, start, end }) => name !== COLLAPSE && start <= line && line < end);
-	const names = own.map(({ name }) => name).filter((name) => name !== "anchor");
-	const [, known] = TONES.find(([name]) => names.includes(name)) ?? [];
-	const tone = known ?? (names.length > 0 ? "neutral" : isDimmed(effects, line) ? "dim" : undefined);
-	const mark = names.includes("minus") ? "−" : names.includes("plus") ? "+" : undefined;
-	return { ...(tone ? { tone } : {}), ...(mark ? { mark } : {}) };
-}
-
 /** 열린 접기에서 첫 줄 아래의 줄인지. 여러 접기가 겹치면 마지막 줄을 앞세운다. */
 function edgeOf(folds: readonly LineEffect[], line: number): "mid" | "end" | undefined {
 	const inside = folds.filter(({ start, end }) => start < line && line < end);
@@ -92,7 +71,7 @@ export function CodeBody(props: CodeBodyProps) {
 	const { lineCount, effects, folds, numbers, readOnly, picked = null, picking, numberProps, children } = props;
 	const all = foldsIn(effects).filter(({ start, end }) => end - start > 1);
 	const rows = Array.from({ length: lineCount }, (_, line) => line).filter((line) => !folds.isHidden(line));
-	const isPicked = (line: number) => picked !== null && picked.start <= line && line < picked.end;
+	const ground = (line: number) => groundOf(effects, picked, line);
 	return (
 		<CodeEditorArea
 			picking={picking}
@@ -104,7 +83,7 @@ export function CodeBody(props: CodeBodyProps) {
 						key={line}
 						number={line + 1}
 						{...lookOf(effects, line)}
-						picked={isPicked(line)}
+						picked={ground(line) === "picked"}
 						folds={all.length > 0}
 						fold={
 							fold && {
@@ -120,9 +99,7 @@ export function CodeBody(props: CodeBodyProps) {
 					/>
 				);
 			})}
-			grounds={rows.map((line) => (
-				<CodeGround key={line} tone={isPicked(line) ? "picked" : lookOf(effects, line).tone} />
-			))}
+			grounds={rows.map((line) => <CodeGround key={line} tone={ground(line)} />)}
 			aside={folds.closed
 				.filter(({ start }) => !folds.isHidden(start))
 				.map(({ start, end }) => (
