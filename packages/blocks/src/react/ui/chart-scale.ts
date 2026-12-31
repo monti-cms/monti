@@ -8,6 +8,20 @@ export function numberIn(row: ChartRow | undefined, key: string): number {
 	return Number.isFinite(value) ? value : 0;
 }
 
+/** 적힌 십진수를 `자릿수 × 10^지수`로 나눈 것. */
+function decimalOf(value: number): readonly [bigint, number] {
+	const [digits = "", power = "0"] = String(value).split("e");
+	const [whole = "", fraction = ""] = digits.split(".");
+	return [BigInt(whole + fraction), Number(power) - fraction.length];
+}
+
+/** 유한한 값들의 합이 `0`보다 큰지. 그냥 더하면 순서에 따라 오차가 남거나 넘쳐, 적힌 십진수 그대로 정확히 더한다. */
+export function isSumPositive(values: readonly number[]): boolean {
+	const decimals = values.map(decimalOf);
+	const low = Math.min(...decimals.map(([, power]) => power));
+	return decimals.reduce((sum, [digits, power]) => sum + digits * 10n ** BigInt(power - low), 0n) > 0n;
+}
+
 /** 행의 값을 보이는 글로. */
 export const textIn = (row: ChartRow, key: string): string => (Object.hasOwn(row, key) ? String(row[key]) : "");
 

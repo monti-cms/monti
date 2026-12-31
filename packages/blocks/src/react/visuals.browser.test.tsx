@@ -139,14 +139,23 @@ const chart = (type: string, ...lines: string[]) => block("chart", { source: [`c
 const TWO = ["x 월", "series 새 글 | 새로 쓴 글 | chart-1", "series 고친 글 | 고친 글 | chart-2"];
 const ROWS = ["data", "월 | 새 글 | 고친 글", "1월 | 10 | 4", "2월 | 30 | 12", "3월 | 20 | 8"];
 const PIE = ["label 언어", "value 비율", "data", "언어 | 비율"];
-/** 더하면 `0`인 값들. 그냥 나누거나 더하면 오차가 남거나 넘친다. */
+/** 더하면 `0`인 값들. 그냥 더하면 오차가 남거나 넘친다. */
 const CANCELED = [
 	[5, -5],
 	[6, 23, 1, -30],
 	[0.7, 0.1, 0.1, -0.9],
 	[0.1, 0.2, -0.3],
 	[1e308, 1e308, -1e308, -1e308],
+	[2 ** 54, -1, -(2 ** 54), 1],
 ];
+/** 합이 `0`보다 아주 조금 크거나 넘칠 만큼 큰 값들. 조각은 하나만 보인다. */
+const BARELY = [
+	[Number.MAX_VALUE, 1],
+	[0.5, -0.49999999999999994],
+	[1, -1, Number.MIN_VALUE],
+];
+const pies = (rows: readonly number[][]) =>
+	rows.map((values) => chart("pie", ...PIE, ...values.map((value, index) => `${index} | ${value}`)));
 const ONE = ["x 월", "series 글 | 글 | chart-1"];
 
 test("BLK-VIS-5 `<MontiDoc />`의 `ChartBlock`이 4종 차트를 순수 SVG 도판 스타일로 렌더링하고 옵션·범례·호버 툴팁과 빈·특이 데이터·오류·XSS 경계를 처리한다", async () => {
@@ -160,11 +169,12 @@ test("BLK-VIS-5 `<MontiDoc />`의 `ChartBlock`이 4종 차트를 순수 SVG 도�
 		chart("line", ...ONE, "data", "월 | 글", "1월 | 50", "2월 | 50"),
 		chart("bar", ...ONE, "color red", "legend top", "data", "월 | 글"),
 		chart("bar", ...ONE, "data", "월 | 글", `${HTML} | 3`),
-		chart("pie", ...PIE, "ko | 1.7976931348623157e308", "en | 1"),
-		...CANCELED.map((values) => chart("pie", ...PIE, ...values.map((value, index) => `${index} | ${value}`))),
+		...pies(CANCELED),
+		...pies(BARELY),
 	);
 	const figures = find("figure");
-	const [bar, line, area, pie, empty, zero, constant, html, huge, ...canceled] = figures;
+	const [bar, line, area, pie, empty, zero, constant, html, ...rest] = figures;
+	const [canceled, barely] = [rest.slice(0, CANCELED.length), rest.slice(CANCELED.length)];
 	const texts = (figure: HTMLElement | undefined, selector: string) =>
 		[...(figure?.querySelectorAll(selector) ?? [])].map((each) => each.textContent);
 	const count = (figure: HTMLElement | undefined, selector: string) => texts(figure, selector).length;
@@ -238,7 +248,7 @@ test("BLK-VIS-5 `<MontiDoc />`의 `ChartBlock`이 4종 차트를 순수 SVG 도�
 		[empty, zero, ...CANCELED].map(() => ["표시할 데이터가 없어요", 0]),
 	);
 	// BLK-VIS-5.2
-	expect(count(huge, ".monti-block-chart-slice")).toBe(1);
+	expect(barely.map((each) => count(each, ".monti-block-chart-slice"))).toEqual(BARELY.map(() => 1));
 	// BLK-VIS-5.2
 	expect(count(constant, ".monti-block-chart-line")).toBe(1);
 	// BLK-VIS-5.2
