@@ -168,7 +168,15 @@ summary.monti-block-collapsible-head {
 }
 
 .monti-block-column {
+	container-type: inline-size;
 	gap: 0.75rem;
+}
+
+/* `99:1`처럼 글자 하나도 들어가기 어려운 열만 안에서 옆으로 넘겨 본다. 다른 열까지 이러면 열 안의 툴팁 말풍선이 잘린다. */
+@container (max-width: 5rem) {
+	.monti-block-column > * {
+		overflow-x: auto;
+	}
 }
 
 .monti-block-columns > .monti-block-column.monti-block-column > * {

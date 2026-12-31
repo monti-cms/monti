@@ -14,12 +14,14 @@ export interface InlineTextProps {
 	label: string;
 	placeholder?: string;
 	inputMode?: "decimal";
+	/** 이 칸이 보이는 것을 정하는 요소의 `id`. */
+	controls?: string;
 	/** 문서에 적는다. 받아 주지 않으면 `false`다. */
 	onCommit: (value: string) => boolean;
 }
 
 /** 본문에서 글자처럼 보이는 입력 칸. 폭은 글만큼이다. 받아 주지 않은 값은 칸을 떠날 때 문서의 값으로 돌아간다. */
-export function InlineText({ value, label, placeholder, inputMode, onCommit }: InlineTextProps) {
+export function InlineText({ value, label, placeholder, inputMode, controls, onCommit }: InlineTextProps) {
 	/** 아직 문서에 없는 글. 없으면 문서의 값을 보인다. */
 	const [draft, setDraft] = useState<string | null>(null);
 	const [composing, setComposing] = useState(false);
@@ -48,6 +50,7 @@ export function InlineText({ value, label, placeholder, inputMode, onCommit }: I
 				aria-label={label}
 				placeholder={placeholder}
 				inputMode={inputMode}
+				aria-controls={controls}
 				onChange={(event) => setDraft(event.target.value)}
 				onCompositionStart={() => setComposing(true)}
 				onCompositionEnd={() => setComposing(false)}

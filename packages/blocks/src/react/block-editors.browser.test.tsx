@@ -68,12 +68,21 @@ test("BLK-RCT-6 `<MontiAdmin />`에서 `tabs`·`tab`과 `columns`·`column`을 �
 		[...document.querySelectorAll('.ProseMirror [data-monti-custom="tab"]')]
 			.filter((each) => each.checkVisibility())
 			.map((each) => each.textContent);
+	/** 이름을 고치는 활성 탭이 가리키는 패널. */
+	const controlled = () => {
+		const panel = document.getElementById(field("탭 이름").element().getAttribute("aria-controls") ?? "");
+		return [panel?.role, panel?.checkVisibility(), panel?.textContent];
+	};
 	await body().getByText("첫 글", { exact: true }).click();
 	// BLK-RCT-6.1
 	await expect.poll(panels).toEqual(["첫 글"]);
+	// BLK-RCT-6.1
+	expect(controlled()).toEqual(["tabpanel", true, "첫 글"]);
 	await button("둘째 탭").click();
 	// BLK-RCT-6.1
 	await expect.poll(panels).toEqual(["둘째 글"]);
+	// BLK-RCT-6.1
+	expect(controlled()).toEqual(["tabpanel", true, "둘째 글"]);
 	// BLK-RCT-6.1
 	await expect.poll(() => document.activeElement).toBe(body().element());
 	await userEvent.keyboard("쓴 ");
@@ -144,11 +153,22 @@ test("BLK-RCT-6 `<MontiAdmin />`에서 `tabs`·`tab`과 `columns`·`column`을 �
 			.filter((each) => each.getBoundingClientRect().right > edge)
 			.map((each) => each.ariaLabel),
 	]).toEqual([true, []]);
+	const grid = inBody(".monti-block-columns");
+	// BLK-RCT-6.2
+	expect([grid.scrollWidth - grid.clientWidth, body().element().scrollWidth - body().element().clientWidth]).toEqual([
+		0, 0,
+	]);
 	await page.viewport(1440, 900);
 	await typeOver(field("1번 열 비율"), "50{Enter}");
 	await typeOver(field("2번 열 비율"), "50{Enter}");
 	// BLK-RCT-6.2
 	await expect.poll(() => cells().map(({ width }) => Math.round(width / (cells()[0]?.width ?? 1)))).toEqual([1, 1]);
+	// BLK-RCT-6.2
+	expect(
+		[...grid.querySelectorAll(".monti-block-column, .monti-block-column > *")].filter(
+			(each) => getComputedStyle(each).overflowX !== "visible",
+		),
+	).toEqual([]);
 	const [tabs, columns] = await save();
 	// BLK-RCT-6.1
 	expect(shape(tabs?.children)).toEqual([

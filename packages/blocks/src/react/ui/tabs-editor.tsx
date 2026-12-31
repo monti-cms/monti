@@ -50,7 +50,7 @@ export function TabsEditor(props: EditorBlockViewProps<TabsAttrs>) {
 					{items.map(({ key, label }, index) =>
 						index === shown ? (
 							<div key={key} id={idOf("tab", index)} className="monti-block-tabs-tab" data-shown="">
-								<InlineText value={label} label="탭 이름" onCommit={rename} />
+								<InlineText value={label} label="탭 이름" controls={idOf("panel", index)} onCommit={rename} />
 							</div>
 						) : (
 							<button
