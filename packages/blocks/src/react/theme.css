@@ -82,3 +82,15 @@
 		--monti-tooltip-ink: oklch(0.22 0.01 260);
 	}
 }
+
+/* 차트 계열의 색. 사이트에 `--chart-N`이 있으면 그것을 쓴다. 이웃한 색이 비교적 잘 갈리는 차례이고, 이름표와 말풍선이 색 없이도 가른다. */
+:root,
+.light,
+.dark,
+[data-theme] {
+	--monti-chart-1: var(--chart-1, var(--monti-color-blue));
+	--monti-chart-2: var(--chart-2, var(--monti-color-green));
+	--monti-chart-3: var(--chart-3, var(--monti-color-orange));
+	--monti-chart-4: var(--chart-4, var(--monti-color-purple));
+	--monti-chart-5: var(--chart-5, var(--monti-color-yellow));
+}

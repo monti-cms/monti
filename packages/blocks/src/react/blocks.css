@@ -190,14 +190,3 @@ summary.monti-block-collapsible-head {
 		gap: 1.5rem;
 	}
 }
-
-/* ── 아직 그리지 않는 블록의 원문 ── */
-.monti-block-source {
-	padding: 0.75rem 1rem;
-	border: 1px solid var(--monti-block-line);
-	border-radius: 0.5rem;
-	font-family: ui-monospace, monospace;
-	font-size: 0.875rem;
-	white-space: pre-wrap;
-	overflow-wrap: anywhere;
-}

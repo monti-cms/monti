@@ -1,0 +1,200 @@
+/* 코드 탐색기의 모양. */
+.monti-block-explorer:empty {
+	display: none;
+}
+
+/* 막대는 온 폭에 걸치고 그 아래에 트리와 코드가 나란히 선다. */
+.monti-block-explorer-frame {
+	display: grid;
+	grid-template-columns: auto minmax(0, 1fr);
+	overflow: hidden;
+	border: 1px solid var(--monti-block-line);
+	border-radius: 10px;
+}
+
+/* 트리에 넣지 못한 파일. */
+.monti-block-explorer-frame ~ * {
+	margin-top: 1rem;
+}
+
+.monti-block-explorer-bar {
+	grid-column: 1 / -1;
+	display: flex;
+	align-items: center;
+	gap: 0.5rem;
+	min-width: 0;
+	padding: 0.375rem;
+	border-bottom: 1px solid var(--monti-block-line);
+	font-size: 0.8125rem;
+	line-height: 1.25rem;
+}
+
+.monti-block-explorer-path {
+	flex: 1;
+	min-width: 0;
+	overflow: hidden;
+	color: var(--monti-block-muted);
+	font-family: ui-monospace, monospace;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.monti-block-explorer-copied {
+	flex: none;
+	color: var(--monti-block-muted);
+	font-size: 0.75rem;
+}
+
+.monti-block-explorer-button {
+	display: inline-flex;
+	flex: none;
+	align-items: center;
+	justify-content: center;
+	width: 1.75rem;
+	height: 1.75rem;
+	margin: 0;
+	padding: 0;
+	border: 0;
+	border-radius: 0.25rem;
+	background: none;
+	color: var(--monti-block-muted);
+	cursor: pointer;
+}
+
+.monti-block-explorer-button:hover {
+	background: color-mix(in oklch, currentColor 10%, transparent);
+	color: inherit;
+}
+
+.monti-block-explorer-button > svg {
+	width: 1rem;
+	height: 1rem;
+}
+
+.monti-block-explorer-side {
+	box-sizing: border-box;
+	width: 13rem;
+	min-width: 0;
+	overflow: auto;
+	padding: 0.375rem;
+	border-inline-end: 1px solid var(--monti-block-line);
+}
+
+.monti-block-explorer :is(.monti-block-explorer-side, .monti-block-explorer-main > section)[hidden] {
+	display: none;
+}
+
+.monti-block-files {
+	font-size: 0.8125rem;
+	line-height: 1.25rem;
+}
+
+.monti-block-files fieldset {
+	min-width: 0;
+	margin: 0;
+	padding: 0 0 0 0.875rem;
+	border: 0;
+}
+
+.monti-block-files-row {
+	display: flex;
+	align-items: center;
+	gap: 0.375rem;
+	padding: 0.25rem 0.375rem;
+	border-radius: 0.25rem;
+	color: var(--monti-block-muted);
+	cursor: pointer;
+	user-select: none;
+}
+
+.monti-block-files-row > span {
+	min-width: 0;
+	overflow-wrap: anywhere;
+}
+
+.monti-block-files-row > svg {
+	flex: none;
+	width: 0.875rem;
+	height: 0.875rem;
+}
+
+.monti-block-files-row:hover {
+	background: color-mix(in oklch, currentColor 8%, transparent);
+}
+
+.monti-block-files-item[aria-selected="true"] > .monti-block-files-row {
+	background: color-mix(in oklch, currentColor 12%, transparent);
+	color: inherit;
+	font-weight: 500;
+}
+
+.monti-block-files-item:focus-visible {
+	outline: 0;
+}
+
+.monti-block-files-item:focus-visible > .monti-block-files-row {
+	outline: 2px solid currentColor;
+	outline-offset: -2px;
+}
+
+.monti-block-files-item[aria-disabled="true"] > .monti-block-files-row {
+	background: none;
+	cursor: default;
+}
+
+.monti-block-files-item[aria-expanded="true"] > .monti-block-files-row > svg:first-child {
+	rotate: 90deg;
+}
+
+/* 화살표가 없는 파일의 아이콘을 폴더의 아이콘에 맞춘다. */
+.monti-block-files-item:not([aria-expanded]) > .monti-block-files-row {
+	padding-inline-start: 1.625rem;
+}
+
+.monti-block-explorer-main {
+	grid-column: 2;
+	min-width: 0;
+}
+
+.monti-block-explorer-side[hidden] + .monti-block-explorer-main {
+	grid-column: 1 / -1;
+}
+
+/* 테두리는 틀이 이미 그린다. */
+.monti-block-explorer-main > section > * {
+	margin-block: 0;
+}
+
+.monti-block-explorer-main > section > pre {
+	margin: 0;
+	padding: 0.875rem 1rem;
+	overflow-x: auto;
+	border: 0;
+	border-radius: 0;
+	font-family: ui-monospace, monospace;
+	font-size: 0.8125rem;
+	line-height: 1.5rem;
+	tab-size: 2;
+}
+
+@media (max-width: 639.98px) {
+	.monti-block-explorer-frame {
+		grid-template-columns: minmax(0, 1fr);
+	}
+
+	.monti-block-explorer-side {
+		width: auto;
+		max-height: 14rem;
+		border-inline-end: 0;
+		border-bottom: 1px solid var(--monti-block-line);
+	}
+
+	/* 서버가 펼친 채 그려 보낸 트리가 화면이 살아나기 전에 잠깐 보이지 않게 한다. */
+	.monti-block-explorer-side[data-auto] {
+		display: none;
+	}
+
+	.monti-block-explorer-main {
+		grid-column: 1;
+	}
+}
