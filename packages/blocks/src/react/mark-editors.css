@@ -72,10 +72,6 @@
 	cursor: pointer;
 }
 
-.monti-block-swatch[data-color][aria-pressed="true"] {
-	background: var(--monti-fill-hover);
-}
-
 /* 고른 칸은 안쪽 선, 초점은 바깥 고리다. 둘이 겹쳐도 사이의 테두리가 둘을 가른다. */
 .monti-block-swatch[aria-pressed="true"] {
 	box-shadow: inset 0 0 0 1.5px var(--monti-ink, currentColor);
