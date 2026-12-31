@@ -58,7 +58,7 @@ export async function insertLinks(trx: Transaction<Database>, itemId: string, li
 }
 
 /**
- * 컬렉션 테이블 `collection`의 `ids` 가운데 휴지통에 없는 글을 `id` 순서로 `FOR SHARE` 잠금해 돌려준다. 휴지통 이동과 영구
+ * 컬렉션 테이블 `collection`의 `ids` 가운데 휴지통에 없는 글을 `id` 순서로 `FOR SHARE` 잠금하고 그 수를 돌려준다. 휴지통 이동과 영구
  * 삭제는 이 트랜잭션이 끝날 때까지 기다리고, 이미 진행 중이면 그 결과를 기다려 판정한다. 테이블 이름은 스키마에 있는
  * 컬렉션인지 먼저 확인하고 넘긴다.
  */
@@ -66,14 +66,14 @@ export async function lockActiveEntries(
 	trx: Transaction<Database>,
 	collection: string,
 	ids: string[],
-): Promise<string[]> {
-	const { rows } = await sql<{ id: string }>`
+): Promise<number> {
+	const { rows } = await sql`
 		select id from ${sql.table(collection)}
 		where id in (${sql.join(ids)}) and trashed_at is null
 		order by id
 		for share
 	`.execute(trx);
-	return rows.map((row) => row.id);
+	return rows.length;
 }
 
 /** 이미 트랜잭션 안이면 그대로 쓰고, 직접 읽기면 읽기 전용 `REPEATABLE READ` 스냅샷에서 실행한다. */
@@ -115,8 +115,8 @@ export async function countTags(db: Kysely<Database>, status: InboxStatus | unde
 	return rows;
 }
 
-/** `ids`의 조각들을 `id` 순서로 `FOR UPDATE` 잠금하고 있는 `id`만 돌려준다. 겹친 쓰기끼리 서로 기다리다 멈추지 않는다. */
-export async function lockItems(trx: Transaction<Database>, ids: string[]): Promise<string[]> {
+/** `ids`의 조각들을 `id` 순서로 `FOR UPDATE` 잠금하고 찾은 수를 돌려준다. 겹친 쓰기끼리 서로 기다리다 멈추지 않는다. */
+export async function lockItems(trx: Transaction<Database>, ids: string[]): Promise<number> {
 	const rows = await inboxOn(trx)
 		.selectFrom("inbox.items")
 		.select("id")
@@ -124,7 +124,7 @@ export async function lockItems(trx: Transaction<Database>, ids: string[]): Prom
 		.orderBy("id")
 		.forUpdate()
 		.execute();
-	return rows.map((row) => row.id);
+	return rows.length;
 }
 
 /** 고친 조각에 넣을 `updated_at`: 이 문장이 실행되는 시각(밀리초)이되 이전 값보다 적어도 1ms 뒤다. */

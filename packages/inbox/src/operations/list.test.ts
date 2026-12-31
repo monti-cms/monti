@@ -41,8 +41,15 @@ it("INB-LST-1 목록 조회는 본문 대신 앞부분 200자 발췌문과 첫 �
 		body: {
 			blocks: [
 				block("paragraph", {
-					content: [{ type: "text", text: lines[0] }, { type: "hardBreak" }, { type: "text", text: lines[1] }],
+					content: [
+						{ type: "text", text: lines[0] },
+						{ type: "footnoteRef", id: "각주" },
+						{ type: "hardBreak" },
+						{ type: "text", text: lines[1] },
+					],
 				}),
+				block("file", { attrs: { mediaId: second } }),
+				block("image"),
 				block("image", { attrs: { src: "https://example.com/외부.png" } }),
 				block("quote", { children: [paragraph(lines[2]), block("image", { attrs: { mediaId: first } })] }),
 				block("image", { attrs: { mediaId: second } }),
@@ -78,7 +85,9 @@ it("INB-LST-2 목록 조회는 정렬 기준·방향·페이지 크기·오프�
 	const holding = inboxOf(site.engine({ db: holdingAfter(site.db, /count\(/, held.pass) }));
 
 	const ascending = await site.inbox.list({ sort: "updated_at", order: "asc" });
-	const nextPage = await site.inbox.list({ limit: 2, offset: 2 });
+	const nextPage = await site.monti.transaction((tx) =>
+		inboxOf(tx).list({ sort: "created_at", order: "desc", limit: 2, offset: 2 }),
+	);
 	// 개수를 센 직후에 더 새로운 조각이 끼어들어도 같은 스냅샷의 페이지를 돌려줘야 한다.
 	const paging = holding.list({ limit: 2, offset: 0 });
 	await Promise.race([held.reached, paging]);

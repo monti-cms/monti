@@ -20,7 +20,7 @@ export async function requireActiveEntries(ctx: WriteContext, links: InboxEntryL
 		}
 		const ids = links.filter((link) => link.collection === collection).map((link) => link.entry_id);
 		const active = await lockActiveEntries(ctx.db, collection, ids);
-		if (active.length < ids.length) {
+		if (active < ids.length) {
 			throw new MontiError("BAD_REQUEST", `"${collection}" 컬렉션에 없거나 휴지통에 있는 글은 연결할 수 없다`);
 		}
 	}

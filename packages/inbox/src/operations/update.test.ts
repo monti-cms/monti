@@ -129,7 +129,7 @@ it("INB-UPD-3 다건 수정으로 여러 조각의 상태를 한 번에 바꾸�
 
 it("INB-UPD-4 단건 수정에서 기대한 수정 시각이 다르거나 같은 시각으로 동시에 두 번 수정하면 하나만 성공한다", async () => {
 	const { id, updated_at } = await site.inbox.create({ title: "처음" });
-	const expected_updated_at = updated_at.toISOString();
+	const expected_updated_at = updated_at.toISOString().replace("Z", "+00:00");
 
 	// 앞 수정이 저장하고 커밋하기 전에 뒤 수정이 겹치게 한다.
 	const codes = await overlap(

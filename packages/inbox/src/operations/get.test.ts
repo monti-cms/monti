@@ -14,9 +14,16 @@ afterEach(async () => {
 });
 
 it("INB-GET-1 단건 조회는 본문과 글 연결을 포함한 전체 조각을 돌려주고 본문이 없으면 키를 생략한다", async () => {
-	const link = await newEntry(site.monti);
+	const entry = await newEntry(site.monti);
 	const body = { blocks: [paragraph("본문 메모")] };
-	const withBody = await site.inbox.create({ title: "본문 조각", body, tags: ["설계"], entries: [link] });
+	const link = {
+		url: "http://example.com/post",
+		title: "링크 제목",
+		description: "링크 설명",
+		image: "https://example.com/og.png",
+		site_name: "예시",
+	};
+	const withBody = await site.inbox.create({ title: "본문 조각", link, body, tags: ["설계"], entries: [entry] });
 	const withLink = await site.inbox.create({ link: { url: "https://example.com" } });
 
 	const foundBody = await site.inbox.get({ id: String(withBody.id).toUpperCase() });
@@ -26,13 +33,13 @@ it("INB-GET-1 단건 조회는 본문과 글 연결을 포함한 전체 조각�
 	expect(foundBody).toStrictEqual({
 		id: withBody.id,
 		title: "본문 조각",
-		link: null,
+		link,
 		excerpt: "본문 메모",
 		preview_media_id: null,
 		has_body: true,
 		tags: ["설계"],
 		status: "inbox",
-		entries: [link],
+		entries: [entry],
 		created_at: expect.any(Date),
 		updated_at: expect.any(Date),
 		body,
