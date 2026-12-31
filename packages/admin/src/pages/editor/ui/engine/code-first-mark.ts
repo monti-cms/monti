@@ -6,7 +6,7 @@ import type { EditorCodeBlockConfig } from "../../../../shared/lib/editor-code-b
 import { nodeToBlock } from "../../model/doc-adapter.ts";
 import { codeMarkTypes, type MarkRegistry } from "../../model/mark-registry.ts";
 import type { TiptapNode } from "../../model/tiptap-json.ts";
-import { type CodeSpot, codeSpotOf, rewriteCode, SKIP_CODE_TRACK } from "./code-rewrite.ts";
+import { type CodeSpot, codeSpotOf, isWritable, rewriteCode, SKIP_CODE_TRACK } from "./code-rewrite.ts";
 
 // 마크가 없던 코드 블록에 서식 막대나 단축키로 처음 마크를 걸면 `codeEditor.onFirstMark`에 알리고, 돌려받은 글과 속성을 적는다.
 
@@ -40,9 +40,9 @@ function firstMarked(transactions: readonly Transaction[]): number[] {
 function settle(tr: Transaction, spot: CodeSpot, onFirstMark: OnFirstMark, marks: MarkRegistry): void {
 	try {
 		const block = nodeToBlock(spot.node.toJSON() as TiptapNode) as Block;
+		const next = onFirstMark({ block, allowedCodeMarks: codeMarkTypes(marks) });
 		// 적기 전에 한 번에 읽어 둔다. 적는 중에 읽다가 오류가 나면 반만 적힌다.
-		const next = structuredClone(onFirstMark({ block, allowedCodeMarks: codeMarkTypes(marks) }));
-		if (next) rewriteCode(tr, spot, next, marks);
+		if (next && isWritable(spot, next, marks)) rewriteCode(tr, spot, structuredClone(next), marks);
 	} catch {}
 }
 

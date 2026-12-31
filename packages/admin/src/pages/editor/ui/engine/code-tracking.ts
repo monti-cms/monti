@@ -47,9 +47,10 @@ function textEditOf(step: Step, doc: ProseMirrorNode) {
 /** 사이트의 함수가 돌려준 속성. 오류를 던졌거나 저장할 수 없으면 바꿀 것이 없는 것으로 본다. */
 function answered(onTextEdit: OnTextEdit, edit: Parameters<OnTextEdit>[0], node: ProseMirrorNode): Attrs {
 	try {
+		const patch = onTextEdit(edit);
+		if (!patch || !changeCodeAttrs(node.attrs, patch)) return {};
 		// 여기서 한 번에 읽어 둔다. 적는 중에 읽다가 오류가 나면 반만 적힌다.
-		const patch = structuredClone(onTextEdit(edit));
-		return patch && changeCodeAttrs(node.attrs, patch) ? patch : {};
+		return structuredClone(patch);
 	} catch {
 		return {};
 	}

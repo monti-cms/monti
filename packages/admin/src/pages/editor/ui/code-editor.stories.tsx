@@ -44,6 +44,23 @@ const hostile = () => ({
 		throw new Error("속성을 읽지 못했다");
 	},
 });
+/** 저장할 수 없는 값: 클래스의 인스턴스. */
+class Unsavable {
+	name = "focus";
+}
+/** 저장할 수 있는지 확인하며 속성을 읽는 횟수. */
+const READS = 3;
+/** 확인하는 동안은 읽히다가 적으려고 다시 읽으면 오류를 던지는 속성. */
+const fickle = () => {
+	let reads = 0;
+	return {
+		get lines() {
+			reads += 1;
+			if (reads > READS) throw new Error("속성을 다시 읽지 못했다");
+			return {};
+		},
+	};
+};
 /** 바뀐 줄 아래의 줄 효과를 늘거나 준 줄 수만큼 옮긴다. */
 const moveLines: EditorCodeBlockConfig["onTextEdit"] = (edit) => {
 	edits.push(edit);
@@ -51,11 +68,18 @@ const moveLines: EditorCodeBlockConfig["onTextEdit"] = (edit) => {
 	if (attrs.mode === "throw") throw new Error("효과를 옮기지 못했다");
 	if (attrs.mode === "invalid") return { language: 1 };
 	if (attrs.mode === "getter") return { lines: hostile() };
+	if (attrs.mode === "fickle") return fickle();
+	if (attrs.mode === "instance") return { lines: new Unsavable() };
 	const at = newlines(before.slice(0, from)) + 1;
 	const shift = newlines(inserted) - newlines(before.slice(from, to));
 	const lines = Object.entries((attrs.lines ?? {}) as Record<string, unknown>);
 	return { lines: Object.fromEntries(lines.map(([n, value]) => [Number(n) > at ? Number(n) + shift : n, value])) };
 };
+
+const settleHostile: EditorCodeBlockConfig["onFirstMark"] = ({ block }) =>
+	block.attrs?.mode === "instance"
+		? { content: [text("z")], attrs: { lines: new Unsavable() } }
+		: Object.assign(hostile(), { content: [] });
 
 const LETTERS = "a\nb\nc\nd";
 const LINES = { "3": ["focus"] };
@@ -69,6 +93,8 @@ const trackedScene = bodyScene(
 		code("throws", "x", { mode: "throw" }),
 		code("invalid", "x", { mode: "invalid" }),
 		code("getter", "x", { mode: "getter" }),
+		code("fickle", "x", { mode: "fickle" }),
+		code("instance", "x", { mode: "instance" }),
 	],
 	[],
 	{
@@ -76,7 +102,7 @@ const trackedScene = bodyScene(
 			...CODE_MARKS,
 			blocks: [{ type: "codeExplorer", holds: "blocks", children: ["codeBlock"] }],
 			components: { codeExplorer: ({ children }) => <div>{children}</div> } as RenderComponents,
-			codeEditor: { ...tracked.codeEditor, onFirstMark: () => Object.assign(hostile(), { content: [] }) },
+			codeEditor: { ...tracked.codeEditor, onFirstMark: settleHostile },
 		},
 	},
 );
@@ -237,21 +263,25 @@ export const TextTracking: Story = {
 		const errors: string[] = [];
 		const note = ({ message }: ErrorEvent) => errors.push(message);
 		window.addEventListener("error", note);
-		for (const id of ["throws", "invalid", "getter"]) {
+		for (const id of ["throws", "invalid", "getter", "fickle", "instance"]) {
 			selectIn(body, id, 1);
 			await userEvent.keyboard("y");
 		}
-		selectIn(body, "getter", 0, 2);
-		await press("굵게");
+		for (const id of ["getter", "instance"]) {
+			selectIn(body, id, 0, 2);
+			await press("굵게");
+		}
 		window.removeEventListener("error", note);
 		// ADM-CBL-27.3
 		expect(errors).toEqual([]);
 		const saved = await saveBody(canvasElement, trackedScene);
 		// ADM-CBL-27.3
-		expect(saved.slice(-3)).toEqual([
+		expect(saved.slice(-5)).toEqual([
 			code("throws", "xy", { mode: "throw" }),
 			code("invalid", "xy", { mode: "invalid" }),
 			{ ...code("getter", "xy", { mode: "getter" }), content: [text("xy", [{ type: "bold" }])] },
+			code("fickle", "xy", { mode: "fickle" }),
+			{ ...code("instance", "xy", { mode: "instance" }), content: [text("xy", [{ type: "bold" }])] },
 		]);
 	},
 };

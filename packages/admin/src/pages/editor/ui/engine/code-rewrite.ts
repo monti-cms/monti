@@ -86,6 +86,10 @@ function replaceCode(tr: Transaction, { pos, node }: CodeSpot, content: Fragment
 	tr.setSelection(TextSelection.create(tr.doc, carry(selected.from), carry(selected.to)));
 }
 
+/** `next`를 이 코드 블록에 적어 저장할 수 있는지. */
+export const isWritable = ({ node }: CodeSpot, next: CodeContent, marks: MarkRegistry): boolean =>
+	changeCodeAttrs(node.attrs, next?.attrs) !== null && isCodeContent(next.content, marks);
+
 /** 코드 글과 속성을 `next`로 바꾼다. 저장할 수 없는 값이면 아무것도 적지 않고 `false`다. */
 export function rewriteCode(tr: Transaction, spot: CodeSpot, next: CodeContent, marks: MarkRegistry): boolean {
 	const attrs = changeCodeAttrs(spot.node.attrs, next?.attrs);
