@@ -10,7 +10,7 @@ export function ruleRegex({ pattern, flags }: Pick<CodeRule, "pattern" | "flags"
 	if (pattern.length > MAX_RULE_PATTERN_CHARS || !FLAGS.test(flags)) return null;
 	try {
 		const regex = new RegExp(pattern, flags.includes("g") ? flags : `${flags}g`);
-		return isRiskyPattern(pattern) || regex.test("") ? null : regex;
+		return isRiskyPattern(pattern, flags) || regex.test("") ? null : regex;
 	} catch {
 		return null;
 	}

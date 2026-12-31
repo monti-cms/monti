@@ -48,6 +48,26 @@ describe("정규식 규칙", () => {
 			["k<\\w>", "k<a>", 4],
 			["((a)b)+", "abab", 4],
 			["([\\ +]x)+", " x+x", 4],
+			["(\\ba,)+", "a,a,", 4],
+			["use\\w+", "useState", 8],
+			["const\\s+\\w+\\s*=", "const a =", 9],
+			["foo\\s+bar", "foo  bar", 8],
+			["https?://\\S+", "http://a.b", 10],
+			["a+b+", "aab", 3],
+			["[0-9]+", "123", 3],
+			["\\d+(?:\\.\\d+)?", "1.25", 4],
+			["a+?b+?", "aab", 3],
+			["a+[^a]+", "aab", 3],
+			["a{2}a{2}a+", "aaaaaa", 6],
+			["(?:a+|b)c", "aac", 3],
+			["(?:a+|a+b)", "aa", 2],
+			["(?=a+)a+", "aa", 2],
+			["(?:a:)+a+", "a:a:aa", 6],
+			["\\u0061+\\u{2}b+", "aauubb", 6],
+			["가+나+", "가나", 2],
+			["a+A+", "aA", 2],
+			["a+\\^a+", "a^a", 3],
+			["\\w+\\u2192\\w+", "a→b", 3],
 		];
 		// BLK-CRL-1.1
 		for (const [pattern, code, to] of safe) expect(ruleRanges(find(pattern), code)).toEqual([{ from: 0, to }]);
@@ -72,7 +92,7 @@ describe("정규식 규칙", () => {
 		expect(refused.map((rule) => ruleRanges(rule, "abc"))).toEqual(refused.map(() => []));
 	});
 
-	it("BLK-CRL-3 빈 문자열에 일치하거나 역참조·중첩 수량자가 들어 있는 위험한 패턴은 거절한다", () => {
+	it("BLK-CRL-3 빈 문자열에 일치하거나 역참조·중첩·인접 반복 수량자가 들어 있는 위험한 패턴은 거절한다", () => {
 		const refused = [
 			"a*",
 			"^",
@@ -101,7 +121,36 @@ describe("정규식 규칙", () => {
 			"(\\)+)+b",
 			"x(a+)+b",
 			"(a)(b+)+c",
+			"a*a*a*b",
+			"a+a+b",
+			"\\w+\\w+!",
+			".*.*b",
+			".*foo.*bar",
+			"[a-z]+[a-z]+",
+			"a+b?a+c",
+			"a+b*a+c",
+			"a+a+?b",
+			"a+?a+b",
+			"a{2,}a{1,3}b",
+			"a+ba+|a+aa+",
+			"a+(?:b|a)a+",
+			"a+(?:b|a+)c",
+			"(a+)(a+)b",
+			"(a+|b)a+c",
+			"a+(?:ba)?a+c",
+			"a+\\ba+",
+			"a+$a+",
+			"a+(?=b)a+",
+			"(?=a+a+b)a",
+			"(?:ab)+(?:ba)+",
+			"a+a{2}a+",
+			"[^b]+[^c]+d",
+			"[가-힣]+나+",
+			"\\uac00+\\uac00+",
+			"→+\\W+a",
+			"\\d+\\w+;",
 		].map((pattern) => find(pattern));
+		refused.push(find("a+A+b", "i"), find(".+\\n+b", "s"), find("\\p{L}+가+b", "u"), find("😀+\\u{1f600}+b", "u"));
 		// BLK-CRL-3.1
 		expect(refused.filter((rule) => ruleRegex(rule) !== null)).toEqual([]);
 		// BLK-CRL-3.2
