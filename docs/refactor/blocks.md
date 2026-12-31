@@ -102,7 +102,7 @@ import { components } from "@monti-cms/blocks/react";
 
 - `@monti-cms/blocks/react`는 블로그·공용 내보내기를 제공한다:
   - **편의 re-export**: `blocks`, `marks`, `CALLOUT_TONES`, `COLOR_NAMES`, 개별 정의 12종(`callout`..`color`)
-  - **블로그·공용 컴포넌트**: `components` (`RenderComponentsFor<typeof blocks, typeof marks>` 충족, 12키 완결) 및 개별 컴포넌트(`Callout`, `Tabs`, `Tab`, `Columns`, `Column`, `Collapsible`, `CodeExplorer`, `MathBlock`, `MermaidBlock`, `ChartBlock`, `TooltipMark`, `ColorMark`)
+  - **블로그·공용 컴포넌트**: `components` (`RenderComponentsFor<typeof blocks, typeof marks>` 충족, 2B-1 필수 12키를 포함하며 3A에서 `codeBlock`·`codeRef`·`codeTip`·`codeFold`를 더해 총 16키) 및 개별 컴포넌트(`Callout`, `Tabs`, `Tab`, `Columns`, `Column`, `Collapsible`, `CodeExplorer`, `CodeBlock`, `CodeRef`, `MathBlock`, `MermaidBlock`, `ChartBlock`, `TooltipMark`, `ColorMark`)
   - **순수 헬퍼**: `parseColumnWidths`, `columnsGridTemplate`
 - `@monti-cms/blocks/admin`은 위 공용 내보내기(`export * from "../react/index"` — 3A의 `codeMarks` · 16키 `components` · `CodeBlock` · `CodeRef` · `createCodeBlock` · `createComponents` 포함)에 더해 `@monti-cms/ui` 기반 에디터 전용 구성을 함께 제공한다:
   - **편의 re-export**: `blocks`, `marks`, `components` 및 `@monti-cms/blocks/react`의 공용 export 전체(`marks` 2종과 `editorMarks` 2종은 3A에서 그대로 유지해 기존 `<MontiAdmin marks={marks} editorMarks={editorMarks} />` 동작을 변경하지 않는다)

@@ -82,11 +82,11 @@
 <details>
 <summary><strong><code>BLK-COD-6</code></strong> 정규식 규칙 엔진이 깨진 패턴·ReDoS 패턴·길이 0 매칭·매칭 수와 코드 크기 상한을 안전하게 차단한다</summary>
 
-- **전제**: ① 정상 `document` 규칙(`foo` 전체 일치)과 정상 `line` 규칙(2번째 줄의 `bar` 일치), ② 빈 패턴 `""`, `MAX_RULE_PATTERN_CHARS` 초과 패턴, 문법 오류 `"("`, 허용 외 플래그 `"z"`, 빈 문자열 매칭 `"a*"`, 역참조 `"(\\w+)\\1"`, 중첩 수량자 ReDoS 패턴 `"(a+)+b"`, ③ 실제 텍스트에서 길이 0으로 일치하는 전방탐색 `"(?=a)"` 및 `u` 플래그 서로게이트 텍스트 `"😀a"`에 대한 `"(?=a)"`, ④ 일치 항목이 600개 있는 코드와 `MAX_RULE_CODE_CHARS`를 초과하는 코드가 있다
+- **전제**: ① 정상 `document` 규칙(`foo` 전체 일치)과 정상 `line` 규칙(2번째 줄의 `bar` 일치), ② 빈 패턴 `""`, `MAX_RULE_PATTERN_CHARS` 초과 패턴, 문법 오류 `"("`, 허용 외 플래그 `"z"`, 빈 문자열 매칭 `"a*"`, 역참조 `"(\\w+)\\1"`, 중첩 수량자 ReDoS 패턴 `"(a+)+b"`, ③ 실제 텍스트에서 길이 0으로 일치하는 전방탐색 `"(?=a)"` 및 `u` 플래그에서 서로게이트 쌍 시작 위치(인덱스 0)에 길이 0으로 일치하는 `"(?=😀)"`·`"(?=.)"` (`"😀a"` 대상), ④ 일치 항목이 600개 있는 코드와 `MAX_RULE_CODE_CHARS`를 초과하는 코드가 있다
 - **행동**: 각 규칙과 코드에 `ruleRegex`와 `ruleRanges`를 호출한다
 - **결과**:
   - `BLK-COD-6.1` 정상 `document` 규칙과 `line` 규칙이 기대한 정확한 `{ from, to }` 오프셋 배열을 반환하고, 빈 패턴·길이 상한 초과·문법 오류·허용 외 플래그·빈 문자열 매칭·역참조·중첩 수량자 `"(a+)+b"`는 모두 `ruleRegex`가 `null`을, `ruleRanges`가 빈 배열을 반환한다
-  - `BLK-COD-6.2` `"(?=a)"`와 `u` 플래그 서로게이트 텍스트 `"😀a"`의 길이 0 매칭이 무한 루프나 빈 범위 없이 안전하게 종료하며, 600개 일치 코드는 `MAX_RULE_MATCHES`개에서 멈추고 `MAX_RULE_CODE_CHARS` 초과 코드는 빈 배열을 반환한다
+  - `BLK-COD-6.2` `"(?=a)"`와 `u` 플래그 서로게이트 시작 위치의 `"(?=😀)"`·`"(?=.)"`(`"😀a"` 대상)가 무한 루프나 서로게이트 분할·빈 범위 없이 안전하게 종료하며, 600개 일치 코드는 `MAX_RULE_MATCHES`개에서 멈추고 `MAX_RULE_CODE_CHARS` 초과 코드는 빈 배열을 반환한다
 
 </details>
 
@@ -96,7 +96,7 @@
 - **전제**: ① 사전 로드 하이라이터(`codeHighlighter({ languages: ["ts"] })`)와 이를 연결한 `createComponents({ code })`, ② `loadLanguage` 호출 횟수를 세는 지연/실패 제어 하이라이터(`colorsOf`), ③ 알 수 없는 테마 이름을 넘긴 지연 하이라이터(`codeHighlighter({ themes: { light: "no-such-theme", dark: "github-dark" } }, { lazy: true })`), ④ HTML 문자열 `"<img src=x onerror=alert(1)>"`이 포함된 TypeScript `codeBlock`과 `MAX_HIGHLIGHT_CHARS` 초과 코드가 있다
 - **행동**: ① `renderToStaticMarkup(<MontiDoc doc={doc} components={createComponents({ code })} />)`로 서버 HTML을 생성하고, ② `colorsOf`의 `load("ts")`를 동시에 2회 호출한 뒤 실패 후 재시도를 실행하며, ③ `languageName`·`knownLanguage`, 알 수 없는 언어 `load("not-a-lang")`, `MAX_HIGHLIGHT_CHARS` 초과 코드의 `lines`를 호출한다
 - **결과**:
-  - `BLK-COD-7.1` 하이드레이션 전 서버 HTML(`renderToStaticMarkup`)에 `--shiki-light`·`--shiki-dark` 듀얼 테마 토큰, `data-line`, `<details>`, `data-effect`가 이미 포함되고 `<img` 태그가 주입되지 않으며, `code.lines` 토큰 배열은 함수·인스턴스 없이 JSON 직렬화 왕복이 동일하고, `languageName("ts")`는 `"TypeScript"`, `knownLanguage("ts")`는 `true`, `knownLanguage("not-a-lang")`은 `false`를 반환한다
+  - `BLK-COD-7.1` 하이드레이션 전 서버 HTML(`renderToStaticMarkup`)에 `--shiki-light`·`--shiki-dark` 듀얼 테마 토큰, `data-line`, `<details>`, `data-effect`가 이미 포함되고 `<img` 태그가 주입되지 않으며, `createComponents({ code }).codeBlock`이 클라이언트 경계 컴포넌트로 넘기는 props에 함수·`CodeColors`·`HighlighterCore` 없이 순수 JSON 직렬화 가능 데이터만 담기고, `languageName("ts")`는 `"TypeScript"`, `knownLanguage("ts")`는 `true`, `knownLanguage("not-a-lang")`은 `false`를 반환한다
   - `BLK-COD-7.2` 동시 2회 `load("ts")` 호출은 `highlighter.loadLanguage`를 정확히 1회만 호출하고 두 프로미스 모두 `true`를 반환하며, 첫 `load`가 실패해 `false`를 반환한 뒤 다음 `load` 호출은 다시 로드를 시도해 성공한다
   - `BLK-COD-7.3` 알 수 없는 테마는 기본 테마로 폴백하고, `load("not-a-lang")`은 `false`를 반환하며, 미로드 언어와 `MAX_HIGHLIGHT_CHARS` 초과 코드는 예외 없이 평문 토큰으로 폴백한다
 
@@ -136,10 +136,10 @@
 <details>
 <summary><strong><code>BLK-COD-10</code></strong> `<MontiDoc />`의 `CodeRef`가 화면 안 강조·화면 밖 미리보기와 숨긴 패널 펼침 이동·복귀·다중 문서 격리·끊긴 링크 폴백과 셀렉터·XSS 방어를 처리한다</summary>
 
-- **전제**: ① `scope: "doc-a"` 및 `blockLinks: { b_src: "b2", b2: "b_other" }`(`b2`가 문서에 직접 존재해 직접 ID 우선, `b_src`는 문서에 없어 `b2`로 매핑) 문서에 `id: 'b"1]'`, `anchor: 'c"1]'`(셀렉터 특수문자 포함)이 비활성 `Tabs` 패널 안의 `<details>` 접기에 들어 있는 `codeBlock`(코드 본문에 `"<img src=x onerror=alert(1)>"` 포함), 일반 `id: "b2"`·`anchor: "c2"`가 `CodeExplorer` 비활성 파일에 들어 있는 `codeBlock`, 이를 가리키는 `codeRef` 3건(`b"1]`, `b2`, 번역 매핑 `b_src`), 존재하지 않는 대상을 가리키는 끊긴 `codeRef` 1건이 있고, ② 같은 페이지에 같은 `id: "b2"`와 같은 `anchor: "c2"`를 가진 `scope: "doc-b"` `<MontiDoc />`가 함께 렌더링된다
+- **전제**: ① `scope: "doc-a"` 및 `blockLinks: { b_src: "b2", b2: "b_other" }` 문서에 `id: 'b"1]'`, `anchor: 'c"1]'`(셀렉터 특수문자 포함)이 비활성 `Tabs` 패널 안의 `<details>` 접기에 들어 있는 `codeBlock`(코드 본문에 `"<img src=x onerror=alert(1)>"` 포함), 일반 `id: "b2"`·`anchor: "c2"`가 `CodeExplorer` 비활성 파일에 들어 있는 `codeBlock`, 그리고 같은 `doc-a` 안에 `id: "b_other"`·`anchor: "c2"`를 가진 `codeBlock`(`b2`가 문서에 직접 존재해 `blockLinks`의 `b_other`보다 직접 ID 우선, `b_src`는 문서에 없어 `b2`로 매핑), 이를 가리키는 `codeRef` 3건(`b"1]`, `b2`, 번역 매핑 `b_src`), 존재하지 않는 대상을 가리키는 끊긴 `codeRef` 1건이 있고, ② 같은 페이지에 같은 `id: "b2"`와 같은 `anchor: "c2"`를 가진 `scope: "doc-b"` `<MontiDoc />`가 함께 렌더링된다
 - **행동**: ① 대상 줄이 화면 안에 보일 때 `doc-a`의 `b2`·`b_src` `codeRef`에 마우스를 올렸다 떼고, ② 대상 줄이 화면 밖에 있을 때 데스크톱에서 호버 미리보기 팝오버(HTML 평문 확인)와 `"코드 전체 보기"` 클릭(비활성 `Tabs`·`CodeExplorer` 패널과 `<details>` 자동 펼침 + `scrollIntoView` + `"읽던 곳으로"` 복귀)을 실행하며, ③ 터치 환경(`hover: none` / `pointer: coarse`)에서 탭 시 스크롤 없이 `role="dialog"` 미리보기가 열리는지 확인하고, ④ 끊긴 `codeRef`와 `scope: "doc-b"` 격리를 확인한다
 - **결과**:
-  - `BLK-COD-10.1` 화면 안 코드에서는 호버 동안 `scope: "doc-a"`의 `b2`(직접 ID 우선 및 `b_src`→`b2` 매핑 동일) `<pre data-code-focus>`와 대상 줄 `data-focused`만 켜지고 같은 `id: "b2"`·`anchor: "c2"`를 가진 `scope: "doc-b"`는 영향받지 않으며, 특수문자 `block`/`anchor` 대상도 셀렉터 오류 없이 매칭된다
+  - `BLK-COD-10.1` 화면 안 코드에서는 호버 동안 `scope: "doc-a"`의 `b2`만 `<pre data-code-focus>`와 대상 줄 `data-focused`가 켜지고(같은 문서의 `b_other`와 `scope: "doc-b"`의 `b2`는 모두 영향받지 않음, `b_src`도 `b2`를 강조), 특수문자 `block`/`anchor` 대상도 셀렉터 오류 없이 매칭된다
   - `BLK-COD-10.2` 화면 밖 코드에서는 데스크톱 호버 시 대상 ±1줄 미리보기 팝오버가 열리고(코드 안 HTML 문자열은 `<img>` 없이 평문 렌더) `"코드 전체 보기"` 클릭 시 비활성 `Tabs`·`CodeExplorer` 패널과 `<details>`가 모두 열리며 스크롤 이동 후 `"읽던 곳으로"` 버튼으로 복귀한다
   - `BLK-COD-10.3` 터치 환경에서 화면 밖 `codeRef`를 탭하면 즉시 스크롤하지 않고 `role="dialog"` 미리보기가 열리며, 끊긴 `codeRef`는 마운트 후 버튼 없이 일반 글자로만 표시된다
 
