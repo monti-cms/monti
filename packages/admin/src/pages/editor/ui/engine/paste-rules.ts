@@ -1,4 +1,4 @@
-import { Fragment, type Node as ProseMirrorNode, Slice } from "@tiptap/pm/model";
+import { DOMParser as BodyParser, Fragment, type Node as ProseMirrorNode, Slice } from "@tiptap/pm/model";
 import { TextSelection } from "@tiptap/pm/state";
 import type { EditorProps, EditorView } from "@tiptap/pm/view";
 import { pastedLink } from "../../model/link-input.ts";
@@ -58,6 +58,25 @@ function linkSelection({ state, dispatch }: EditorView, text: string): boolean {
 	return true;
 }
 
+/** 이 편집기의 코드 블록에서 복사한 글자들. 코드에 걸 수 있는 마크를 함께 담는다. 코드 블록 밖의 것이 섞였으면 `null`이다. */
+function copiedCode({ state: { schema } }: EditorView, html: string): Slice | null {
+	if (!html.includes("data-pm-slice")) return null;
+	const { body } = new DOMParser().parseFromString(html, "text/html");
+	const blocks = BodyParser.fromSchema(schema).parseSlice(body, { preserveWhitespace: "full" }).content.content;
+	if (blocks.length === 0 || blocks.some(({ type }) => type.name !== "codeBlock")) return null;
+	const texts = blocks.flatMap((block, index) => [...(index > 0 ? [schema.text("\n")] : []), ...block.content.content]);
+	return new Slice(Fragment.fromArray(texts), 0, 0);
+}
+
+/** 코드에서 복사한 것을 코드에 붙여넣는다. 기본 붙여넣기는 코드 안에서 글자만 남기므로 마크를 지키려면 직접 넣는다. */
+function pasteCode(view: EditorView, html: string): boolean {
+	const { $from, $to } = view.state.selection;
+	if ($from.parent.type.name !== "codeBlock" || !$from.sameParent($to)) return false;
+	const code = copiedCode(view, html);
+	if (code) view.dispatch(view.state.tr.replaceSelection(code).scrollIntoView());
+	return code !== null;
+}
+
 /**
  * 본문에 붙여넣고 끌어 놓을 때의 규칙. 파일은 피커 없이 그 자리에 올린다. 표 칸 · 코드 블록 · 각주에서는 파일을 받지 않는다. `site`는
  * 붙여넣는 때 사이트가 등록해 둔 맞춤 블록과 맞춤 마크를 준다.
@@ -84,6 +103,7 @@ export function pasteRules(
 		},
 		handlePaste: (view, event) => {
 			const files = [...(event.clipboardData?.files ?? [])];
+			if (files.length === 0 && pasteCode(view, event.clipboardData?.getData("text/html") ?? "")) return true;
 			const has = (type: string) => Boolean(event.clipboardData?.getData(type).trim());
 			// 문서 편집기나 표에서 복사하면 서식 있는 글과 함께 그 모습을 찍은 그림도 온다. 그때는 글을 붙인다.
 			// 파일을 복사해도 이름이 글로 딸려 올 수 있으므로 글만으로는 가리지 않는다.

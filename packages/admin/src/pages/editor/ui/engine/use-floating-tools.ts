@@ -14,13 +14,15 @@ export type FloatingTool =
 function toolFor(editor: Editor, hasCard: (type: string) => boolean): FloatingTool | null {
 	const { doc, selection } = editor.state;
 	const { empty, from, to } = selection;
+	const isBlank = selection instanceof NodeSelection || doc.textBetween(from, to, " ").trim() === "";
+	// 코드 안의 마크는 코드 블록 편집기의 막대가 고치므로 카드를 띄우지 않는다.
+	if (editor.isActive("codeBlock")) return isBlank ? null : { kind: "bar" };
 	if (empty) {
 		if (linkAround(editor.state, from)) return { kind: "link", pos: from };
 		const type = markAt(editor.state, from, hasCard);
 		return type === null ? null : { kind: "mark", pos: from, type };
 	}
-	if (editor.isActive("codeBlock") || selection instanceof NodeSelection) return null;
-	return doc.textBetween(from, to, " ").trim() === "" ? null : { kind: "bar" };
+	return isBlank ? null : { kind: "bar" };
 }
 
 /** 읽기 전용에서 마우스로 누른 링크의 자리. 글쇠나 새 탭으로 여는 누름은 브라우저가 그대로 연다. */

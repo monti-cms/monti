@@ -2,9 +2,10 @@ import type { AnyExtension } from "@tiptap/react";
 import { Extension, InputRule, ReactNodeViewRenderer, textblockTypeInputRule } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
 import { safeHref } from "../../model/editor-model.ts";
+import { codeMarkNames, type MarkRegistry, proseMarkNames } from "../../model/mark-registry.ts";
 import { alignAttrs, textAlignOf } from "../../model/text-align.ts";
 import { insertBlock, isInlineOnly } from "./block-edits.ts";
-import { CodeView } from "./code-view.tsx";
+import { CodeView, stopsCodeEvent } from "./code-view.tsx";
 
 /** 제목. `#` 셋까지만 제목이 되고, 맨 앞에서 `Backspace`를 누르면 앞 블록과 합치지 않고 문단으로 돌아간다. */
 const asHeading = (heading: AnyExtension) =>
@@ -40,8 +41,12 @@ const asHeading = (heading: AnyExtension) =>
 		},
 	});
 
-const asCodeBlock = (codeBlock: AnyExtension) =>
-	codeBlock.extend({ addNodeView: () => ReactNodeViewRenderer(CodeView) });
+/** 코드 블록. 기본과 달리 코드에 걸 수 있는 마크를 담는다. */
+const asCodeBlock = (codeBlock: AnyExtension, marks: MarkRegistry) =>
+	codeBlock.extend({
+		marks: codeMarkNames(marks),
+		addNodeView: () => ReactNodeViewRenderer(CodeView, { stopEvent: stopsCodeEvent }),
+	});
 
 /** 구분선. 기본 입력 규칙은 표 칸과 각주 안에서도 구분선을 넣어 표를 쪼개므로, 블록을 넣을 수 있는 자리에서만 본문에 바로 넣는다. */
 const asDivider = (divider: AnyExtension) =>
@@ -70,8 +75,9 @@ const asLink = (link: AnyExtension) =>
 		},
 	});
 
-const OVERRIDES: Record<string, (extension: AnyExtension) => AnyExtension> = {
-	heading: asHeading,
+const OVERRIDES: Record<string, (extension: AnyExtension, marks: MarkRegistry) => AnyExtension> = {
+	paragraph: (paragraph, marks) => paragraph.extend({ marks: proseMarkNames(marks) }),
+	heading: (heading, marks) => asHeading(heading).extend({ marks: proseMarkNames(marks) }),
 	codeBlock: asCodeBlock,
 	horizontalRule: asDivider,
 	link: asLink,
@@ -99,10 +105,11 @@ const TextAlignment = Extension.create({
 	},
 });
 
-/** 기본 글 블록과 서식. 제목 · 코드 블록 · 구분선 · 링크만 Monti 동작으로 바꾸고 정렬을 더한다. */
-export const TextKit = StarterKit.extend({
-	addExtensions() {
-		const extensions = (this.parent?.() ?? []).map((each) => OVERRIDES[each.name]?.(each) ?? each);
-		return [...extensions, TextAlignment];
-	},
-});
+/** 기본 글 블록과 서식. 제목 · 코드 블록 · 구분선 · 링크만 Monti 동작으로 바꾸고, 글과 코드마다 걸 수 있는 마크를 정하고, 정렬을 더한다. */
+export const textKit = (marks: MarkRegistry) =>
+	StarterKit.extend({
+		addExtensions() {
+			const extensions = (this.parent?.() ?? []).map((each) => OVERRIDES[each.name]?.(each, marks) ?? each);
+			return [...extensions, TextAlignment];
+		},
+	});

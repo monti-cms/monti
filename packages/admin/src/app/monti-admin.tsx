@@ -61,6 +61,8 @@ export interface MontiAdminProps {
 	editorComponents?: SiteBlocks["editorComponents"];
 	/** 맞춤 마크를 보일 아이콘 · 이름과 전용 속성 편집 UI. 없는 마크는 기본 아이콘과 `type`, 자동 폼을 쓴다. */
 	editorMarks?: SiteBlocks["editorMarks"];
+	/** 본문의 코드 블록을 그리고 고치는 컴포넌트와, 글자가 바뀔 때 속성을 따라 옮기는 함수. 없으면 기본 코드 편집 칸을 쓴다. */
+	codeEditor?: SiteBlocks["codeEditor"];
 }
 
 const NO_PLUGINS: readonly AdminPlugin[] = [];
@@ -92,12 +94,13 @@ export function MontiAdminApp({
 	components,
 	editorComponents,
 	editorMarks,
+	codeEditor,
 }: MontiAdminAppProps) {
 	const [router] = useState(() => createAdminRouter(history, basePath));
 	const address = useMemo(() => createRouterAddress(router, basePath), [router, basePath]);
 	const site = useMemo(
-		() => ({ blocks, marks, components, editorComponents, editorMarks }),
-		[blocks, marks, components, editorComponents, editorMarks],
+		() => ({ blocks, marks, components, editorComponents, editorMarks, codeEditor }),
+		[blocks, marks, components, editorComponents, editorMarks, codeEditor],
 	);
 	const [language] = usePref("language");
 	const [screenMode] = usePref("screenMode");

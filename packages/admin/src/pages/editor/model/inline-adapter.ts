@@ -1,6 +1,13 @@
 import type { Block } from "../../../data/types.ts";
 import { safeHref } from "./editor-model.ts";
-import { customMarkName, customMarkOf, FORMAT_MARKS, type MarkRegistry, NO_CUSTOM_MARKS } from "./mark-registry.ts";
+import {
+	customMarkName,
+	customMarkOf,
+	FORMAT_MARKS,
+	fitsCode,
+	type MarkRegistry,
+	NO_CUSTOM_MARKS,
+} from "./mark-registry.ts";
 import { extraAttrsOf, type TiptapMark, type TiptapNode } from "./tiptap-json.ts";
 
 /** Monti 인라인 노드 하나. */
@@ -63,6 +70,27 @@ export function inlinesToTiptap(
 		}
 	}
 	return nodes.length > 0 ? nodes : undefined;
+}
+
+const isSameMarks = (one: TiptapNode, other: TiptapNode): boolean =>
+	JSON.stringify(one.marks ?? []) === JSON.stringify(other.marks ?? []);
+
+/** 코드 블록의 인라인을 TipTap 글자로 바꾼다. 줄바꿈은 `\n`이고, 글이 아닌 것과 코드에 걸 수 없는 마크는 뺀다. 마크가 같은 이웃은 하나로 잇는다. */
+export function codeToTiptap(
+	inlines: readonly InlineNode[] | undefined = [],
+	registry: MarkRegistry = NO_CUSTOM_MARKS,
+): TiptapNode[] | undefined {
+	const texts = inlines.flatMap((inline): InlineNode[] => {
+		if (inline.type === "hardBreak") return [{ type: "text", text: "\n" }];
+		if (inline.type !== "text") return [];
+		return [{ ...inline, marks: inline.marks?.filter(({ type }) => fitsCode(registry, type)) }];
+	});
+	return inlinesToTiptap(texts, registry)?.reduce<TiptapNode[]>((joined, node) => {
+		const last = joined.at(-1);
+		if (last && isSameMarks(last, node)) last.text = `${last.text}${node.text}`;
+		else joined.push(node);
+		return joined;
+	}, []);
 }
 
 /** TipTap 인라인 노드 배열을 Monti 인라인 노드 배열로 바꾼다. */

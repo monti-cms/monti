@@ -246,21 +246,23 @@ describe("플러그인 자동 연결 경계 · 방어 검증", () => {
 	}, 60_000);
 });
 
-/** `blocks` · `marks` · `components` · `editorComponents`를 하나씩 담은 글. 어디서 왔는지 `from`으로 가린다. */
+/** 맞춤 블록 파일이 내보내는 항목을 하나씩 담은 글. 어디서 왔는지 `from`으로 가린다. */
 const siteParts = (from: string) => ({
 	blocks: `[{ type: "${from}-block", holds: "blocks" }]`,
 	marks: `[{ type: "${from}-mark" }]`,
 	components: `{ "${from}-block": "view" }`,
 	editorComponents: `{ "${from}-block": "editor" }`,
+	editorMarks: `{ "${from}-mark": { label: "${from}" } }`,
+	codeEditor: `{ Editor: "${from}-code" }`,
 });
 
-/** 네 항목을 이름 붙여 내보내는 `monti.blocks.*`. */
+/** 모든 항목을 이름 붙여 내보내는 `monti.blocks.*`. */
 const namedParts = (from: string) =>
 	Object.entries(siteParts(from))
 		.map(([name, value]) => `export const ${name} = ${value};\n`)
 		.join("");
 
-/** 네 항목을 담은 객체를 기본으로 내보내는 `monti.blocks.*`. */
+/** 모든 항목을 담은 객체를 기본으로 내보내는 `monti.blocks.*`. */
 const defaultParts = (from: string) =>
 	`export default { ${Object.entries(siteParts(from))
 		.map(([name, value]) => `${name}: ${value}`)
@@ -271,6 +273,8 @@ const partsOf = (from: string) => ({
 	marks: [{ type: `${from}-mark` }],
 	components: { [`${from}-block`]: "view" },
 	editorComponents: { [`${from}-block`]: "editor" },
+	editorMarks: { [`${from}-mark`]: { label: from } },
+	codeEditor: { Editor: `${from}-code` },
 });
 
 describe("맞춤 블록 자동 연결", () => {
@@ -293,7 +297,10 @@ describe("맞춤 블록 자동 연결", () => {
 				transpiled: config.transpilePackages?.includes("@monti-cms/blocks"),
 			};
 		};
-		const both = project("both", { "monti.blocks.tsx": namedParts("tsx"), "monti.blocks.ts": namedParts("ts") });
+		const both = project("both", {
+			"monti.blocks.tsx": `${namedParts("tsx")}export default { codeEditor: { Editor: "default-code" } };\n`,
+			"monti.blocks.ts": namedParts("ts"),
+		});
 		const fallback = project("fallback", { "monti.blocks.ts": defaultParts("default") });
 		const none = project("none", {});
 		const linkedInput = project("linked-input", {});

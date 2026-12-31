@@ -35,8 +35,9 @@ export const Admin = () => <MontiAdmin baseUrl="/cms/api" />;
 | `components` | none | The components that draw them, the same map as `components` of `<MontiDoc />` |
 | `editorComponents` | none | Block components for the editor body only, used there instead of `components` |
 | `editorMarks` | none | The icon, name and attribute editor of each custom mark |
+| `codeEditor` | none | The editor of code blocks, used instead of the built-in one |
 
-A new `fetch`, `headers`, `transport`, `plugins`, `blocks`, `marks`, `components`, `editorComponents` or `editorMarks` applies from the next request without signing in again or resetting the screen. A new `baseUrl`, `basePath` or `credentials` isolates the previous session and router: the admin drops the old screens and cache and checks the session again.
+A new `fetch`, `headers`, `transport`, `plugins`, `blocks`, `marks`, `components`, `editorComponents`, `editorMarks` or `codeEditor` applies from the next request without signing in again or resetting the screen. A new `baseUrl`, `basePath` or `credentials` isolates the previous session and router: the admin drops the old screens and cache and checks the session again.
 
 `createHttpAdminClient(options)` gives the same client outside the screens. It rejects with `AdminClientError` and never puts the raw text of an unexpected error in the message. A call stopped by its `AbortSignal` rejects with the original abort reason instead, not wrapped in `AdminClientError`.
 
@@ -102,6 +103,8 @@ export const editorMarks: EditorMarkConfigsFor<typeof marks> = {
 
 From the moment the window closes, these functions do nothing and `apply` returns `false`. An `Editor` that throws or returns a promise is replaced by the form, or by a short notice when no form can be made.
 
+`scope` says where a mark can be put: `"prose"` (the default), `"code"` for text in code blocks only, or `"both"`. The formatting bar leaves out marks for code only; the `codeEditor` below puts them on.
+
 ### Editing a block in place (`editorComponents`)
 
 To edit attributes or children in the body itself, give a block its own editor component. Reading views never use it.
@@ -154,6 +157,45 @@ The body redraws after the event, so give a text input its own state and call `s
 In the published view (`readOnly`), hide the controls that write, as above. There `setAttrs` and `remove` do nothing, `childAt` is `null`, and the other functions are absent.
 
 The editor's own attribute form and delete button stay available next to it. Its `+ Add` button does not: a block with `children` needs a button of its own that calls `addChild`. While the component cannot be drawn, the plain card brings `+ Add` back. The rules for `children` and for components that throw or return a promise are the same as above.
+
+### Editing code blocks (`codeEditor`)
+
+`codeEditor` replaces the built-in code block editor, in the draft and in the published view. [`@monti-cms/blocks`](../blocks) has a ready-made one. To write your own, render `children` once; it is where the code is typed:
+
+```tsx
+import type { EditorCodeBlockConfig } from "@monti-cms/admin";
+
+export const codeEditor: EditorCodeBlockConfig = {
+	Editor: ({ block, readOnly, setAttrs, children }) => (
+		<figure>
+			{readOnly ? null : (
+				<button type="button" onClick={() => setAttrs({ lineNumbers: !block.attrs?.lineNumbers })}>
+					Line numbers
+				</button>
+			)}
+			<pre>{children}</pre>
+		</figure>
+	),
+};
+```
+
+| Prop | |
+|---|---|
+| `block`, `code` | The code block and its text |
+| `selection`, `activeMarks` | The selected range in the code (`null` outside it) and the marks on it |
+| `allowedCodeMarks` | The marks code can have here |
+| `setAttrs(patch)` | Changes only the attributes in `patch` |
+| `setCodeMark(type, attrs?)` | Puts a mark on the selection; `null` removes it |
+| `materialize({ content, attrs })` | Replaces the text and the attributes in one undo step |
+| `setDecorations(decorations, expected?)` | Colours the code without changing it. Ignored when the code or language is no longer `expected` |
+| `parentType`, `readOnly`, `selected` | The type of the block around it, or `null`; whether the body is read-only; whether the block is selected |
+
+The functions that write return `false` and change nothing when the value cannot be saved or the body is read-only. Two more functions sit next to `Editor`, and what they return is undone together with the edit:
+
+- `onTextEdit({ before, from, to, inserted, attrs })`: called for each change of the code's text. Returns the attributes to change, such as line numbers that moved, or `null`.
+- `onFirstMark({ block, allowedCodeMarks })`: called when a code block without marks gets its first one. Returns the `content` and `attrs` to write instead, or `null`.
+
+An `Editor` that throws or returns a promise is replaced by the built-in one.
 
 The demo app (`pnpm dev`) and the catalog stories run on fixtures in memory instead (`MontiAdminDemo`). `?api=<path>` connects the demo app to a server on the same origin; any other value is ignored.
 
@@ -264,7 +306,7 @@ import "@monti-cms/blocks/styles.css";
 export * from "@monti-cms/blocks/admin";
 ```
 
-All five are optional. One `export default { blocks, marks, components, editorComponents, editorMarks }` works too; a named export wins over the same item there. With this file, `withMonti` and `monti prepare` also write `.monti/admin-blocks.ts`, `withMonti` points the reserved name `@monti-cms/admin/blocks` at it and adds `@monti-cms/blocks` to `transpilePackages`, and `prepareAdminPlugins` returns the file's name as `blocks`. Without it none of this happens, and a generated file left from before is deleted. Restart the dev server after adding or deleting the file. A symbolic link to a file outside the project is refused.
+All six (the five above and `codeEditor`) are optional. One `export default { blocks, marks, components, editorComponents, editorMarks, codeEditor }` works too; a named export wins over the same item there. With this file, `withMonti` and `monti prepare` also write `.monti/admin-blocks.ts`, `withMonti` points the reserved name `@monti-cms/admin/blocks` at it and adds `@monti-cms/blocks` to `transpilePackages`, and `prepareAdminPlugins` returns the file's name as `blocks`. Without it none of this happens, and a generated file left from before is deleted. Restart the dev server after adding or deleting the file. A symbolic link to a file outside the project is refused.
 
 ### Wiring by hand
 

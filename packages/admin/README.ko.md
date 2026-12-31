@@ -35,8 +35,9 @@ export const Admin = () => <MontiAdmin baseUrl="/cms/api" />;
 | `components` | 없음 | 그것들을 그리는 컴포넌트. `<MontiDoc />`의 `components`와 같은 맵이다 |
 | `editorComponents` | 없음 | 편집기 본문에서만 `components` 대신 쓰는 블록 컴포넌트 |
 | `editorMarks` | 없음 | 맞춤 마크마다의 아이콘, 이름, 속성 편집 UI |
+| `codeEditor` | 없음 | 기본 편집 칸 대신 쓰는 코드 블록 편집기 |
 
-`fetch`, `headers`, `transport`, `plugins`, `blocks`, `marks`, `components`, `editorComponents`, `editorMarks`를 새로 넘기면 다시 로그인하거나 화면을 초기화하지 않고 다음 요청부터 쓴다. `baseUrl`, `basePath`, `credentials`가 바뀌면 이전 세션과 라우터를 격리하고, 이전 화면과 캐시를 버린 뒤 세션부터 다시 확인한다.
+`fetch`, `headers`, `transport`, `plugins`, `blocks`, `marks`, `components`, `editorComponents`, `editorMarks`, `codeEditor`를 새로 넘기면 다시 로그인하거나 화면을 초기화하지 않고 다음 요청부터 쓴다. `baseUrl`, `basePath`, `credentials`가 바뀌면 이전 세션과 라우터를 격리하고, 이전 화면과 캐시를 버린 뒤 세션부터 다시 확인한다.
 
 `createHttpAdminClient(options)`는 같은 클라이언트를 화면 밖에서 쓰게 해 준다. 실패하면 `AdminClientError`로 거절하고, 예상하지 못한 오류의 원문은 메시지에 싣지 않는다. `AbortSignal`로 취소한 호출은 `AdminClientError`로 감싸지 않고 원래 취소 사유 그대로 거절한다.
 
@@ -102,6 +103,8 @@ export const editorMarks: EditorMarkConfigsFor<typeof marks> = {
 
 창이 닫히는 순간부터 이 함수들은 아무 일도 하지 않고 `apply`는 `false`를 돌려준다. 오류를 던지거나 Promise를 돌려주는 `Editor`는 폼으로 대신하고, 폼을 만들 수 없으면 짧은 안내를 보인다.
 
+`scope`는 마크를 걸 수 있는 곳이다. `"prose"`(기본값), 코드 블록의 글자에만 거는 `"code"`, 둘 다인 `"both"`가 있다. 코드에만 거는 마크는 서식 막대에 나오지 않고, 아래의 `codeEditor`가 건다.
+
 ### 본문에서 블록 바로 고치기 (`editorComponents`)
 
 속성이나 자식을 본문 안에서 고치려면 블록에 편집기 전용 컴포넌트를 준다. 읽기 화면에서는 쓰지 않는다.
@@ -154,6 +157,45 @@ export const editorComponents: EditorBlockComponentsFor<typeof blocks> = {
 발행본 보기(`readOnly`)에서는 위처럼 고치는 단추와 칸을 숨긴다. 거기서는 `setAttrs`와 `remove`를 불러도 아무 일도 하지 않고, `childAt`은 `null`이며, 나머지 함수는 없다.
 
 편집기의 속성 폼과 지우기 단추는 그 곁에 그대로 있다. 기본 `+ 추가`는 없으므로, `children`이 있는 블록은 `addChild`를 부르는 단추를 직접 그린다. 컴포넌트를 그리지 못한 동안에는 기본 카드와 함께 `+ 추가`가 다시 나온다. `children`과, 오류를 던지거나 Promise를 돌려주는 컴포넌트의 규칙은 위와 같다.
+
+### 코드 블록 고치기 (`codeEditor`)
+
+`codeEditor`는 초안과 발행본 보기에서 기본 코드 편집 칸을 대신한다. 만들어 둔 것은 [`@monti-cms/blocks`](../blocks)에 있다. 직접 만들려면 코드를 쓰는 자리인 `children`을 한 번 그린다.
+
+```tsx
+import type { EditorCodeBlockConfig } from "@monti-cms/admin";
+
+export const codeEditor: EditorCodeBlockConfig = {
+	Editor: ({ block, readOnly, setAttrs, children }) => (
+		<figure>
+			{readOnly ? null : (
+				<button type="button" onClick={() => setAttrs({ lineNumbers: !block.attrs?.lineNumbers })}>
+					줄 번호
+				</button>
+			)}
+			<pre>{children}</pre>
+		</figure>
+	),
+};
+```
+
+| Prop | |
+|---|---|
+| `block`, `code` | 코드 블록과 그 글 |
+| `selection`, `activeMarks` | 코드에서 고른 자리(밖이면 `null`)와 거기에 걸린 마크 |
+| `allowedCodeMarks` | 여기서 코드에 걸 수 있는 마크 |
+| `setAttrs(patch)` | `patch`에 든 속성만 바꾼다 |
+| `setCodeMark(type, attrs?)` | 고른 글자에 마크를 건다. `null`이면 뺀다 |
+| `materialize({ content, attrs })` | 글과 속성을 되돌리기 한 번으로 함께 바꾼다 |
+| `setDecorations(decorations, expected?)` | 코드를 바꾸지 않고 색칠한다. 코드나 언어가 `expected`와 달라졌으면 버린다 |
+| `parentType`, `readOnly`, `selected` | 바로 바깥 블록의 종류(없으면 `null`), 본문이 읽기 전용인지, 블록을 골랐는지 |
+
+고치는 함수들은 저장할 수 없는 값이거나 본문이 읽기 전용이면 아무것도 바꾸지 않고 `false`를 돌려준다. `Editor` 옆에 함수를 둘 더 둘 수 있고, 돌려준 것은 그 편집과 함께 되돌아온다.
+
+- `onTextEdit({ before, from, to, inserted, attrs })`: 코드의 글자가 바뀔 때마다 부른다. 옮겨 간 줄 번호처럼 바꿀 속성이나 `null`을 돌려준다.
+- `onFirstMark({ block, allowedCodeMarks })`: 마크가 없던 코드 블록에 처음 마크를 걸 때 부른다. 대신 적을 `content`와 `attrs`나 `null`을 돌려준다.
+
+오류를 던지거나 Promise를 돌려주는 `Editor`는 기본 편집 칸으로 대신한다.
 
 데모 앱(`pnpm dev`)과 카탈로그 스토리는 서버 대신 메모리의 데모 데이터로 돈다(`MontiAdminDemo`). 데모 앱에 `?api=<경로>`를 붙이면 같은 출처의 서버에 연결한다. 그 밖의 값은 무시한다.
 
@@ -264,7 +306,7 @@ import "@monti-cms/blocks/styles.css";
 export * from "@monti-cms/blocks/admin";
 ```
 
-다섯 항목은 모두 없어도 된다. `export default { blocks, marks, components, editorComponents, editorMarks }` 하나로 적어도 되고, 같은 항목이면 이름 붙인 내보내기가 앞선다. 이 파일이 있으면 `withMonti`와 `monti prepare`가 `.monti/admin-blocks.ts`도 만든다. `withMonti`는 예약된 이름 `@monti-cms/admin/blocks`를 그 파일로 잇고 `@monti-cms/blocks`를 `transpilePackages`에 더하며, `prepareAdminPlugins`는 파일 이름을 `blocks`로 돌려준다. 파일이 없으면 이 일을 모두 하지 않고, 전에 만든 파일이 남아 있으면 지운다. 파일을 더하거나 지우면 개발 서버를 다시 띄운다. 프로젝트 밖의 파일을 가리키는 심볼릭 링크는 거절한다.
+여섯 항목(위의 다섯과 `codeEditor`)은 모두 없어도 된다. `export default { blocks, marks, components, editorComponents, editorMarks, codeEditor }` 하나로 적어도 되고, 같은 항목이면 이름 붙인 내보내기가 앞선다. 이 파일이 있으면 `withMonti`와 `monti prepare`가 `.monti/admin-blocks.ts`도 만든다. `withMonti`는 예약된 이름 `@monti-cms/admin/blocks`를 그 파일로 잇고 `@monti-cms/blocks`를 `transpilePackages`에 더하며, `prepareAdminPlugins`는 파일 이름을 `blocks`로 돌려준다. 파일이 없으면 이 일을 모두 하지 않고, 전에 만든 파일이 남아 있으면 지운다. 파일을 더하거나 지우면 개발 서버를 다시 띄운다. 프로젝트 밖의 파일을 가리키는 심볼릭 링크는 거절한다.
 
 ### 손으로 잇기
 

@@ -1,8 +1,8 @@
 import { spawnSync } from "node:child_process";
-import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { type Browser, chromium } from "playwright";
+import { type Browser, chromium, type Locator, type Page } from "playwright";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { startNextDev } from "./__test__/next-server.ts";
 import { configText, writeFiles } from "./__test__/plugin-project.ts";
@@ -10,6 +10,7 @@ import { configText, writeFiles } from "./__test__/plugin-project.ts";
 // 별칭과 스타일은 묶음 도구가 잇고 브라우저가 계산하므로, 설치된 Next.js로 작은 사이트를 띄워 실제 브라우저로 본다.
 
 const packageRoot = fileURLToPath(new URL("../..", import.meta.url));
+const blocksRoot = path.join(packageRoot, "../blocks");
 
 /** 플러그인만 쓰는 스타일. Tailwind가 이 파일이나 앱에서 찾아내지 못하게, 완성된 클래스 이름은 어디에도 적지 않는다. */
 const COLOR = [12, 34, 56];
@@ -53,7 +54,9 @@ export default plugin;`,
 };
 
 const POST_ID = "00000001-0000-4000-8000-000000000001";
-/** 맞춤 블록과 마크가 든 글 하나. */
+/** 표기를 풀지 않은 코드. 툴팁은 다음 줄의 `name`에 걸린다. */
+const FENCE = '// @char tooltip {6-10} text="설명"\nconst name = 1;';
+/** 맞춤 블록 · 마크와 코드가 든 글 하나. */
 const POST = {
 	id: POST_ID,
 	collection: "posts",
@@ -75,39 +78,86 @@ const POST = {
 					{
 						id: "p-1",
 						type: "paragraph",
-						content: [{ type: "text", text: "알림 글", marks: [{ type: "color", value: "red" }] }],
+						content: [{ type: "text", text: "알림 글", marks: [{ type: "color", color: "red" }] }],
 					},
 				],
 			},
+			{ id: "code-1", type: "codeBlock", attrs: { language: "ts" }, content: [{ type: "text", text: FENCE }] },
 		],
 	},
 };
 
-/** 맞춤 블록 파일을 둔 사이트에 더하는 파일. */
+/** `@monti-cms/blocks`를 이은 사이트에 더하는 파일. 저장하면 진짜 서버의 검증을 거친다. */
 const BLOCKS_SITE = {
-	"monti.blocks.tsx": `export const blocks = [{ type: "callout", holds: "blocks" }];
-export const marks = [{ type: "color" }];
-export const components = {
-	callout: ({ children }) => <aside data-callout="blog">{children}</aside>,
-	color: ({ attrs, children }) => <em data-color={attrs.value}>{children}</em>,
-};
-export const editorComponents = {
-	callout: ({ children, readOnly }) => <aside data-callout="editor" data-readonly={readOnly}>{children}</aside>,
-};`,
+	"monti.config.ts": `import { blocks, marks } from "@monti-cms/blocks";
+export default { name: "시험 사이트", blocks, marks };`,
+	"monti.blocks.tsx": `import "@monti-cms/blocks/styles.css";
+export * from "@monti-cms/blocks/admin";`,
 	"app/api/schema/route.js": `const posts = { label: "글", body: true, fields: { title: { type: "text" } } };
 export const GET = () => Response.json({ locales: ["ko"], collections: { posts } });`,
-	"app/api/entries/[id]/route.js": `export const GET = () => Response.json(${JSON.stringify(POST)});`,
+	"app/api/entries/[id]/route.js": `import { validateDoc } from "@monti-cms/core";
+import config from "../../../../monti.config";
+let post = ${JSON.stringify(POST)};
+export const GET = () => Response.json(post);
+export async function PATCH(request) {
+	const { body } = await request.json();
+	const issues = validateDoc(body, config);
+	if (issues.length > 0) return Response.json({ issues }, { status: 422 });
+	post = { ...post, body, updated_at: new Date().toISOString() };
+	return Response.json(post);
+}`,
+};
+
+/** 코드 전용 마크까지 두 파일에 등록한 구성. */
+const CODE_MARKS_SITE = {
+	...BLOCKS_SITE,
+	"monti.config.ts": `import { blocks, codeMarks, marks } from "@monti-cms/blocks";
+export default { name: "시험 사이트", blocks, marks: [...marks, ...codeMarks] };`,
+	"monti.blocks.tsx": `import "@monti-cms/blocks/styles.css";
+import { codeMarks, marks as base } from "@monti-cms/blocks/admin";
+export * from "@monti-cms/blocks/admin";
+export const marks = [...base, ...codeMarks];`,
 };
 
 let parent: string;
 let modules: string;
 let browser: Browser;
 
+/** 시험과 데모가 아닌 파일인지. */
+const isShipped = (source: string) => !/\.(?:test|stories)\.tsx?$|__test__$/.test(source);
+
 /** 새 사이트의 폴더. */
 function makeSite(name: string): string {
 	const dir = path.join(parent, name);
 	writeFiles(dir, SITE);
 	return dir;
+}
+
+/** 사이트를 띄워 글을 열고 `edit`으로 코드 블록을 고친 뒤 저장한다. 고치기 전의 본문 화면과, 서버의 답과 저장된 코드 블록을 돌려준다. */
+async function editCode(dir: string, edit: (page: Page, code: Locator) => Promise<void>) {
+	const server = await startNextDev(dir);
+	try {
+		const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+		page.setDefaultTimeout(90_000);
+		await page.goto(`${server.origin}/admin/c/posts/${POST_ID}`);
+		const body = page.getByRole("textbox", { name: "본문", exact: true });
+		const code = body.locator('[data-block-id="code-1"]');
+		await code.locator("[data-token]").first().waitFor();
+		page.setDefaultTimeout(15_000);
+		const drawn = {
+			callout: await body.locator('[data-block-id="callout-1"]').getByRole("button", { name: "경고" }).count(),
+			color: await body.locator('.monti-block-color[data-color="red"]').textContent(),
+			code: await code.locator('[data-slot="code-editor-frame"]').count(),
+		};
+		await edit(page, code);
+		const answer = page.waitForResponse((response) => response.request().method() === "PATCH");
+		await page.getByRole("button", { name: "저장", exact: true }).click();
+		const response = await answer;
+		const { body: saved } = await response.json();
+		return { drawn, status: response.status(), saved: saved?.blocks[1] };
+	} finally {
+		await server.stop();
+	}
 }
 
 /** 사이트를 띄우고 관리자에서 플러그인 화면을 열어, 만들어진 파일과 화면에 보이는 것을 모은다. */
@@ -142,8 +192,14 @@ beforeAll(async () => {
 	cpSync(path.join(packageRoot, "package.json"), path.join(copy, "package.json"));
 	cpSync(path.join(packageRoot, "src"), path.join(copy, "src"), {
 		recursive: true,
-		filter: (source) => !/\.(?:test|stories)\.tsx?$|__test__$/.test(source),
+		filter: isShipped,
 	});
+	const blocks = path.join(modules, "@monti-cms/blocks");
+	mkdirSync(blocks);
+	cpSync(path.join(blocksRoot, "package.json"), path.join(blocks, "package.json"));
+	cpSync(path.join(blocksRoot, "src"), path.join(blocks, "src"), { recursive: true, filter: isShipped });
+	for (const name of ["katex", "mermaid", "shiki"])
+		symlinkSync(path.join(blocksRoot, "node_modules", name), path.join(modules, name));
 	browser = await chromium.launch();
 }, 60_000);
 
@@ -156,30 +212,48 @@ afterAll(async () => {
 }, 30_000);
 
 describe("맞춤 블록 자동 연결: 실제 Next.js 사이트", () => {
-	it("ADM-NXT-78 실제 Next.js 앱에서 monti.blocks.tsx와 <AdminPage />만 두면 수동 래퍼 없이 편집기에 등록 블록·마크·editorComponents가 자동 연결된다", async () => {
-		const dir = makeSite("blocks");
-		writeFiles(dir, BLOCKS_SITE);
-		const server = await startNextDev(dir);
-		try {
-			const page = await browser.newPage();
-			page.setDefaultTimeout(90_000);
-			await page.goto(`${server.origin}/admin/c/posts/${POST_ID}`);
-			const body = page.getByRole("textbox", { name: "본문" });
-			await body.getByText("알림 글").waitFor();
-			const drawn = await body.evaluate((element) => [
-				element
-					.querySelector("[data-callout]")
-					?.outerHTML.match(/data-callout="(\w+)" data-readonly="(\w+)"/)
-					?.slice(1),
-				element.querySelector<HTMLElement>("[data-callout] [data-color]")?.dataset.color,
-				element.querySelector("[data-color]")?.textContent,
-			]);
-			// ADM-NXT-78.1
-			expect(drawn).toEqual([["editor", "false"], "red", "알림 글"]);
-		} finally {
-			await server.stop();
-		}
-	}, 120_000);
+	it("ADM-NXT-78 실제 Next.js 앱에서 monti.blocks.tsx와 <AdminPage />만 두면 기본 2줄 연결로 코드 블록 편집기가 동작하고 확장 마크 등록 시 코드 마크까지 저장한다", async () => {
+		const basic = makeSite("blocks");
+		writeFiles(basic, BLOCKS_SITE);
+		const highlighted = await editCode(basic, async (page, code) => {
+			await code.getByText("const", { exact: true }).click();
+			await page.getByRole("button", { name: "줄 효과", exact: true }).click();
+			await page.getByRole("checkbox", { name: "강조" }).click();
+		});
+		// ADM-NXT-78.1
+		expect(highlighted).toEqual({
+			drawn: { callout: 1, color: "알림 글", code: 1 },
+			status: 200,
+			saved: {
+				id: "code-1",
+				type: "codeBlock",
+				attrs: { language: "ts", lines: [{ name: "highlight", start: 0, end: 1 }] },
+				content: [{ type: "text", text: "const name = 1;" }],
+			},
+		});
+
+		const extended = makeSite("code-marks");
+		writeFiles(extended, CODE_MARKS_SITE);
+		const bold = await editCode(extended, async (page, code) => {
+			await code.getByText("const", { exact: true }).dblclick();
+			await page.getByRole("button", { name: "굵게", exact: true }).click();
+		});
+		// ADM-NXT-78.2
+		expect([bold.status, bold.saved]).toEqual([
+			200,
+			{
+				id: "code-1",
+				type: "codeBlock",
+				attrs: { language: "ts" },
+				content: [
+					{ type: "text", text: "const", marks: [{ type: "bold" }] },
+					{ type: "text", text: " " },
+					{ type: "text", text: "name", marks: [{ type: "codeTip", text: "설명" }] },
+					{ type: "text", text: " = 1;" },
+				],
+			},
+		]);
+	}, 240_000);
 });
 
 describe("플러그인 자동 연결: 실제 Next.js 사이트", () => {

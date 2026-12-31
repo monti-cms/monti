@@ -159,10 +159,15 @@ function spanAround<T>(
 
 /** `pos`의 글자에 걸린 맞춤 마크 `type`의 자리. 속성까지 같은 마크가 이어지는 데까지가 하나다. */
 export function markAround({ doc }: EditorState, pos: number, type: string): TextRange | null {
+	return markSpan(doc, pos, customMarkName(type));
+}
+
+/** `pos`의 글자에 걸린 편집 마크 `name`의 자리. */
+export function markSpan(doc: ProseMirrorNode, pos: number, name: string): TextRange | null {
 	const span = spanAround(
 		doc,
 		pos,
-		(node) => customMarkIn(node, type),
+		(node) => node?.marks.find((each) => each.type.name === name) ?? null,
 		(one, other) => one.eq(other),
 	);
 	return span && { from: span.from, to: span.to };
