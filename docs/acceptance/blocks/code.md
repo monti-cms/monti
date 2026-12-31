@@ -6,10 +6,10 @@
 |---|---|---|
 | 코드 마크 계약 · 진입점 (`BLK-CMK`) | `codeRef`·`codeTip`·`codeFold`와 동결 묶음 `codeMarks`, `./react`·`./admin`의 16키 `components`·팩토리가 `validateDoc`·MDX JSX·`RenderComponentsFor`와 호환된다 | 빈 `block`/`anchor`/`text`, `open: false`, 기존 2종 `marks` 불변 |
 | 코드 검증 · 줄 이동 (`BLK-CVL`) | `codeProblems`가 줄·글자 효과와 규칙을 검증하고, `moveLineEffects`·`moveLineRules`가 편집에 따라 효과를 이동한다 | `start < 0`·비정수·범위 초과, 교차·동일 시작 접기(정상 중첩 허용), 빈/공백/중복 앵커, 프로토타입 키, 잘못된 규칙·마크 거절 |
-| 정규식 규칙 계산 (`BLK-CRL`) | `ruleRegex`·`ruleRanges`가 문서 전체·한 줄 규칙의 일치 오프셋을 반환한다 | 빈/길이 초과/문법 오류 패턴, 허용 외 플래그, 빈 문자열 매칭·역참조·중첩 수량자(ReDoS) 거절, 길이 0 매칭·서로게이트 전진, `MAX_RULE_MATCHES`·`MAX_RULE_CODE_CHARS` 상한 |
+| 정규식 규칙 계산 (`BLK-CRL`) | `ruleRegex`·`ruleRanges`가 문서 전체·한 줄 규칙의 일치 오프셋을 반환한다 | 빈/길이 초과/문법 오류 패턴, 허용 외 플래그, 빈 문자열 매칭·역참조·중첩/인접 반복 수량자(ReDoS) 거절, 길이 0 매칭·서로게이트 전진, `MAX_RULE_MATCHES`·`MAX_RULE_CODE_CHARS` 상한 |
 | 사이트 코드 설정 (`BLK-CST`) | `codeBlockSettings`가 기본 26종 언어·듀얼 테마·6종 줄 효과·도구 토글과 사이트 덮어쓰기를 병합한다 | 잘못된 효과 이름 및 예약 이름(`collapse`, `anchor`) 오류 거절 |
 | Shiki · Monti 표기 왕복 (`BLK-CNT`) | `readFence`·`writeFence`·`readMeta`·`writeMeta`·`resolveCodeBlock`이 Shiki 표기·Monti 주석·메타를 읽고 왕복한다 | 언어별 주석 + `//` 폴백, `title` 이스케이프, `lnum=false` 해제, 명시 속성 우선순위, 구조화 블록의 리터럴 주석 보존 |
-| Shiki 듀얼 테마 하이라이터 (`BLK-CSH`) | `codeHighlighter`·`colorsOf`가 `shiki/core` JS 엔진으로 듀얼 테마 토큰을 동기·지연 생성하고 서버 SSR HTML을 출력한다 | 클라이언트 경계 props JSON 직렬화, 동시 중복 `load` 1회 공유 및 실패 후 재시도, 알 수 없는 테마·언어·`MAX_HIGHLIGHT_CHARS` 폴백, SSR HTML XSS 평문 |
+| Shiki 듀얼 테마 하이라이터 (`BLK-CSH`) | `codeHighlighter`·`colorsOf`가 `shiki/core` JS 엔진으로 듀얼 테마 토큰을 동기·지연 생성하고 서버 SSR HTML을 출력한다 | 클라이언트 경계 props JSON 직렬화, 동시 중복 `load` 1회 공유 및 실패 후 재시도, 알 수 없는 테마·언어·`MAX_HIGHLIGHT_CHARS`·`MAX_HIGHLIGHT_LINE_CHARS` 폴백, SSR HTML XSS 평문 |
 | 코드 링크 해석 (`BLK-CLK`) | `codeBlocksByRef`·`resolveCodeRef`·`brokenCodeRefs`·`codeLineId`가 번역 매핑(`blockLinks`)을 포함해 링크를 해석한다 | 직접 ID 우선, 자체 속성만 조회, 고립 서로게이트 안전 단사 `codeLineId`, 끊긴 링크 검출, 32단계 초과 중첩 방어 |
 | 블로그 `CodeBlock` (`BLK-CUI`) | `<MontiDoc />`에서 지연 하이라이트·제목·줄 번호·줄 효과 6종·`<details>` 접기·글자 효과 6종·주석 목록·순수 코드 복사를 렌더링한다 | `CodeExplorer` 내부 중복 헤더·테두리·복사 제거, HTML 평문 툴팁, 언어 전환 경합·언마운트 정리 |
 | 블로그 `CodeRef` (`BLK-CRF`) | `<MontiDoc />`의 `CodeRef`가 화면 안 강조, 화면 밖 데스크톱 팝오버·터치 대화상자, 숨긴 패널 펼침 이동·복귀를 제공한다 | 끊긴 링크 일반 글자 폴백, 다중 문서 `scope` 격리, 직접 ID 우선, 특수문자 셀렉터 방어, 미리보기 XSS 평문 |
@@ -189,13 +189,13 @@
 </details>
 
 <details>
-<summary><strong><code>BLK-CRL-3</code></strong> 빈 문자열에 일치하거나 역참조·중첩 수량자가 들어 있는 위험한 패턴은 거절한다</summary>
+<summary><strong><code>BLK-CRL-3</code></strong> 빈 문자열에 일치하거나 역참조·중첩·인접 반복 수량자가 들어 있는 위험한 패턴은 거절한다</summary>
 
-- **전제**: 빈 문자열 매칭 `"a*"`, 역참조 `"(\\w+)\\1"`, 중첩 수량자 ReDoS 패턴 `"(a+)+b"`를 가진 규칙 3개가 있다
+- **전제**: 빈 문자열 매칭 `"a*"`, 역참조 `"(\\w+)\\1"`, 중첩 수량자 ReDoS 패턴 `"(a+)+b"`, 인접·연쇄 반복 ReDoS 패턴 `"a*a*a*b"`·`"a+a+b"`·`"\\w+\\w+!"`를 가진 규칙 6개가 있다
 - **행동**: 각 규칙에 `ruleRegex(rule)`과 `ruleRanges(rule, "aaaaaaaaaaaaaaaaaaaaaaaaaaaa!")`를 호출한다
 - **결과**:
-  - `BLK-CRL-3.1` 3개 규칙 모두 `ruleRegex`가 `null`을 반환한다
-  - `BLK-CRL-3.2` 3개 규칙 모두 `ruleRanges`가 빈 배열 `[]`을 반환한다
+  - `BLK-CRL-3.1` 6개 규칙 모두 `ruleRegex`가 `null`을 반환한다
+  - `BLK-CRL-3.2` 6개 규칙 모두 `ruleRanges`가 빈 배열 `[]`을 반환한다
 
 </details>
 
@@ -290,12 +290,12 @@
 </details>
 
 <details>
-<summary><strong><code>BLK-CNT-3</code></strong> 일반 코드 블록을 펜스로 쓰고 다시 읽으면 속성과 글자 마크가 그대로 복원된다</summary>
+<summary><strong><code>BLK-CNT-3</code></strong> 일반 코드 블록을 펜스로 쓰고 다시 읽으면 속성과 규칙 순서·글자 마크가 그대로 복원된다</summary>
 
-- **전제**: `language`, `title`, `lineNumbers: true`, `meta`, `lines`(Shiki 대응 효과와 `collapse`·`anchor`), `rules`(`document`·`line`), `content`(`bold`·`codeFold`·`codeTip` 마크)를 가진 일반 `codeBlock`이 있다
+- **전제**: `language`, `title`, `lineNumbers: true`, `meta`, `lines`(Shiki 대응 효과와 `collapse`·`anchor`), `rules`(`line` 규칙 뒤에 `document` 규칙이 오는 혼합 순서와 `/`·`[\\\\/]` 패턴 포함), `content`(`bold`·`codeFold`·`codeTip` 마크)를 가진 일반 `codeBlock`이 있다
 - **행동**: `writeFence(block)`으로 직렬화한 결과를 `readFence`로 다시 읽는다
 - **결과**:
-  - `BLK-CNT-3.1` 다시 읽은 `attrs`의 `language`, `title`, `lineNumbers`, `meta`, `lines`, `rules`가 원래 블록과 일치한다
+  - `BLK-CNT-3.1` 다시 읽은 `attrs`의 `language`, `title`, `lineNumbers`, `meta`, `lines`, `rules`(상대 순서와 `pattern` 포함)가 원래 블록과 일치한다
   - `BLK-CNT-3.2` 다시 읽은 `content`의 텍스트와 마크가 원래 블록과 일치한다
 
 </details>
@@ -385,13 +385,13 @@
 </details>
 
 <details>
-<summary><strong><code>BLK-CSH-5</code></strong> 알 수 없는 테마는 기본 테마로, 미로드·미지원 언어와 길이 상한을 넘긴 코드는 평문으로 폴백한다</summary>
+<summary><strong><code>BLK-CSH-5</code></strong> 알 수 없는 테마는 기본 테마로, 미로드·미지원 언어와 전체·한 줄 길이 상한을 넘긴 코드는 평문으로 폴백한다</summary>
 
-- **전제**: 알 수 없는 라이트 테마 `"no-such-theme"`으로 만든 지연 하이라이터(`lazy: true`), TypeScript 코드, `MAX_HIGHLIGHT_CHARS`를 초과하는 코드가 있다
-- **행동**: 로드 전 `lines`, 알 수 없는 언어 `load("not-a-lang")`, `"ts"` 로드 후 초대형 코드의 `lines`를 호출한다
+- **전제**: 알 수 없는 라이트 테마 `"no-such-theme"`으로 만든 지연 하이라이터(`lazy: true`), TypeScript 코드, `MAX_HIGHLIGHT_CHARS`를 초과하는 코드, 그리고 전체 길이는 상한 이내이지만 가운데 한 줄이 `MAX_HIGHLIGHT_LINE_CHARS`를 크게 초과하는 TypeScript 코드가 있다
+- **행동**: 로드 전 `lines`, 알 수 없는 언어 `load("not-a-lang")`, `"ts"` 로드 후 초대형 코드와 초대형 단일 줄 코드의 `lines`를 호출한다
 - **결과**:
   - `BLK-CSH-5.1` 하이라이터의 라이트 테마가 기본 테마 `"github-light"`로 폴백하고 `load("not-a-lang")`은 `false`를 반환한다
-  - `BLK-CSH-5.2` 로드 전 코드와 `MAX_HIGHLIGHT_CHARS` 초과 코드는 색상 없는 평문 토큰으로 폴백한다
+  - `BLK-CSH-5.2` 로드 전 코드, `MAX_HIGHLIGHT_CHARS` 초과 코드, 그리고 `MAX_HIGHLIGHT_LINE_CHARS` 초과 단일 줄은 멈춤 없이 색상 없는 평문 토큰으로 폴백한다(초과 줄과 같은 블록의 정상 줄은 문법 색 유지)
 
 </details>
 
@@ -546,14 +546,14 @@
 </details>
 
 <details>
-<summary><strong><code>BLK-CRF-2</code></strong> 데스크톱에서 화면 밖 코드에 마우스를 올리면 미리보기가 열리고 전체 보기로 숨긴 탭·파일·접기를 펼쳐 이동한 뒤 읽던 곳으로 돌아온다</summary>
+<summary><strong><code>BLK-CRF-2</code></strong> 데스크톱에서 화면 밖 코드의 미리보기를 열고 키보드·클릭으로 전체 보기를 눌러 숨긴 패널을 펼친 뒤 읽던 곳으로 돌아온다</summary>
 
-- **전제**: 화면 밖에 놓인 비활성 `Tabs` 패널 안의 `<details>` 접기 속 `codeBlock`과 비활성 `CodeExplorer` 파일 속 `codeBlock`, 이를 가리키는 `codeRef` 2건이 담긴 `Doc`을 `<MontiDoc />`로 렌더링했다
-- **행동**: `codeRef`에 마우스를 올려 미리보기를 확인한 뒤 `"코드 전체 보기"`를 누르고, 이어서 뜬 `"읽던 곳으로"` 버튼을 누른다
+- **전제**: 화면 밖에 놓인 비활성 `Tabs` 패널 안의 `<details>` 접기 속 `codeBlock`, 비활성 `CodeExplorer` 파일 속 `codeBlock`, 내부 스크롤 컨테이너 안의 `codeBlock`과 이를 가리키는 `codeRef`가 담긴 `Doc`을 `<MontiDoc />`로 렌더링했다
+- **행동**: `codeRef`에 마우스·키보드 포커스로 미리보기를 열고 `Tab`으로 `"코드 전체 보기"` 버튼에 닿은 뒤 실행하며, 이어서 뜬 `"읽던 곳으로"` 버튼을 누른다
 - **결과**:
-  - `BLK-CRF-2.1` 마우스를 올리면 대상 앞뒤 문맥 줄이 담긴 미리보기 팝오버가 열린다
+  - `BLK-CRF-2.1` 마우스 호버·키보드 포커스 시 대상 앞뒤 문맥 줄이 담긴 미리보기 팝오버가 열리고 `Tab`으로 `"코드 전체 보기"` 버튼에 포커스할 수 있다
   - `BLK-CRF-2.2` `"코드 전체 보기"`를 누르면 감싼 비활성 `Tabs`·`CodeExplorer` 패널과 `<details>` 접기가 모두 열리고 대상 줄로 스크롤된다
-  - `BLK-CRF-2.3` `"읽던 곳으로"` 버튼을 누르면 원래 스크롤 위치로 돌아가고 버튼이 사라진다
+  - `BLK-CRF-2.3` `"읽던 곳으로"` 버튼을 누르면 `window`와 내부 스크롤 컨테이너 모두 원래 스크롤 위치로 돌아가고 버튼이 사라진다
 
 </details>
 
@@ -580,12 +580,12 @@
 </details>
 
 <details>
-<summary><strong><code>BLK-CRF-5</code></strong> 같은 페이지의 다른 문서와 번역 매핑 대상 블록이 격리되고 특수문자 ID와 코드 안 HTML 문자열도 안전하게 처리한다</summary>
+<summary><strong><code>BLK-CRF-5</code></strong> 같은 페이지의 다른 문서와 번역 매핑 대상 블록이 격리되고 특수문자·줄바꿈 ID와 코드 안 HTML 문자열도 안전하게 처리한다</summary>
 
-- **전제**: 같은 페이지에 `scope: "doc-a"`와 `blockLinks: { b_src: "b2", b2: "b_other" }`를 준 첫 번째 문서(`id: "b2"`·`anchor: "c2"`, `id: "b_other"`·`anchor: "c2"`, 특수문자 `id: 'b"1]'`·`anchor: 'c"1]'` + 코드 본문 `"<img src=x onerror=alert(1)>"`, 이를 가리키는 `codeRef` 3건 포함)와 같은 `id: "b2"`·`anchor: "c2"`를 가진 `scope: "doc-b"` 두 번째 문서가 함께 렌더링되어 있다
-- **행동**: `doc-a`의 `b2`·`b_src`·`b"1]` `codeRef`에 각각 마우스를 올려 강조 대상과 화면 밖 미리보기 DOM을 확인한다
+- **전제**: 같은 페이지에 `scope: "doc-a"`와 `blockLinks: { b_src: "b2", b2: "b_other" }`를 준 첫 번째 문서(`id: "b2"`·`anchor: "c2"`, `id: "b_other"`·`anchor: "c2"`, 특수문자 `id: 'b"1]'`·`anchor: 'c"1]'`, 줄바꿈 `anchor: "line\n2"` + 코드 본문 `"<img src=x onerror=alert(1)>"`, 이를 가리키는 `codeRef`와 분할 조각 `"2"` `codeRef` 포함)와 같은 `id: "b2"`·`anchor: "c2"`를 가진 `scope: "doc-b"` 두 번째 문서가 함께 렌더링되어 있다
+- **행동**: `doc-a`의 `b2`·`b_src`·`b"1]`·`"line\n2"`·`"2"` `codeRef`의 매칭과 화면 밖 미리보기 DOM을 확인한다
 - **결과**:
   - `BLK-CRF-5.1` `doc-a`의 `b2`와 `b_src` 호버 시 `doc-a`의 `b2`만 강조되고 `doc-a`의 `b_other`와 `doc-b`의 `b2`는 영향받지 않는다
-  - `BLK-CRF-5.2` 특수문자 `id: 'b"1]'`·`anchor: 'c"1]'` 대상이 셀렉터 오류 없이 매칭되고 미리보기 안에 `<img>` 요소가 생성되지 않는다
+  - `BLK-CRF-5.2` 특수문자 `id: 'b"1]'`·`anchor: 'c"1]'`와 줄바꿈 `anchor: "line\n2"`는 정확히 매칭되고 분할 조각 `"2"`는 끊긴 링크로 처리되며 미리보기 안에 `<img>` 요소가 생성되지 않는다
 
 </details>
