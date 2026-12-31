@@ -326,10 +326,10 @@ export default inboxAdmin;
 - `defineEffect`로 정의해 DB 트랜잭션 밖에서 실행한다(`transaction`·`dryRun`에는 노출되지 않고, `@monti-cms/ai`에서는 외부 URL 조회 전 사용자 승인을 거친다).
 - **SSRF·DNS 재바인딩·리소스 방어**:
   - `http:`·`https:` 스킴만 허용하고 제어 문자·2,048자 초과·사용자 자격 증명(`user:pass@host`)이 포함된 URL은 거절한다.
-  - IP 리터럴과 호스트명 모두 검사한다. 호스트명은 DNS 조회 결과의 모든 IP 주소가 사설망(`10.0.0.0/8`, `172.16.0.0/12`, `192.168.0.0/16`, `fc00::/7`), 루프백(`127.0.0.0/8`, `::1`), 링크 로컬·클라우드 메타데이터(`169.254.0.0/16`, `fe80::/10`), 미지정(`0.0.0.0/8`, `::`), CGNAT(`100.64.0.0/10`), 멀티캐스트·예약 대역, IPv4 매핑 IPv6(`::ffff:...`)에 해당하면 즉시 거절한다.
+  - IP 리터럴과 호스트명 모두 검사한다. 호스트명은 DNS 조회 결과에 사설망(`10.0.0.0/8`, `172.16.0.0/12`, `192.168.0.0/16`, `fc00::/7`), 루프백(`127.0.0.0/8`, `::1`), 링크 로컬·클라우드 메타데이터(`169.254.0.0/16`, `fe80::/10`), 미지정(`0.0.0.0/8`, `::`), CGNAT(`100.64.0.0/10`), 멀티캐스트·예약 대역, IPv4 매핑 IPv6(`::ffff:...`)에 해당하는 IP가 **하나라도** 포함되면 연결하지 않고 즉시 `BAD_REQUEST`로 거절한다.
   - **DNS 재바인딩 방어(IP 고정 연결)**: 검증한 뒤 일반 `fetch(url)`로 다시 DNS를 조회하지 않고, 매 홉마다 **검증된 IP로 직접 TCP/TLS 연결을 고정**하면서 원래 호스트의 `Host` 헤더와 TLS SNI(`servername`)·인증서 검증을 유지한다.
-  - 리다이렉트는 수동 추적(`redirect: "manual"`, 최대 3회)하며 매 홉마다 URL·IP 검증과 고정 연결을 반복한다.
-  - **전체 체인 제한**: DNS·모든 리다이렉트·본문 읽기를 합쳐 총 5초 제한 시간, **압축 해제 후 기준 512 KiB** 스트림 읽기 상한을 강제한다. `Content-Type`이 HTML(`text/html`, `application/xhtml+xml`)이 아니면 본문을 파싱하지 않고 `{ url, title: null, description: null, image: null, site_name: hostname }`만 돌려준다.
+  - 리다이렉트는 수동 추적(`redirect: "manual"`, 상대 `Location` 해석 포함 최대 3회)하며 매 홉마다 URL·IP 검증과 고정 연결을 반복한다. `Location`이 없는 `3xx`, 4회 이상 리다이렉트, 비-`2xx` HTTP 상태, 네트워크·DNS·TLS 오류는 모두 내부 스택·해석된 사설 IP·리다이렉트 쿼리 비밀을 노출하지 않는 일반 `BAD_REQUEST`로 거절한다.
+  - **전체 체인 제한**: DNS·모든 리다이렉트·본문 읽기를 합쳐 총 5초 제한 시간, **압축 해제 후 기준 정확히 512 KiB(`524_288`바이트) 이하** 스트림 읽기 상한(`identity`·`gzip`·`deflate`·`br` 모두 동일 적용, 미지원 인코딩은 `BAD_REQUEST`)을 강제한다. `Content-Type`이 HTML(`text/html`, `application/xhtml+xml`)이 아니면 본문을 파싱하지 않고 `{ url, title: null, description: null, image: null, site_name: hostname }`만 돌려준다.
 - **메타 추출 우선순위**:
   - `<head>` 구조를 정확히 해석하는 HTML 파서를 사용한다(정규식 치환 금지).
   - `title`: `og:title` → `twitter:title` → `<title>`
