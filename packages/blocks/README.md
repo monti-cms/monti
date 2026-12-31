@@ -1,12 +1,13 @@
 # `@monti-cms/blocks`
 
-Extra blocks and marks for Monti documents: 10 block definitions, 2 mark definitions, and ready-made React components and editor UI for them.
+Extra blocks and marks for Monti documents: 10 block definitions, 2 mark definitions, 3 marks for code, a code block engine, and ready-made React components and editor UI for them.
 
 | Entry | What it holds |
 |---|---|
 | `@monti-cms/blocks` | Pure data: the definitions (`type`, `holds`, `children`, `attrs`) and the constants of the values they allow. It needs only `zod`, so `monti.config.ts` and servers can import it |
 | `@monti-cms/blocks/chart` | The chart text format on its own: pure functions that parse and check it. No React, no DOM |
-| `@monti-cms/blocks/react` | Both of the above, plus the components that draw the blocks on the site. It needs `react` and `lucide-react`; `katex` and `mermaid` come with the package |
+| `@monti-cms/blocks/code` | The code block engine: checks line effects and rules, reads and writes code fences, colours code with Shiki, and finds the lines a code link points at. No React, no DOM |
+| `@monti-cms/blocks/react` | The definitions and the chart format, plus the components that draw the blocks and code on the site. It needs `react` and `lucide-react`; `katex`, `mermaid` and `shiki` come with the package |
 | `@monti-cms/blocks/admin` | Everything above, plus the editor UI that edits the blocks and marks in the admin. It is built with `@monti-cms/ui`, so import it only in `monti.blocks.tsx` |
 | `@monti-cms/blocks/styles.css` | The styles of those components, KaTeX's included |
 
@@ -61,7 +62,24 @@ const components = {
 
 The styles follow `.dark`, `[data-theme="dark"]` and, when the site sets neither those nor `.light` / `[data-theme="light"]`, the system's mode. Change the colours by overriding `--monti-callout-<tone>`, `--monti-color-<name>`, `--monti-background-<name>` and `--monti-chart-1` to `--monti-chart-5`. Charts use the site's `--chart-1` to `--chart-5` when it has them.
 
-### 3. Extend a definition
+### 3. Colour code on the server
+
+`components` already draws code blocks, and colours them in the browser with only the languages the page uses. To send coloured HTML from the server instead, make the components with a highlighter. Do it once, at the top of a module:
+
+```tsx
+import { codeHighlighter } from "@monti-cms/blocks/code";
+import { createComponents } from "@monti-cms/blocks/react";
+
+const code = await codeHighlighter({
+	languages: ["ts", "tsx", "bash"],
+	themes: { light: "github-light", dark: "github-dark" },
+});
+const components = createComponents({ code });
+```
+
+`createComponents` also takes `scope`, a name that keeps the code links of several documents on one page apart, and `blockLinks`, which maps a source block's `id` to its translated block's `id`. `createCodeBlock(code, scope)` makes only the code block.
+
+### 4. Extend a definition
 
 Definitions are frozen, so copy one to change it:
 
@@ -90,6 +108,29 @@ const myCallout = { ...callout, attrs: callout.attrs.extend({ badge: z.string().
 ### Code explorer
 
 Each child `codeBlock` is one file, and its `title` is the path (`src/app/page.tsx`). `open` is the file shown first; without a match it is the first file with code. The file tree can be collapsed, and starts collapsed below 640px. Files whose path cannot be used (empty, with `..`, or already taken) are shown below the explorer.
+
+### Code block
+
+`codeBlock` is Monti's own block, and `components` draws it with a title bar, line numbers, line effects and a copy button. Write them in the fence:
+
+````md
+```ts title="src/app.ts" showLineNumbers
+const old = 1; // [!code --]
+const next = 2; // [!code ++]
+// @line anchor id="load"
+await load(next);
+// @line collapse
+console.log("start");
+console.log("end");
+// @line collapse end
+```
+````
+
+- At the end of a line, `[!code ++]`, `--`, `highlight`, `focus`, `warning` or `error`, with `:<count>` for several lines. `[!code word:<text>]` makes a word bold.
+- On a line of its own, `@line <effect>` for the next line, `@line collapse` to `@line collapse end` to fold lines, and `@line anchor id="…"` to name a line for `codeRef`.
+- `@char <effect> {<from>-<to>}` marks characters of the next line, and `@document <effect> {re:/…/}` marks every match in the code. The effects are `bold`, `italic`, `strike`, `underline`, `codeFold` and `codeTip`.
+
+Use the comment of the code's own language (`#`, `--`, `<!-- -->`, …). A block that already has `lines`, `rules` or marks in its data keeps such comments as code.
 
 ### Chart
 
@@ -130,9 +171,21 @@ A mistake is reported with its line number.
 | `tooltip` | `text` (not empty) |
 | `color` | `color?`, `background?` (`COLOR_NAMES`), at least one of the two |
 
+`codeMarks` holds the marks for code, apart from `marks` because the admin has no editor for them yet. To use them, put both in the config: `marks: [...marks, ...codeMarks]`.
+
+The admin's code editor keeps only the text of a code block. Saving a post there removes `codeTip` and `codeFold` marks from its code, so write those two as `@char` comments, which stay with the text.
+
+| Export | `attrs` |
+|---|---|
+| `codeRef` | `block`, `anchor`: the code block's `id` and the `id` of its `anchor` line effect |
+| `codeTip` | `text` (not empty) |
+| `codeFold` | `open?` (only `true`) |
+
+`codeRef` links text to lines of code. Pointing at it highlights the lines when they are on screen, and shows a preview when they are not. From the preview the reader can go to the code and come back. A link whose lines are gone is plain text.
+
 ## Other exports
 
-- `blocks` / `marks`: every block definition and every mark definition, in the order above.
+- `blocks` / `marks` / `codeMarks`: every block definition, mark definition and code mark definition, in the order above.
 - `CALLOUT_TONES` / `CalloutTone`: `note`, `tip`, `info`, `warning`, `danger`.
 - `COLOR_NAMES` / `ColorName`: `gray`, `red`, `orange`, `yellow`, `green`, `blue`, `purple`, `pink`.
 
@@ -142,9 +195,21 @@ In `@monti-cms/blocks/chart`, and again in `@monti-cms/blocks/react` and `@monti
 - `chartErrorMessage(error)`: a Korean sentence for an error.
 - `CHART_TYPES`, `CHART_THEME_TOKENS`, `chartColor(token)`: the chart types, the colour names and the CSS value of a colour.
 
+In `@monti-cms/blocks/code`:
+
+- `codeHighlighter(config?, { lazy? })`: a highlighter with the light and dark themes. It loads its languages first, or one at a time through `load(language)` when `lazy`. `colorsOf` wraps a Shiki highlighter you already have.
+- `readFence({ lang, meta, value })` and `writeFence(block)`: code fence to block and back. `readMeta` and `writeMeta` do the words after the language.
+- `resolveCodeBlock(block)`: what to draw: the code without its notation, the title, line numbers, effects and rules.
+- `CodeBlockAttrsShape` and `codeProblems(block)`: check a code block; the problems are Korean sentences.
+- `ruleRegex(rule)` and `ruleRanges(rule, code)`: a rule's pattern and what it matches. Patterns that could take too long are refused.
+- `moveLineEffects` and `moveLineRules`: keep effects and rules on their lines through an edit.
+- `codeBlocksByRef`, `resolveCodeRef`, `brokenCodeRefs`, `codeLineId`: find what a code link points at, and the links that point at nothing.
+- `codeBlockSettings(config)`: the site's themes, languages, tools and line effects with the defaults filled in.
+
 In `@monti-cms/blocks/react` and `@monti-cms/blocks/admin`:
 
-- `components`: a component for each of the 10 blocks and 2 marks. Also one by one: `Callout`, `Tabs`, `Tab`, `Columns`, `Column`, `Collapsible`, `CodeExplorer`, `MathBlock`, `MermaidBlock`, `ChartBlock`, `TooltipMark`, `ColorMark`.
+- `components`: a component for each of the 10 blocks, 2 marks and 3 code marks, and for `codeBlock`. Also one by one: `Callout`, `Tabs`, `Tab`, `Columns`, `Column`, `Collapsible`, `CodeExplorer`, `MathBlock`, `MermaidBlock`, `ChartBlock`, `TooltipMark`, `ColorMark`, `CodeBlock`, `CodeRef`.
+- `createComponents({ code?, blockLinks?, scope? })` / `createCodeBlock(code?, scope?)`: the same components with a highlighter, or only the code block.
 - `parseColumnWidths(value, count)`: the ratios in `columns`' `widths` (`"60,40"` → `[60, 40]`), or `null` unless it has `count` positive numbers.
 - `columnsGridTemplate(widths, count)`: the `grid-template-columns` value of those ratios, or `count` equal columns when they cannot be used.
 - `parsePath`, `normalizePath`, `buildTree`, `filesOf`, `ancestorsOf`: the code explorer's paths and file tree.
