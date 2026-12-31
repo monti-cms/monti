@@ -1,0 +1,154 @@
+/* ── 편집기: 코드 블록의 도구 판. 관리자의 떠 있는 판 안에 서므로 색 · 글자 크기는 `@monti-cms/ui`의 토큰을 쓴다 ── */
+.monti-block-code-menu {
+	display: flex;
+	flex-direction: column;
+	gap: 0.125rem;
+	width: 15rem;
+}
+
+.monti-block-code-menu-title,
+.monti-block-code-note,
+.monti-block-code-error {
+	margin: 0;
+	color: var(--monti-ink-soft);
+	font-size: var(--monti-text-caption-size, 0.75rem);
+	line-height: var(--monti-text-caption-line, 1rem);
+}
+
+.monti-block-code-error {
+	color: var(--monti-danger, var(--monti-callout-danger));
+}
+
+.monti-block-code-menu-title {
+	padding: 0.25rem 0.5rem;
+}
+
+.monti-block-code-menu > .monti-block-code-note {
+	padding: 0 0.625rem 0.25rem;
+}
+
+.monti-block-code-menu [data-slot="popover-row"] > .monti-block-code-note {
+	padding-inline-end: 0.625rem;
+	font-variant-numeric: tabular-nums;
+}
+
+.monti-block-code-menu-row {
+	display: flex;
+	align-items: center;
+	min-height: 2.125rem;
+	padding-inline: 0.625rem;
+}
+
+.monti-block-code-menu-row > * {
+	flex: 1;
+}
+
+.monti-block-code-rules,
+.monti-block-code-rule {
+	display: flex;
+	flex-direction: column;
+	min-width: 0;
+}
+
+.monti-block-code-rules {
+	gap: 0.25rem;
+}
+
+.monti-block-code-rules code {
+	flex: 1;
+	min-width: 0;
+	overflow: hidden;
+	font-family: ui-monospace, monospace;
+	font-size: 0.8125rem;
+	text-align: start;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.monti-block-code-rules .monti-block-code-note {
+	flex: none;
+	font-variant-numeric: tabular-nums;
+}
+
+.monti-block-code-rule {
+	gap: 0.75rem;
+}
+
+.monti-block-code-rule-head {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: space-between;
+	gap: 0.25rem 0.5rem;
+	font-variant-numeric: tabular-nums;
+}
+
+/* 단추의 글자가 칸들과 같은 세로줄에서 시작한다. */
+.monti-block-code-rule-head > button,
+.monti-block-code-rule-foot > button {
+	margin-inline-start: -0.625rem;
+}
+
+.monti-block-code-rule-foot {
+	margin-block: -0.25rem;
+}
+
+.monti-block-code-find {
+	display: flex;
+	align-items: flex-end;
+	gap: 0.5rem;
+}
+
+.monti-block-code-flags,
+.monti-block-code-scope {
+	display: flex;
+	align-items: center;
+	gap: 0.125rem;
+}
+
+.monti-block-code-flags {
+	flex: none;
+	min-width: 0;
+	height: 2rem;
+	margin: 0;
+	padding: 0;
+	border: 0;
+	font-family: ui-monospace, monospace;
+}
+
+.monti-block-code-where {
+	display: flex;
+	flex-direction: column;
+	gap: 0.375rem;
+}
+
+.monti-block-code-where > span {
+	color: var(--monti-ink);
+	font-size: var(--monti-text-label-size, 0.75rem);
+	font-weight: 600;
+	line-height: var(--monti-text-label-line, 1rem);
+}
+
+.monti-block-code-scope {
+	gap: 0.5rem;
+}
+
+.monti-block-code-scope > :first-child {
+	flex: none;
+}
+
+/* 고르지 않은 언어도 이름이 같은 세로줄에서 시작하게 체크 표시의 자리를 비운다. */
+.monti-block-code-blank {
+	flex: none;
+	width: 1rem;
+}
+
+/* 화면 읽기 프로그램만 읽는 글. */
+.monti-block-code-hidden {
+	position: absolute;
+	width: 1px;
+	height: 1px;
+	overflow: hidden;
+	clip-path: inset(50%);
+	white-space: nowrap;
+}

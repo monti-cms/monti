@@ -95,7 +95,7 @@
 	> [data-node-view-content]
 	> [data-node-view-content-react]
 	> :not([data-kept])
-	[data-slot="code-block"] {
+	:is([data-slot="code-block"], [data-slot="code-editor-frame"]) {
 	border: 0;
 	border-radius: 0;
 }

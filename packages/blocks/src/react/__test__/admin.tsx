@@ -75,8 +75,20 @@ export function inBody<T extends HTMLElement = HTMLElement>(selector: string): T
 	return found;
 }
 
+/** 관리자에 잇는 사이트의 블록 구성. */
+export type Site = Pick<
+	MontiAdminProps,
+	"blocks" | "marks" | "components" | "editorComponents" | "editorMarks" | "codeEditor"
+>;
+
+const { blocks, marks, components, editorComponents, editorMarks } = site;
+const SITE: Site = { blocks, marks, components, editorComponents, editorMarks };
+
+/** 코드 블록 편집기와 코드 전용 마크까지 이은 구성. */
+export const CODE_SITE: Site = { ...SITE, marks: [...marks, ...site.codeMarks], codeEditor: site.codeEditor };
+
 /** `draft`가 본문인 글을 `@monti-cms/blocks/admin`이 연결된 관리자로 연다. */
-export async function openPost(draft: readonly Block[], published?: readonly Block[]) {
+export async function openPost(draft: readonly Block[], published?: readonly Block[], connected: Site = SITE) {
 	await page.viewport(1440, 900);
 	const { href } = window.location;
 	localStorage.clear();
@@ -89,8 +101,7 @@ export async function openPost(draft: readonly Block[], published?: readonly Blo
 		container.remove();
 		window.history.replaceState(null, "", href);
 	});
-	const { blocks, marks, components, editorComponents, editorMarks } = site;
-	root.render(<MontiAdmin fetch={server.fetch} {...{ blocks, marks, components, editorComponents, editorMarks }} />);
+	root.render(<MontiAdmin fetch={server.fetch} {...connected} />);
 	await vi.waitUntil(() => body().query(), { timeout: 8000 });
 	return {
 		saved: server.saved,
@@ -133,6 +144,15 @@ export function selectText(from: string, to = from) {
 export function composingEnter(target: Element) {
 	const init = { key: "Enter", code: "Enter", isComposing: true, bubbles: true, cancelable: true };
 	target.dispatchEvent(new KeyboardEvent("keydown", init));
+}
+
+/** 커서 자리에 글을 붙여넣는다. */
+export function pasteText(value: string) {
+	const clipboardData = new DataTransfer();
+	clipboardData.setData("text/plain", value);
+	body()
+		.element()
+		.dispatchEvent(new ClipboardEvent("paste", { clipboardData, bubbles: true, cancelable: true }));
 }
 
 /** 칸의 글을 모두 골라 `value`로 바꾼다. */

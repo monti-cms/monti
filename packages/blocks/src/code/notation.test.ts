@@ -481,7 +481,7 @@ describe("코드 블록 풀이", () => {
 			content: [text(literal)],
 		});
 		// BLK-CNT-6.1
-		expect(resolve({ language: "ts" }, text(literal, { type: "link" })).code).toBe("const a = 1;");
+		expect(resolve({ language: "ts" }, text(literal, { type: "link" })).code).toBe(literal);
 		const rule = { scope: "document", name: "bold", pattern: "a", flags: "" };
 		const collapse = (start: number, end: number) => ({ name: "collapse", start, end });
 		const messy = {

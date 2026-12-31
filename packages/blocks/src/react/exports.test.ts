@@ -52,10 +52,11 @@ describe("진입점", () => {
 		const { callout, collapsible, tabs, tab, columns, column } = editorComponents;
 		// BLK-EXP-2.2
 		expect(kindsOf({ callout, collapsible, tabs, tab, columns, column })).toEqual(functions(6));
-		const editorMarks = admin.editorMarks satisfies EditorMarkConfigsFor<Marks>;
+		type CodeMarks = readonly [...Marks, ...typeof root.codeMarks];
+		const { tooltip, color } = admin.editorMarks satisfies EditorMarkConfigsFor<CodeMarks>;
 		// BLK-EXP-2.3
 		expect(
-			Object.entries(editorMarks).map(([type, { icon, label, Editor }]) => [
+			Object.entries({ tooltip, color }).map(([type, { icon, label, Editor }]) => [
 				type,
 				Boolean(icon),
 				label.length > 0,
