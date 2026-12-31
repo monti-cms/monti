@@ -64,7 +64,9 @@ export function CodeTip({ note, number, pieces }: { note: string; number: number
 export const SiteMarkContext = createContext<((mark: Mark, children: ReactNode) => ReactNode) | undefined>(undefined);
 
 /** 코드 안에서 사이트가 더한 마크가 걸린 글자. */
-const CodeSite = ({ mark, children }: { mark: Mark; children: ReactNode }) =>
-	useContext(SiteMarkContext)?.(mark, children) ?? children;
+function CodeSite({ mark, children }: { mark: Mark; children: ReactNode }) {
+	const render = useContext(SiteMarkContext);
+	return render ? <span data-code-site="">{render(mark, children)}</span> : children;
+}
 
 export const CODE_LEAVES: CodeLeaves = { Fold: CodeFold, Tip: CodeTip, Site: CodeSite };

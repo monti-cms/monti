@@ -299,6 +299,12 @@ test("BLK-CED-8 발행본 보기에서는 쓰기 컨트롤 없이 구조화 블�
 	await oneIn("b3", '[aria-label="접은 글자 펼치기"]').click();
 	// BLK-CED-8.2
 	await expect.poll(() => [reds().join(""), shownCode("b3")]).toEqual(["a = className", "const a = className‹;"]);
+	const [redWrap] = allIn("b3", "pre .monti-block-color[data-color=red]");
+	const expandedToken = allIn("b3", "pre .monti-block-color[data-color=red] [data-token]").find(
+		(each) => each.textContent === "className",
+	);
+	// BLK-CED-8.2
+	expect(expandedToken ? getComputedStyle(expandedToken).color : "").toBe(getComputedStyle(redWrap).color);
 	await oneIn("b1", '[aria-label="접은 글자 펼치기"]').click();
 	// BLK-CED-8.2
 	await expect.poll(() => shownCode("b1")?.startsWith("run(a, b")).toBe(true);

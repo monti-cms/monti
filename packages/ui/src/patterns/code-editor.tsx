@@ -35,6 +35,8 @@ export function CodeEditorFrame({ head, children, ...props }: CodeEditorFramePro
 const TEXT_EFFECTS = [
 	// 색을 주지 않은 조각은 흐린 글자다: 초점을 둔 줄이 있을 때 나머지 줄이 이렇게 선다.
 	"[&_[data-token]]:text-(--shiki-light,var(--monti-ink-soft)) dark:[&_[data-token]]:text-(--shiki-dark,var(--monti-ink-soft))",
+	// 사이트가 더한 마크(글자 색 등) 안에서는 문법 색 대신 마크의 글자 색을 물려받는다.
+	"[&_[data-code-site]_[data-token]]:text-inherit dark:[&_[data-code-site]_[data-token]]:text-inherit",
 	"[&_[data-code-hidden]]:hidden",
 	"[&_:is([data-effect=bold],[data-monti-mark=bold])]:font-bold",
 	"[&_:is([data-effect=italic],[data-monti-mark=italic])]:italic",

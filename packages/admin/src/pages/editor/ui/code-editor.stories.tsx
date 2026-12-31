@@ -76,10 +76,17 @@ const moveLines: EditorCodeBlockConfig["onTextEdit"] = (edit) => {
 	return { lines: Object.fromEntries(lines.map(([n, value]) => [Number(n) > at ? Number(n) + shift : n, value])) };
 };
 
+class CustomContent {
+	content = [text("unexpected text")];
+	attrs = {};
+}
+
 const settleHostile: EditorCodeBlockConfig["onFirstMark"] = ({ block }) =>
 	block.attrs?.mode === "instance"
 		? { content: [text("z")], attrs: { lines: new Unsavable() } }
-		: Object.assign(hostile(), { content: [] });
+		: block.attrs?.mode === "topInstance"
+			? (new CustomContent() as never)
+			: Object.assign(hostile(), { content: [] });
 
 const LETTERS = "a\nb\nc\nd";
 const LINES = { "3": ["focus"] };
@@ -95,6 +102,7 @@ const trackedScene = bodyScene(
 		code("getter", "x", { mode: "getter" }),
 		code("fickle", "x", { mode: "fickle" }),
 		code("instance", "x", { mode: "instance" }),
+		code("topInstance", "x", { mode: "topInstance" }),
 	],
 	[],
 	{
@@ -267,8 +275,8 @@ export const TextTracking: Story = {
 			selectIn(body, id, 1);
 			await userEvent.keyboard("y");
 		}
-		for (const id of ["getter", "instance"]) {
-			selectIn(body, id, 0, 2);
+		for (const id of ["getter", "instance", "topInstance"]) {
+			selectIn(body, id, 0, id === "topInstance" ? 1 : 2);
 			await press("굵게");
 		}
 		window.removeEventListener("error", note);
@@ -276,12 +284,13 @@ export const TextTracking: Story = {
 		expect(errors).toEqual([]);
 		const saved = await saveBody(canvasElement, trackedScene);
 		// ADM-CBL-27.3
-		expect(saved.slice(-5)).toEqual([
+		expect(saved.slice(-6)).toEqual([
 			code("throws", "xy", { mode: "throw" }),
 			code("invalid", "xy", { mode: "invalid" }),
 			{ ...code("getter", "xy", { mode: "getter" }), content: [text("xy", [{ type: "bold" }])] },
 			code("fickle", "xy", { mode: "fickle" }),
 			{ ...code("instance", "xy", { mode: "instance" }), content: [text("xy", [{ type: "bold" }])] },
+			{ ...code("topInstance", "x", { mode: "topInstance" }), content: [text("x", [{ type: "bold" }])] },
 		]);
 	},
 };
@@ -397,6 +406,19 @@ export const CodeDecorations: Story = {
 		await within(body).findByRole("textbox", { name: "언어" });
 		// ADM-CBL-28.2
 		await waitFor(() => expect(drawnOn(canvasElement)).toEqual([]));
+		// 오류에서 회복한 뒤에도 실패 전에 받아 둔 `setDecorations`는 계속 버리고, 새 콜백만 받는다.
+		delete painted.views["c-1"];
+		editorOf(body).commands.command(({ tr, dispatch }) => {
+			if (dispatch) tr.setNodeAttribute(0, "extraAttrs", null);
+			return true;
+		});
+		const recovered = await painted.find("c-1");
+		again.setDecorations([paint(0, 5, { "data-code-hidden": "" })]);
+		// ADM-CBL-28.2
+		expect(drawnOn(canvasElement)).toEqual([]);
+		recovered.setDecorations([paint(0, 5, { "data-token": "" })]);
+		// ADM-CBL-28.2
+		expect(drawnOn(canvasElement)).toEqual([["const", { "data-token": "" }]]);
 
 		const refuses = async (id: string) => {
 			const view = await painted.find(id);

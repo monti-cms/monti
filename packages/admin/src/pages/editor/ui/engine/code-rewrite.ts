@@ -3,7 +3,7 @@ import { type EditorState, TextSelection, type Transaction } from "@tiptap/pm/st
 import type { CodeContent } from "../../../../shared/lib/editor-code-block.ts";
 import { codeToTiptap, type RawMark } from "../../model/inline-adapter.ts";
 import { codeMarkTypes, fitsDefinition, type MarkRegistry } from "../../model/mark-registry.ts";
-import { changeCodeAttrs, isPlainPatch } from "./code-child.ts";
+import { changeCodeAttrs, isPlainObject, isPlainPatch } from "./code-child.ts";
 import type { TextRange } from "./mark-edits.ts";
 
 // 코드 블록의 글과 속성을 한 번에 바꾸는 일. 사이트의 `codeEditor`가 준 값은 저장할 수 있을 때만 적는다.
@@ -54,7 +54,8 @@ const isCodeContent = (content: unknown, marks: MarkRegistry): content is Parame
 	Array.isArray(content) &&
 	content.every(
 		(each) =>
-			each?.type === "text" &&
+			isPlainObject(each) &&
+			each.type === "text" &&
 			typeof each.text === "string" &&
 			(each.marks === undefined ||
 				(Array.isArray(each.marks) && each.marks.every((mark: RawMark) => isUsableMark(mark, marks)))),
@@ -88,11 +89,12 @@ function replaceCode(tr: Transaction, { pos, node }: CodeSpot, content: Fragment
 
 /** `next`를 이 코드 블록에 적어 저장할 수 있는지. */
 export const isWritable = ({ node }: CodeSpot, next: CodeContent, marks: MarkRegistry): boolean =>
-	changeCodeAttrs(node.attrs, next?.attrs) !== null && isCodeContent(next.content, marks);
+	isPlainObject(next) && changeCodeAttrs(node.attrs, next.attrs) !== null && isCodeContent(next.content, marks);
 
 /** 코드 글과 속성을 `next`로 바꾼다. 저장할 수 없는 값이면 아무것도 적지 않고 `false`다. */
 export function rewriteCode(tr: Transaction, spot: CodeSpot, next: CodeContent, marks: MarkRegistry): boolean {
-	const attrs = changeCodeAttrs(spot.node.attrs, next?.attrs);
+	if (!isPlainObject(next)) return false;
+	const attrs = changeCodeAttrs(spot.node.attrs, next.attrs);
 	if (!attrs || !isCodeContent(next.content, marks)) return false;
 	const { schema } = tr.doc.type;
 	const texts = (codeToTiptap(next.content, marks) ?? []).map((each) => schema.nodeFromJSON(each));
