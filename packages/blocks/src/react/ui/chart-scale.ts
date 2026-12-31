@@ -8,19 +8,9 @@ export function numberIn(row: ChartRow | undefined, key: string): number {
 	return Number.isFinite(value) ? value : 0;
 }
 
-/** 적힌 십진수를 `자릿수 × 10^지수`로 나눈 것. */
-function decimalOf(value: number): readonly [bigint, number] {
-	const [digits = "", power = "0"] = String(value).split("e");
-	const [whole = "", fraction = ""] = digits.split(".");
-	return [BigInt(whole + fraction), Number(power) - fraction.length];
-}
-
-/** 유한한 값들의 합이 `0`보다 큰지. 그냥 더하면 순서에 따라 오차가 남거나 넘쳐, 적힌 십진수 그대로 정확히 더한다. */
-export function isSumPositive(values: readonly number[]): boolean {
-	const decimals = values.map(decimalOf);
-	const low = Math.min(...decimals.map(([, power]) => power));
-	return decimals.reduce((sum, [digits, power]) => sum + digits * 10n ** BigInt(power - low), 0n) > 0n;
-}
+/** `least`와 값들 가운데 가장 큰 것. 값이 수십만 개면 `Math.max(...values)`는 던진다. */
+export const largestOf = (values: readonly number[], least = 0): number =>
+	values.reduce((top, value) => Math.max(top, value), least);
 
 /** 행의 값을 보이는 글로. */
 export const textIn = (row: ChartRow, key: string): string => (Object.hasOwn(row, key) ? String(row[key]) : "");
@@ -56,8 +46,8 @@ export interface ValueScale extends ChartValueRange {
 
 /** 값의 범위를 0과 1 사이로 옮기는 자. 범위를 정하지 않았으면 0을 담고 눈금에 맞춰 넓힌다. */
 export function valueScale(values: readonly number[], fixed?: ChartValueRange): ValueScale {
-	let min = fixed?.min ?? Math.min(0, ...values);
-	let max = fixed?.max ?? Math.max(0, ...values);
+	let min = fixed?.min ?? values.reduce((low, value) => Math.min(low, value), 0);
+	let max = fixed?.max ?? largestOf(values);
 	if (min === max) max = min + 1;
 	const step = niceStep({ min, max });
 	const [low, high] = [Math.floor(min / step) * step, Math.ceil(max / step) * step];

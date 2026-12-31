@@ -6,11 +6,11 @@ import { SourceEditor, type SourceProps, useKept, useSource } from "./source-edi
 
 function ChartSource(props: SourceProps) {
 	const source = useSource(props);
-	const { spec, problems } = useMemo(() => readChart(source.text), [source.text]);
-	const drawn = useKept(spec, source.isOpen);
+	const { chart, problems } = useMemo(() => readChart(source.text), [source.text]);
+	const drawn = useKept(chart, source.isOpen);
 	return (
 		<SourceEditor source={source} name="차트" selected={props.selected} problems={problems}>
-			{drawn && !source.isBlank ? <ChartFigure spec={drawn} /> : null}
+			{drawn && !source.isBlank ? <ChartFigure chart={drawn} /> : null}
 		</SourceEditor>
 	);
 }

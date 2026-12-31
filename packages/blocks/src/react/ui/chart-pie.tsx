@@ -3,7 +3,8 @@
 import type { PieChartSpec } from "../../chart/types";
 import { CHART_THEME_TOKENS, chartColor } from "../../chart/values";
 import { type ChartName, type ChartSpot, ChartSpots } from "./chart-parts";
-import { formatNumber, isSumPositive, numberIn, point, textIn } from "./chart-scale";
+import { formatNumber, largestOf, numberIn, point, textIn } from "./chart-scale";
+import { isSumPositive } from "./exact-sum";
 
 const SIZE = 240;
 const CENTER = SIZE / 2;
@@ -20,13 +21,14 @@ interface Slice extends ChartName {
 const around = (turn: number, radius: number) =>
 	[CENTER + radius * Math.sin(turn * 2 * Math.PI), CENTER - radius * Math.cos(turn * 2 * Math.PI)] as const;
 
-/** 행마다의 조각. 음수는 `0`으로 센다. 적힌 값의 합이 `0` 이하면 비어 있다. */
-export function slicesOf({ data, labelKey, valueKey }: PieChartSpec): Slice[] {
-	const written = data.map((row) => numberIn(row, valueKey));
-	if (!isSumPositive(written)) return [];
+/** 행마다의 조각. 음수는 `0`으로 센다. `written`(행마다 적힌 값의 글)의 합이 `0` 이하면 비어 있다. */
+export function slicesOf({ data, labelKey, valueKey }: PieChartSpec, written: readonly string[]): Slice[] {
+	const numbers = data.map((row) => numberIn(row, valueKey));
+	const top = largestOf(numbers);
+	// 합이 `0`보다 커도 모두 너무 작아 `0`으로 읽히면 그릴 것이 없다.
+	if (top === 0 || !isSumPositive(written)) return [];
 	// 가장 큰 값으로 먼저 나누면 합이 넘치지 않는다.
-	const top = Math.max(...written);
-	const values = written.map((value) => Math.max(0, value) / top);
+	const values = numbers.map((value) => Math.max(0, value) / top);
 	const total = values.reduce((sum, value) => sum + value, 0);
 	let from = 0;
 	return data.map((row, index) => {

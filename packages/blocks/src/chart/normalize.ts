@@ -17,7 +17,7 @@ const CARTESIAN_ONLY = [
 ] as const;
 
 /** 표에서 `index`번째 행의 `key` 열에 적힌 글. 행이 짧으면 빈 글이다. */
-const cellAt = ({ rows, tableHeaders }: ChartDslParseResult, index: number, key: string): string =>
+export const cellAt = ({ rows, tableHeaders }: ChartDslParseResult, index: number, key: string): string =>
 	rows[index]?.[tableHeaders.lastIndexOf(key)] ?? "";
 
 /** 숫자 칸의 값. 숫자가 아니면 `errors`에 더한다. */

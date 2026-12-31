@@ -7,6 +7,7 @@ import { type ChartSpot, ChartSpots, useWidth } from "./chart-parts";
 import {
 	fitText,
 	formatNumber,
+	largestOf,
 	numberIn,
 	point,
 	textIn,
@@ -56,7 +57,7 @@ function Axes({ plot: { spec, scale, left, right, band, x, y, base } }: { plot: 
 	const { hideGrid, hideYAxis } = spec.options;
 	const names = spec.data.map((row) => textIn(row, spec.xKey));
 	/** 이름이 겹치지 않게 몇 행에 하나씩 적을지. */
-	const every = Math.ceil((Math.min(96, Math.max(...names.map(textWidth))) + 8) / Math.max(1, band));
+	const every = Math.ceil((Math.min(96, largestOf(names.map(textWidth))) + 8) / Math.max(1, band));
 	return (
 		<>
 			{scale.ticks.map(({ value, text }) => (

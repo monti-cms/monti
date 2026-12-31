@@ -2,7 +2,7 @@ import type { BlockRenderProps } from "@monti-cms/render";
 import type { z } from "zod";
 import type { chart } from "../../blocks";
 import { chartErrorMessage } from "../../chart/messages";
-import { normalizeChartDsl } from "../../chart/normalize";
+import { cellAt, normalizeChartDsl } from "../../chart/normalize";
 import { parseChartDsl } from "../../chart/parse";
 import type { NormalizedChartSpec } from "../../chart/types";
 import { chartColor } from "../../chart/values";
@@ -15,15 +15,26 @@ export type ChartAttrs = z.input<typeof chart.attrs>;
 
 const NAMES = { bar: "막대 차트", line: "꺾은선 차트", area: "영역 차트", pie: "원 차트" };
 
+interface DrawnChart {
+	spec: NormalizedChartSpec;
+	/** 원 차트의 행마다 적힌 값의 글. `spec`의 값은 `number`라 큰 수가 반올림돼 있다. */
+	written: readonly string[];
+}
+
 /** 차트의 글을 읽는다. 틀린 곳은 `2줄: …`처럼 줄마다 적는다. */
-export function readChart(source: string): { spec?: NormalizedChartSpec; problems: string[] } {
-	const { spec, errors } = normalizeChartDsl(parseChartDsl(source));
-	return { spec, problems: errors.map((error) => `${error.line}줄: ${chartErrorMessage(error)}`) };
+export function readChart(source: string): { chart?: DrawnChart; problems: string[] } {
+	const parsed = parseChartDsl(source);
+	const { spec, errors } = normalizeChartDsl(parsed);
+	const written = spec?.type === "pie" ? spec.data.map((_, index) => cellAt(parsed, index, spec.valueKey)) : [];
+	return {
+		chart: spec && { spec, written },
+		problems: errors.map((error) => `${error.line}줄: ${chartErrorMessage(error)}`),
+	};
 }
 
 /** 읽어 낸 차트의 그림과 색 이름표. */
-export function ChartFigure({ spec }: { spec: NormalizedChartSpec }) {
-	const slices = spec.type === "pie" ? slicesOf(spec) : [];
+export function ChartFigure({ chart: { spec, written } }: { chart: DrawnChart }) {
+	const slices = spec.type === "pie" ? slicesOf(spec, written) : [];
 	const names =
 		spec.type === "pie"
 			? slices
@@ -46,6 +57,6 @@ export function ChartFigure({ spec }: { spec: NormalizedChartSpec }) {
 /** 막대 · 꺾은선 · 영역 · 원 차트. 글이 비었으면 아무것도 그리지 않는다. */
 export function ChartBlock({ attrs: { source } }: BlockRenderProps<ChartAttrs>) {
 	if (source.trim() === "") return null;
-	const { spec, problems } = readChart(source);
-	return spec ? <ChartFigure spec={spec} /> : <ProblemCard lines={problems} />;
+	const { chart, problems } = readChart(source);
+	return chart ? <ChartFigure chart={chart} /> : <ProblemCard lines={problems} />;
 }
