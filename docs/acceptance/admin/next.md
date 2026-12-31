@@ -929,11 +929,12 @@
 </details>
 
 <details>
-<summary><strong><code>ADM-NXT-78</code></strong> <code>[unit]</code> 실제 Next.js 앱에서 <code>monti.blocks.tsx</code>와 <code>&lt;AdminPage /&gt;</code>만 두면 수동 래퍼 없이 편집기에 등록 블록·마크·<code>editorComponents</code>·<code>codeEditor</code>가 자동 연결되고 코드 마크를 저장한다</summary>
+<summary><strong><code>ADM-NXT-78</code></strong> <code>[unit]</code> 실제 Next.js 앱에서 <code>monti.blocks.tsx</code>와 <code>&lt;AdminPage /&gt;</code>만 두면 기본 2줄 연결로 코드 블록 편집기가 동작하고 확장 마크 등록 시 코드 마크까지 저장한다</summary>
 
-- **전제**: `withMonti()`와 `<AdminPage />`만 연결된 Next.js App Router 앱의 `monti.config.ts`에 `blocks`와 `[...marks, ...codeMarks]`가 등록되어 있고, 루트 `monti.blocks.tsx`가 `blocks`, `marks: [...marks, ...codeMarks]`, `components`, `editorComponents`, `editorMarks`, `codeEditor`를 내보내며, 편집할 글 본문에 `callout` 블록, `color` 마크, `codeBlock`이 들어 있다
-- **행동**: Turbopack 개발 서버에서 실제 브라우저(Playwright Chromium)로 `/admin/c/posts/<id>`를 열어 본문 렌더링을 확인하고 `codeBlock`에 `codeTip` 마크를 걸어 저장한다
+- **전제**: `withMonti()`와 `<AdminPage />`만 연결된 Next.js App Router 앱에서 ① 기본 2줄 구성(`monti.config.ts`에 `blocks`·`marks`, 루트 `monti.blocks.tsx`에 `export * from "@monti-cms/blocks/admin"`), ② 확장 마크 구성(양쪽에 `marks: [...marks, ...codeMarks]` 등록)이 준비되어 있고, 편집할 글 본문에 `callout` 블록, `color` 마크, `codeBlock`이 들어 있다
+- **행동**: Turbopack 개발 서버에서 실제 브라우저(Playwright Chromium)로 `/admin/c/posts/<id>`를 열어 ① 기본 2줄 구성에서 `callout`·`color`·`codeEditor` 렌더링과 코드 블록 `title`·줄 효과 저장을 확인하고, ② 확장 마크 구성에서 `codeBlock`에 `codeTip` 마크를 걸어 저장한다
 - **결과**:
-  - `ADM-NXT-78.1` 별도 `<MontiAdmin>` 래퍼 없이 `<AdminPage />`만으로 본문에 `callout`이 `editorComponents.callout`으로, `color` 마크가 `components.color`로, `codeBlock`이 `codeEditor.Editor`로 그려지고, `codeTip` 마크를 적용해 저장한 결과가 서버 검증을 통과해 저장된다
+  - `ADM-NXT-78.1` ① 기본 2줄 구성만으로 `<AdminPage />` 본문에 `callout`이 `editorComponents.callout`으로, `color`가 `components.color`로, `codeBlock`이 `codeEditor.Editor`로 그려지고 코드 블록 `title`과 줄 효과가 서버 검증을 통과해 저장된다
+  - `ADM-NXT-78.2` ② 확장 마크 구성에서 `codeTip` 마크를 적용해 저장한 결과가 서버 검증을 통과해 저장된다
 
 </details>

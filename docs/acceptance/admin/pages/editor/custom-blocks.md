@@ -224,34 +224,34 @@
 <details>
 <summary><strong><code>ADM-CBL-26</code></strong> <code>[story]</code> 코드와 문단 사이의 붙여넣기가 마크 범위를 격리하고 전체 코드 블록 붙여넣기와 마크 범위 변경 시 초안을 보존한다</summary>
 
-- **전제**: `tooltip`·`link`가 걸린 문단과 `bold`·`codeTip`(`scope: "code"`)·`codeFold`(`scope: "code"`) 및 `title`·`lines`가 들어 있는 `codeBlock`이 담긴 초안 편집기가 열려 있다
-- **행동**: `codeBlock`의 마크가 걸린 글자를 문단에 붙여넣고, 문단의 `tooltip`·`link` 글자를 `codeBlock`에 붙여넣으며, 전체 `codeBlock`을 복사·붙여넣은 뒤 등록된 `editorMarks`의 한 마크 `scope`를 `"prose"`에서 `"both"`로 바꾼다
+- **전제**: `tooltip`·일반 `link`·추가 속성 `link`(`{ type: "link", href: "https://example.com", extra: "keep" }`)가 걸린 문단과 `bold`·`codeTip`(`scope: "code"`)·`codeFold`(`scope: "code"`) 및 `language`·`title`·`lineNumbers`·`lines`·`rules`가 들어 있는 `codeBlock`이 담긴 초안 편집기가 열려 있다
+- **행동**: `codeBlock`의 마크가 걸린 글자를 문단에 붙여넣고, 문단의 `tooltip`·일반 `link`·추가 속성 `link` 글자를 `codeBlock`에 붙여넣으며, 전체 `codeBlock`을 복사·붙여넣은 뒤 등록된 `editorMarks`의 한 마크 `scope`를 `"prose"`에서 `"both"`로 바꾼다
 - **결과**:
-  - `ADM-CBL-26.1` 코드→문단 붙여넣기에서는 `codeTip`·`codeFold`가 제거된 텍스트만 들어가고, 문단→코드 붙여넣기에서는 `tooltip`·`link`가 제거된 평문만 들어간다
-  - `ADM-CBL-26.2` 전체 `codeBlock` 붙여넣기는 새 `blockId`로 `title`·`lines`와 허용 코드 마크(`bold`·`codeTip`·`codeFold`)를 보존한다
+  - `ADM-CBL-26.1` 코드→문단 붙여넣기에서는 `codeTip`·`codeFold`가 제거된 텍스트만 들어가고, 문단→코드 붙여넣기에서는 `tooltip`·일반 `link`·추가 속성 `link`(`montiRawMark` 포함)가 모두 제거된 평문만 들어간다
+  - `ADM-CBL-26.2` 전체 `codeBlock` 붙여넣기는 새 `blockId`로 `language`·`title`·`lineNumbers`·`lines`·`rules`와 허용 코드 마크(`bold`·`codeTip`·`codeFold`)를 모두 보존한다
   - `ADM-CBL-26.3` 마크의 `scope`가 바뀌어도 미저장 초안 문서를 잃지 않고 툴바와 스키마가 새 범위를 즉시 일치시킨다
 
 </details>
 
 <details>
-<summary><strong><code>ADM-CBL-27</code></strong> <code>[story]</code> <code>codeEditor</code>의 <code>onTextEdit</code>과 <code>materialize</code>가 단계별 편집 추적·1회 되돌리기·예외 격리를 보장한다</summary>
+<summary><strong><code>ADM-CBL-27</code></strong> <code>[story]</code> <code>codeEditor</code>의 <code>onTextEdit</code>·<code>setAttrs</code>·<code>materialize</code>가 단계별 편집 추적·1회 되돌리기·입력 검증과 예외 격리를 보장한다</summary>
 
-- **전제**: `onTextEdit`와 `materialize`를 연결한 `codeEditor`가 최상위 및 `codeExplorer` 중첩 `codeBlock`에 적용된 초안 편집기와, 예외 또는 무효 패치(프로토타입 키·비문자열 `language`)를 반환하는 `onTextEdit` 테스트 케이스가 준비되어 있다
-- **행동**: `codeBlock`에서 여러 줄 붙여넣기·삭제와 떨어진 두 구간 동시 편집 뒤 각각 1회 `되돌리기`·`다시 실행`을 실행하고, 원시 펜스 블록에 `materialize`를 호출한 뒤 1회 `되돌리기`를 실행하며, 예외·무효 패치 `onTextEdit`에서 텍스트를 입력한다
+- **전제**: `onTextEdit`·`setAttrs`·`materialize`를 연결한 `codeEditor`가 최상위 및 `codeExplorer` 중첩 `codeBlock`에 적용된 초안 편집기와, 예외 또는 무효 패치를 반환하는 `onTextEdit` 테스트 케이스가 준비되어 있다
+- **행동**: `codeBlock`에서 여러 줄 붙여넣기·삭제, 떨어진 두 구간 동시 편집, 한글 IME 조합 입력 뒤 각각 1회 `되돌리기`·`다시 실행`을 실행하고, 원시 펜스 블록에 유효 `materialize`와 1회 `되돌리기`를 실행하며, 초안 `setAttrs`와 `materialize`에 무효 입력(비객체·프로토타입 키·비문자열 `language`·비유한 숫자·잘못된 `mediaId`·허용 외/미등록 마크 `content`)을 호출하고 예외·무효 패치 `onTextEdit`에서 텍스트를 입력한다
 - **결과**:
-  - `ADM-CBL-27.1` 각 텍스트 변경 단계가 순서대로 `onTextEdit`에 전달되어 손대지 않은 중간 줄 효과가 유지되고, 1회 `되돌리기`와 `다시 실행`에서 `onTextEdit`가 중복 실행되지 않으며 텍스트와 속성이 함께 복구된다
-  - `ADM-CBL-27.2` `materialize`가 코드 `content`와 `attrs`를 단일 트랜잭션으로 교체하고 1회 `되돌리기`로 원문 텍스트와 이전 속성을 함께 복구한다
-  - `ADM-CBL-27.3` `onTextEdit`가 예외를 던지거나 무효 패치를 반환해도 텍스트 편집은 정상 완료되고 기존 속성이 훼손되지 않는다
+  - `ADM-CBL-27.1` 각 텍스트 변경 단계와 한글 조합 입력이 순서대로 `onTextEdit`에 전달되어 손대지 않은 중간 줄 효과가 유지되고, 1회 `되돌리기`와 `다시 실행`에서 `onTextEdit`가 중복 실행되지 않으며 텍스트와 속성이 함께 복구된다
+  - `ADM-CBL-27.2` 유효 `materialize`가 코드 `content`와 `attrs`를 단일 트랜잭션으로 교체하고 1회 `되돌리기`로 원문 텍스트와 이전 속성을 함께 복구한다
+  - `ADM-CBL-27.3` 초안 `setAttrs`와 `materialize`의 모든 무효 입력은 `false`를 반환하고 문서를 바꾸지 않으며, `onTextEdit`가 예외를 던지거나 무효 패치를 반환해도 텍스트 편집은 정상 완료되고 기존 속성이 훼손되지 않는다
 
 </details>
 
 <details>
-<summary><strong><code>ADM-CBL-28</code></strong> <code>[story]</code> <code>setDecorations</code>의 엄격 화이트리스트·수명 폐기·오류 폴백 장식 정리와 읽기 전용 쓰기 차단을 보장한다</summary>
+<summary><strong><code>ADM-CBL-28</code></strong> <code>[story]</code> <code>setDecorations</code>의 엄격 화이트리스트·오프셋 보정·수명 폐기·오류 폴백 장식 정리와 읽기 전용 쓰기 차단을 보장한다</summary>
 
 - **전제**: `setDecorations`를 호출하는 `codeEditor`가 연결된 `<MontiAdmin />` 초안·`발행본 보기`·`SourceBlockPreview`와 렌더링 예외를 던지는 `codeEditor`가 준비되어 있다
-- **행동**: 허용 데코레이션(`data-token` + `--shiki-light`)과 위험 데코레이션(`data-block-id`, `onclick`, `style: "background:url(javascript:alert(1))"`, 비정수·범위 밖 오프셋), 그리고 코드/언어가 바뀐 뒤 이전 `{ code, language }`로 도착한 오래된 `setDecorations`를 호출하고, `codeEditor` 오류 폴백과 `발행본 보기`·`SourceBlockPreview`에서 `setAttrs`·`setCodeMark`·`materialize`를 확인한다
+- **행동**: 허용 데코레이션(`data-token` + `--shiki-light`), 범위 밖 정수 오프셋(`from: -5, to: 9999`), 비정수 오프셋(`from: 1.5, to: 3` 및 `NaN`), 위험 데코레이션(`data-block-id`, `onclick`, `style: "background:url(javascript:alert(1))"`), 그리고 코드/언어가 바뀐 뒤 이전 `{ code, language }`로 도착한 오래된 `setDecorations`를 호출하고, `codeEditor` 오류 폴백과 `발행본 보기`·`SourceBlockPreview`에서 `setAttrs`·`setCodeMark`·`materialize`를 확인한다
 - **결과**:
-  - `ADM-CBL-28.1` DOM에 허용된 `data-token`·`data-effect`·`data-code-hidden`·`data-code-wavy`와 안전한 Shiki CSS만 적용되고 `data-block-id`·`onclick`·`url(`/`javascript:` 및 오래된 `{ code, language }` 응답은 모두 차단·폐기된다
+  - `ADM-CBL-28.1` DOM에 허용된 `data-token`·`data-effect`·`data-code-hidden`·`data-code-wavy`와 안전한 Shiki CSS만 적용되고, 범위 밖 정수 오프셋은 `[0, codeLength]`로 보정되며, 비정수 오프셋·`data-block-id`·`onclick`·`url(`/`javascript:` 및 오래된 `{ code, language }` 응답은 모두 차단·폐기된다
   - `ADM-CBL-28.2` `codeEditor.Editor`가 예외를 던지면 기본 `CodeView`로 폴백하고 남아 있던 해당 블록의 데코레이션이 정리된다
   - `ADM-CBL-28.3` `발행본 보기`와 `SourceBlockPreview`에서는 `setAttrs`·`setCodeMark`·`materialize`가 모두 `false`를 반환하고 `onTextEdit`가 실행되지 않는다
 

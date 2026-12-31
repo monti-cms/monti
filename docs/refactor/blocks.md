@@ -266,10 +266,10 @@ import { components } from "@monti-cms/blocks/react";
 - **공개 타입 (`@monti-cms/admin`)**:
   - `CodeDecoration`: `{ from: number; to: number; attrs: Readonly<Record<string, string>> }` (코드 블록 `textContent` 기준 0-based UTF-16 정수 오프셋).
   - `EditorCodeBlockProps`:
-    - `block: Block`, `code: string`, `selection: { from: number; to: number } | null` (이 `codeBlock` 안의 선택, 밖이면 `null`), `activeMarks: Readonly<Record<string, Readonly<Record<string, unknown>> | true>>`
-    - `setAttrs: (patch: Readonly<Record<string, unknown>>) => boolean`
+    - `block: Block`, `code: string`, `selection: { from: number; to: number } | null` (이 `codeBlock` 안의 선택, 밖이면 `null`), `activeMarks: Readonly<Record<string, Readonly<Record<string, unknown>> | true>>`, `allowedCodeMarks: readonly string[]` (현재 편집기에서 `codeBlock` 안에 허용·등록된 마크 타입 목록)
+    - `setAttrs: (patch: Readonly<Record<string, unknown>>) => boolean` (`!readOnly` 및 `changeCodeAttrs` 통과 시에만 반영, 비객체·프로토타입 키·함수·비유한 숫자·비문자열 `language`·잘못된 `mediaId`/`mediaIds` 거절 시 `false`·무변경)
     - `setCodeMark: (type: string, attrs?: Readonly<Record<string, unknown>> | null) => boolean`
-    - `materialize: (next: { content: Inline[]; attrs: Readonly<Record<string, unknown>> }) => boolean` (원시 펜스 주석 블록의 첫 구조화 GUI 편집 시 깨끗한 `content`와 구조화 `attrs`를 **단일 ProseMirror 트랜잭션**으로 교체하고 1회 되돌리기로 원문 복구)
+    - `materialize: (next: { content: Inline[]; attrs: Readonly<Record<string, unknown>> }) => boolean` (원시 펜스 주석 블록의 첫 구조화 GUI 편집 시 깨끗한 `content`와 구조화 `attrs`를 **단일 ProseMirror 트랜잭션**으로 교체하고 1회 되돌리기로 원문 복구; `!readOnly`, `changeCodeAttrs(next.attrs)`, 그리고 `next.content`가 텍스트 인라인 배열이며 모든 마크가 `allowedCodeMarks` 및 Zod `fitsDefinition`을 통과할 때만 커밋하고 위반 시 `false`·무변경)
     - `setDecorations: (decorations: readonly CodeDecoration[], expected?: { code: string; language: string | null }) => void`
     - `parentType: string | null` (직계 부모 블록 타입 — 예: `codeExplorer` 직계 자식이면 `"codeExplorer"`, 최상위면 `null`, `callout` 안이면 `"callout"`)
     - `readOnly: boolean`, `selected: boolean`, `children: ReactNode`
@@ -300,12 +300,16 @@ import { components } from "@monti-cms/blocks/react";
   - 초안(`!readOnly`)에서 포인터 호버·커서 진입·줄 선택·하위 팝오버 열림 동안 `@monti-cms/ui` `Anchored` 위에 `FloatingBar` 도구 행을 띄워 `CodeExplorer`의 `overflow: hidden`에 잘리지 않게 한다:
     - `언어`(`CommandList` 검색 팝오버: `"언어 찾기"`, `"일반 텍스트"`, 26종 + 사이트 언어의 이름·코드·`✓`, 목록 밖 언어도 현재 항목으로 안전 표시) · `파일 이름`(`parentType !== "codeExplorer"`, `Input` 1개 카드, IME 조합 가드 + `Enter`/포커스 아웃 반영)
     - `줄 번호` 토글 · `줄 효과`(`LineMenu`) · `정규식 규칙`(`RulesCard`, 개수 배지)
-    - *(코드 안 글자 선택 또는 커서가 기존 `codeTip`/`codeFold` 위일 때)* `툴팁`(`codeTip`, `Input` 1개 카드, 빈 값 제출 시 제거, IME 가드) · `글자 접기`(`codeFold` 토글, 이미 걸려 있으면 `처음부터 펼치기` 토글 함께 표시)
+    - *(코드 안 글자 선택 또는 커서가 기존 `codeTip`/`codeFold` 위이고 해당 마크가 `allowedCodeMarks`에 등록된 경우)* `툴팁`(`codeTip`, `Input` 1개 카드, 빈 값 제출 시 제거, IME 가드) · `글자 접기`(`codeFold` 토글, 이미 걸려 있으면 `처음부터 펼치기` 토글 함께 표시)
     - `복사`(지시자 없는 순수 코드 복사 + 2초 체크 피드백)
   - 모든 하위 팝오버(`LanguagePicker`, `FilenameCard`, `LineMenu`, `RulesCard`, `CodeTipCard`)는 `Escape`로 닫히고 초점을 트리거(또는 편집기)로 돌려준다.
 - **원시 펜스 주석 블록의 보존과 첫 구조화 편집**:
-  - `attrs.lines === undefined && attrs.rules === undefined && !hasTextEffect(content)`인 원시 펜스 블록(`// [!code ++]`, `meta: "lnum"` 등)은 초안에서 열기만 했을 때 문서를 수정하지 않고 원문과 `meta`를 그대로 보존하며, Shiki는 실제 TipTap 텍스트 오프셋에 맞춰 색칠한다. 복사 버튼은 `resolveCodeBlock(block).code`의 지시자 없는 순수 코드를 복사한다.
-  - 이 블록에서 사용자가 GUI로 줄 효과·접기·규칙·코드 마크·`줄 번호`/`파일 이름` 토글(메타에 `lnum`/`title`이 있을 때 포함)을 처음 적용하면 `resolveCodeBlock(block)`으로 기존 펜스 지시자와 `meta` 옵션을 구조화한 뒤 사용자 변경을 합쳐 `materialize`로 **단일 트랜잭션** 반영한다(기존 `plus` 등 유실 없음, `meta`의 `lnum`/`title` 정리, **1회 `되돌리기`**로 원래 원시 펜스 텍스트와 `meta` 전체 복구).
+  - `attrs.lines === undefined && attrs.rules === undefined`이고 `block.content`에 마크(사이트 커스텀 `scope: "both"` 마크 포함)가 하나도 없는 블록만 원시 펜스 후보로 본다. 이미 마크가 있는 블록은 `materialize`로 `content`를 덮어쓰지 않고 `setAttrs`만 사용해 기존 사이트 마크를 그대로 보존한다.
+  - 원시 펜스 블록(`// [!code ++]`, `meta: "lnum"` 등)은 초안에서 열기만 했을 때 문서를 수정하지 않고 원문과 `meta`를 그대로 보존하며, Shiki는 실제 TipTap 텍스트 오프셋에 맞춰 색칠한다. 복사 버튼은 `resolveCodeBlock(block).code`의 지시자 없는 순수 코드를 복사한다.
+  - 이 블록에서 사용자가 GUI로 줄 효과·접기·규칙·코드 마크·`줄 번호`/`파일 이름` 토글(메타에 `lnum`/`title`이 있을 때 포함)을 처음 적용하면 `resolveCodeBlock(block)`으로 기존 펜스 지시자와 `meta` 옵션을 구조화한 뒤 사용자 변경을 합쳐 `materialize`로 **단일 트랜잭션** 반영한다:
+    - 주석 지시자 줄이 제거될 때 사용자가 고른 원시 줄 범위 `[rawStart, rawEnd)`는 지시자 줄을 제외한 정제 코드 줄 인덱스 `[cleanStart, cleanEnd)`로 매핑하고(지시자 줄만 골랐으면 바로 다음 정제 코드 줄로 매핑), 글자 선택도 정제 텍스트의 대응 오프셋으로 매핑한다.
+    - `resolveCodeBlock`이 생성한 마크 가운데 `allowedCodeMarks`에 없는 미등록 마크(예: 기본 2종 `marks`만 등록한 환경에서 `@char tooltip`으로 생성된 `codeTip`)는 서버 `validateDoc` 거절을 막기 위해 `materialize` 출력 `content`에 넣지 않고 제외한다(등록된 환경에서는 그대로 보존).
+    - 기존 `plus` 등 유효 효과는 유실되지 않고 `meta`의 `lnum`/`title`이 정리되며, 직후 **1회 `되돌리기`**로 원래 원시 펜스 텍스트와 `meta` 전체가 복구된다.
   - `발행본 보기`(`readOnly: true`)에서는 `resolveCodeBlock(block)` 기준으로 지시자가 빠진 코드·해석된 줄 효과·제목·줄 번호·접기를 블로그와 동일하게 표시한다.
 - **줄 번호 선택 · `LineMenu` · 접기**:
   - 줄 번호 클릭·드래그·`Shift+클릭`·우클릭으로 줄을 고르면(이웃 줄 사이 흰 틈 없이 `picked` 표시) `LineMenu`가 열린다. 키보드 사용자는 코드 안에서 원하는 줄 범위를 텍스트 선택(또는 단일 줄 커서)한 뒤 도구 행의 `줄 효과` 버튼으로 같은 `LineMenu`를 열 수 있다.

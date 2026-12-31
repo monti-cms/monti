@@ -4,9 +4,9 @@
 
 | 영역 | 하는 일 | 주요 경계 · 거절 |
 |---|---|---|
-| 진입점 · 본체 · 언어/파일명 · 원시 펜스 (`BLK-CED`) | `codeEditor`·`createCodeEditor`가 초안·발행본 보기에 `CodeEditorFrame`과 실시간 Shiki를 그리고, `FloatingBar`로 언어 검색·파일명·줄 번호·복사 및 원시 펜스 전환을 제어한다 | 목록 밖 언어·사이트 언어·빠른 전환 경합, IME 가드, `CodeExplorer` 직계 자식만 중복 파일명·이중 테두리 숨김, 원시 펜스 열기 보존 및 첫 GUI 편집 1회 되돌리기, `readOnly` 쓰기 차단 |
+| 진입점 · 본체 · 언어/파일명 · 원시 펜스 (`BLK-CED`) | `codeEditor`·`createCodeEditor`가 초안·발행본 보기에 `CodeEditorFrame`과 실시간 Shiki를 그리고, `FloatingBar`로 언어 검색·파일명·줄 번호·복사 및 원시 펜스 전환을 제어한다 | 긴 줄·빈 줄·접힌 줄 24px 정렬, 목록 밖 언어·사이트 언어, IME 가드, `CodeExplorer` 직계 자식만 중복 파일명·이중 테두리 숨김, 원시 펜스 열기 보존 및 첫 GUI 편집 1회 되돌리기, `readOnly` 쓰기 차단 |
 | 줄 번호 선택 · 줄 효과 · 접기 · 편집 추적 (`BLK-CLN`) | 줄 번호 클릭·드래그·`Shift+클릭`·우클릭과 키보드 `줄 효과` 버튼으로 `LineMenu`를 열어 6종 줄 효과·접기·`처음부터 펼치기`·해제를 제어하고 편집 시 효과를 추적한다 | 부분 선택(`1/2`) 토글, 교차·동일 시작 접기 비활성화, 닫힌 접기 커서 자동 펼침(로컬), 다중 줄 붙여넣기·삭제 1회 되돌리기·다시 실행, `Escape` 초점 복귀 |
-| 코드 안 글자 효과 · 정규식 규칙 (`BLK-CMR`) | 코드 안 허용 서식과 `codeTip`·`codeFold`를 편집하고, `RulesCard`로 기본 효과 `글자 접기` 규칙을 추가·수정·삭제한다 | 문단 막대 `codeTip`/`codeFold` 숨김, `규칙 지우기` 1회 되돌리기, 빈 패턴·문법 오류·ReDoS·빈 툴팁 `role="alert"` 거절, HTML 평문 렌더링 |
+| 코드 안 글자 효과 · 정규식 규칙 (`BLK-CMR`) | 코드 안 허용 서식과 `codeTip`·`codeFold`를 편집하고, `RulesCard`로 기본 효과 `글자 접기` 규칙을 추가·수정·삭제한다 | 문단 막대 `codeTip`/`codeFold` 숨김, 사이트 마크 공존 시 규칙 저장 보존, `규칙 지우기` 1회 되돌리기, 빈 패턴·문법 오류·ReDoS·빈 툴팁 `role="alert"` 거절, HTML 평문 렌더링 |
 
 ---
 
@@ -15,13 +15,13 @@
 ### 핵심 요구사항
 
 <details>
-<summary><strong><code>BLK-CED-1</code></strong> 관리자 진입점이 코드 블록 편집기·설정 팩토리·코드 전용 마크 설정을 내보내고 초안에 실시간 Shiki 문법 색을 그린다</summary>
+<summary><strong><code>BLK-CED-1</code></strong> 관리자 진입점이 코드 블록 편집기·설정 팩토리·코드 전용 마크 설정을 내보내고 초안에 24px 정렬과 실시간 Shiki 문법 색을 그린다</summary>
 
-- **전제**: TypeScript `codeBlock`이 담긴 초안 문서와 `@monti-cms/blocks/admin`의 `blocks`·`marks`·`codeMarks`·`components`·`editorComponents`·`editorMarks`·`codeEditor`가 연결된 `<MontiAdmin />`이 열려 있다
-- **행동**: `@monti-cms/blocks/admin`의 내보내기와 초안 편집기 `codeBlock`의 렌더링 결과를 확인한다
+- **전제**: 200자 긴 한 줄·빈 줄·닫힌 `collapse`가 들어 있는 TypeScript `codeBlock`이 담긴 초안 문서와 `@monti-cms/blocks/admin`의 `blocks`·`marks`·`codeMarks`·`components`·`editorComponents`·`editorMarks`·`codeEditor`가 연결된 `<MontiAdmin />`이 열려 있다
+- **행동**: `@monti-cms/blocks/admin`의 내보내기와 초안 편집기 `codeBlock`의 렌더링 및 각 보이는 줄의 높이와 위치를 확인한다
 - **결과**:
   - `BLK-CED-1.1` `@monti-cms/blocks/admin`이 `codeEditor`, `createCodeEditor`, 그리고 `scope: "code"`인 `editorMarks.codeTip`·`editorMarks.codeFold`를 내보낸다
-  - `BLK-CED-1.2` 초안 `codeBlock`이 `@monti-cms/ui` `CodeEditorFrame` 안에서 `"TypeScript"` 헤더와 `--shiki-light`·`--shiki-dark` 실시간 문법 색 토큰을 그린다
+  - `BLK-CED-1.2` 초안 `codeBlock`이 `@monti-cms/ui` `CodeEditorFrame` 안에서 `"TypeScript"` 헤더와 `--shiki-light`·`--shiki-dark` 실시간 문법 색 토큰을 그리고, 긴 한 줄(줄바꿈 없이 가로 스크롤)·빈 줄·접힌 줄에서도 `CodeNumber`·`CodeGround`·코드 줄이 24px 단위로 어긋나지 않고 맞는다
 
 </details>
 
@@ -37,48 +37,59 @@
 </details>
 
 <details>
-<summary><strong><code>BLK-CED-3</code></strong> 도구 행에서 파일 이름 입력과 줄 번호 토글을 저장하고 순수 코드를 복사한다</summary>
+<summary><strong><code>BLK-CED-3</code></strong> 도구 행의 파일 이름 카드가 IME 조합을 지키며 파일 이름을 저장한다</summary>
 
 - **전제**: `codeBlock` 1개가 담긴 초안이 열려 있다
-- **행동**: 도구 행의 `파일 이름` 카드에서 IME 조합 중 `Enter`가 무시되는 것을 확인한 뒤 `"src/app.ts"`를 입력해 `Enter`로 반영하고, `줄 번호` 토글을 켜서 저장하며 복사 버튼을 누른다
+- **행동**: 도구 행의 `파일 이름` 카드를 열어 한글 IME 조합 중 `Enter`를 누른 뒤 조합 완료 상태에서 `"src/app.ts"`를 입력해 `Enter`로 확정하고 저장한다
 - **결과**:
-  - `BLK-CED-3.1` 헤더에 `"src/app.ts"`와 줄 번호가 표시되고 저장된 문서에 `title: "src/app.ts"`와 `lineNumbers: true`가 기록된다
-  - `BLK-CED-3.2` 복사 버튼을 누르면 클립보드에 순수 코드 문자열만 기록된다
+  - `BLK-CED-3.1` IME 조합 중 `Enter`에서는 카드가 닫히거나 조기 커밋되지 않고, 확정 후 헤더에 `"src/app.ts"`가 표시되며 저장된 문서에 `title: "src/app.ts"`가 기록된다
 
 </details>
 
 <details>
-<summary><strong><code>BLK-CED-4</code></strong> 코드 탐색기 직계 자식 코드 블록만 중복 파일명과 이중 테두리를 숨기고 다른 컨테이너 안에서는 파일명 컨트롤을 유지한다</summary>
+<summary><strong><code>BLK-CED-4</code></strong> 도구 행의 줄 번호 토글이 저장되고 복사 버튼이 순수 코드만 복사한다</summary>
+
+- **전제**: `codeBlock` 1개가 담긴 초안이 열려 있다
+- **행동**: 도구 행에서 `줄 번호` 토글을 켜서 저장하고, 이어서 복사 버튼을 누른다
+- **결과**:
+  - `BLK-CED-4.1` 화면에 줄 번호가 표시되고 저장된 문서에 `lineNumbers: true`가 기록된다
+  - `BLK-CED-4.2` 복사 버튼을 누르면 클립보드에 UI 기호가 빠진 순수 코드 문자열만 기록된다
+
+</details>
+
+<details>
+<summary><strong><code>BLK-CED-5</code></strong> 코드 탐색기 직계 자식 코드 블록만 중복 파일명과 이중 테두리를 숨기고 다른 컨테이너 안에서는 파일명 컨트롤을 유지한다</summary>
 
 - **전제**: `codeExplorer` 직계 자식 `codeBlock`(`title: "src/run.ts"`) 1개와 `callout` 안의 `codeBlock`(`title: "src/note.ts"`) 1개가 담긴 초안이 열려 있다
 - **행동**: 두 코드 블록의 헤더·도구 행과 테두리 스타일을 확인한다
 - **결과**:
-  - `BLK-CED-4.1` `codeExplorer` 직계 자식 `codeBlock`은 중복 파일명 헤더·`파일 이름` 버튼·이중 테두리가 숨겨지고 도구 행은 탐색기 밖으로 잘리지 않고 열린다
-  - `BLK-CED-4.2` `callout` 안의 `codeBlock`은 파일명 헤더(`"src/note.ts"`)와 도구 행의 `파일 이름` 버튼을 그대로 유지한다
+  - `BLK-CED-5.1` `codeExplorer` 직계 자식 `codeBlock`은 중복 파일명 헤더·`파일 이름` 버튼·이중 테두리가 숨겨지고 도구 행은 탐색기 밖으로 잘리지 않고 열린다
+  - `BLK-CED-5.2` `callout` 안의 `codeBlock`은 파일명 헤더(`"src/note.ts"`)와 도구 행의 `파일 이름` 버튼을 그대로 유지한다
 
 </details>
 
 ### 경계 · 방어 검증
 
 <details>
-<summary><strong><code>BLK-CED-5</code></strong> 원시 펜스 주석이 든 코드 블록은 열기만 하면 원문을 보존하고 첫 구조화 편집 시 단일 이력으로 전환하며 1회 되돌리기로 복구한다</summary>
+<summary><strong><code>BLK-CED-6</code></strong> 원시 펜스 주석이 든 코드 블록은 열기만 하면 원문을 보존하고 첫 구조화 편집 시 단일 이력으로 전환하며 1회 되돌리기로 복구한다</summary>
 
-- **전제**: `attrs: { language: "ts", meta: "lnum" }`와 본문 `"// [!code ++]\nconst a = 1;"`만 가진 원시 펜스 `codeBlock`이 초안에 열려 있다
-- **행동**: 먼저 수정 없이 저장·복사한 뒤, 도구 행에서 `줄 번호`를 끄고 1번째 줄에 `warning` 효과를 적용해 저장한 다음 1회 `되돌리기`를 실행한다
+- **전제**: `attrs: { language: "ts", meta: "lnum" }`와 본문 `"// [!code ++]\nconst a = 1;"`만 가진 원시 펜스 `codeBlock` 2개가 초안에 열려 있다
+- **행동**: 첫 번째 블록을 수정 없이 저장·복사한 뒤, 코드 줄(`const a = 1;`)에 `warning` 효과 1건만 적용해 저장하고 즉시 1회 `되돌리기`를 실행한다. 이어서 두 번째 블록에서 `줄 번호` 토글만 꺼서 저장한다
 - **결과**:
-  - `BLK-CED-5.1` 열기만 하고 저장하면 원문 주석과 `meta: "lnum"`이 그대로 보존되며, 복사 버튼은 지시자가 빠진 `"const a = 1;"`만 복사한다
-  - `BLK-CED-5.2` 첫 구조화 편집 후 주석 줄이 제거되고 기존 `plus`와 새 `warning`이 `attrs.lines`에 함께 보존되며 `meta`의 `lnum`이 정리되고 `lineNumbers`가 꺼진 채 유지되며, 1회 `되돌리기`로 원문 주석과 `meta: "lnum"`이 복구된다
+  - `BLK-CED-6.1` 열기만 하고 저장하면 원문 주석과 `meta: "lnum"`이 그대로 보존되며, 복사 버튼은 지시자가 빠진 `"const a = 1;"`만 복사한다
+  - `BLK-CED-6.2` 첫 번째 블록에 `warning` 적용 시 주석 줄이 제거되고 기존 `plus`와 새 `warning`이 정제된 1번째 줄(`[0, 1)`)에 함께 보존되며 `meta`의 `lnum`이 정리되고, 직후 1회 `되돌리기`로 원문 주석과 `meta: "lnum"`이 그대로 복구된다
+  - `BLK-CED-6.3` 두 번째 블록에서 `줄 번호`를 끄면 `meta`의 `lnum`이 제거되고 `lineNumbers`가 꺼진 상태로 저장된다
 
 </details>
 
 <details>
-<summary><strong><code>BLK-CED-6</code></strong> 발행본 보기에서는 쓰기 컨트롤 없이 문법 색·제목·줄 번호·줄 효과·접기 열닫기·글자 효과 확인과 복사만 동작한다</summary>
+<summary><strong><code>BLK-CED-7</code></strong> 발행본 보기에서는 쓰기 컨트롤 없이 구조화 블록과 원시 펜스 블록의 문법 색·줄 효과·접기·글자 효과 확인과 복사만 동작한다</summary>
 
-- **전제**: `title`, `lineNumbers: true`, `highlight`, 닫힌 `collapse`, `codeFold`, `codeTip`이 들어 있는 TypeScript `codeBlock`이 발행본으로 준비되어 `<MontiAdmin />`의 `발행본 보기`가 열려 있다
-- **행동**: `발행본 보기`에서 쓰기 컨트롤 부재와 문법 색·줄 효과를 확인한 뒤, 닫힌 줄 접기(`"접힌 N줄"`), 접힌 글자(`codeFold`), `codeTip` 툴팁, 복사 버튼을 각각 조작한다
+- **전제**: `title`, `lineNumbers: true`, `highlight`, 닫힌 `collapse`, `codeFold`, `codeTip`이 들어 있는 구조화 `codeBlock` 1개와 `meta: "lnum"`·`"// [!code ++]\nconst raw = 1;"` 원시 펜스 `codeBlock` 1개가 발행본으로 준비되어 `<MontiAdmin />`의 `발행본 보기`가 열려 있다
+- **행동**: `발행본 보기`에서 두 코드 블록의 표시와 쓰기 컨트롤 부재를 확인하고, 구조화 블록의 닫힌 줄 접기(`"접힌 N줄"`), 접힌 글자(`codeFold`), `codeTip` 툴팁, 복사 버튼을 각각 조작한다
 - **결과**:
-  - `BLK-CED-6.1` `FloatingBar`·`LineMenu`·`RulesCard`가 렌더링되지 않고 문법 색·제목·줄 번호·`highlight` 효과가 표시된다
-  - `BLK-CED-6.2` 닫힌 줄 접기와 `codeFold`를 클릭해 펼칠 수 있고 `codeTip` 툴팁이 표시되며 복사 버튼이 순수 코드를 복사한다
+  - `BLK-CED-7.1` 두 블록 모두 `FloatingBar`·`LineMenu`·`RulesCard`가 렌더링되지 않고 문법 색과 줄 효과가 표시되며, 원시 펜스 블록에서는 `// [!code ++]` 주석 줄이 숨겨지고 `plus`와 줄 번호가 표시된다
+  - `BLK-CED-7.2` 닫힌 줄 접기와 `codeFold`를 클릭해 펼칠 수 있고 `codeTip` 툴팁이 표시되며 복사 버튼이 지시자 없는 순수 코드를 복사한다
 
 </details>
 
@@ -123,13 +134,13 @@
 </details>
 
 <details>
-<summary><strong><code>BLK-CLN-4</code></strong> 코드 중간에 여러 줄을 붙여넣거나 삭제하면 줄 효과와 한 줄 규칙이 따라 움직이고 1회 되돌리기·다시 실행으로 함께 복구된다</summary>
+<summary><strong><code>BLK-CLN-4</code></strong> 중첩 코드 블록에서 여러 줄을 붙여넣거나 삭제하면 줄 효과와 한 줄 규칙이 따라 움직이고 1회 되돌리기·다시 실행으로 함께 복구된다</summary>
 
 - **전제**: `codeExplorer` 안에 중첩된 6줄 `codeBlock`에 `1..4` 접기와 5번째 줄(`index 4`)의 `highlight`·한 줄 규칙이 걸려 있다
-- **행동**: 첫 줄 앞에 2줄을 붙여넣어 저장하고, 1회 `되돌리기`와 1회 `다시 실행`을 차례로 실행한다
+- **행동**: 첫 줄 앞에 2줄을 붙여넣어 저장하고 1회 `되돌리기`·1회 `다시 실행`을 확인한 뒤, 이어서 앞 2줄을 삭제해 저장하고 1회 `되돌리기`·1회 `다시 실행`을 확인한다
 - **결과**:
-  - `BLK-CLN-4.1` 2줄 붙여넣기 후 접기(`3..6`), `highlight`(`6..7`), 한 줄 규칙(`line: 6`)이 모두 2줄 아래로 이동해 저장된다
-  - `BLK-CLN-4.2` 1회 `되돌리기`로 텍스트와 모든 줄 효과·규칙이 원래 위치(`1..4`, `4..5`, `line: 4`)로 복구되고 1회 `다시 실행`으로 다시 `3..6`·`6..7`·`line: 6`으로 복원된다
+  - `BLK-CLN-4.1` 2줄 붙여넣기 후 접기(`3..6`), `highlight`(`6..7`), 한 줄 규칙(`line: 6`)이 2줄 아래로 이동해 저장되고 1회 `되돌리기`·`다시 실행`으로 텍스트와 함께 복구·복원된다
+  - `BLK-CLN-4.2` 앞 2줄 삭제 후 접기(`1..4`), `highlight`(`4..5`), 한 줄 규칙(`line: 4`)이 2줄 위로 이동해 저장되고 1회 `되돌리기`·`다시 실행`으로 텍스트와 함께 복구·복원된다
 
 </details>
 
@@ -151,36 +162,54 @@
 </details>
 
 <details>
-<summary><strong><code>BLK-CMR-2</code></strong> 정규식 규칙 카드에서 선택한 글자로 기본 효과 글자 접기 새 규칙을 추가하고 실시간 적용 수를 확인해 저장한다</summary>
+<summary><strong><code>BLK-CMR-2</code></strong> 정규식 규칙 카드에서 선택한 글자로 기본 효과 글자 접기 새 규칙을 추가하고 기존 사이트 마크를 보존한 채 저장한다</summary>
 
-- **전제**: `"const a = className;\nconst b = className;"` 코드가 담긴 `codeBlock`이 초안에 열려 있다
+- **전제**: `"const a = className;\nconst b = className;"` 코드의 `"const"`에 `scope: "both"` 커스텀 사이트 마크가 걸려 있는 `codeBlock`이 초안에 열려 있다
 - **행동**: `"className"`을 선택한 상태로 도구 행의 `정규식 규칙` → `"+ 규칙 추가"`를 누르고 `"처음부터 펼치기"`를 켜서 저장한다
 - **결과**:
   - `BLK-CMR-2.1` `"+ 규칙 추가"` 직후 패턴에 `"className"`이 채워지고 기본 효과가 `"글자 접기"`이며 `"2곳에 적용"`이 표시된다
-  - `BLK-CMR-2.2` 저장된 `attrs.rules`에 `scope: "document"`, `name: "codeFold"`, `pattern: "className"`, `attrs: { open: true }` 규칙이 기록되고 두 일치 위치에 점선 테두리가 표시된다
+  - `BLK-CMR-2.2` 저장된 `attrs.rules`에 `scope: "document"`, `name: "codeFold"`, `pattern: "className"`, `attrs: { open: true }` 규칙이 기록되고 `"const"`의 기존 사이트 마크도 유실 없이 보존된다
 
 </details>
 
 <details>
-<summary><strong><code>BLK-CMR-3</code></strong> 정규식 규칙 카드에서 기존 규칙의 효과·한 줄 범위·플래그를 수정하고 삭제한 뒤 1회 되돌리기로 복구한다</summary>
+<summary><strong><code>BLK-CMR-3</code></strong> 정규식 규칙 카드에서 기존 규칙의 효과·한 줄 범위·플래그를 수정해 저장한다</summary>
 
 - **전제**: `"const a = foo;\nconst b = FOO;"` 코드와 문서 전체 `codeFold` 규칙(`/foo/`) 1개가 담긴 `codeBlock`이 초안에 열려 있다
-- **행동**: `RulesCard` 목록에서 규칙을 열어 효과를 `툴팁`(`"변수 설명"`), 플래그 `"i"`, 찾는 곳을 `한 줄`(2번째 줄)로 바꿔 저장한 뒤, `"규칙 지우기"`를 눌러 저장하고 이어서 1회 `되돌리기`를 실행한다
+- **행동**: `RulesCard` 목록에서 규칙을 열어 효과를 `툴팁`(`"변수 설명"`), 플래그 `"i"`, 찾는 곳을 `한 줄`(2번째 줄)로 바꿔 저장한다
 - **결과**:
   - `BLK-CMR-3.1` 수정 저장 후 `attrs.rules`가 `scope: "line"`, `line: 1`, `name: "codeTip"`, `flags: "i"`, `attrs: { text: "변수 설명" }`으로 갱신되고 `"1곳에 적용"`이 표시된다
-  - `BLK-CMR-3.2` `"규칙 지우기"` 후 `attrs.rules`가 비워지고 1회 `되돌리기`로 직전 `codeTip` 규칙이 복구된다
+
+</details>
+
+<details>
+<summary><strong><code>BLK-CMR-4</code></strong> 정규식 규칙 카드에서 규칙을 지워 저장하고 1회 되돌리기로 복구한다</summary>
+
+- **전제**: `codeTip` 규칙 1개가 담긴 `codeBlock`이 초안에 열려 있다
+- **행동**: `RulesCard`에서 해당 규칙을 열어 `"규칙 지우기"`를 눌러 저장한 뒤 1회 `되돌리기`를 실행한다
+- **결과**:
+  - `BLK-CMR-4.1` `"규칙 지우기"` 후 저장된 문서에서 `attrs.rules`가 비워지고 1회 `되돌리기`로 직전 `codeTip` 규칙이 복구된다
 
 </details>
 
 ### 경계 · 방어 검증
 
 <details>
-<summary><strong><code>BLK-CMR-4</code></strong> 정규식 규칙 카드가 빈 패턴·문법 오류·ReDoS 위험 패턴·빈 툴팁을 차단하고 파일명·툴팁의 HTML 문자열을 평문으로만 그린다</summary>
+<summary><strong><code>BLK-CMR-5</code></strong> 정규식 규칙 카드가 빈 패턴·문법 오류·ReDoS 위험 패턴·빈 툴팁을 오류 안내와 함께 차단한다</summary>
 
 - **전제**: TypeScript `codeBlock`이 담긴 초안이 열려 있다
-- **행동**: `RulesCard`에 빈 패턴 `""`, 문법 오류 `"("`, ReDoS 패턴 `"(a+)+b"`, 그리고 `툴팁` 효과의 빈 툴팁 글 `"   "`을 각각 입력해 적용을 시도하고, 이어서 파일명과 `codeTip` 툴팁 글에 `"<img src=x onerror=alert(1)>"`을 저장해 DOM을 확인한다
+- **행동**: `RulesCard`에 빈 패턴 `""`, 문법 오류 `"("`, ReDoS 패턴 `"(a+)+b"`, 그리고 `툴팁` 효과의 공백 전용 툴팁 글 `"   "`을 각각 입력해 적용을 시도한다
 - **결과**:
-  - `BLK-CMR-4.1` 4가지 무효 입력 모두 오류 안내(`role="alert"`)가 표시되고 저장된 문서의 `attrs.rules`에 잘못된 규칙이 추가되지 않는다
-  - `BLK-CMR-4.2` 파일명과 툴팁 어디에도 `<img>` 요소가 생성되지 않고 원문 문자열이 평문으로만 표시된다
+  - `BLK-CMR-5.1` 4가지 무효 입력 모두 오류 안내(`role="alert"`)가 표시되고 저장된 문서의 `attrs.rules`에 잘못된 규칙이 추가되지 않는다
+
+</details>
+
+<details>
+<summary><strong><code>BLK-CMR-6</code></strong> 파일명과 코드 툴팁에 HTML 문자열이 들어 있어도 태그가 실행되지 않고 평문으로만 표시된다</summary>
+
+- **전제**: TypeScript `codeBlock`이 담긴 초안이 열려 있다
+- **행동**: 파일명과 `codeTip` 툴팁 글에 `"<img src=x onerror=alert(1)>"`을 저장해 편집기 DOM을 확인한다
+- **결과**:
+  - `BLK-CMR-6.1` 파일명과 툴팁 어디에도 `<img>` 요소가 생성되지 않고 원문 문자열이 평문으로만 표시된다
 
 </details>
