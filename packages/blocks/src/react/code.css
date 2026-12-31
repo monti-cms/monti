@@ -99,7 +99,7 @@
 
 /* ── 줄 효과 ── */
 /* 바탕이 짙으면 문법 색이 묻힌다. 초점을 둔 줄은 밝은 바탕과 앞의 띠로 가른다. */
-.monti-block-code-line:is([data-effect~="focus"], [data-focused]) {
+.monti-block-code-line[data-effect~="focus"] {
 	background: var(--monti-code-focus);
 	box-shadow: inset 2px 0 var(--monti-callout-info);
 }
@@ -126,6 +126,12 @@
 ) {
 	background: color-mix(in oklch, var(--monti-code-tone) 14%, transparent);
 	box-shadow: inset 2px 0 var(--monti-code-tone);
+}
+
+/* 글이 가리키는 동안에는 줄 효과의 바탕보다 앞선다. */
+.monti-block-code-line[data-focused] {
+	background: var(--monti-code-focus);
+	box-shadow: inset 2px 0 var(--monti-callout-info);
 }
 
 .monti-block-code-line:is([data-effect~="plus"], [data-effect~="minus"])::after {
