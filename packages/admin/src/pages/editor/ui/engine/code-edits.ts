@@ -74,6 +74,18 @@ function markEdit(state: EditorState, spot: CodeSpot, type: unknown, attrs: unkn
 	return tr;
 }
 
+/** 코드 블록의 장식을 통째로 바꾼다. `expected`와 달라진 코드의 것은 늦게 온 것이라 버린다. */
+function paint(editor: Editor, pos: number | undefined, ...given: Parameters<CodeActions["setDecorations"]>): void {
+	const [decorations, expected] = given;
+	const spot = codeSpotOf(editor.state, pos);
+	if (!spot) return;
+	const code = spot.node.textContent;
+	const isLate = expected && (expected.code !== code || expected.language !== (spot.node.attrs.language ?? null));
+	if (isLate) return;
+	const tr = paintCode(editor.state, { pos: spot.pos, decorations: safeDecorations(decorations, code.length) });
+	if (tr) editor.view.dispatch(tr);
+}
+
 /** 코드 블록 하나의 동작들. 부르는 순간 그 자리에 코드 블록이 없으면 아무것도 하지 않는다. */
 export function codeActions(editor: Editor, host: () => CodeEditsHost): CodeActions {
 	/** 고칠 수 있을 때만 `edit`이 만든 트랜잭션을 보낸다. */
@@ -100,14 +112,8 @@ export function codeActions(editor: Editor, host: () => CodeEditsHost): CodeActi
 				const tr = closeHistory(editor.state.tr).setMeta(SKIP_CODE_TRACK, true);
 				return rewriteCode(tr, spot, next, marks) ? tr : null;
 			}),
-		setDecorations: (decorations, expected) => {
-			const spot = editor.isDestroyed ? null : codeSpotOf(editor.state, host().getPos());
-			if (!spot) return;
-			const code = spot.node.textContent;
-			const isLate = expected && (expected.code !== code || expected.language !== (spot.node.attrs.language ?? null));
-			if (isLate) return;
-			const tr = paintCode(editor.state, { pos: spot.pos, decorations: safeDecorations(decorations, code.length) });
-			if (tr) editor.view.dispatch(tr);
+		setDecorations: (...given) => {
+			if (!editor.isDestroyed) paint(editor, host().getPos(), ...given);
 		},
 	};
 }

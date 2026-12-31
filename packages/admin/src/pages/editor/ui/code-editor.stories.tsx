@@ -153,18 +153,24 @@ const BAD_CONTENT: Record<string, unknown> = {
 };
 
 /** 변경을 하고, 되돌리고, 다시 실행하고, 다시 되돌린 때마다의 블록과 그동안 알린 것. */
-async function runChange(body: HTMLElement, id: string, run: TextChange["run"]) {
-	const step = async (act: () => unknown) => {
-		const before = JSON.stringify(now(id));
+async function runChange(body: HTMLElement, id: string, { run, after }: TextChange) {
+	/** `code`가 될 때까지 기다린다. 한글 조합은 여러 번에 나누어 바뀐다. */
+	const step = async (act: () => unknown, code: unknown) => {
 		await act();
 		await waitFor(() => {
-			if (JSON.stringify(now(id)) === before) throw new Error("코드 블록이 바뀌지 않았다");
+			if (now(id)[0] !== code) throw new Error(`코드가 아직 ${JSON.stringify(now(id)[0])}이다`);
 		});
 		return now(id);
 	};
+	const [start] = now(id);
 	edits.length = 0;
-	const states = [await step(() => run(body, id))];
-	for (const name of ["되돌리기", "다시 실행", "되돌리기"]) states.push(await step(() => press(name)));
+	const states = [await step(() => run(body, id), after[0])];
+	for (const [name, code] of [
+		["되돌리기", start],
+		["다시 실행", after[0]],
+		["되돌리기", start],
+	] as const)
+		states.push(await step(() => press(name), code));
 	return { states, calls: edits.map(({ from, to, inserted }) => [from, to, inserted]) };
 }
 
@@ -175,13 +181,13 @@ export const TextTracking: Story = {
 		const body = await findBody(canvasElement);
 		await tracked.find("invalid");
 		for (const id of ["top", "nested"]) {
-			for (const { run, after, told } of Object.values(CHANGES)) {
-				const [start, changed] = [now(id), [after[0], { lines: after[1] }]];
-				const { states, calls } = await runChange(body, id, run);
+			for (const change of Object.values(CHANGES)) {
+				const [start, changed] = [now(id), [change.after[0], { lines: change.after[1] }]];
+				const { states, calls } = await runChange(body, id, change);
 				// ADM-CBL-27.1
 				expect(states).toEqual([changed, start, changed, start]);
 				// ADM-CBL-27.1
-				expect(calls).toEqual(told);
+				expect(calls).toEqual(change.told);
 			}
 		}
 
