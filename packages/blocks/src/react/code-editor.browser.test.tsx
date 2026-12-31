@@ -156,13 +156,24 @@ test("BLK-CED-3 도구 행의 파일 이름 카드가 IME 조합을 지키며 �
 	const [block] = await save();
 	// BLK-CED-3.1
 	expect(block?.attrs).toEqual({ language: "ts", title: "src/app.ts" });
-	// 헤더의 파일 이름을 직접 클릭해 바로 수정하고, 헤더의 언어 이름을 직접 클릭해 언어 선택기를 연다.
+	// 헤더의 파일 이름을 직접 클릭해 바로 수정하고, Ctrl/Meta+A 뒤 Escape 취소 및 초점 복귀와 언어 선택기를 확인한다.
 	await page.getByRole("button", { name: "src/app.ts" }).click();
 	const inline = page.getByRole("textbox", { name: "파일 이름 수정" });
 	await typeOver(inline, "src/main.ts");
 	await userEvent.keyboard("{Enter}");
 	// BLK-CED-3.1
-	await expect.poll(() => headOf("b1")).toBe("src/main.ts\nTypeScript");
+	await expect
+		.poll(() => [headOf("b1"), document.activeElement?.textContent])
+		.toEqual(["src/main.ts\nTypeScript", "src/main.ts"]);
+	await page.getByRole("button", { name: "src/main.ts" }).click();
+	const retry = page.getByRole("textbox", { name: "파일 이름 수정" });
+	await typeOver(retry, "src/aborted.ts");
+	retry.element().dispatchEvent(new KeyboardEvent("keydown", { key: "a", metaKey: true, bubbles: true }));
+	await userEvent.keyboard("{Escape}");
+	// BLK-CED-3.1
+	await expect
+		.poll(() => [headOf("b1"), document.activeElement?.textContent])
+		.toEqual(["src/main.ts\nTypeScript", "src/main.ts"]);
 	await page.getByRole("button", { name: "TypeScript" }).click();
 	// BLK-CED-3.1
 	await expect.element(page.getByRole("combobox", { name: "언어 찾기" })).toHaveFocus();

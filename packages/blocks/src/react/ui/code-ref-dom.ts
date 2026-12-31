@@ -55,15 +55,24 @@ function isRectVisible(line: HTMLElement): boolean {
 export const isOnScreen = (lines: readonly HTMLElement[]): boolean =>
 	lines.length > 0 && lines.every((line) => line.checkVisibility()) && lines.some(isRectVisible);
 
-/** 줄들을 강조하고 같은 코드의 나머지 줄을 흐린다. 앞선 강조가 남아 있으면 먼저 비우고, 돌려준 함수가 되돌린다. */
+/** 코드 상자마다 마지막으로 강조를 건 소유 표식. 앞선 타이머가 나중 강조를 지우지 못하게 막는다. */
+const activeFocus = new WeakMap<HTMLElement, symbol>();
+
+/** 줄들을 강조하고 같은 코드의 나머지 줄을 흐린다. 앞선 강조가 남아 있으면 먼저 비우고, 돌려준 함수가 자기 강조만 되돌린다. */
 export function focusLines(lines: readonly HTMLElement[]): () => void {
-	const code = lines[0]?.closest("pre");
-	for (const prev of code?.querySelectorAll("[data-focused]") ?? []) prev.removeAttribute("data-focused");
-	code?.toggleAttribute("data-code-focus", true);
+	const code = lines[0]?.closest("pre") ?? null;
+	const owner = Symbol();
+	if (code) {
+		activeFocus.set(code, owner);
+		for (const prev of code.querySelectorAll("[data-focused]")) prev.removeAttribute("data-focused");
+		code.toggleAttribute("data-code-focus", true);
+	}
 	for (const line of lines) line.toggleAttribute("data-focused", true);
 	return () => {
+		if (code && activeFocus.get(code) !== owner) return;
+		if (code) activeFocus.delete(code);
 		for (const line of lines) line.removeAttribute("data-focused");
-		if (code && !code.querySelector("[data-focused]")) code.removeAttribute("data-code-focus");
+		code?.removeAttribute("data-code-focus");
 	};
 }
 

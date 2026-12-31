@@ -161,9 +161,13 @@ test("BLK-CRD-5 발행본 보기와 번역 분할 화면에서 닫힌 접기 줄
 	const published = (button("발행 연결").element() as HTMLElement).closest(".ProseMirror") as HTMLElement;
 	// BLK-CRD-5.1
 	await expect.poll(() => focused(published)).toEqual(["alpha", "bravo", "charlie"]);
+	await new Promise((resolve) => setTimeout(resolve, 1200));
 	await button("발행 연결").click();
 	// BLK-CRD-5.1
 	await expect.poll(() => focused(published)).toEqual(["charlie"]);
+	await new Promise((resolve) => setTimeout(resolve, 1600));
+	// BLK-CRD-5.1
+	expect(focused(published)).toEqual(["charlie"]);
 	// BLK-CRD-5.1
 	expect([published.textContent?.includes("발행 끊김"), button("발행 끊김").elements()]).toEqual([true, []]);
 	// BLK-CRD-5.2

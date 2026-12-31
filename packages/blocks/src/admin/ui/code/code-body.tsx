@@ -45,15 +45,22 @@ function HeadTitle({ value, onCommit }: { value: string; onCommit: (title: strin
 	const [editing, setEditing] = useState(false);
 	const [text, setText] = useState(value);
 	const input = useRef<HTMLInputElement>(null);
+	const button = useRef<HTMLButtonElement>(null);
 	const done = useRef(false);
+	const restoreFocus = useRef(false);
 	useEffect(() => {
-		if (!editing) return;
-		input.current?.focus();
-		input.current?.select();
+		if (editing) {
+			input.current?.focus();
+			input.current?.select();
+		} else if (restoreFocus.current) {
+			restoreFocus.current = false;
+			button.current?.focus();
+		}
 	}, [editing]);
-	const finish = (save: boolean) => {
+	const finish = (save: boolean, focusBack = false) => {
 		if (done.current) return;
 		done.current = true;
+		restoreFocus.current = focusBack;
 		if (save) {
 			const trimmed = text.trim();
 			if (trimmed !== value) onCommit(trimmed || undefined);
@@ -70,14 +77,15 @@ function HeadTitle({ value, onCommit }: { value: string; onCommit: (title: strin
 				onChange={(event) => setText(event.target.value)}
 				onBlur={() => finish(true)}
 				onKeyDown={(event) => {
-					if ((event.metaKey || event.ctrlKey) && text.trim() !== value) onCommit(text.trim() || undefined);
+					if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "s" && text.trim() !== value)
+						onCommit(text.trim() || undefined);
 					if (isComposing(event)) return;
 					if (event.key === "Escape") {
 						event.preventDefault();
-						finish(false);
+						finish(false, true);
 					} else if (event.key === "Enter") {
 						event.preventDefault();
-						finish(true);
+						finish(true, true);
 					}
 				}}
 			/>
@@ -85,6 +93,7 @@ function HeadTitle({ value, onCommit }: { value: string; onCommit: (title: strin
 	}
 	return (
 		<button
+			ref={button}
 			type="button"
 			className="monti-block-code-title-btn"
 			title="파일 이름 수정"
