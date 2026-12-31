@@ -29,10 +29,17 @@ function isClipping(box: HTMLElement): boolean {
 	return !isPage && (overflowX !== "visible" || overflowY !== "visible");
 }
 
-/** 상자가 안의 것을 보여 주는 자리. 테두리와 스크롤 막대는 뺀다. */
+/** 상자가 안의 것을 보여 주는 자리. 테두리와 스크롤 막대는 빼고 화면 배율(`transform: scale`)에 맞춘다. */
 function innerRect(box: HTMLElement): DOMRect {
-	const { left, top } = box.getBoundingClientRect();
-	return new DOMRect(left + box.clientLeft, top + box.clientTop, box.clientWidth, box.clientHeight);
+	const { left, top, width, height } = box.getBoundingClientRect();
+	const scaleX = box.offsetWidth > 0 ? width / box.offsetWidth : 1;
+	const scaleY = box.offsetHeight > 0 ? height / box.offsetHeight : 1;
+	return new DOMRect(
+		left + box.clientLeft * scaleX,
+		top + box.clientTop * scaleY,
+		box.clientWidth * scaleX,
+		box.clientHeight * scaleY,
+	);
 }
 
 /** 한 줄이라도 화면 안에 보이는지. 숨긴 패널이나 닫힌 접기 안의 줄, 스크롤 상자 밖으로 잘린 줄은 보이지 않는다. */

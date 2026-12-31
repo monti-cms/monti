@@ -46,6 +46,31 @@ test("BLK-CRF-1 연결된 코드가 화면 안에 보이면 마우스를 올린 
 	await leave();
 	// BLK-CRF-1.2
 	await expect.poll(() => find("[data-code-focus], [data-focused]").length).toBe(0);
+
+	// 확대(`transform: scale`)된 스크롤 상자 안에서 보이는 줄도 화면 안으로 판정해 강조한다.
+	const scaled = await openDoc(ref("b2"), holding("callout", undefined, ...spacer().slice(0, 2), target("b2")));
+	const box = scaled(".monti-block-callout")[0] as HTMLElement;
+	Object.assign(box.style, {
+		display: "block",
+		boxSizing: "border-box",
+		height: "200px",
+		overflowY: "auto",
+		transform: "scale(1.5)",
+		transformOrigin: "top left",
+	});
+	const line = scaled('[data-code-block="b2"] [data-anchor]')[0] as HTMLElement;
+	const boxRect = box.getBoundingClientRect();
+	const lineRect = line.getBoundingClientRect();
+	// BLK-CRF-1.1
+	expect(lineRect.top).toBeGreaterThan(boxRect.top + box.clientHeight);
+	// BLK-CRF-1.1
+	expect(lineRect.bottom).toBeLessThan(boxRect.bottom);
+	await userEvent.hover(buttonIn(document, "b2 보기"));
+	// BLK-CRF-1.1
+	await expect.poll(focused).toEqual([[undefined, "b2", "three();"]]);
+	await leave();
+	// BLK-CRF-1.2
+	await expect.poll(() => scaled("[data-code-focus], [data-focused]").length).toBe(0);
 });
 
 test("BLK-CRF-2 데스크톱에서 화면 밖 코드의 미리보기를 열고 키보드·클릭으로 전체 보기를 눌러 숨긴 패널을 펼친 뒤 읽던 곳으로 돌아온다", async () => {
