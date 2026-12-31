@@ -11,6 +11,9 @@ import {
 const find = (pattern: string, flags = ""): CodeRule => ({ scope: "document", name: "bold", pattern, flags });
 const TWO_LINES = "foo bar\nfoo bar";
 
+/** 서로 다른 유니코드 속성 여섯. */
+const MANY = "\\p{Lt}|\\p{Lm}|\\p{Lo}|\\p{Nd}|\\p{Nl}|\\p{No}";
+
 describe("정규식 규칙", () => {
 	it("BLK-CRL-1 문서 전체 규칙과 한 줄 규칙이 일치하는 모든 글자 위치를 돌려준다", () => {
 		// BLK-CRL-1.1
@@ -60,6 +63,8 @@ describe("정규식 규칙", () => {
 			["\\p{Lu}+\\d+", "A1", 2, "u"],
 			["\\p{Script=Greek}+\\d+", "αβ12", 4, "u"],
 			["\\p{Lu}+\\p{Ll}+", "Ab", 2, "u"],
+			[`\\p{Lu}+\\p{Ll}+(?:${MANY})?`, "Ab1", 3, "u"],
+			["\\p{Lu}\\p{Ll}\\p{Lt}?\\p{Lm}?\\p{Lo}?\\p{Nd}?\\p{Nl}?\\p{No}?\\p{Pc}?\\w+\\s+", "Aba ", 4, "u"],
 			["\\p{L}+\\s+\\p{L}+", "é 글", 3, "u"],
 			["[가-힣]+\\s+[α-ω]+", "글 β", 3],
 			["[가-힣]+[α-ω]+", "글β", 2],
@@ -183,7 +188,13 @@ describe("정규식 규칙", () => {
 			"\\s+[\\u1fff-\\u2100]+!",
 			"[a😀]+[b😀]+c",
 		].map((pattern) => find(pattern));
-		refused.push(find("a+A+b", "i"), find(".+\\n+b", "s"), find("\\p{L}+가+b", "u"), find("😀+\\u{1f600}+b", "u"));
+		refused.push(
+			find("a+A+b", "i"),
+			find(".+\\n+b", "s"),
+			find("\\p{L}+가+b", "u"),
+			find("k+\\p{Lu}+!", "iu"),
+			find("😀+\\u{1f600}+b", "u"),
+		);
 		refused.push(
 			...[
 				"\\p{Ll}+[^\\x00-\\x7f]+b",
@@ -193,6 +204,18 @@ describe("정규식 규칙", () => {
 				"\\p{Pf}+\\p{Pf}+!",
 				"\\p{Pf}+[^a]+!",
 				"\\P{L}+[α-ω!]+b",
+				"\\p{Unified_Ideograph}+[\\u{2fffe}-\\u{30005}]+!",
+				"\\p{Unified_Ideograph}+[\\u{2ff00}-\\u{3134f}]+!",
+				"[a\\p{L}]+\\p{Unified_Ideograph}[\\u{2ff00}-\\u{3134f}]+!",
+				"[\\u{2ff00}-\\u{3134f}]+\\p{Unified_Ideograph}[^\\u{2ff00}\\u{3134f}]+!",
+				"\\p{Co}+\\p{Co}+!",
+				"\\p{Cs}+\\p{Cs}+!",
+				"\\p{Noncharacter_Code_Point}+[\\u{4fff0}-\\u{50010}]+!",
+				"\\p{Noncharacter_Code_Point}+[\\u{efff0}-\\u{f0010}]+!",
+				"\\p{Noncharacter_Code_Point}+[\\u{ffff0}-\\u{100010}]+!",
+				"\\p{Variation_Selector}+[\\u{e00f0}-\\u{e01f0}]+!",
+				"[\\u2000-\\u2010]+[^\\s\\u2010]+!",
+				`\\p{Lu}+\\p{Ll}+(?:${MANY}|\\p{Pc})?`,
 			].map((pattern) => find(pattern, "u")),
 		);
 		// BLK-CRL-3.1
