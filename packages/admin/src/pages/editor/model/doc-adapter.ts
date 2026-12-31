@@ -3,7 +3,7 @@ import { type BlockIds, blockIdsOf, createBlockIds } from "./block-ids.ts";
 import { type BlockRegistry, NO_CUSTOM_BLOCKS } from "./block-registry.ts";
 import { customNodeToBlock, customToTiptap } from "./custom-adapter.ts";
 import { footnoteSectionOf, restoreFootnotes } from "./footnotes.ts";
-import { type InlineNode, inlinesToTiptap, tiptapToInlines } from "./inline-adapter.ts";
+import { codeToTiptap, inlinesToTiptap, tiptapToInlines } from "./inline-adapter.ts";
 import { type MarkRegistry, NO_CUSTOM_MARKS } from "./mark-registry.ts";
 import { mediaBlockToTiptap, mediaNodeToBlock } from "./media-adapter.ts";
 import { MAX_DEPTH } from "./pasted-block.ts";
@@ -21,19 +21,12 @@ interface Opening {
 
 const inner = (at: Opening): Opening => ({ ...at, depth: at.depth + 1 });
 
-/** 코드 블록의 글. 줄바꿈 인라인은 `\n`이고, 글이 아닌 것은 뺀다(`docs/refactor/render.md` 3.1). */
-const codeTextOf = (block: Block): string =>
-	(block.content ?? [])
-		.map((item) => (item.type === "text" ? item.text : item.type === "hardBreak" ? "\n" : ""))
-		.join("");
-
 /** 문단·제목·코드 블록을 TipTap 노드로 바꾼다. */
 function textBlockToTiptap(block: Block, marks: MarkRegistry): TiptapNode {
 	if (block.type === "codeBlock") {
 		const language = typeof block.attrs?.language === "string" ? block.attrs.language : null;
 		const extraAttrs = extraAttrsOf(block.attrs, ["language"]);
-		const text = codeTextOf(block);
-		const content = text === "" ? undefined : [{ type: "text", text }];
+		const content = codeToTiptap(block.content, marks);
 		const attrs = { blockId: block.id, language, ...(extraAttrs ? { extraAttrs } : {}) };
 		return content ? { type: "codeBlock", attrs, content } : { type: "codeBlock", attrs };
 	}
@@ -162,8 +155,7 @@ function codeNodeToBlock(node: TiptapNode, id: string): Block {
 	const language =
 		typeof node.attrs?.language === "string" && node.attrs.language !== "" ? node.attrs.language : undefined;
 	const attrs = mergeExtraAttrs(language === undefined ? {} : { language }, node.attrs?.extraAttrs);
-	const text = (node.content ?? []).map((item) => item.text ?? "").join("");
-	const content: InlineNode[] = text === "" ? [] : [{ type: "text", text }];
+	const content = tiptapToInlines(node.content);
 	return attrs === undefined ? { id, type: "codeBlock", content } : { id, type: "codeBlock", attrs, content };
 }
 

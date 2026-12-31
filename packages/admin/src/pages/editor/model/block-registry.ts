@@ -79,7 +79,7 @@ export interface SiteRegistry {
 export const schemaKeyOf = ({ blocks, marks }: SiteRegistry): string =>
 	JSON.stringify([
 		[...blocks.values()].map(({ type, holds, children }) => [type, holds, children ?? null]).sort(),
-		[...marks.keys()].sort(),
+		[...marks.values()].map(({ type, scope = "prose" }) => [type, scope]).sort(),
 	]);
 
 const PREFIX: Readonly<Record<BlockHolds, string>> = {
@@ -104,4 +104,11 @@ export function customNodeOf(name: string): { type: string; holds: BlockHolds } 
 export function childNodeName(registry: BlockRegistry, type: string): string | null {
 	const custom = registry.get(type);
 	return custom ? customNodeName(custom) : isBuiltInBlock(type) ? (BUILT_IN_NODES[type] ?? null) : null;
+}
+
+/** 편집 노드 이름이 가리키는 Monti 블록의 `type`. 블록이 아니면(문서) `null`이다. */
+export function blockTypeOf(name: string): string | null {
+	if (name === "taskItem" || name === "listItem") return "listItem";
+	const builtIn = Object.entries(BUILT_IN_NODES).find(([, node]) => node === name);
+	return builtIn?.[0] ?? customNodeOf(name)?.type ?? null;
 }

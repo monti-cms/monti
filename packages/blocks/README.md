@@ -130,6 +130,8 @@ console.log("end");
 - On a line of its own, `@line <effect>` for the next line, `@line collapse` to `@line collapse end` to fold lines, and `@line anchor id="…"` to name a line for `codeRef`.
 - `@char <effect> {<from>-<to>}` marks characters of the next line, and `@document <effect> {re:/…/}` marks every match in the code. The effects are `bold`, `italic`, `strike`, `underline`, `codeFold` and `codeTip`.
 
+In the admin, the same things are set from the bar above the block: language, file name, line numbers, line effects, rules and, on selected text, a tooltip or a fold. Click or drag line numbers to pick lines. A fence stays as written until the first such edit, which turns its comments into data; one undo brings them back.
+
 Use the comment of the code's own language (`#`, `--`, `<!-- -->`, …). A block that already has `lines`, `rules` or marks in its data keeps such comments as code.
 
 ### Chart
@@ -171,9 +173,25 @@ A mistake is reported with its line number.
 | `tooltip` | `text` (not empty) |
 | `color` | `color?`, `background?` (`COLOR_NAMES`), at least one of the two |
 
-`codeMarks` holds the marks for code, apart from `marks` because the admin has no editor for them yet. To use them, put both in the config: `marks: [...marks, ...codeMarks]`.
+`codeMarks` holds the marks for code, apart from `marks`. `codeTip` and `codeFold` are put on code in the admin's code editor, and `codeRef` on text, through the form the admin makes for its attributes. To use them, register both lists in the two files:
 
-`<MontiAdmin />` shows code blocks in its built-in code editor, both while you write and in the published view. The code blocks described here appear on your blog, and the admin gets them in the next stage. Until then, the admin's code editor keeps only the text of a code block. Saving a post there removes `codeTip` and `codeFold` marks from its code, so write those two as `@char` comments, which stay with the text.
+```ts
+// monti.config.ts
+import { blocks, codeMarks, marks } from "@monti-cms/blocks";
+
+export default { name: "My Blog", blocks, marks: [...marks, ...codeMarks] };
+```
+
+```tsx
+// monti.blocks.tsx
+import "@monti-cms/blocks/styles.css";
+import { codeMarks, marks as base } from "@monti-cms/blocks/admin";
+
+export * from "@monti-cms/blocks/admin";
+export const marks = [...base, ...codeMarks];
+```
+
+Without them the code editor offers neither, and the first edit of a fence that has `@char` tooltips or folds drops those.
 
 | Export | `attrs` |
 |---|---|
@@ -217,6 +235,8 @@ In `@monti-cms/blocks/react` and `@monti-cms/blocks/admin`:
 Only in `@monti-cms/blocks/admin`:
 
 - `editorComponents`: in-place editors for all 10 blocks. `chart`, `math` and `mermaid` open their source below a live preview.
-- `editorMarks`: the icon, name and editor of `tooltip` and `color`.
+- `editorMarks`: the icon, name and editor of `tooltip` and `color`, and the icon and name of `codeTip` and `codeFold`.
+- `codeEditor`: the code block editor with the default settings.
+- `createCodeEditor(config?)`: the same editor with the site's `languages`, `themes`, `tools` and line effects. Export the result as `codeEditor` from `monti.blocks.tsx`.
 
 With [`@monti-cms/mdx`](../mdx), pass the same definitions to `readMarkdown(source, { blocks, marks })` to read back what `toMdx` wrote. The design is in [`docs/refactor/blocks.md`](../../docs/refactor/blocks.md).

@@ -10,7 +10,7 @@ type Attrs = Readonly<Record<string, unknown>>;
 const PROTOTYPE_KEYS: readonly PropertyKey[] = ["__proto__", "constructor", "prototype"];
 
 /** `{}`로 만든 것과 같은 객체. 배열이나 클래스의 인스턴스는 아니다. */
-function isPlainObject(value: unknown): value is Record<string, unknown> {
+export function isPlainObject(value: unknown): value is Record<string, unknown> {
 	if (typeof value !== "object" || value === null) return false;
 	const prototype = Object.getPrototypeOf(value);
 	return prototype === null || prototype === Object.prototype;

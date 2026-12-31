@@ -8,7 +8,7 @@
 | Zod 추출 · 변환 왕복 · 번역 단위 · 방어 (`[unit]`) | Zod v4 객체 스키마에서 블록·마크 편집 필드·초기 기본 속성·삽입 가능 분류를 추출하고 속성 병합 시 예약·추가 속성을 보존하며, 등록된 커스텀 블록과 마크를 전용 TipTap 노드·마크로 왕복하고 복제·붙여넣기 시 고유 `blockId`를 발급한다. 번역 골격과 연결 가능 단위 계산(`buildTranslationSkeleton`·`linkableUnitIds`)에서 등록된 `holds: "blocks"` 커스텀 블록을 코어와 동일한 컨테이너로 다룬다 | 내장 블록 13종·마크 8종 덮어쓰기 차단, 중복 `type` 뒤 정의 우선, 프로토타입 키 격리, `children: []`·미등록 자식 전용 정의 및 허용되지 않은 자식·32단계 초과 중첩의 `montiRawBlock` 보존, `unsupported` 필수 중첩 마크 툴바 제외 및 기존 마크 보존, 삽입 깊이(`baseDepth`) 포함 32단계 초과 및 `def.attrs`·`mediaId`·`mediaIds` 위반 붙여넣기 거절 |
 
 > **공통 계약**:
-> - **범위 (1단계 + 2A단계)**: 이 문서는 `<MontiAdmin blocks marks components editorComponents>`로 주입된 커스텀 블록·커스텀 마크의 편집기 지원(`BodyEditor` · `FormattingToolbar` · `doc-adapter` · `inline-adapter` · `zod-attrs` · `translation-skeleton`)을 다룬다. `@monti-cms/blocks` 기본 React 디자인 컴포넌트는 2B단계 후속 PR에서 다룬다.
+> - **범위 (1단계 + 2A단계 + 3B-1 코드 편집기 호스트 계약)**: 이 문서는 `<MontiAdmin blocks marks components editorComponents editorMarks codeEditor>`로 주입된 커스텀 블록·커스텀 마크·내장 `codeBlock` 호스트 확장(`BodyEditor` · `FormattingToolbar` · `doc-adapter` · `inline-adapter` · `zod-attrs` · `translation-skeleton`)을 다룬다. `@monti-cms/blocks` 기본 React 디자인 컴포넌트와 GUI 코드 편집기는 `docs/acceptance/blocks/`에서 다룬다.
 > - **단일 컴포넌트 공유 · 공개 에디터 뷰 오버라이드 · 폴백**: 사이트가 `<MontiDoc components={components} />`에 넘기는 동일한 `RenderComponents`를 블록(`BlockRenderProps`)과 마크(`MarkRenderProps`)에 그대로 호출한다. 특수 블록은 공개 `editorComponents[type]`(`EditorBlockViewProps`: `attrs`, `setAttrs`, `children`, `block`, `media`, `mediaList`, `readOnly`, `selected`, `addChild`, `remove`, `selectOuter`)으로 에디터 화면만 투명하게 덮어쓸 수 있다. 비동기(Promise 반환) 또는 렌더 예외 컴포넌트는 `SiteFrame`으로 격리하며 블록은 `BlockFallbackCard` 안에서 `<NodeViewContent />`를, 마크는 평문 `<MarkViewContent />`를 유지한다.
 > - **자식 전용 블록과 제한 컨테이너**: 다른 등록 블록의 `children` 목록에 포함되는 등록 블록(`tabs.children = ["tab"]`의 `tab` 등)은 루트 `/` 슬래시 메뉴에서 숨긴다. 제한 컨테이너는 기존 문서의 빈 `children: []`를 손실 없이 연다. `/`로 새로 삽입할 때는 허용 자식 중 즉시 유효(`ready`)한 첫 자식 타입으로 기본 자식 1건을 함께 생성하고, `ready`인 허용 자식이 없으면 빈 `children: []`로 삽입한다. 컨테이너의 `+ 추가`는 추가할 자식이 `needs-input`이면 입력 팝오버를 먼저 열어 유효한 값으로 삽입하고, `unsupported`이면 `+ 추가`를 숨긴다.
 > - **유효 초기값 및 속성 보존**: `/` 선택 시 초기 기본 속성이 `def.attrs.safeParse`를 통과하면 즉시 삽입하고, 자동 편집 가능한 필수 필드가 비어 무효하면 삽입 전 입력 팝오버를 먼저 열어 유효한 값이 갖춰진 뒤에만 본문에 삽입한다(자동 편집 불가능한 필수 중첩 필드가 있는 블록은 `/`에서 제외). 속성을 수정할 때는 `parsed.data` 대신 기존 `attrs`에 변경 키만 병합해 검증·커밋하므로 예약 속성(`mediaId`, `mediaIds`)과 미지원/추가 속성이 유지된다.
@@ -206,6 +206,54 @@
   - `ADM-CBL-24.1` `setChildAttrs`가 기존 `extra: "keep"`을 보존한 채 `title: "src/main.ts"`·`language` 제거와 부모 `open: "src/main.ts"`를 단일 변경으로 저장하고 1회 `되돌리기`로 `language: "ts"`, `title: "src/app.ts"`, 이전 `open`을 함께 복구한다
   - `ADM-CBL-24.2` `addChild("codeBlock", { title: "src/util.ts", language: "ts" }, { open: "src/util.ts" })`가 지정 속성을 가진 새 `codeBlock` 추가와 부모 `open: "src/util.ts"` 갱신을 단일 변경으로 저장하고 1회 `되돌리기`로 함께 되돌린다
   - `ADM-CBL-24.3` `addChild`와 `setChildAttrs` 양쪽의 모든 거절 사례(비객체·함수·프로토타입 키·비문자열 `language`·잘못된 `mediaId`/`mediaIds`·무효 부모 패치)와 최대 깊이 32 초과의 `addChild`는 모두 `false`를 반환하고 자식과 부모 문서를 변경하지 않는다
+
+</details>
+
+<details>
+<summary><strong><code>ADM-CBL-25</code></strong> <code>[story]</code> 코드 블록 안 허용 마크가 왕복·편집되고 문단과 코드의 서식 툴바·커서 카드 소유권이 분리된다</summary>
+
+- **전제**: `bold`·`codeTip`(`scope: "code"`)·`codeFold`(`scope: "code"`) 마크가 들어 있는 `codeBlock`과 문단 1개가 담긴 초안 문서, 그리고 `tooltip`(`scope` 생략)·`codeTip`(`scope: "code"`)·`codeFold`(`scope: "code"`)와 `codeEditor`가 등록된 `<MontiAdmin />`이 열려 있다
+- **행동**: 문단 글자 선택 시 `FormattingToolbar`를 확인한 뒤, `codeBlock` 안 `codeTip` 위에 빈 커서를 두어 `BodyMarkCard` 여부를 확인하고, `codeBlock` 안 글자를 선택해 코드 `FormattingToolbar`와 `setCodeMark`(유효 `bold`·`codeTip`·`codeFold` 및 제거 `null`, 무효·허용 외 `tooltip`·`link`·빈 `codeTip.text`·선택 밖 호출)를 실행해 저장한다
+- **결과**:
+  - `ADM-CBL-25.1` 문단의 `FormattingToolbar`에는 `tooltip`만 보이고 `scope: "code"`인 `codeTip`·`codeFold`는 표시되지 않으며, 코드 블록 안 빈 커서에서는 `BodyMarkCard`가 열리지 않고 코드 안 텍스트 선택 시 `FormattingToolbar`에는 `bold`·`italic`·`underline`·`strike`·지우개만 표시된다
+  - `ADM-CBL-25.2` 기존 `codeBlock`의 `bold`·`codeTip`·`codeFold` 마크와 `setCodeMark`로 추가·제거한 결과가 저장 문서에 손실 없이 반영된다
+  - `ADM-CBL-25.3` 허용 외·스키마 위반·선택 밖 `setCodeMark`(`tooltip`, `link`, 빈 `codeTip.text`)는 `false`를 반환하고 문서를 바꾸지 않는다
+
+</details>
+
+<details>
+<summary><strong><code>ADM-CBL-26</code></strong> <code>[story]</code> 코드와 문단 사이의 붙여넣기가 마크 범위를 격리하고 전체 코드 블록 붙여넣기와 마크 범위 변경 시 초안을 보존한다</summary>
+
+- **전제**: `tooltip`·일반 `link`·추가 속성 `link`(`{ type: "link", href: "https://example.com", extra: "keep" }`)가 걸린 문단과 `bold`·`codeTip`(`scope: "code"`)·`codeFold`(`scope: "code"`) 및 `language`·`title`·`lineNumbers`·`lines`·`rules`가 들어 있는 `codeBlock`이 담긴 초안 편집기가 열려 있다
+- **행동**: `codeBlock`의 마크가 걸린 글자를 문단에 붙여넣고, 문단의 `tooltip`·일반 `link`·추가 속성 `link` 글자를 `codeBlock`에 붙여넣으며, 전체 `codeBlock`을 복사·붙여넣은 뒤 등록된 `editorMarks`의 한 마크 `scope`를 `"prose"`에서 `"both"`로 바꾼다
+- **결과**:
+  - `ADM-CBL-26.1` 코드→문단 붙여넣기에서는 `codeTip`·`codeFold`가 제거된 텍스트만 들어가고, 문단→코드 붙여넣기에서는 `tooltip`·일반 `link`·추가 속성 `link`(`montiRawMark` 포함)가 모두 제거된 평문만 들어간다
+  - `ADM-CBL-26.2` 전체 `codeBlock` 붙여넣기는 새 `blockId`로 `language`·`title`·`lineNumbers`·`lines`·`rules`와 허용 코드 마크(`bold`·`codeTip`·`codeFold`)를 모두 보존한다
+  - `ADM-CBL-26.3` 마크의 `scope`가 바뀌어도 미저장 초안 문서를 잃지 않고 툴바와 스키마가 새 범위를 즉시 일치시킨다
+
+</details>
+
+<details>
+<summary><strong><code>ADM-CBL-27</code></strong> <code>[story]</code> <code>codeEditor</code>의 <code>onTextEdit</code>·<code>setAttrs</code>·<code>materialize</code>가 단계별 편집 추적·1회 되돌리기·입력 검증과 예외 격리를 보장한다</summary>
+
+- **전제**: `onTextEdit`·`setAttrs`·`materialize`를 연결한 `codeEditor`가 최상위 및 `codeExplorer` 중첩 `codeBlock`에 적용된 초안 편집기와, 예외 또는 무효 패치를 반환하는 `onTextEdit` 테스트 케이스가 준비되어 있다
+- **행동**: `codeBlock`에서 여러 줄 붙여넣기·삭제, 떨어진 두 구간 동시 편집, 한글 IME 조합 입력 뒤 각각 1회 `되돌리기`·`다시 실행`을 실행하고, 원시 펜스 블록에 유효 `materialize`와 1회 `되돌리기`를 실행하며, 초안 `setAttrs`와 `materialize`에 무효 입력(비객체·프로토타입 키·비문자열 `language`·비유한 숫자·잘못된 `mediaId`·비텍스트 `content`·허용 외/미등록 마크 `content`·등록된 `codeTip`의 빈 `text` 속성 `content`)을 호출하고 예외·무효 패치 `onTextEdit`에서 텍스트를 입력한다
+- **결과**:
+  - `ADM-CBL-27.1` 각 텍스트 변경 단계와 한글 조합 입력이 순서대로 `onTextEdit`에 전달되어 손대지 않은 중간 줄 효과가 유지되고, 1회 `되돌리기`와 `다시 실행`에서 `onTextEdit`가 중복 실행되지 않으며 텍스트와 속성이 함께 복구된다
+  - `ADM-CBL-27.2` 유효 `materialize`가 코드 `content`와 `attrs`를 단일 트랜잭션으로 교체하고 1회 `되돌리기`로 원문 텍스트와 이전 속성을 함께 복구한다
+  - `ADM-CBL-27.3` 초안 `setAttrs`와 `materialize`의 모든 무효 입력(비텍스트 `content`·허용 외/미등록 마크·등록 마크의 Zod 스키마 위반 포함)은 `false`를 반환하고 문서를 바꾸지 않으며, `onTextEdit`가 예외를 던지거나 무효 패치를 반환해도 텍스트 편집은 정상 완료되고 기존 속성이 훼손되지 않는다
+
+</details>
+
+<details>
+<summary><strong><code>ADM-CBL-28</code></strong> <code>[story]</code> <code>setDecorations</code>의 엄격 화이트리스트·오프셋 보정·수명 폐기·오류 폴백 장식 정리와 읽기 전용 쓰기 차단을 보장한다</summary>
+
+- **전제**: `setDecorations`를 호출하는 `codeEditor`가 연결된 `<MontiAdmin />` 초안·`발행본 보기`·`SourceBlockPreview`와 렌더링 예외를 던지는 `codeEditor`가 준비되어 있다
+- **행동**: 허용 데코레이션(`data-token` + `--shiki-light`), 범위 밖 정수 오프셋(`from: -5, to: 9999`), 비정수 오프셋(`from: 1.5, to: 3` 및 `NaN`), 위험 데코레이션(`data-block-id`, `onclick`, `style: "background:url(javascript:alert(1))"`), 그리고 코드/언어가 바뀐 뒤 이전 `{ code, language }`로 도착한 오래된 `setDecorations`를 호출하고, `codeEditor` 오류 폴백과 `발행본 보기`·`SourceBlockPreview`에서 `setAttrs`·`setCodeMark`·`materialize`를 확인한다
+- **결과**:
+  - `ADM-CBL-28.1` DOM에 허용된 `data-token`·`data-effect`·`data-code-hidden`·`data-code-wavy`와 안전한 Shiki CSS만 적용되고, 범위 밖 정수 오프셋은 `[0, codeLength]`로 보정되며, 비정수 오프셋·`data-block-id`·`onclick`·`url(`/`javascript:` 및 오래된 `{ code, language }` 응답은 모두 차단·폐기된다
+  - `ADM-CBL-28.2` `codeEditor.Editor`가 예외를 던지면 기본 `CodeView`로 폴백하고 남아 있던 해당 블록의 데코레이션이 정리된다
+  - `ADM-CBL-28.3` `발행본 보기`와 `SourceBlockPreview`에서는 `setAttrs`·`setCodeMark`·`materialize`가 모두 `false`를 반환하고 `onTextEdit`가 실행되지 않는다
 
 </details>
 

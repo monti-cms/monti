@@ -3,14 +3,12 @@ import { withoutClashes } from "../folds";
 import { ruleRegex } from "../rules";
 import { CodeRuleShape, codeOf, LineEffectShape, ownValue } from "../shape";
 import type { CodeRule, Inline, LineEffect, ResolvedCodeBlock } from "../types";
-import { isTextEffect } from "../values";
 import { readMeta } from "./meta";
 import { readFence, splitLanguage } from "./read-fence";
 
 type CodeSource = Pick<Block, "attrs" | "content">;
 
-const hasTextEffect = (part: Inline) =>
-	part.type === "text" && (part.marks ?? []).some(({ type }) => isTextEffect(type));
+const hasMark = (part: Inline) => part.type === "text" && (part.marks ?? []).length > 0;
 
 const listOf = (value: unknown): unknown[] => (Array.isArray(value) ? value : []);
 
@@ -31,12 +29,12 @@ const stringOf = ({ attrs }: CodeSource, key: string): string | undefined => {
 	return typeof value === "string" ? value : undefined;
 };
 
-/** 줄 효과나 규칙, 글자 효과가 이미 있는 블록은 코드를 그대로 두고, 아니면 코드 안의 표기를 읽는다. */
+/** 줄 효과나 규칙, 마크(사이트가 더한 것도)가 이미 있는 블록은 코드를 그대로 두고, 아니면 코드 안의 표기를 읽는다. */
 function readBlock(block: CodeSource): ReturnType<typeof readFence> {
 	const { attrs, content = [] } = block;
 	const fence = { lang: stringOf(block, "language"), meta: stringOf(block, "meta"), value: codeOf(content) };
 	const [lines, rules] = [ownValue(attrs, "lines"), ownValue(attrs, "rules")];
-	if (lines === undefined && rules === undefined && !content.some(hasTextEffect)) return readFence(fence);
+	if (lines === undefined && rules === undefined && !content.some(hasMark)) return readFence(fence);
 	const { language, meta } = splitLanguage(fence);
 	const lineCount = fence.value.split("\n").length;
 	return {

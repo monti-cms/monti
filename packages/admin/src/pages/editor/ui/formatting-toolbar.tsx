@@ -17,6 +17,7 @@ import {
 import { useState } from "react";
 import { useMessages } from "../../../shared/i18n/i18n.tsx";
 import { useSiteBlocks } from "../../../shared/lib/site-blocks.ts";
+import { fitsCode, isProseMark, NO_CUSTOM_MARKS } from "../model/mark-registry.ts";
 import { markView } from "./custom-mark.ts";
 import { CustomMarkButtons } from "./custom-mark-buttons.tsx";
 import { editBody, useBodyHost } from "./engine/body-host.tsx";
@@ -43,6 +44,9 @@ const MARKS: readonly { mark: FormatMark; icon: LucideIcon; instead?: FormatMark
 	{ mark: "sup", icon: Superscript, instead: "sub" },
 	{ mark: "sub", icon: Subscript, instead: "sup" },
 ];
+
+/** 코드 블록 안의 글자에 켜고 끄는 서식. */
+const CODE_MARKS = MARKS.filter(({ mark }) => fitsCode(NO_CUSTOM_MARKS, mark));
 
 /** 고치는 것이 링크임을 뜻하는 값. 맞춤 마크의 `type`은 내장 마크와 겹치지 않는다. */
 const LINK = "link";
@@ -82,7 +86,7 @@ export function FormattingToolbar({ editor, onClose }: FormattingToolbarProps) {
 	const { marks } = useBodyHost();
 	const { editorMarks } = useSiteBlocks();
 	// 자동으로 고칠 수 없는 필수 속성이 있고 전용 `Editor`도 없는 마크는 걸 수 없다. 이미 걸린 것은 본문에 그대로 남는다.
-	const custom = [...marks.values()].filter((each) => markView(editorMarks, each).form.canAdd);
+	const custom = [...marks.values()].filter((each) => isProseMark(each) && markView(editorMarks, each).form.canAdd);
 	const active = useEditorState({
 		editor,
 		selector: ({ editor: now }) => ({
@@ -92,6 +96,7 @@ export function FormattingToolbar({ editor, onClose }: FormattingToolbarProps) {
 			link: selectedLink(now.state).linked,
 			formatted: hasFormat(now.state),
 			canFootnote: canInsertFootnote(now.state),
+			inCode: now.isActive("codeBlock"),
 		}),
 	});
 	const edit = (type: string) => {
@@ -120,7 +125,7 @@ export function FormattingToolbar({ editor, onClose }: FormattingToolbarProps) {
 				<EditCard editor={editor} type={target} session={session} onDone={finish} />
 			) : (
 				<FloatingBar label={m.label}>
-					{MARKS.map(({ mark, icon, instead }) => (
+					{(active.inCode ? CODE_MARKS : MARKS).map(({ mark, icon, instead }) => (
 						<FloatingBarButton
 							key={mark}
 							label={m[mark]}
@@ -136,34 +141,38 @@ export function FormattingToolbar({ editor, onClose }: FormattingToolbarProps) {
 					<FloatingBarButton label={m.clear} disabled={!active.formatted} onClick={() => editBody(editor, clearFormat)}>
 						<Icon icon={RemoveFormatting} />
 					</FloatingBarButton>
-					<FloatingBarSeparator />
-					{active.canFootnote ? (
-						<FloatingBarButton label={m.footnote} onClick={() => editBody(editor, insertFootnote)}>
-							<Icon icon={Asterisk} />
-						</FloatingBarButton>
-					) : null}
-					<FloatingBarButton label={m.link} pressed={active.link} onClick={() => edit(LINK)}>
-						<Icon icon={Link2} />
-					</FloatingBarButton>
-					{active.link ? (
-						<FloatingBarButton
-							label={m.linkRemove}
-							onClick={() => editBody(editor, (tr) => linkSelected(editor.state, tr, null))}
-						>
-							<Icon icon={Unlink} />
-						</FloatingBarButton>
-					) : null}
-					{custom.length > 0 ? (
+					{active.inCode ? null : (
 						<>
 							<FloatingBarSeparator />
-							<CustomMarkButtons
-								key={custom.map(({ type }) => type).join(" ")}
-								editor={editor}
-								definitions={custom}
-								onEdit={edit}
-							/>
+							{active.canFootnote ? (
+								<FloatingBarButton label={m.footnote} onClick={() => editBody(editor, insertFootnote)}>
+									<Icon icon={Asterisk} />
+								</FloatingBarButton>
+							) : null}
+							<FloatingBarButton label={m.link} pressed={active.link} onClick={() => edit(LINK)}>
+								<Icon icon={Link2} />
+							</FloatingBarButton>
+							{active.link ? (
+								<FloatingBarButton
+									label={m.linkRemove}
+									onClick={() => editBody(editor, (tr) => linkSelected(editor.state, tr, null))}
+								>
+									<Icon icon={Unlink} />
+								</FloatingBarButton>
+							) : null}
+							{custom.length > 0 ? (
+								<>
+									<FloatingBarSeparator />
+									<CustomMarkButtons
+										key={custom.map(({ type }) => type).join(" ")}
+										editor={editor}
+										definitions={custom}
+										onEdit={edit}
+									/>
+								</>
+							) : null}
 						</>
-					) : null}
+					)}
 				</FloatingBar>
 			)}
 		</Anchored>

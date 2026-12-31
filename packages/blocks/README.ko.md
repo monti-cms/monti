@@ -130,6 +130,8 @@ console.log("end");
 - 따로 한 줄에는 다음 줄에 걸리는 `@line <효과>`, 줄을 접는 `@line collapse`부터 `@line collapse end`까지, `codeRef`가 가리킬 줄에 이름을 붙이는 `@line anchor id="…"`를 적습니다.
 - `@char <효과> {<시작>-<끝>}`은 다음 줄의 글자에, `@document <효과> {re:/…/}`는 코드에서 찾은 모든 글자에 걸립니다. 효과는 `bold`, `italic`, `strike`, `underline`, `codeFold`, `codeTip`입니다.
 
+관리자에서는 블록 위의 도구 행에서 같은 것을 고칩니다. 언어, 파일 이름, 줄 번호, 줄 효과, 규칙이 있고, 글자를 고르면 툴팁과 접기가 나옵니다. 줄은 줄 번호를 누르거나 끌어서 고릅니다. 펜스는 처음 이렇게 고칠 때까지 적힌 그대로 있다가, 그때 주석이 데이터로 바뀝니다. 되돌리기 한 번이면 주석이 돌아옵니다.
+
 주석은 그 코드의 언어대로(`#`, `--`, `<!-- -->` 등) 적습니다. 데이터에 이미 `lines`나 `rules`, 마크가 있는 블록에서는 이런 주석도 코드로 남습니다.
 
 ### 차트
@@ -171,9 +173,25 @@ month | visits | signups
 | `tooltip` | `text`(빈 문자열 불가) |
 | `color` | `color?`, `background?`(`COLOR_NAMES`), 둘 중 하나는 필수 |
 
-`codeMarks`는 코드용 마크입니다. 관리자에 아직 편집 UI가 없어 `marks`와 따로 담았습니다. 쓰려면 설정에 둘 다 넣습니다: `marks: [...marks, ...codeMarks]`.
+`codeMarks`는 `marks`와 따로 담은 코드용 마크입니다. `codeTip`과 `codeFold`는 관리자의 코드 편집기에서 걸고, `codeRef`는 관리자가 속성으로 만든 폼에서 글에 겁니다. 쓰려면 두 파일에 둘 다 등록합니다:
 
-`<MontiAdmin />`은 글을 쓸 때도 발행본을 볼 때도 코드 블록을 자체 코드 편집기로 보여 줍니다. 여기서 설명한 코드 블록은 블로그에 나타나고, 관리자에는 다음 단계에 들어갑니다. 그때까지 관리자의 코드 편집기는 코드 블록의 글자만 간직합니다. 관리자에서 글을 저장하면 코드에 붙은 `codeTip`과 `codeFold` 마크가 지워지므로, 이 둘은 글자와 함께 남는 `@char` 주석으로 적으세요.
+```ts
+// monti.config.ts
+import { blocks, codeMarks, marks } from "@monti-cms/blocks";
+
+export default { name: "내 블로그", blocks, marks: [...marks, ...codeMarks] };
+```
+
+```tsx
+// monti.blocks.tsx
+import "@monti-cms/blocks/styles.css";
+import { codeMarks, marks as base } from "@monti-cms/blocks/admin";
+
+export * from "@monti-cms/blocks/admin";
+export const marks = [...base, ...codeMarks];
+```
+
+등록하지 않으면 코드 편집기에 두 마크가 나오지 않고, `@char` 툴팁이나 접기가 적힌 펜스는 처음 고칠 때 그 둘이 빠집니다.
 
 | export | `attrs` |
 |---|---|
@@ -217,6 +235,8 @@ month | visits | signups
 `@monti-cms/blocks/admin`에만 있는 것:
 
 - `editorComponents`: 블록 10종을 본문에서 바로 고치는 컴포넌트. `chart`, `math`, `mermaid`는 실시간 미리보기 아래에서 소스를 고칩니다.
-- `editorMarks`: `tooltip`과 `color`의 아이콘, 이름, 편집 UI.
+- `editorMarks`: `tooltip`과 `color`의 아이콘, 이름, 편집 UI, 그리고 `codeTip`과 `codeFold`의 아이콘과 이름.
+- `codeEditor`: 기본 설정의 코드 블록 편집기.
+- `createCodeEditor(config?)`: 사이트의 `languages`, `themes`, `tools`, 줄 효과를 넣은 같은 편집기. 만든 것을 `monti.blocks.tsx`에서 `codeEditor`로 내보냅니다.
 
 [`@monti-cms/mdx`](../mdx)를 쓸 때는 같은 정의를 `readMarkdown(source, { blocks, marks })`에 넘겨야 `toMdx`가 쓴 것을 그대로 다시 읽습니다. 설계는 [`docs/refactor/blocks.md`](../../docs/refactor/blocks.md)에 있습니다.

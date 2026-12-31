@@ -24,6 +24,9 @@ export interface EditorMarkEditorProps<TAttrs = Record<string, unknown>> {
 	close: () => void;
 }
 
+/** 맞춤 마크를 걸 수 있는 곳: 코드 블록 밖의 글, 코드 블록 안의 글자, 둘 다. */
+export type MarkScope = "prose" | "code" | "both";
+
 /** 편집기에서 맞춤 마크 하나를 보이고 고치는 방법. */
 export interface EditorMarkConfig<TAttrs = Record<string, unknown>> {
 	/** 단추의 아이콘. 없으면 기본 마크 아이콘(`Highlighter`)이다. */
@@ -32,6 +35,8 @@ export interface EditorMarkConfig<TAttrs = Record<string, unknown>> {
 	label?: string;
 	/** 자동 폼 대신 쓰는 속성 편집 UI. 그리지 못하면 자동 폼이 대신한다. 속성 정의가 없는 마크에서는 쓰지 않는다. */
 	Editor?: ComponentType<EditorMarkEditorProps<TAttrs>>;
+	/** 걸 수 있는 곳(기본 `"prose"`). `"code"`는 코드 블록 안에서만, `"both"`는 두 곳 모두에서 건다. */
+	scope?: MarkScope;
 }
 
 type AnyMarkConfig = Omit<EditorMarkConfig, "Editor"> & { Editor?: BivariantComponent<EditorMarkEditorProps> };
@@ -58,3 +63,7 @@ export function markLook(configs: EditorMarkConfigs = {}, type: string) {
 	const config = Object.hasOwn(configs, type) ? configs[type] : undefined;
 	return { icon: config?.icon ?? Highlighter, label: config?.label?.trim() || type, Editor: config?.Editor };
 }
+
+/** 마크 `type`을 걸 수 있는 곳. */
+export const markScope = (configs: EditorMarkConfigs = {}, type: string): MarkScope =>
+	(Object.hasOwn(configs, type) ? configs[type]?.scope : undefined) ?? "prose";

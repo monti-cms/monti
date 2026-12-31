@@ -59,6 +59,20 @@ export {
 	CodeBlockTitle,
 } from "./patterns/code-block.tsx";
 export {
+	CodeAside,
+	type CodeAsideProps,
+	CodeEditorArea,
+	type CodeEditorAreaProps,
+	CodeEditorFrame,
+	type CodeEditorFrameProps,
+	CodeGround,
+	type CodeGroundProps,
+	type CodeLineTone,
+	CodeNumber,
+	type CodeNumberFold,
+	type CodeNumberProps,
+} from "./patterns/code-editor.tsx";
+export {
 	CommandList,
 	CommandListEmpty,
 	CommandListGroup,

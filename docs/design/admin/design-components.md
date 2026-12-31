@@ -397,6 +397,14 @@ Lucide 아이콘을 한 굵기(1.75)와 세 크기(`sm` 14 · `md` 16 · `lg` 20
 - 글자 하나만 주면 고정폭으로 보이고, 가리키거나 초점이 들어올 때 오른쪽 위에 복사 버튼이 뜬다(터치 화면은 늘 보인다). 복사하면 2초 동안 체크로 바뀌고 `복사했어요`를 알린다.
 - `CodeBlockContent`는 `wrap`, `lineNumbers`, `startLine`, `maxHeight`(`sm` 256 · `md` 384px)를 받는다. `CodeBlockLine`의 `variant`는 `added`(초록 글자, 앞에 `+`), `removed`(`danger-soft` 바탕에 빨간 글자, 앞에 `−`), `highlighted`(`selected` 바탕)다.
 
+#### CodeEditorFrame · CodeEditorArea · CodeNumber · CodeGround · CodeAside
+
+편집기 본문의 고급 코드 블록(실시간 문법 색 · 줄 번호 선택 · 줄 효과 · 접기 · 코드 안 툴팁/글자 접기)에 쓰는 시각 틀이다. `CodeBlock`과 같은 `rounded-around-2` · `line` · `block` 상자이며, 기존 `theme.css` 시맨틱 토큰만 사용한다. 스토리: `code-editor.stories.tsx`.
+
+- `CodeEditorFrame`은 `head`(언어 · 파일 이름 · 읽기 전용 복사 버튼)와 `CodeEditorArea`를 담는다.
+- `CodeEditorArea`는 왼쪽 `gutter`(`CodeNumber` 행), 뒤 `grounds`(`CodeGround` 행), 닫힌 접기 우측 `aside`(`CodeAside` 행), 그리고 `white-space: pre` · `overflow-x: auto` 편집 칸을 정확히 24px 행 단위로 맞춘다(`picking` 동안 캐럿 숨김). `[data-token]`의 `--shiki-light`/`dark:--shiki-dark`, `[data-code-hidden]`, `[data-effect]`/`[data-monti-mark]`, `[data-code-wavy]`를 토큰으로 그린다.
+- `CodeNumber`는 접기 화살표(`▾`/`▸`), 열린 접기 세로선(`mid`·`end`), `+`/`−`, 줄 번호(`numbersOff` 시 숫자 숨김)를, `CodeGround`는 `neutral`·`focus`·`dim`·`plus`·`minus`·`warning`·`error`·`picked` 바탕을, `CodeAside`는 `"접힌 N줄"` 펼침 버튼을 그린다.
+
 #### MarkdownSource · MarkdownSourcePart
 
 Bear · Obsidian처럼 기호까지 모두 보이는 마크다운 · MDX 원문이다. 도화지(`DocumentCanvas`)의 본문이 원문 하나뿐인 화면(`MDX로 보기`)에 쓴다. 스토리: `markdown-source.stories.tsx`.
@@ -541,7 +549,7 @@ Bear · Obsidian처럼 기호까지 모두 보이는 마크다운 · MDX 원문�
 
 초점은 본문에 둔 채 글쇠로 고르는 목록(슬래시 메뉴)이다. 고른 줄과 글쇠는 쓰는 쪽이 맡는다. 스토리: `command-list.stories.tsx`.
 
-- 떠 있는 판(폭 288px, 모서리 `rounded-around-1.5`, 안쪽 여백 6px, `shadow-float`)이고, 높이가 328px를 넘으면 제 안에서 스크롤한다.
+- 떠 있는 판(폭 288px, 모서리 `rounded-around-1.5`, 안쪽 여백 6px, `shadow-float`)이고, 높이가 328px를 넘으면 제 안에서 스크롤한다. 선택적 `search` 슬롯으로 상단 고정 검색 입력(언어 선택기 등)을 둘 수 있다.
 - 묶음 머리는 26px 흐린 `caption`, 묶음 사이는 8px다. 줄은 34px, `control` 모서리에 16px 흐린 아이콘 · 이름(`menu`)이 서고, 끝에 같은 일을 하는 마크다운 글자(`hint`, 흐린 고정폭 `caption`)가 선다. 한 줄 설명은 쓰지 않는다.
 - 고른 줄(`active`)에만 `state-layer`가 덮이고, 글쇠로 옮기면 목록이 따라 스크롤한다. 포인터는 움직일 때만 고른 줄을 바꾼다.
 - 맞는 것이 없으면 `CommandListEmpty`(`맞는 블록이 없어요`)만 선다.

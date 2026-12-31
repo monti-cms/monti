@@ -33,6 +33,12 @@ export type {
 	EditorBlockComponentsFor,
 	EditorBlockViewProps,
 } from "./shared/lib/editor-block-view.ts";
+// 본문의 코드 블록을 그리고 고치는 컴포넌트(`codeEditor`)의 모양.
+export type {
+	CodeDecoration,
+	EditorCodeBlockConfig,
+	EditorCodeBlockProps,
+} from "./shared/lib/editor-code-block.ts";
 // 맞춤 마크의 아이콘 · 이름과 전용 속성 편집 UI(`editorMarks`)의 모양.
 export type {
 	EditorMarkConfig,

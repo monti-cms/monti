@@ -17,6 +17,7 @@ import { BodyMarkCard } from "./body-mark-card.tsx";
 import { markView } from "./custom-mark.ts";
 import { BlockTools } from "./engine/block-tools.tsx";
 import { type AttrRequest, type BodyHost, BodyHostProvider } from "./engine/body-host.tsx";
+import { SKIP_CODE_TRACK } from "./engine/code-rewrite.ts";
 import { CustomTools } from "./engine/custom-tools.tsx";
 import { createEditorExtensions } from "./engine/extensions.ts";
 import { pasteRules } from "./engine/paste-rules.ts";
@@ -81,17 +82,21 @@ function useReadOnlyDoc(editor: Editor | null, readOnly: boolean, doc: Doc, site
 	useEffect(() => {
 		if (!editor || editor.isDestroyed || !readOnly || shown.current === doc) return;
 		shown.current = doc;
-		editor.commands.setContent(docToTiptap(doc, site.blocks, site.marks), { emitUpdate: false });
+		const content = docToTiptap(doc, site.blocks, site.marks);
+		editor.chain().setMeta(SKIP_CODE_TRACK, true).setContent(content, { emitUpdate: false }).run();
 	}, [editor, readOnly, doc, site]);
 }
 
 /**
- * TipTap 기반 본문 리치 텍스트 편집기. 읽기 전용이면 같은 모습에서 고치는 것만 빠진다. 사이트의 맞춤 블록이나 맞춤 마크의 종류가 바뀌면 새
+ * TipTap 기반 본문 리치 텍스트 편집기. 읽기 전용이면 같은 모습에서 고치는 것만 빠진다. 사이트의 맞춤 블록이나 맞춤 마크의 종류, 마크를 걸 수 있는 곳이 바뀌면 새
  * 구성으로 다시 연다. 컴포넌트나 속성 스키마만 바뀌면 편집기를 그대로 둔다.
  */
 export function BodyEditor(props: BodyEditorProps) {
-	const { blocks, marks } = useSiteBlocks();
-	const site = useMemo(() => ({ blocks: blockRegistry(blocks), marks: markRegistry(marks) }), [blocks, marks]);
+	const { blocks, marks, editorMarks } = useSiteBlocks();
+	const site = useMemo(
+		() => ({ blocks: blockRegistry(blocks), marks: markRegistry(marks, editorMarks) }),
+		[blocks, marks, editorMarks],
+	);
 	return <BodySurface {...props} key={schemaKeyOf(site)} site={site} />;
 }
 
@@ -133,13 +138,20 @@ function BodySurface({
 	const slash = useSlashMenu(slashItems, host);
 
 	const opened = useRef(site);
-	const { blocks, editorMarks } = useSiteBlocks();
+	const { blocks, editorMarks, codeEditor } = useSiteBlocks();
 	/** 붙여넣는 때의 정의. 속성 스키마만 바뀌면 편집기를 새로 열지 않는다. */
-	const live = useRef({ definitions: blocks, site });
-	live.current = { definitions: blocks, site };
+	const live = useRef({ definitions: blocks, site, codeEditor });
+	live.current = { definitions: blocks, site, codeEditor };
 	const extensions = useMemo(
-		() => createEditorExtensions(m, opened.current.blocks, opened.current.marks, () => live.current.site.marks),
-		[m],
+		() =>
+			createEditorExtensions(
+				m,
+				opened.current.blocks,
+				opened.current.marks,
+				() => live.current.site.marks,
+				() => (readOnly ? undefined : live.current.codeEditor),
+			),
+		[m, readOnly],
 	);
 	const pasting = useMemo(
 		() => pasteRules(start, () => ({ ...live.current.site, definitions: blockDefinitions(live.current.definitions) })),

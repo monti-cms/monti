@@ -1,7 +1,7 @@
 import type { EditorBlockComponentsFor, EditorMarkConfigsFor } from "@monti-cms/admin";
-import { MessageSquareText, Palette } from "lucide-react";
+import { FoldHorizontal, MessageSquareText, Palette } from "lucide-react";
 import type { blocks } from "../../blocks";
-import type { marks } from "../../marks";
+import type { codeMarks, marks } from "../../marks";
 import { Column } from "../../react/ui/columns";
 import { Tab } from "../../react/ui/tab";
 import { CalloutEditor } from "./callout-editor";
@@ -29,8 +29,10 @@ export const editorComponents = {
 	mermaid: MermaidEditor,
 } satisfies EditorBlockComponentsFor<typeof blocks>;
 
-/** 마크의 아이콘 · 이름 · 편집 UI. `<MontiAdmin />`의 `editorMarks`에 그대로 넘길 수 있다. */
+/** 마크의 아이콘 · 이름 · 편집 UI와 걸 수 있는 곳. 코드 안의 마크는 `codeEditor`가 고친다. `<MontiAdmin />`의 `editorMarks`에 그대로 넘길 수 있다. */
 export const editorMarks = {
 	tooltip: { icon: MessageSquareText, label: "툴팁", Editor: TooltipEditor },
 	color: { icon: Palette, label: "글자 색", Editor: ColorEditor },
-} satisfies EditorMarkConfigsFor<typeof marks>;
+	codeTip: { icon: MessageSquareText, label: "코드 툴팁", scope: "code" },
+	codeFold: { icon: FoldHorizontal, label: "글자 접기", scope: "code" },
+} satisfies EditorMarkConfigsFor<readonly [...typeof marks, ...typeof codeMarks]>;

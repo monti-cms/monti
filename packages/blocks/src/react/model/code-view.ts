@@ -1,11 +1,25 @@
 import { lineRanges } from "../../code/notation/line-ranges";
 import { ruleRanges } from "../../code/rules";
 import { lineStarts } from "../../code/shape";
-import type { CodeRange, CodeRule, CodeToken, LineEffect, ResolvedCodeBlock, TextEffectRange } from "../../code/types";
+import type {
+	CodeRange,
+	CodeRule,
+	CodeToken,
+	LineEffect,
+	Mark,
+	ResolvedCodeBlock,
+	TextEffectRange,
+} from "../../code/types";
 import { ANCHOR, COLLAPSE, type CodeTextEffect, isTextEffect } from "../../code/values";
 
-/** 줄 안의 색 조각, 또는 글자 효과가 걸린 조각들. */
-export type CodePiece = CodeToken | CodeMarkPiece;
+/** 줄 안의 색 조각, 또는 글자 효과나 사이트의 마크가 걸린 조각들. */
+export type CodePiece = CodeToken | CodeMarkPiece | CodeSitePiece;
+
+/** 사이트가 더한 마크가 걸린 조각들. 관리자 화면의 발행본에만 있다. */
+interface CodeSitePiece {
+	site: Mark;
+	pieces: CodePiece[];
+}
 
 interface CodeMarkPiece {
 	mark: CodeTextEffect;
