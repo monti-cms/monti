@@ -30,6 +30,13 @@ module.exports = {
 			to: { path: "^src/(?:react|admin)/" },
 		},
 		{
+			name: "root-and-chart-never-import-code",
+			comment: "blocks.md 1절: 루트 순수 데이터 계약과 ./chart는 Shiki가 있는 src/code/를 참조하지 않는다.",
+			severity: "error",
+			from: { path: "^src/", pathNot: "(?:^src/(?:code|react|admin)/|\\.test\\.tsx?$|/__test__/)" },
+			to: { path: "^src/code/" },
+		},
+		{
 			name: "react-never-imports-admin-or-ui",
 			comment: "blocks.md 3절: 블로그 렌더러 src/react/는 src/admin/과 @monti-cms/ui에 의존하지 않는다.",
 			severity: "error",

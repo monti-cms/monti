@@ -2,12 +2,13 @@
 	"name": "@monti-cms/blocks",
 	"version": "0.2.0-next.16",
 	"private": true,
-	"description": "Monti's extra blocks (callout, tabs, columns, collapsible, code explorer, math, Mermaid, chart) and marks (tooltip, text colour) as pure data contracts (.), Chart DSL (./chart), blog React components (./react, ./styles.css), and @monti-cms/ui admin editors (./admin).",
+	"description": "Monti's extra blocks (callout, tabs, columns, collapsible, code explorer, math, Mermaid, chart) and marks (tooltip, text colour, code reference/tip/fold) as pure data contracts (.), Chart DSL (./chart), code block engine (./code), blog React components (./react, ./styles.css), and @monti-cms/ui admin editors (./admin).",
 	"license": "MIT",
 	"type": "module",
 	"exports": {
 		".": "./src/index.ts",
 		"./chart": "./src/chart/index.ts",
+		"./code": "./src/code/index.ts",
 		"./react": "./src/react/index.ts",
 		"./admin": "./src/admin/index.ts",
 		"./styles.css": "./src/react/styles.css"
@@ -56,6 +57,7 @@
 	"dependencies": {
 		"katex": "^0.19.6",
 		"mermaid": "^13.0.0",
+		"shiki": "^3.23.0",
 		"zod": "^4.6.7"
 	},
 	"devDependencies": {

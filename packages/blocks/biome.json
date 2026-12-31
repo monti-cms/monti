@@ -12,7 +12,53 @@
 	},
 	"overrides": [
 		{
-			"includes": ["src/**", "!src/react/**", "!src/admin/**", "!**/*.test.{ts,mts,cts,tsx}", "!**/__test__/**"],
+			"includes": [
+				"src/**",
+				"!src/code/**",
+				"!src/react/**",
+				"!src/admin/**",
+				"!**/*.test.{ts,mts,cts,tsx}",
+				"!**/__test__/**"
+			],
+			"linter": {
+				"rules": {
+					"style": {
+						"noRestrictedImports": {
+							"level": "error",
+							"options": {
+								"patterns": [
+									{
+										"group": [
+											"next",
+											"next/**",
+											"react",
+											"react/**",
+											"react-dom",
+											"react-dom/**",
+											"lucide-react",
+											"lucide-react/**",
+											"katex",
+											"katex/**",
+											"mermaid",
+											"mermaid/**",
+											"shiki",
+											"shiki/**",
+											"@monti-cms/admin",
+											"@monti-cms/admin/**",
+											"@monti-cms/ui",
+											"@monti-cms/ui/**"
+										],
+										"message": "@monti-cms/blocks root data contracts and ./chart must stay framework-, UI-, and Shiki-free."
+									}
+								]
+							}
+						}
+					}
+				}
+			}
+		},
+		{
+			"includes": ["src/code/**", "!**/*.test.{ts,mts,cts,tsx}", "!**/__test__/**"],
 			"linter": {
 				"rules": {
 					"style": {
@@ -39,7 +85,7 @@
 											"@monti-cms/ui",
 											"@monti-cms/ui/**"
 										],
-										"message": "@monti-cms/blocks root data contracts must stay framework- and UI-agnostic."
+										"message": "@monti-cms/blocks/code must stay framework- and UI-agnostic."
 									}
 								]
 							}
