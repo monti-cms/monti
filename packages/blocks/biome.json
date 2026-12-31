@@ -61,10 +61,6 @@
 										"group": [
 											"next",
 											"next/**",
-											"katex",
-											"katex/**",
-											"mermaid",
-											"mermaid/**",
 											"@monti-cms/ui",
 											"@monti-cms/ui/**",
 											"@base-ui/react",
@@ -72,7 +68,7 @@
 											"kysely",
 											"pg"
 										],
-										"message": "@monti-cms/blocks/react (blog renderers) uses pure React + CSS + lucide-react only."
+										"message": "@monti-cms/blocks/react (blog renderers) must not import @monti-cms/ui, @base-ui/react, next, or DB packages."
 									}
 								]
 							}
