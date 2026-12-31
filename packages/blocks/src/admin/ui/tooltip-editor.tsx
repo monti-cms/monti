@@ -19,6 +19,7 @@ export function TooltipEditor({ attrs, active, apply, remove, close }: EditorMar
 		<div className="monti-block-tooltip-editor">
 			<Textarea
 				rows={2}
+				grow={false}
 				value={text}
 				aria-label="툴팁 설명"
 				placeholder="설명"

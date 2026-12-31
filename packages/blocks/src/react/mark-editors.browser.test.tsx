@@ -51,6 +51,33 @@ test("BLK-RCT-8 `<MontiAdmin />`의 `TooltipEditor`가 헤더 없는 2줄 입력
 	await button("수정").click();
 	// BLK-RCT-8.2
 	await expect.poll(() => document.activeElement === area.query()).toBe(true);
+	const field = area.element() as HTMLTextAreaElement;
+	const twoLines = field.getBoundingClientRect().height;
+	// BLK-RCT-8.1
+	expect(field.scrollHeight).toBe(field.clientHeight);
+	const long = Array.from(
+		{ length: 20 },
+		(_, index) => `${index + 1}번째 줄에 적은, 칸의 폭보다 길어 다음 줄로 넘어가는 설명`,
+	).join("\n");
+	await area.fill(long);
+	const submit = button("적용").element();
+	const { left, top, width, height } = submit.getBoundingClientRect();
+	// BLK-RCT-8.1
+	expect({
+		height: field.getBoundingClientRect().height,
+		scrolls: field.scrollHeight > field.clientHeight,
+		reachable: document.elementFromPoint(left + width / 2, top + height / 2) === submit,
+	}).toEqual({ height: twoLines, scrolls: true, reachable: true });
+	await button("적용").click();
+	// BLK-RCT-8.2
+	await expect.poll(bodyFocused).toBe(true);
+	// BLK-RCT-8.2
+	expect(contentOf(await save())).toEqual([text("설명할", { type: "tooltip", text: long }), text(" 글")]);
+
+	await pressText("설명할", 20);
+	await button("수정").click();
+	// BLK-RCT-8.2
+	await expect.poll(() => document.activeElement === area.query()).toBe(true);
 	await typeOver(area, "고친 말{Enter}");
 	// BLK-RCT-8.2
 	await expect.poll(bodyFocused).toBe(true);
