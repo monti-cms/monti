@@ -7,6 +7,8 @@ export interface ModeBarProps {
 	children: ReactNode;
 	/** 글 앞의 흐린 16px 아이콘(`Link2`). */
 	icon?: LucideIcon;
+	/** 이 상태에서 고른 것을 확정하는 단추(`연결 Enter`). 누르는 동안 본문에서 고른 글자가 풀리지 않는다. 글쇠는 부르는 쪽이 받는다. */
+	action?: { label: string; shortcut?: string; onClick: () => void };
 	/** 이 상태를 끝내는 `취소`. */
 	onCancel: () => void;
 	/** 취소 단추 글자. 기본 `취소`. */
@@ -15,11 +17,13 @@ export interface ModeBarProps {
 	shortcut?: string;
 }
 
+const Line = () => <span aria-hidden="true" className="h-4 w-px flex-none bg-line" />;
+
 /**
  * 잠깐 들어간 상태(블록 잇는 중 등)를 알리고 끝내게 하는 뒤집힌 떠 있는 막대. `BulkActionBar`와 같은 판이고,
- * 자리는 `SourceSplit`의 `floatingBar`처럼 판 아래 가운데다. [아이콘] 글 | `취소 Esc`.
+ * 자리는 `SourceSplit`의 `floatingBar`처럼 판 아래 가운데다. [아이콘] 글 | `연결 Enter` | `취소 Esc`.
  */
-export function ModeBar({ children, icon, onCancel, cancelLabel = "취소", shortcut }: ModeBarProps) {
+export function ModeBar({ children, icon, action, onCancel, cancelLabel = "취소", shortcut }: ModeBarProps) {
 	return (
 		<div
 			data-slot="mode-bar"
@@ -30,7 +34,16 @@ export function ModeBar({ children, icon, onCancel, cancelLabel = "취소", shor
 				{icon ? <Icon icon={icon} soft /> : null}
 				<span className="min-w-0 truncate">{children}</span>
 			</span>
-			<span aria-hidden="true" className="h-4 w-px flex-none bg-line" />
+			{action ? (
+				<>
+					<Line />
+					<Button variant="quiet" size="sm" onMouseDown={(event) => event.preventDefault()} onClick={action.onClick}>
+						{action.label}
+						{action.shortcut ? <Kbd>{action.shortcut}</Kbd> : null}
+					</Button>
+				</>
+			) : null}
+			<Line />
 			<Button variant="quiet" size="sm" onClick={onCancel}>
 				{cancelLabel}
 				{shortcut ? <Kbd>{shortcut}</Kbd> : null}

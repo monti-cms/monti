@@ -158,6 +158,10 @@ export interface CodeNumberProps extends Omit<ComponentProps<"div">, "className"
 	numbersOff?: boolean;
 	/** 번호로 줄을 고를 수 없다. */
 	readOnly?: boolean;
+	/** 본문의 글이 가리키는 줄. 번호 오른쪽에 작은 점이 선다. */
+	linked?: boolean;
+	/** 이 줄을 골라야 하는 중. 번호가 단추가 되어 Tab으로 닿고, Enter와 Space도 `onClick`을 부른다. 꺼 둔 번호도 보인다. */
+	pickable?: boolean;
 }
 
 function FoldCell({ fold, edge }: Pick<CodeNumberProps, "fold" | "edge">) {
@@ -194,7 +198,7 @@ function FoldCell({ fold, edge }: Pick<CodeNumberProps, "fold" | "edge">) {
 	);
 }
 
-/** 코드 한 줄의 번호. 접기 버튼이나 접힌 범위의 세로선, 번호, `+` · `−` 표시가 차례로 선다. */
+/** 코드 한 줄의 번호. 접기 버튼이나 접힌 범위의 세로선, 번호, `+` · `−` 표시, 연결된 줄의 점이 차례로 선다. */
 export function CodeNumber(props: CodeNumberProps) {
 	const {
 		number,
@@ -206,15 +210,23 @@ export function CodeNumber(props: CodeNumberProps) {
 		edge,
 		numbersOff = false,
 		readOnly = false,
+		linked = false,
+		pickable = false,
 		...rest
 	} = props;
 	const ground = picked ? "picked" : tone;
+	const digits = {
+		"data-slot": "code-number-digits",
+		className: cn("min-w-[2ch] text-end", numbersOff && !pickable && "invisible"),
+	};
 	return (
 		<div
 			data-slot="code-number"
 			data-line={number}
 			data-tone={tone}
 			data-picked={picked || undefined}
+			data-linked={linked || undefined}
+			data-pickable={pickable || undefined}
 			className={cn(
 				"relative flex h-6 flex-none items-center gap-0.5 ps-2 pe-1 text-ink-soft tabular-nums",
 				ground && GROUND[ground],
@@ -227,12 +239,32 @@ export function CodeNumber(props: CodeNumberProps) {
 				<span aria-hidden="true" className={cn("pointer-events-none absolute inset-y-0 start-0 w-0.5", BAR[tone])} />
 			) : null}
 			{folds ? <FoldCell fold={fold} edge={edge} /> : null}
-			<span data-slot="code-number-digits" className={cn("min-w-[2ch] text-end", numbersOff && "invisible")}>
-				{number}
-			</span>
+			{pickable ? (
+				<button
+					type="button"
+					aria-label={`${number}번째 줄`}
+					{...digits}
+					className={cn(
+						"m-0 h-full cursor-pointer rounded-mark border-0 bg-transparent p-0 font-[inherit] text-inherit outline-none",
+						digits.className,
+						focusRing,
+					)}
+				>
+					{number}
+				</button>
+			) : (
+				<span {...digits}>{number}</span>
+			)}
 			<span aria-hidden="true" data-slot="code-number-mark" className="w-[1ch] flex-none text-center">
 				{mark}
 			</span>
+			{linked ? (
+				<span
+					aria-hidden="true"
+					data-slot="code-number-link"
+					className="pointer-events-none absolute end-0 top-1/2 size-1 -translate-y-1/2 rounded-full bg-ink-soft"
+				/>
+			) : null}
 		</div>
 	);
 }

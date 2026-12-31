@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { Link2 } from "lucide-react";
+import { Code2, Link2 } from "lucide-react";
 import { expect, fn } from "storybook/test";
 import { ModeBar } from "./mode-bar.tsx";
 
@@ -28,6 +28,33 @@ export const Plain: Story = {
 	args: { icon: undefined, shortcut: undefined },
 	play: async ({ canvas }) => {
 		await expect(canvas.getByRole("button", { name: "취소" })).toBeVisible();
+	},
+};
+
+/** 확정하는 단추를 눌러도 본문에서 고른 글자는 그대로다. */
+export const Action: Story = {
+	name: "확정하는 단추",
+	args: {
+		icon: Code2,
+		children: "연결할 본문 글자를 선택하세요",
+		action: { label: "연결", shortcut: "Enter", onClick: fn() },
+	},
+	decorators: [
+		(Story) => (
+			<div className="flex flex-col items-start gap-4">
+				<p className="m-0">본문의 글자</p>
+				<Story />
+			</div>
+		),
+	],
+	play: async ({ args, canvas, userEvent }) => {
+		window.getSelection()?.selectAllChildren(canvas.getByText("본문의 글자"));
+		await userEvent.click(canvas.getByRole("button", { name: "연결 Enter" }));
+		await expect(args.action?.onClick).toHaveBeenCalledOnce();
+		await expect(args.onCancel).not.toHaveBeenCalled();
+		await expect(window.getSelection()?.toString()).toBe("본문의 글자");
+		await userEvent.click(canvas.getByRole("button", { name: "취소 Esc" }));
+		await expect(args.onCancel).toHaveBeenCalledOnce();
 	},
 };
 
