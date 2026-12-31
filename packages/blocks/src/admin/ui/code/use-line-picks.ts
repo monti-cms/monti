@@ -22,34 +22,45 @@ function lineAtHeight(frame: Element, y: number): number {
 
 const between = (a: number, b: number): CodeLines => ({ start: Math.min(a, b), end: Math.max(a, b) + 1 });
 
+/** 손을 뗄 때까지 포인터를 따라간다. 돌려준 함수는 따라가기를 그만둔다. */
+function followPointer(onMove: (y: number) => void, onEnd: () => void): () => void {
+	const listeners = new AbortController();
+	const { signal } = listeners;
+	const end = () => {
+		listeners.abort();
+		onEnd();
+	};
+	document.addEventListener("pointermove", ({ clientY }) => onMove(clientY), { signal });
+	document.addEventListener("pointerup", end, { signal });
+	document.addEventListener("pointercancel", end, { signal });
+	return () => listeners.abort();
+}
+
+/** 줄 `start`부터 포인터가 있는 줄까지 끌어 고른다. */
+function useDrag(frame: RefObject<HTMLElement | null>, onMove: (lines: CodeLines) => void, onEnd: () => void) {
+	const [picking, setPicking] = useState(false);
+	const stop = useRef(() => {});
+	useEffect(() => () => stop.current(), []);
+	const drag = (start: number) => {
+		stop.current();
+		stop.current = followPointer(
+			(y) => frame.current && onMove(between(start, lineAtHeight(frame.current, y))),
+			() => {
+				setPicking(false);
+				onEnd();
+			},
+		);
+		setPicking(true);
+	};
+	return { picking, drag };
+}
+
 /** 줄 번호를 눌러 · 끌어 · Shift로 이어 · 오른쪽 버튼으로 줄을 고른다. 다 고르면 `onPick`을 부른다. */
 export function useLinePicks(frame: RefObject<HTMLElement | null>, onPick: () => void) {
 	const [picked, setPicked] = useState<CodeLines | null>(null);
-	const [picking, setPicking] = useState(false);
 	/** Shift로 이을 때 시작하는 줄. */
 	const from = useRef<number | null>(null);
-	const stop = useRef(() => {});
-	useEffect(() => () => stop.current(), []);
-
-	const drag = (start: number) => {
-		const move = ({ clientY }: PointerEvent) => {
-			if (frame.current) setPicked(between(start, lineAtHeight(frame.current, clientY)));
-		};
-		const end = () => {
-			stop.current();
-			setPicking(false);
-			onPick();
-		};
-		stop.current = () => {
-			document.removeEventListener("pointermove", move);
-			document.removeEventListener("pointerup", end);
-			document.removeEventListener("pointercancel", end);
-		};
-		document.addEventListener("pointermove", move);
-		document.addEventListener("pointerup", end);
-		document.addEventListener("pointercancel", end);
-		setPicking(true);
-	};
+	const { picking, drag } = useDrag(frame, setPicked, onPick);
 	const numberProps = (line: number) => ({
 		// 누를 때 본문의 커서와 초점을 옮기지 않는다.
 		onMouseDown: (event: MouseEvent) => event.preventDefault(),
