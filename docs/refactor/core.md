@@ -312,7 +312,7 @@ erDiagram
 
   media_uses {
     uuid media_id PK,FK
-    text source_kind PK "entry | template"
+    text source_kind PK "entry | template | 플러그인 종류"
     uuid source_id PK
     text field_path PK
   }
@@ -413,7 +413,7 @@ erDiagram
 ### 6.5 번역 상태와 미디어 사용처 색인
 
 - **번역 상태 (`translation_seen`)**: 번역 언어 초안(`status = 'draft'`)의 `translation_seen` 컬럼에 번역자가 확인한 원문 값과 본문 블록 연결·번역 제외 여부를 기록한다. 읽을 때 현재 원문 값과 비교해 `unseen`(미확인)·`seen`(최신)·`outdated`(원문 변경됨)를 계산해 돌려준다.
-- **미디어 사용처 (`media_uses`)**: 글이나 템플릿을 저장할 때 같은 트랜잭션 안에서 미디어 필드와 본문(`body`)의 미디어 참조를 모아 갱신한다. 글의 사용처는 모든 언어 초안의 참조 합집합을 `source_id = <collection>.id`로 기록하되, 경로(`field_path`)는 최상위 미디어 필드가 `"<field>"`, 조건부 하위 미디어 필드가 `"<field>.<option>.<subfield>"`, 글 본문이 `"body"`, 템플릿 본문이 `"content"`이며, `media.get`이 해당 미디어의 `uses`(`{ source_kind, source_id, field_path }[]`)를 함께 돌려준다.
+- **미디어 사용처 (`media_uses`)**: 글이나 템플릿을 저장할 때 같은 트랜잭션 안에서 미디어 필드와 본문(`body`)의 미디어 참조를 모아 갱신한다. 글의 사용처는 모든 언어 초안의 참조 합집합을 `source_id = <collection>.id`로 기록하되, 경로(`field_path`)는 최상위 미디어 필드가 `"<field>"`, 조건부 하위 미디어 필드가 `"<field>.<option>.<subfield>"`, 글 본문이 `"body"`, 템플릿 본문이 `"content"`이며, `media.get`이 해당 미디어의 `uses`(`{ source_kind, source_id, field_path }[]`)를 함께 돌려준다. 플러그인도 같은 트랜잭션 안에서 자기 본문의 미디어 사용처를 기록·삭제할 수 있도록 `replacePluginMediaUses(ctx, source, field_path, doc, kept?)`와 `removePluginMediaUses(ctx, source)`를 공개한다. 두 함수 모두 `source_kind`(코어 예약값 `"entry"`·`"template"`, 빈 문자열, 앞뒤 공백 거절)와 `source_id`(소문자 UUID 정규화)를 검증하고 `(source_kind, source_id)` 단위의 트랜잭션 자문 잠금으로 같은 출처의 동시 교체·삭제를 직렬화한다. `replacePluginMediaUses`는 `field_path`(빈 문자열·앞뒤 공백 거절)와 `doc`(`validateDoc` 검증, `kept`는 기존 미디어 ID 추출에만 사용)을 검사한 뒤 해당 `(source_kind, source_id)`의 기존 `media_uses` 행을 새 본문의 참조로 통째로 교체하며, 참조 미디어 행을 `FOR KEY SHARE`로 잠가 동시 영구 삭제와 직렬화한다.
 
 ## 7. 리소스
 
