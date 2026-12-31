@@ -16,3 +16,17 @@ export async function lockSchemaChanges(db: QueryExecutorProvider): Promise<void
 export async function lockFolderScope(db: QueryExecutorProvider, scope: string): Promise<void> {
 	await sql`select pg_advisory_xact_lock(hashtextextended(${`monti:folders:${scope}`}, 0))`.execute(db);
 }
+
+/**
+ * 플러그인 출처 `(source_kind, source_id)`의 `media_uses` 행을 바꾸는 쓰기의 트랜잭션 잠금. 아직 행이 없는 출처도 잠가, 같은 출처를
+ * 동시에 교체·삭제하는 쓰기가 하나씩 차례로 실행된다. `source_id`는 소문자로 맞춰 넘긴다. 미디어 행 잠금보다 먼저 잡는다.
+ * 트랜잭션이 끝나면 풀린다.
+ */
+export async function lockMediaUseSource(
+	db: QueryExecutorProvider,
+	source_kind: string,
+	source_id: string,
+): Promise<void> {
+	const key = `monti:media-uses:${source_kind}:${source_id}`;
+	await sql`select pg_advisory_xact_lock(hashtextextended(${key}, 0))`.execute(db);
+}

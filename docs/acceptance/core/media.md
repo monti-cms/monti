@@ -1,6 +1,6 @@
 # `resources/media/` 인수 조건
 
-[`docs/refactor/core.md`](../../refactor/core.md) 3.5절(`StorageAdapter`), 6절(`media`, `loose_files`), 7절(`media` 리소스)의 인수 조건이다. `resources/media/uses.ts`는 `templates`·`entries` 단계에서 다룬다.
+[`docs/refactor/core.md`](../../refactor/core.md) 3.5절(`StorageAdapter`), 6절(`media`, `loose_files`, 6.5절 `media_uses`), 7절(`media` 리소스)의 인수 조건이다. 글·템플릿의 내부 `uses.ts` 동작은 `templates`·`entries` 단계에서, 플러그인 공개 도우미는 6절에서 다룬다.
 
 | 액션 / 함수 | 하는 일 | 주요 거절 |
 |---|---|---|
@@ -9,6 +9,7 @@
 | `media.list` · `get` | 활성 미디어를 `url`·`created_at`·`updated_at`과 함께 조회(`list`는 `{ items, total }` 반환, `folder_id`·`search`·`kind`·`sort`·`order`·`limit`·`offset` 지원, `get`은 `uses` 포함) | 잘못된 검색·종류·정렬·페이지 입력 `BAD_REQUEST`, 휴지통·미존재 `NOT_FOUND` |
 | `media.update` | 단건 메타 수정·폴더 이동·파일 교체(동시 교체 시에도 바뀌기 전 `key`를 모두 24시간 삭제 대기로 등록), 다건 폴더 일괄 이동(폴더의 휴지통 이동이 먼저 적용되면 미디어는 폴더와 함께 휴지통에 들어감) | 미발급/삭제 대기 키·빈 `filename`·잘못된 폴더 `BAD_REQUEST`, 휴지통 포함 시 전체 롤백 `NOT_FOUND` |
 | `removeLooseFiles` | 만료된 `loose_files`만 동시 등록과 충돌하지 않게 `storage.remove`로 정리하고 `{ removed, failed }`를 돌려준다 | Operation 아님(`transaction`·`dryRun` 밖에서 호출) |
+| `replacePluginMediaUses` · `removePluginMediaUses` | 플러그인이 쓰기 트랜잭션 안에서 출처 정규화·본문 검증·출처/미디어 잠금 아래 `media_uses`를 교체(기존 휴지통 참조 유지)하거나 삭제한다(`media.get`의 `uses`에 포함) | 예약 `source_kind`(`"entry"`·`"template"`)·빈 값·앞뒤 공백·잘못된 UUID·잘못된 본문·없거나 영구 삭제된 미디어·새로 추가한 휴지통 미디어 `BAD_REQUEST` |
 
 ---
 
@@ -440,5 +441,121 @@
 - **결과**:
   - `MED-CLN-3.1` 정리가 먼저 잡은 `keyA`는 정리가 완료되어 `removed`에 포함되고 `loose_files`에서 삭제되며, 동시 실행된 `media.create`는 `BAD_REQUEST`로 거절되어 `media`에 저장되지 않는다
   - `MED-CLN-3.2` 등록이 먼저 잡은 `keyB`는 정리가 건너뛰어 `storage.remove`를 호출하지 않고, `media.create`가 성공해 파일이 스토리지에 남고 `media`에 저장되며 `loose_files`에서 삭제된다
+
+</details>
+
+## 6. 플러그인 미디어 사용처 (`replacePluginMediaUses` · `removePluginMediaUses`)
+
+### 핵심 요구사항
+
+<details>
+<summary><strong><code>MED-USE-1</code></strong> 플러그인이 본문의 미디어 사용처를 등록하면 출처 ID가 소문자로 정규화되어 미디어 조회에 반영된다</summary>
+
+- **전제**: `storage`가 설정되어 있고 활성 미디어 하나가 있다
+- **행동**: 플러그인 쓰기 작업 안에서 그 미디어를 참조하는 본문과 `source_kind: "inbox"`, 대문자 UUID `source_id`, `field_path: "body"`로 `replacePluginMediaUses`를 호출한 뒤 `media.get`을 실행한다
+- **결과**:
+  - `MED-USE-1.1` `media.get`의 `uses`에 `{ source_kind: "inbox", source_id: 소문자 UUID, field_path: "body" }`가 들어 있다
+
+</details>
+
+<details>
+<summary><strong><code>MED-USE-2</code></strong> 플러그인이 미디어 사용처를 교체하면 같은 출처의 이전 기록은 모두 바뀌고 다른 출처의 기록은 유지된다</summary>
+
+- **전제**: 활성 미디어 둘(첫 미디어, 둘째 미디어)이 있고, 첫 미디어는 `(source_kind: "inbox", source_id: 출처 ID)`의 `"old_path"`와 같은 UUID를 쓰는 다른 출처 `(source_kind: "notes", source_id: 출처 ID)`에 함께 등록되어 있다
+- **행동**: 플러그인 쓰기 작업 안에서 `(source_kind: "inbox", source_id: 출처 ID)`에 대해 둘째 미디어만 참조하는 본문과 `field_path: "body"`로 `replacePluginMediaUses`를 호출한다
+- **결과**:
+  - `MED-USE-2.1` `media_uses`에 `(source_kind: "inbox", source_id: 출처 ID)`의 첫 미디어 행이 없다
+  - `MED-USE-2.2` `media_uses`에 `(source_kind: "inbox", source_id: 출처 ID, field_path: "body")`의 둘째 미디어 행이 있다
+  - `MED-USE-2.3` `media_uses`에 `(source_kind: "notes", source_id: 출처 ID)`의 첫 미디어 행이 그대로 남아 있다
+
+</details>
+
+<details>
+<summary><strong><code>MED-USE-3</code></strong> 미디어 참조가 없는 본문으로 교체하면 해당 출처의 사용처가 모두 비워진다</summary>
+
+- **전제**: 활성 미디어 하나가 `(source_kind: "inbox", source_id: 출처 ID)`에 등록되어 있다
+- **행동**: 플러그인 쓰기 작업 안에서 텍스트 단락만 있는 본문으로 `replacePluginMediaUses`를 호출한다
+- **결과**:
+  - `MED-USE-3.1` `media_uses`에 `(source_kind: "inbox", source_id: 출처 ID)`의 행이 없다
+
+</details>
+
+<details>
+<summary><strong><code>MED-USE-4</code></strong> 플러그인이 미디어 사용처를 지우면 해당 출처의 기록만 사라지고 다른 출처는 남는다</summary>
+
+- **전제**: 활성 미디어 하나가 플러그인 출처 셋(지울 `"inbox"` 항목, 같은 UUID의 `"notes"` 항목, 다른 UUID의 `"inbox"` 항목)과 글 하나에 함께 등록되어 있다
+- **행동**: 플러그인 쓰기 작업 안에서 지울 `"inbox"` 항목에 대해 `removePluginMediaUses`를 호출한다
+- **결과**:
+  - `MED-USE-4.1` `media_uses`에 지울 `"inbox"` 항목의 행이 없다
+  - `MED-USE-4.2` `media_uses`에 같은 UUID의 `"notes"` 항목, 다른 UUID의 `"inbox"` 항목, 글의 행이 그대로 남아 있다
+
+</details>
+
+### 경계 · 방어 검증
+
+<details>
+<summary><strong><code>MED-USE-5</code></strong> 예약된 출처 이름이나 잘못된 출처·경로·본문으로는 플러그인 미디어 사용처를 기록할 수 없다</summary>
+
+- **전제**: 활성 미디어 하나와 유효한 UUID 하나가 있다
+- **행동**: 플러그인 쓰기 작업 안에서 `replacePluginMediaUses`를 ① `source_kind`가 `"entry"`·`"template"`·`""`·`" inbox "`인 경우, ② `source_id`가 UUID가 아닌 경우, ③ `field_path`가 `""`·`" body "`인 경우, ④ `validateDoc`에 어긋나는 `doc`인 경우로 호출한다
+- **결과**:
+  - `MED-USE-5.1` 각 호출이 `BAD_REQUEST` 오류를 던진다
+  - `MED-USE-5.2` `media_uses` 테이블이 비어 있다
+
+</details>
+
+<details>
+<summary><strong><code>MED-USE-6</code></strong> 예약된 출처 이름이나 잘못된 출처로는 플러그인 미디어 사용처를 지울 수 없다</summary>
+
+- **전제**: 글 하나가 `media_uses`에 등록되어 있다
+- **행동**: 플러그인 쓰기 작업 안에서 `removePluginMediaUses`를 `source_kind`가 `"entry"`·`"template"`·`""`·`" inbox "`이거나 `source_id`가 UUID가 아닌 경우로 호출한다
+- **결과**:
+  - `MED-USE-6.1` 각 호출이 `BAD_REQUEST` 오류를 던진다
+  - `MED-USE-6.2` 글의 `media_uses` 행이 그대로 남아 있다
+
+</details>
+
+<details>
+<summary><strong><code>MED-USE-7</code></strong> 없거나 휴지통에 있는 미디어는 새로 등록할 수 없고 영구 삭제된 미디어는 기존 본문에 있었어도 등록할 수 없다</summary>
+
+- **전제**: 휴지통에 있는 미디어(휴지통 미디어), 영구 삭제된 미디어의 UUID(삭제된 미디어), 존재하지 않는 UUID가 있다
+- **행동**: 플러그인 쓰기 작업 안에서 ① `kept` 없이 휴지통 미디어와 없는 UUID를, ② `kept`에 삭제된 미디어를 담은 기존 본문을 넘겨 삭제된 미디어를 포함한 본문으로 각각 `replacePluginMediaUses`를 호출한다
+- **결과**:
+  - `MED-USE-7.1` 각 호출이 `BAD_REQUEST` 오류를 던진다
+  - `MED-USE-7.2` `media_uses` 테이블이 비어 있다
+
+</details>
+
+<details>
+<summary><strong><code>MED-USE-8</code></strong> 기존 본문에 이미 있던 휴지통 미디어는 그대로 둔 채 사용처를 갱신할 수 있다</summary>
+
+- **전제**: 휴지통 미디어 하나가 있고, 플러그인 항목 하나는 휴지통 이동 전에 그 미디어를 본문에 저장해 두었다
+- **행동**: 플러그인 쓰기 작업 안에서 기존 본문을 `kept`로 넘기고 같은 휴지통 미디어를 포함한 새 본문으로 `replacePluginMediaUses`를 호출한다
+- **결과**:
+  - `MED-USE-8.1` `media_uses`에 그 플러그인 항목과 휴지통 미디어의 행이 유지된다
+
+</details>
+
+<details>
+<summary><strong><code>MED-USE-9</code></strong> 플러그인 미디어 사용처 교체와 미디어 영구 삭제가 동시에 실행되어도 삭제된 미디어의 고아 사용처나 DB 오류가 남지 않는다</summary>
+
+- **전제**: 휴지통에 있는 미디어 하나와 기존 본문에 그 미디어를 담고 있던 플러그인 항목이 있다
+- **행동**: 그 미디어의 `trash.delete`와 기존 본문을 `kept`로 넘긴 플러그인 `replacePluginMediaUses`를 동시에 실행한다
+- **결과**:
+  - `MED-USE-9.1` `trash.delete`가 성공한다
+  - `MED-USE-9.2` `replacePluginMediaUses`는 삭제 전에 성공하거나 `BAD_REQUEST` 오류로 거절되며 외래 키·교착 오류가 나지 않는다
+  - `MED-USE-9.3` `media` 테이블에 그 미디어가 없다
+  - `MED-USE-9.4` `media_uses` 테이블에 그 미디어의 행이 없다
+
+</details>
+
+<details>
+<summary><strong><code>MED-USE-10</code></strong> 같은 출처의 사용처를 서로 다른 본문으로 동시에 교체해도 두 본문의 기록이 섞이지 않는다</summary>
+
+- **전제**: 활성 미디어 둘(첫 미디어, 둘째 미디어)이 있고, 플러그인 출처 하나는 아직 `media_uses` 행이 없다
+- **행동**: 같은 `(source_kind: "inbox", source_id)`에 대해 첫 미디어만 담은 본문과 둘째 미디어만 담은 본문으로 `replacePluginMediaUses`를 동시에 실행한다
+- **결과**:
+  - `MED-USE-10.1` 두 호출 모두 오류 없이 성공한다
+  - `MED-USE-10.2` `media_uses`에 해당 출처의 행이 정확히 하나만 남아 있고 첫 미디어 또는 둘째 미디어 중 한쪽의 기록이다
 
 </details>
