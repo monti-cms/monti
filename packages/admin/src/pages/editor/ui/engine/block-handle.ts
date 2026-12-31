@@ -60,7 +60,7 @@ function useMergedAttrs() {
 	};
 }
 
-/** 코드 블록과 함께 바꿀 컨테이너의 속성. 적지 않았으면 바꾸지 않는다. */
+/** 자식과 함께 바꿀 컨테이너의 속성으로 쓸 수 있는지. 적지 않았으면 바꾸지 않는다. */
 const isOwnPatch = (ownPatch: unknown): boolean => ownPatch === undefined || isPlainPatch(ownPatch);
 
 /** 자식을 더하면서 함께 바꿀 것: 자식의 속성(`attrs`, 적으면 묻지 않는다)과 컨테이너의 속성(`ownPatch`), 입력 창이 가리킬 곳. */
@@ -97,9 +97,9 @@ export function useAddChild(editor: Editor, getPos: GetPos, custom: CustomBlock 
 	};
 	const add = (type: string, { anchor, attrs, ownPatch }: Addition): boolean => {
 		const child = registry.get(type);
-		if (!custom?.children?.includes(type)) return false;
+		if (!custom?.children?.includes(type) || !isOwnPatch(ownPatch)) return false;
 		if (type === "codeBlock" && attrs !== undefined) {
-			const own = isOwnPatch(ownPatch) && changeCodeAttrs({}, attrs);
+			const own = changeCodeAttrs({}, attrs);
 			return own ? append([schema.nodes.codeBlock?.create(own)], ownPatch) : false;
 		}
 		if (attrs) {

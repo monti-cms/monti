@@ -65,6 +65,9 @@ const BAD: Record<string, unknown> = {
 	"잘못된 mediaIds": { mediaIds: ["x"] },
 };
 
+/** 저장할 수 없는 컨테이너의 속성. */
+const BAD_OWN: readonly unknown[] = [null, [], { open: Number.NaN }];
+
 export const CodeChildEdits: Story = {
 	name: "ADM-CBL-24 내장 codeBlock을 자식으로 허용하는 컨테이너에서 addChild와 setChildAttrs가 코드 블록 속성과 부모 속성을 단일 트랜잭션으로 갱신하고 저장 불가 입력과 최대 깊이 초과를 거절한다",
 	render: scene.render,
@@ -113,6 +116,12 @@ export const CodeChildEdits: Story = {
 			views.explorer?.setChildAttrs?.(0, file, { open: 123 }),
 			views.deep?.addChild?.("codeBlock", { title: "deep.ts" }),
 		]).toEqual([false, false, false]);
+		// ADM-CBL-24.3
+		expect(BAD_OWN.map((own) => views.explorer?.addChild?.("codeBlock", undefined, own as never))).toEqual([
+			false,
+			false,
+			false,
+		]);
 		// 거절한 뒤에 받아 준 변경만 저장된다.
 		views.explorer?.setAttrs({ open: "끝" });
 		const after = await saveBody(canvasElement, scene);
