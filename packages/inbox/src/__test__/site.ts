@@ -3,6 +3,7 @@ import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import {
+	type BlockDefinition,
 	type Database,
 	type Doc,
 	type Monti,
@@ -12,17 +13,18 @@ import {
 	type StorageAdapter,
 	startMonti,
 } from "@monti-cms/core";
-import type { Kysely } from "kysely";
+import { type Kysely, sql } from "kysely";
 import { inbox, inboxOf } from "../plugin";
 import type { InboxClient, InboxDatabase, InboxEntryLink } from "../types";
 import { codeOf, createTestDatabase, gate, holdingAfter, settledOrWaiting } from "./database";
 
-/** 글을 담는 두 컬렉션이 있는 테스트 사이트 스키마. */
+/** 본문이 꺼진 두 컬렉션(`posts`, `notes`)과 본문이 켜진 컬렉션(`articles`)이 있는 테스트 사이트 스키마. */
 export const siteSchema: Schema = {
 	locales: ["ko"],
 	collections: {
 		posts: { fields: { title: { type: "text" } } },
 		notes: { fields: { title: { type: "text" } } },
+		articles: { fields: { title: { type: "text" } }, body: true },
 	},
 };
 
@@ -50,8 +52,8 @@ export interface Site {
 	db: Kysely<Database>;
 	monti: Monti;
 	inbox: InboxClient;
-	/** 같은 DB에 `db` 연결과 `plugins`로 엔진을 하나 더 띄운다. */
-	engine: (options?: { db?: Kysely<Database>; plugins?: Plugin[] }) => Monti;
+	/** 같은 DB에 `db` 연결, `plugins`, 커스텀 블록 `blocks`로 엔진을 하나 더 띄운다. */
+	engine: (options?: { db?: Kysely<Database>; plugins?: Plugin[]; blocks?: BlockDefinition[] }) => Monti;
 	close: () => Promise<void>;
 }
 
@@ -70,7 +72,7 @@ export async function openSite(storage?: StorageAdapter): Promise<Site> {
 		startMonti({
 			db: options.db ?? db,
 			schema: siteSchema,
-			config: { ...base, plugins: options.plugins ?? [plugin] },
+			config: { ...base, blocks: options.blocks, plugins: options.plugins ?? [plugin] },
 			schemaFile,
 			configFile,
 		});
@@ -95,6 +97,12 @@ export function itemRows(db: Kysely<Database>) {
 /** `inbox.item_entries`의 모든 연결. */
 export function linkRows(db: Kysely<Database>) {
 	return inboxDb(db).selectFrom("inbox.item_entries").select(["item_id", "collection", "entry_id"]).execute();
+}
+
+/** 본문이 켜진 컬렉션(`articles`)이나 `collection`의 모든 글 ID. 휴지통에 있는 글도 담는다. */
+export async function entryIds(db: Kysely<Database>, collection = "articles"): Promise<string[]> {
+	const { rows } = await sql<{ id: string }>`select id from ${sql.table(collection)}`.execute(db);
+	return rows.map((row) => row.id);
 }
 
 /** `media_uses`의 모든 행. */
@@ -152,12 +160,12 @@ export function imageDoc(mediaId: string): Doc {
 export async function overlap(
 	site: Site,
 	pattern: RegExp,
-	first: (inbox: InboxClient) => Promise<unknown>,
+	first: (inbox: InboxClient, monti: Monti) => Promise<unknown>,
 	second: () => Promise<unknown>,
 ): Promise<[string | null, string | null]> {
 	const held = gate();
-	const holding = inboxOf(site.engine({ db: holdingAfter(site.db, pattern, held.pass) }));
-	const firstRun = codeOf(first(holding));
+	const holding = site.engine({ db: holdingAfter(site.db, pattern, held.pass) });
+	const firstRun = codeOf(first(inboxOf(holding), holding));
 	const reached = await Promise.race([held.reached.then(() => true), firstRun.then(() => false)]);
 	// 멈추지 않고 끝나면 경합 검사가 조용히 순차 검사가 되므로 실패시킨다.
 	if (!reached) throw new Error(`첫 쓰기가 멈추지 않고 끝났다: ${await firstRun}`);

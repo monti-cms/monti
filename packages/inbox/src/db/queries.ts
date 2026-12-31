@@ -21,6 +21,19 @@ const LINKS = sql<InboxEntryLink[]>`coalesce((
 	where l.item_id = i.id
 ), '[]'::json)`;
 
+/** `ids` 가운데 휴지통에 없는 미디어. 미디어 저장소가 없는 사이트에서도 읽도록 테이블에서 바로 찾는다. */
+export async function findActiveMedia(db: Kysely<Database>, ids: string[]): Promise<Set<string>> {
+	// `in ()`는 SQL이 아니다: 참조가 없으면 찾을 것도 없다.
+	if (ids.length === 0) return new Set();
+	const rows = await db
+		.selectFrom("media")
+		.select("id")
+		.where("id", "in", ids)
+		.where("trashed_at", "is", null)
+		.execute();
+	return new Set(rows.map((row) => row.id));
+}
+
 /** `inbox` 스키마 테이블까지 아는 연결. */
 function inboxOn(db: Kysely<Database>) {
 	return db.$extendTables<InboxDatabase>();

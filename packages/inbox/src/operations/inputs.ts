@@ -1,22 +1,11 @@
 import { z } from "zod";
+import { isHttpUrl, MAX_URL_LENGTH } from "../link/guard";
 
 /** PostgreSQL `integer`와 `offset`이 담을 수 있는 최대값. */
 const MAX_INTEGER = 2_147_483_647;
 
-/** 주소에 담을 수 있는 최대 글자 수. */
-const MAX_URL_LENGTH = 2048;
-
 /** 대소문자 무관 UUID 입력을 소문자로 정규화한다(`z.toJSONSchema({ io: "input" })` 호환). */
 const uuidInput = z.uuid().overwrite((id) => id.toLowerCase());
-
-/**
- * `http:`·`https:` 절대 주소인지. URL 파서는 탭·줄바꿈을 지우고 읽으므로 제어 문자(U+0000~U+001F, U+007F)는 받은 글자
- * 그대로에서 찾는다.
- */
-function isHttpUrl(url: string): boolean {
-	const hasControl = [...url].some((character) => character <= "\u001f" || character === "\u007f");
-	return !hasControl && /^https?:\/\//i.test(url) && URL.canParse(url);
-}
 
 const urlInput = z
 	.string()
@@ -130,3 +119,25 @@ export const deleteInput = z.union([
 		.strictObject({ ids: idsInput.describe("다건 삭제: 함께 지울 조각 1~100개. 단건(id)과 함께 쓸 수 없다") })
 		.describe("다건 삭제: 하나라도 없으면 모두 지우지 않는다"),
 ]);
+
+const uniqueIds = (ids: string[]) => new Set(ids).size === ids.length;
+
+/** `inbox.promote` 입력 스키마. 필드·슬러그·본문의 내용은 글을 만드는 코어가 검사한다. */
+export const promoteInput = z.object({
+	ids: z
+		.array(uuidInput)
+		.min(1)
+		.max(50)
+		.refine(uniqueIds, "같은 조각을 두 번 넣을 수 없다")
+		.describe("승격할 조각 1~50개. 이 순서대로 본문을 합친다"),
+	collection: z.string().describe("초안을 만들 컬렉션"),
+	locale: z.string(),
+	slug: z.string().nullable().optional(),
+	folder_id: uuidInput.nullable().optional(),
+	fields: z.record(z.string(), z.unknown()).optional(),
+	body: z.unknown().optional().describe("직접 쓴 초안 본문(Doc). 생략하면 조각들을 합쳐 만든다"),
+	archive: z.boolean().optional().describe("승격한 조각을 보관할지. 생략하면 보관한다"),
+});
+
+/** `inbox.fetchLink` 입력 스키마. */
+export const fetchLinkInput = z.object({ url: urlInput });

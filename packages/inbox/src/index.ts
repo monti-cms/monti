@@ -2,6 +2,7 @@
 export { inbox, inboxOf } from "./plugin";
 export type {
 	DryRunClient,
+	FetchLinkInput,
 	InboxClient,
 	InboxCreateInput,
 	InboxDeleteInput,
@@ -12,10 +13,13 @@ export type {
 	InboxLink,
 	InboxListInput,
 	InboxPluginOptions,
+	InboxPromoteInput,
 	InboxStatus,
 	InboxTagCount,
 	InboxTagsInput,
 	InboxTransactionClient,
 	InboxUpdateInput,
+	PromoteResult,
+	PromoteWarning,
 	TransactionClient,
 } from "./types";

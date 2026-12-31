@@ -13,7 +13,7 @@ afterEach(async () => {
 	await site.close();
 });
 
-it("INB-HLP-1 헬퍼와 작업 명세는 1단계 인박스 작업과 단건·다건 분기 규칙을 실행 문맥에 맞게 노출한다", async () => {
+it("INB-HLP-1 헬퍼와 작업 명세는 인박스 작업과 단건·다건 분기 규칙을 실행 문맥에 맞게 노출한다", async () => {
 	const operations = {
 		monti: Object.keys(inboxOf(site.monti)).sort(),
 		transaction: await site.monti.transaction(async (tx) => Object.keys(inboxOf(tx)).sort()),
@@ -22,7 +22,8 @@ it("INB-HLP-1 헬퍼와 작업 명세는 1단계 인박스 작업과 단건·다
 	const spec = site.monti.spec();
 	const inputOf = (name: string) => spec.find((operation) => operation.name === name)?.input;
 
-	const all = ["create", "delete", "get", "list", "tags", "update"];
+	const writes = ["create", "delete", "promote", "update"];
+	const inTransaction = [...writes, "get", "list", "tags"].sort();
 	const describing = (text: string) => expect.objectContaining({ description: expect.stringContaining(text) });
 	/** 갈래 하나: 받는 속성마다 단건·다건 가운데 어느 쪽인지 설명한다. */
 	const branch = (rule: string, required: string[], optional: string[] = []) => ({
@@ -34,7 +35,11 @@ it("INB-HLP-1 헬퍼와 작업 명세는 1단계 인박스 작업과 단건·다
 	});
 	const optional = ["title", "link", "body", "tags", "status", "entries", "expected_updated_at"];
 	// INB-HLP-1.1
-	expect(operations).toEqual({ monti: all, transaction: all, dryRun: ["create", "delete", "update"] });
+	expect(operations).toEqual({
+		monti: [...inTransaction, "fetchLink"].sort(),
+		transaction: inTransaction,
+		dryRun: writes,
+	});
 	// INB-HLP-1.2
 	expect([inputOf("inbox.update"), inputOf("inbox.delete")]).toEqual([
 		expect.objectContaining({ anyOf: [branch("단건", ["id"], optional), branch("다건", ["ids", "status"])] }),

@@ -5,7 +5,7 @@ import type { InboxItem, InboxItemSummary, InboxLink, StoredItem } from "../type
 const EXCERPT_LENGTH = 200;
 
 /** 블록과 그 아래의 모든 블록을 읽는 순서대로 펼친다. */
-function flatten(blocks: readonly Block[]): Block[] {
+export function flatten(blocks: readonly Block[]): Block[] {
 	return blocks.flatMap((block) => [block, ...flatten(block.children ?? [])]);
 }
 

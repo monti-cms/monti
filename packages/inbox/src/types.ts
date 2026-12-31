@@ -1,4 +1,4 @@
-import type { Doc, ListResult, Monti, MontiEvent } from "@monti-cms/core";
+import type { Doc, DocIssue, Entry, ListResult, Monti, MontiEvent } from "@monti-cms/core";
 import type { ColumnType, JSONColumnType } from "kysely";
 
 /** 조각의 정리 상태: 미정리(`"inbox"`) 또는 보관(`"archived"`). */
@@ -108,6 +108,39 @@ export type InboxDeleteInput =
 			ids: string[];
 	  };
 
+/** `inbox.promote` 입력. */
+export interface InboxPromoteInput {
+	/** 승격할 조각 ID 목록(1~50개, 중복 불가, 전달 순서대로 병합). */
+	ids: string[];
+	collection: string;
+	locale: string;
+	slug?: string | null;
+	folder_id?: string | null;
+	fields?: Record<string, unknown>;
+	/** 직접 작성한 초안 본문. 생략하고 대상 컬렉션에 `body: true`면 선택 조각을 합쳐 만든다. */
+	body?: Doc;
+	/** 승격한 조각을 `"archived"`로 바꿀지 여부(기본 `true`). 본문이 호환되지 않아 건너뛴 조각은 자동 보관하지 않는다. */
+	archive?: boolean;
+}
+
+/** 승격하면서 초안에 옮기지 못한 것: 본문 전체, 비활성 미디어 참조, 현재 규칙과 맞지 않는 조각 본문. */
+export type PromoteWarning =
+	| { kind: "dropped_body" }
+	| { kind: "dropped_reference"; item_id: string; path: "body"; refId: string }
+	| { kind: "incompatible_body"; item_id: string; issues: DocIssue[] };
+
+/** `inbox.promote` 결과: 새 초안, 연결된 조각들(전달한 순서), 경고. */
+export interface PromoteResult {
+	entry: Entry;
+	items: InboxItemSummary[];
+	warnings: PromoteWarning[];
+}
+
+/** `inbox.fetchLink` 입력. */
+export interface FetchLinkInput {
+	url: string;
+}
+
 /** `inbox()` 플러그인이 등록된 `monti`에서 `inbox` 작업을 호출하는 클라이언트. */
 export interface InboxClient {
 	list(input?: InboxListInput): Promise<ListResult<InboxItemSummary>>;
@@ -118,13 +151,15 @@ export interface InboxClient {
 	update(input: Extract<InboxUpdateInput, { ids: string[] }>): Promise<InboxItemSummary[]>;
 	update(input: InboxUpdateInput): Promise<InboxItem | InboxItemSummary[]>;
 	delete(input: InboxDeleteInput): Promise<void>;
+	promote(input: InboxPromoteInput): Promise<PromoteResult>;
+	fetchLink(input: FetchLinkInput): Promise<InboxLink>;
 }
 
-/** `monti.transaction` 안에서 쓰는 `inbox` 클라이언트. */
-export type InboxTransactionClient = InboxClient;
+/** `monti.transaction` 안에서 쓰는 `inbox` 클라이언트: 롤백할 수 없는 외부 효과(`fetchLink`)는 보이지 않는다. */
+export type InboxTransactionClient = Omit<InboxClient, "fetchLink">;
 
 /** `monti.dryRun` 안에서 쓰는 `inbox` 클라이언트: 쓰기만 보인다. */
-export type InboxDryRunClient = Pick<InboxClient, "create" | "update" | "delete">;
+export type InboxDryRunClient = Pick<InboxClient, "create" | "update" | "delete" | "promote">;
 
 /** `monti.transaction` 콜백이 받는 클라이언트 타입. */
 export type TransactionClient = Parameters<Parameters<Monti["transaction"]>[0]>[0];
