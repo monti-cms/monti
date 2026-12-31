@@ -47,7 +47,8 @@ function textEditOf(step: Step, doc: ProseMirrorNode) {
 /** 사이트의 함수가 돌려준 속성. 오류를 던졌거나 저장할 수 없으면 바꿀 것이 없는 것으로 본다. */
 function answered(onTextEdit: OnTextEdit, edit: Parameters<OnTextEdit>[0], node: ProseMirrorNode): Attrs {
 	try {
-		const patch = onTextEdit(edit);
+		// 여기서 한 번에 읽어 둔다. 적는 중에 읽다가 오류가 나면 반만 적힌다.
+		const patch = structuredClone(onTextEdit(edit));
 		return patch && changeCodeAttrs(node.attrs, patch) ? patch : {};
 	} catch {
 		return {};
@@ -76,6 +77,15 @@ function collect(transactions: readonly Transaction[], onTextEdit: OnTextEdit): 
 	return pending;
 }
 
+/** 모아 둔 속성을 적는다. 적지 못하면 글자만 바뀐 채로 둔다. */
+function writePatch(tr: Transaction, { pos, patch }: Pending): void {
+	try {
+		const node = tr.doc.nodeAt(pos);
+		const attrs = node?.type.name === "codeBlock" ? changeCodeAttrs(node.attrs, patch) : null;
+		if (attrs) writeCodeAttrs(tr, pos, attrs);
+	} catch {}
+}
+
 /** 끌어 놓거나 붙여넣은 코드에 딸려 온, 코드에 걸 수 없는 원형 보존 마크(추가 속성이 있는 링크)를 뺀다. */
 function dropForeignMarks(tr: Transaction, marks: MarkRegistry): void {
 	const raw = tr.doc.type.schema.marks.montiRawMark;
@@ -101,11 +111,7 @@ function follow(transactions: readonly Transaction[], newState: EditorState, opt
 	if (!transactions.some((tr) => tr.docChanged) || transactions.some(isHistoryTransaction)) return null;
 	const { tr } = newState;
 	const { onTextEdit, onFirstMark } = options.latestCodeEditor() ?? {};
-	for (const { pos, patch } of onTextEdit ? collect(transactions, onTextEdit) : []) {
-		const node = tr.doc.nodeAt(pos);
-		const attrs = node?.type.name === "codeBlock" ? changeCodeAttrs(node.attrs, patch) : null;
-		if (attrs) writeCodeAttrs(tr, pos, attrs);
-	}
+	for (const pending of onTextEdit ? collect(transactions, onTextEdit) : []) writePatch(tr, pending);
 	dropForeignMarks(tr, marks);
 	if (onFirstMark) settleFirstMarks(tr, transactions, onFirstMark, marks);
 	return tr.docChanged ? tr.setMeta(SKIP_CODE_TRACK, true) : null;

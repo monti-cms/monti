@@ -38,12 +38,19 @@ const code = (id: string, value: string, attrs: Block["attrs"]): Block => line(i
 const newlines = (value: string) => value.split("\n").length - 1;
 
 const edits: TextEdit[] = [];
+/** 읽으면 오류를 던지는 속성이 든 값. */
+const hostile = () => ({
+	get attrs(): never {
+		throw new Error("속성을 읽지 못했다");
+	},
+});
 /** 바뀐 줄 아래의 줄 효과를 늘거나 준 줄 수만큼 옮긴다. */
 const moveLines: EditorCodeBlockConfig["onTextEdit"] = (edit) => {
 	edits.push(edit);
 	const { attrs, before, from, to, inserted } = edit;
 	if (attrs.mode === "throw") throw new Error("효과를 옮기지 못했다");
 	if (attrs.mode === "invalid") return { language: 1 };
+	if (attrs.mode === "getter") return { lines: hostile() };
 	const at = newlines(before.slice(0, from)) + 1;
 	const shift = newlines(inserted) - newlines(before.slice(from, to));
 	const lines = Object.entries((attrs.lines ?? {}) as Record<string, unknown>);
@@ -61,6 +68,7 @@ const trackedScene = bodyScene(
 		code("raw", RAW, { language: "ts" }),
 		code("throws", "x", { mode: "throw" }),
 		code("invalid", "x", { mode: "invalid" }),
+		code("getter", "x", { mode: "getter" }),
 	],
 	[],
 	{
@@ -68,7 +76,7 @@ const trackedScene = bodyScene(
 			...CODE_MARKS,
 			blocks: [{ type: "codeExplorer", holds: "blocks", children: ["codeBlock"] }],
 			components: { codeExplorer: ({ children }) => <div>{children}</div> } as RenderComponents,
-			codeEditor: tracked.codeEditor,
+			codeEditor: { ...tracked.codeEditor, onFirstMark: () => Object.assign(hostile(), { content: [] }) },
 		},
 	},
 );
@@ -226,15 +234,24 @@ export const TextTracking: Story = {
 		expect(answers.filter(([, ...results]) => results.some((result) => result !== false))).toEqual([]);
 		// ADM-CBL-27.3
 		expect(editorOf(body).getJSON()).toEqual(before);
-		for (const id of ["throws", "invalid"]) {
+		const errors: string[] = [];
+		const note = ({ message }: ErrorEvent) => errors.push(message);
+		window.addEventListener("error", note);
+		for (const id of ["throws", "invalid", "getter"]) {
 			selectIn(body, id, 1);
 			await userEvent.keyboard("y");
 		}
+		selectIn(body, "getter", 0, 2);
+		await press("굵게");
+		window.removeEventListener("error", note);
+		// ADM-CBL-27.3
+		expect(errors).toEqual([]);
 		const saved = await saveBody(canvasElement, trackedScene);
 		// ADM-CBL-27.3
-		expect(saved.slice(-2)).toEqual([
+		expect(saved.slice(-3)).toEqual([
 			code("throws", "xy", { mode: "throw" }),
 			code("invalid", "xy", { mode: "invalid" }),
+			{ ...code("getter", "xy", { mode: "getter" }), content: [text("xy", [{ type: "bold" }])] },
 		]);
 	},
 };
@@ -263,14 +280,18 @@ const paintedScene = editorScene(
 	{ site: paintedSite },
 );
 let showPreview: () => void = () => {};
+/** 열린 편집기의 `codeEditor`를 바꾼다. */
+let connect: (codeEditor: SiteBlocks["codeEditor"]) => void = () => {};
 
 /** 편집 화면을 보이다가, 원문 블록의 읽기 전용 미리보기로 바꾼다. */
 function PaintedScene() {
 	const [scene] = useState(paintedScene.render);
+	const [site, setSite] = useState(paintedSite);
+	connect = (codeEditor) => setSite({ ...paintedSite, codeEditor });
 	const [client] = useState(() => recordCalls(seedFixtures()).client);
 	const [isPreview, setPreview] = useState(false);
 	showPreview = () => setPreview(true);
-	if (!isPreview) return scene;
+	if (!isPreview) return <SiteBlocksContext value={site}>{scene.props.children}</SiteBlocksContext>;
 	return (
 		<EditorProviders client={client}>
 			<SiteBlocksContext value={paintedSite}>
@@ -327,7 +348,22 @@ export const CodeDecorations: Story = {
 		// ADM-CBL-28.1
 		expect(drawnOn(canvasElement)).toEqual(whole);
 
-		painted.views["c-1"]?.setAttrs({ broken: true });
+		connect(undefined);
+		await within(body).findByRole("textbox", { name: "언어" });
+		// ADM-CBL-28.2
+		await waitFor(() => expect(drawnOn(canvasElement)).toEqual([]));
+		setDecorations([paint(0, 5, { "data-token": "" })]);
+		// ADM-CBL-28.1
+		expect(drawnOn(canvasElement)).toEqual([]);
+		delete painted.views["c-1"];
+		connect(paintedSite.codeEditor);
+		const again = await painted.find("c-1");
+		again.setDecorations([paint(0, 5, { "data-token": "" })]);
+		setDecorations([]);
+		// ADM-CBL-28.1
+		expect(drawnOn(canvasElement)).toEqual([["const", { "data-token": "" }]]);
+
+		again.setAttrs({ broken: true });
 		await within(body).findByRole("textbox", { name: "언어" });
 		// ADM-CBL-28.2
 		await waitFor(() => expect(drawnOn(canvasElement)).toEqual([]));

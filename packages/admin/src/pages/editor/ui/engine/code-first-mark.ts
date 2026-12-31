@@ -2,11 +2,11 @@ import type { Node as ProseMirrorNode } from "@tiptap/pm/model";
 import type { Transaction } from "@tiptap/pm/state";
 import { AddMarkStep, type Step } from "@tiptap/pm/transform";
 import type { Block } from "../../../../data/types.ts";
-import type { CodeContent, EditorCodeBlockConfig } from "../../../../shared/lib/editor-code-block.ts";
+import type { EditorCodeBlockConfig } from "../../../../shared/lib/editor-code-block.ts";
 import { nodeToBlock } from "../../model/doc-adapter.ts";
 import { codeMarkTypes, type MarkRegistry } from "../../model/mark-registry.ts";
 import type { TiptapNode } from "../../model/tiptap-json.ts";
-import { codeSpotOf, rewriteCode, SKIP_CODE_TRACK } from "./code-rewrite.ts";
+import { type CodeSpot, codeSpotOf, rewriteCode, SKIP_CODE_TRACK } from "./code-rewrite.ts";
 
 // 마크가 없던 코드 블록에 서식 막대나 단축키로 처음 마크를 걸면 `codeEditor.onFirstMark`에 알리고, 돌려받은 글과 속성을 적는다.
 
@@ -36,14 +36,14 @@ function firstMarked(transactions: readonly Transaction[]): number[] {
 	return [...new Set(found)].sort((a, b) => b - a);
 }
 
-/** 사이트의 함수가 돌려준 글과 속성. 오류를 던졌으면 바꿀 것이 없는 것으로 본다. */
-function answered(onFirstMark: OnFirstMark, node: ProseMirrorNode, marks: MarkRegistry): CodeContent | null {
+/** 사이트의 함수가 돌려준 글과 속성을 적는다. 부르거나 값을 읽다가 오류가 나면 마크만 남긴다. */
+function settle(tr: Transaction, spot: CodeSpot, onFirstMark: OnFirstMark, marks: MarkRegistry): void {
 	try {
-		const block = nodeToBlock(node.toJSON() as TiptapNode) as Block;
-		return onFirstMark({ block, allowedCodeMarks: codeMarkTypes(marks) });
-	} catch {
-		return null;
-	}
+		const block = nodeToBlock(spot.node.toJSON() as TiptapNode) as Block;
+		// 적기 전에 한 번에 읽어 둔다. 적는 중에 읽다가 오류가 나면 반만 적힌다.
+		const next = structuredClone(onFirstMark({ block, allowedCodeMarks: codeMarkTypes(marks) }));
+		if (next) rewriteCode(tr, spot, next, marks);
+	} catch {}
 }
 
 export function settleFirstMarks(
@@ -54,7 +54,6 @@ export function settleFirstMarks(
 ): void {
 	for (const pos of firstMarked(transactions)) {
 		const spot = codeSpotOf(tr, pos);
-		const next = spot && answered(onFirstMark, spot.node, marks);
-		if (next) rewriteCode(tr, spot, next, marks);
+		if (spot) settle(tr, spot, onFirstMark, marks);
 	}
 }

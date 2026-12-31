@@ -45,6 +45,11 @@ export interface EditorCodeBlockProps {
 		decorations: readonly CodeDecoration[],
 		expected?: { code: string; language: string | null },
 	) => void;
+	/**
+	 * 사이트의 마크 하나를 `components[mark.type]`으로 그려 `children`을 감싼다. 컴포넌트가 없거나 그리지 못하면 `children`만 남는다. 같은
+	 * 마크에는 같은 객체를 넘긴다.
+	 */
+	renderMark?: (mark: Attrs & { type: string }, children: ReactNode) => ReactNode;
 	/** 바로 바깥 블록의 `type`. 최상위면 `null`이다. */
 	parentType: string | null;
 	/** 발행본 보기처럼 고칠 수 없는 본문인지. */

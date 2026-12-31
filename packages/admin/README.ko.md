@@ -188,6 +188,7 @@ export const codeEditor: EditorCodeBlockConfig = {
 | `setCodeMark(type, attrs?)` | 고른 글자에 마크를 건다. `null`이면 뺀다 |
 | `materialize({ content, attrs })` | 글과 속성을 되돌리기 한 번으로 함께 바꾼다 |
 | `setDecorations(decorations, expected?)` | 코드를 바꾸지 않고 색칠한다. 코드나 언어가 `expected`와 달라졌으면 버린다 |
+| `renderMark(mark, children)` | `components[mark.type]`으로 `children`을 감싼다. 읽기 전용에서 코드를 직접 그리는 편집기가 쓴다. 컴포넌트가 없거나 그리지 못하면 `children`만 남는다 |
 | `parentType`, `readOnly`, `selected` | 바로 바깥 블록의 종류(없으면 `null`), 본문이 읽기 전용인지, 블록을 골랐는지 |
 
 고치는 함수들은 저장할 수 없는 값이거나 본문이 읽기 전용이면 아무것도 바꾸지 않고 `false`를 돌려준다. `Editor` 옆에 함수를 둘 더 둘 수 있고, 돌려준 것은 그 편집과 함께 되돌아온다.

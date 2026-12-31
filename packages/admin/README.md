@@ -188,6 +188,7 @@ export const codeEditor: EditorCodeBlockConfig = {
 | `setCodeMark(type, attrs?)` | Puts a mark on the selection; `null` removes it |
 | `materialize({ content, attrs })` | Replaces the text and the attributes in one undo step |
 | `setDecorations(decorations, expected?)` | Colours the code without changing it. Ignored when the code or language is no longer `expected` |
+| `renderMark(mark, children)` | Wraps `children` in `components[mark.type]`, for an editor that draws the code itself when read-only. Only `children` is left when the component is missing or fails |
 | `parentType`, `readOnly`, `selected` | The type of the block around it, or `null`; whether the body is read-only; whether the block is selected |
 
 The functions that write return `false` and change nothing when the value cannot be saved or the body is read-only. Two more functions sit next to `Editor`, and what they return is undone together with the edit:

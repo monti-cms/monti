@@ -10,6 +10,7 @@ import type { TiptapNode } from "../../model/tiptap-json.ts";
 import { useBodyHost } from "./body-host.tsx";
 import { activeCodeMarks, type CodeEditsHost, codeActions } from "./code-edits.ts";
 import { codeSpotOf, selectionIn } from "./code-rewrite.ts";
+import { renderSiteMark } from "./site-mark.tsx";
 
 const NO_MARKS: EditorCodeBlockProps["activeMarks"] = {};
 
@@ -34,7 +35,7 @@ export function useCodeHost({
 	node,
 	getPos,
 	selected,
-}: ReactNodeViewProps): Omit<EditorCodeBlockProps, "children"> {
+}: ReactNodeViewProps): Omit<EditorCodeBlockProps, "children" | "setDecorations"> {
 	const { readOnly, marks } = useBodyHost();
 	const live = useRef({ readOnly, marks, getPos });
 	live.current = { readOnly, marks, getPos };
@@ -48,6 +49,7 @@ export function useCodeHost({
 		block,
 		code: node.textContent,
 		allowedCodeMarks,
+		renderMark: renderSiteMark,
 		readOnly,
 		selected: selected && !readOnly,
 	};

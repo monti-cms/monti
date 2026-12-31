@@ -25,7 +25,7 @@ export interface CodeEditsHost {
 	getPos: () => number | undefined;
 }
 
-type CodeActions = Pick<EditorCodeBlockProps, "setAttrs" | "setCodeMark" | "materialize" | "setDecorations">;
+type CodeActions = Pick<EditorCodeBlockProps, "setAttrs" | "setCodeMark" | "materialize">;
 
 /** `range`의 글자에 빠짐없이 걸린 마크 `type`의 속성. 하나라도 걸리지 않았으면 `null`이다. */
 function activeMark({ doc, schema }: EditorState, range: TextRange, type: string, marks: MarkRegistry) {
@@ -75,8 +75,12 @@ function markEdit(state: EditorState, spot: CodeSpot, type: unknown, attrs: unkn
 }
 
 /** 코드 블록의 장식을 통째로 바꾼다. `expected`와 달라진 코드의 것은 늦게 온 것이라 버린다. */
-function paint(editor: Editor, pos: number | undefined, ...given: Parameters<CodeActions["setDecorations"]>): void {
-	const [decorations, expected] = given;
+export function paintBlock(
+	editor: Editor,
+	pos: number | undefined,
+	...[decorations, expected]: Parameters<EditorCodeBlockProps["setDecorations"]>
+): void {
+	if (editor.isDestroyed) return;
 	const spot = codeSpotOf(editor.state, pos);
 	if (!spot) return;
 	const code = spot.node.textContent;
@@ -112,8 +116,5 @@ export function codeActions(editor: Editor, host: () => CodeEditsHost): CodeActi
 				const tr = closeHistory(editor.state.tr).setMeta(SKIP_CODE_TRACK, true);
 				return rewriteCode(tr, spot, next, marks) ? tr : null;
 			}),
-		setDecorations: (...given) => {
-			if (!editor.isDestroyed) paint(editor, host().getPos(), ...given);
-		},
 	};
 }
