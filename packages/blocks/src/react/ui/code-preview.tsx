@@ -1,6 +1,14 @@
 "use client";
 
-import { type ComponentProps, type KeyboardEvent, type ReactNode, type RefObject, useEffect, useRef } from "react";
+import {
+	type ComponentProps,
+	type KeyboardEvent,
+	type MouseEvent,
+	type ReactNode,
+	type RefObject,
+	useEffect,
+	useRef,
+} from "react";
 import { createPortal } from "react-dom";
 import { CodeTokenText, digitsStyle } from "./code-pieces";
 import type { PreviewLine } from "./code-ref-dom";
@@ -38,7 +46,7 @@ interface PreviewProps {
 	lines: readonly PreviewLine[];
 	anchor: RefObject<HTMLElement | null>;
 	/** "코드 전체 보기"를 눌렀을 때. */
-	onJump: () => void;
+	onJump: (event: MouseEvent) => void;
 	onClose: () => void;
 }
 
@@ -101,9 +109,9 @@ export function PreviewSheet({ lines, anchor, onJump, onClose }: PreviewProps) {
 					닫기
 				</button>
 				<JumpButton
-					onClick={() => {
+					onClick={(event) => {
 						close();
-						onJump();
+						onJump(event);
 					}}
 				/>
 			</div>
@@ -112,19 +120,24 @@ export function PreviewSheet({ lines, anchor, onJump, onClose }: PreviewProps) {
 	);
 }
 
+/** 코드로 옮겨 간 한 번. 옮겨 갈 때마다 새 값이다. */
+export interface Jump {
+	isKeyboard: boolean;
+}
+
 interface ReturnButtonProps {
 	anchor: Element | null;
-	/** 초점이 있던 미리보기가 닫혔으면 이 단추가 초점을 이어받는다. */
-	takesFocus: boolean;
+	/** 키보드로 옮겨 갔으면 이 단추가 초점을 이어받아, 곧바로 돌아갈 수 있다. */
+	jump: Jump;
 	onClick: () => void;
 }
 
 /** 화면 아래에 떠 있는 "읽던 곳으로" 단추. */
-export function ReturnButton({ anchor, takesFocus, onClick }: ReturnButtonProps): ReactNode {
+export function ReturnButton({ anchor, jump, onClick }: ReturnButtonProps): ReactNode {
 	const button = useRef<HTMLButtonElement>(null);
 	useEffect(() => {
-		if (takesFocus) button.current?.focus({ preventScroll: true });
-	}, [takesFocus]);
+		if (jump.isKeyboard) button.current?.focus({ preventScroll: true });
+	}, [jump]);
 	return createPortal(
 		<button ref={button} type="button" className="monti-block-code-action monti-block-code-return" onClick={onClick}>
 			읽던 곳으로

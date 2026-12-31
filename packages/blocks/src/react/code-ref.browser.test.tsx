@@ -68,10 +68,15 @@ test("BLK-CRF-2 데스크톱에서 화면 밖 코드의 미리보기를 열고 �
 		...spacer(),
 		holding("callout", undefined, ...spacer(), ref("b3"), ...spacer(), target("b3"), ...spacer()),
 		...spacer(),
+		ref("b4"),
+		holding("callout", undefined, ...spacer().slice(0, 6), target("b4"), ...spacer()),
+		...spacer(),
 	);
-	const box = find(".monti-block-callout")[0];
+	const [box, clipped] = find(".monti-block-callout");
 	Object.assign(box.style, { height: "400px", overflowY: "auto" });
-	const scrolls = () => [window.scrollY, box.scrollTop];
+	Object.assign(clipped.style, { height: "120px", overflowY: "auto" });
+	clipped.scrollTop = 20;
+	const scrolls = () => [window.scrollY, box.scrollTop, clipped.scrollTop];
 	onTestFinished(() => window.scrollTo(0, 0));
 	const isOpen = () => [preview()?.checkVisibility(), preview()?.querySelector("code")?.textContent];
 	const opened = [true, "two();\nthree();\nfour();\n"];
@@ -101,23 +106,31 @@ test("BLK-CRF-2 데스크톱에서 화면 밖 코드의 미리보기를 열고 �
 	await expect.poll(() => [document.activeElement?.textContent, isOpen()]).toEqual(["b2 보기", opened]);
 	await userEvent.tab({ shift: true });
 	await wait(400);
-	for (const id of ["b1", "b2", "b3"]) {
-		const isKeyboard = id === "b1";
+	const keys: Record<string, string> = { b1: "{Tab}{Enter}", b2: "{Escape}{Enter}" };
+	for (const id of ["b1", "b2", "b3", "b4"]) {
+		const isKeyboard = id in keys;
 		const from = buttonIn(document, `${id} 보기`);
-		if (id === "b3") from.scrollIntoView({ block: "center" });
-		if (!isKeyboard) await userEvent.hover(from);
+		if (id === "b2") await userEvent.tab();
+		if (!isKeyboard) {
+			from.scrollIntoView({ block: "center" });
+			await userEvent.hover(from);
+		}
 		const start = scrolls();
 		// BLK-CRF-2.1
 		await expect.poll(isOpen).toEqual(opened);
 		const line = find(`[data-code-block="${id}"] [data-anchor]`)[0];
 		// BLK-CRF-2.2
-		expect([line?.checkVisibility(), isInView(line)]).toEqual([id === "b3", false]);
-		if (isKeyboard) await userEvent.keyboard("{Tab}{Enter}");
+		expect([line?.checkVisibility(), isInView(line)]).toEqual([!isKeyboard, id === "b4"]);
+		if (isKeyboard) await userEvent.keyboard(keys[id]);
 		else await userEvent.click(buttonIn(preview() as HTMLElement, "코드 전체 보기"));
 		// BLK-CRF-2.2
 		await expect.poll(() => [isInView(line), preview()], { timeout: 5000 }).toEqual([true, undefined]);
 		// BLK-CRF-2.2
 		expect(foldsAround(line).map(({ open }) => open)).toEqual(id === "b1" ? [true, true] : []);
+		// BLK-CRF-2.2
+		expect(document.activeElement?.textContent === "읽던 곳으로").toBe(isKeyboard);
+		// BLK-CRF-2.2
+		if (id === "b4") await expect.poll(() => clipped.scrollTop > start[2]).toBe(true);
 		if (isKeyboard) await userEvent.keyboard("{Enter}");
 		else await userEvent.click(buttonIn(document, "읽던 곳으로"));
 		const isBack = () => scrolls().every((each, index) => Math.abs(each - start[index]) <= 1);
@@ -126,7 +139,7 @@ test("BLK-CRF-2 데스크톱에서 화면 밖 코드의 미리보기를 열고 �
 			.poll(() => [isBack(), buttonIn(document, "읽던 곳으로")], { timeout: 5000 })
 			.toEqual([true, undefined]);
 		// BLK-CRF-2.3
-		expect(id !== "b3" || start.every((each) => each > 0)).toBe(true);
+		expect(isKeyboard || start.every((each) => each > 0)).toBe(true);
 		await leave();
 	}
 });

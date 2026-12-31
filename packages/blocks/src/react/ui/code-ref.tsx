@@ -1,10 +1,10 @@
 "use client";
 
 import type { MarkRenderProps } from "@monti-cms/render";
-import { type KeyboardEvent, useCallback, useEffect, useRef, useState } from "react";
+import { type KeyboardEvent, type MouseEvent, useCallback, useEffect, useRef, useState } from "react";
 import type { z } from "zod";
 import type { codeRef } from "../../marks";
-import { PreviewPopover, PreviewSheet, ReturnButton } from "./code-preview";
+import { type Jump, PreviewPopover, PreviewSheet, ReturnButton } from "./code-preview";
 import {
 	type CodeRefSource,
 	findLines,
@@ -81,7 +81,7 @@ export function CodeRef({ attrs, children, blockLinks, scope }: CodeRefProps) {
 	const isTouch = useTouch();
 	const [isBroken, setBroken] = useState(false);
 	const [preview, setPreview] = useState(CLOSED);
-	const [wasInPreview, setWasInPreview] = useState(false);
+	const [lastJump, setLastJump] = useState<Jump>({ isKeyboard: false });
 	const { focus, flash, blur } = useLineFocus();
 	const { after, cancel } = useTimer();
 	const { isAway, leave, goBack } = useReturnSpot(trigger);
@@ -120,19 +120,20 @@ export function CodeRef({ attrs, children, blockLinks, scope }: CodeRefProps) {
 		event.preventDefault();
 		jumpButton.current.focus();
 	};
-	const jump = () => {
+	const jump = ({ detail }: MouseEvent) => {
 		const lines = find();
-		setWasInPreview(isFocused(jumpButton.current));
+		// 키보드로 누른 것은 누른 횟수가 0이다.
+		setLastJump({ isKeyboard: detail === 0 || isFocused(jumpButton.current) });
 		close();
-		leave();
+		leave(lines);
 		revealLines(lines);
 		flash(lines);
 	};
-	const press = () => {
+	const press = (event: MouseEvent) => {
 		const lines = find();
 		if (isOnScreen(lines)) flash(lines);
 		else if (isTouch) setPreview(previewOf(lines));
-		else jump();
+		else jump(event);
 	};
 	const comeBack = () => {
 		goBack();
@@ -163,7 +164,7 @@ export function CodeRef({ attrs, children, blockLinks, scope }: CodeRefProps) {
 				onClose={isTouch ? close : lookAway}
 				onKeep={cancel}
 			/>
-			{isAway ? <ReturnButton anchor={trigger.current} takesFocus={wasInPreview} onClick={comeBack} /> : null}
+			{isAway ? <ReturnButton anchor={trigger.current} jump={lastJump} onClick={comeBack} /> : null}
 		</>
 	);
 }

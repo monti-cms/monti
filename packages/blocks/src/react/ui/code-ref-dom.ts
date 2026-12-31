@@ -22,11 +22,24 @@ export function findLines({ block, anchor }: CodeRefTarget, { blockLinks = {}, s
 	return [...lines].filter(({ dataset }) => dataset.anchor?.split(" ").includes(nameToken(anchor)));
 }
 
-/** 한 줄이라도 화면 안에 보이는지. 숨긴 패널이나 닫힌 접기 안의 줄은 보이지 않는다. */
+/** 안의 것을 제 테두리에서 잘라 내는 상자인지. `<html>`과 `<body>`의 것은 화면 전체에 걸린다. */
+function isClipping(box: HTMLElement): boolean {
+	const { overflowX, overflowY } = getComputedStyle(box);
+	const isPage = box === document.documentElement || box === document.body;
+	return !isPage && (overflowX !== "visible" || overflowY !== "visible");
+}
+
+/** 한 줄이라도 화면 안에 보이는지. 숨긴 패널이나 닫힌 접기 안의 줄, 스크롤 상자 밖으로 잘린 줄은 보이지 않는다. */
 export const isOnScreen = (lines: readonly HTMLElement[]): boolean =>
 	lines.some((line) => {
-		const { top, bottom } = line.getBoundingClientRect();
-		return line.checkVisibility() && bottom > 0 && top < document.documentElement.clientHeight;
+		if (!line.checkVisibility()) return false;
+		const { clientWidth, clientHeight } = document.documentElement;
+		const boxes = ancestorsOf(line)
+			.filter(isClipping)
+			.map((box) => box.getBoundingClientRect());
+		const rects = [line.getBoundingClientRect(), new DOMRect(0, 0, clientWidth, clientHeight), ...boxes];
+		const isTall = Math.max(...rects.map(({ top }) => top)) < Math.min(...rects.map(({ bottom }) => bottom));
+		return isTall && Math.max(...rects.map(({ left }) => left)) < Math.min(...rects.map(({ right }) => right));
 	});
 
 /** 줄들을 강조하고 같은 코드의 나머지 줄을 흐린다. 돌려준 함수가 되돌린다. */
