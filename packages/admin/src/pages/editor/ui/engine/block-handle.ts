@@ -199,10 +199,10 @@ export function useBlockHandle(
 			setBlockAttrs(editor, at.pos, { attrs });
 			return true;
 		},
-		addChild:
-			first === undefined
-				? undefined
-				: (type = first, attrs, ownPatch) => add(type, { anchor: anchorOf(), attrs, ownPatch }),
+		// 자동으로 넣을 수 있는 종류가 없어도 속성을 직접 받으면 넣을 수 있다.
+		addChild: custom.children?.length
+			? (type = first, attrs, ownPatch) => type !== undefined && add(type, { anchor: anchorOf(), attrs, ownPatch })
+			: undefined,
 		remove: () => {
 			const at = here();
 			if (at) editBody(editor, (tr) => removeBlock(tr, at.pos), { scroll: false });

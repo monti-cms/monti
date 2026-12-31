@@ -20,8 +20,8 @@ export interface EditorBlockViewProps<TAttrs = Record<string, unknown>>
 	/**
 	 * 끝에 자식을 더한다. `type`이 없으면 정의의 `children` 가운데 더할 수 있는 첫 종류다. `attrs`를 적지 않은 자식에 필수 속성이나 파일이
 	 * 필요하면 입력 창을 먼저 열고 `true`를 돌려준다. `attrs`를 적으면 창을 열지 않고 검사해 바로 넣는다. `ownPatch`는 자식이 들어갈 때 이
-	 * 블록의 속성도 함께 바꾼다. 어느 하나라도 정의에 맞지 않으면 아무것도 바꾸지 않고 `false`다. 더할 수 있는 자식이 없거나 읽기 전용이면 이
-	 * 함수도 없다.
+	 * 블록의 속성도 함께 바꾼다. 어느 하나라도 정의에 맞지 않거나, `attrs` 없이는 넣을 수 없는 종류면 아무것도 바꾸지 않고 `false`다.
+	 * 정의에 `children`이 없거나 읽기 전용이면 이 함수도 없다.
 	 */
 	addChild?: (type?: string, attrs?: Record<string, unknown>, ownPatch?: Partial<TAttrs>) => boolean;
 	/**

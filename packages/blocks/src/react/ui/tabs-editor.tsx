@@ -4,7 +4,7 @@ import type { EditorBlockViewProps } from "@monti-cms/admin";
 import { Plus, Star, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { InlineText } from "./inline-text";
-import { defaultTab, TabList, tabItems } from "./tab-list";
+import { defaultTab, TabList, tabItems, useTabIds } from "./tab-list";
 import type { TabsAttrs } from "./tabs";
 import { ToolButton } from "./tool-button";
 import { useShownChild } from "./use-shown-child";
@@ -22,7 +22,8 @@ export function TabsEditor(props: EditorBlockViewProps<TabsAttrs>) {
 		if (childAt !== null) setPicked(childAt);
 	}
 	const shown = Math.min(picked, Math.max(0, items.length - 1));
-	const { ref, show } = useShownChild<HTMLDivElement>(shown);
+	const idOf = useTabIds();
+	const { ref, show } = useShownChild<HTMLDivElement>(shown, idOf);
 	/** `index`번째 탭을 보이고 커서도 옮긴다. 숨은 탭에는 커서가 서지 못해 먼저 보인다. */
 	const open = (index: number) => {
 		show(index);
@@ -43,16 +44,23 @@ export function TabsEditor(props: EditorBlockViewProps<TabsAttrs>) {
 	return (
 		<div className="monti-block monti-block-tabs">
 			{readOnly ? (
-				<TabList items={items} shown={shown} onShow={open} />
+				<TabList items={items} shown={shown} onShow={open} idOf={idOf} />
 			) : (
 				<div className="monti-block-tabs-bar">
 					{items.map(({ key, label }, index) =>
 						index === shown ? (
-							<div key={key} className="monti-block-tabs-tab" data-shown="">
+							<div key={key} id={idOf("tab", index)} className="monti-block-tabs-tab" data-shown="">
 								<InlineText value={label} label="탭 이름" onCommit={rename} />
 							</div>
 						) : (
-							<button key={key} type="button" className="monti-block-tabs-tab" onClick={() => open(index)}>
+							<button
+								key={key}
+								type="button"
+								id={idOf("tab", index)}
+								aria-controls={idOf("panel", index)}
+								className="monti-block-tabs-tab"
+								onClick={() => open(index)}
+							>
 								{label}
 							</button>
 						),

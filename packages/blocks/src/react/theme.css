@@ -1,4 +1,4 @@
-/* 색 값. `:root`에서 덮어써 바꾼다. */
+/* 색 값. `:root`에서 덮어써 바꾼다. 같은 이름의 글자색과 배경색은 함께 써도 대비가 4.5 이상이다. */
 :root,
 .light,
 [data-theme="light"] {
@@ -7,14 +7,14 @@
 	--monti-callout-info: oklch(0.55 0.13 245);
 	--monti-callout-warning: oklch(0.64 0.15 70);
 	--monti-callout-danger: oklch(0.56 0.19 25);
-	--monti-color-gray: #6b7280;
-	--monti-color-red: #dc2626;
-	--monti-color-orange: #ea580c;
-	--monti-color-yellow: #b45309;
-	--monti-color-green: #16a34a;
-	--monti-color-blue: #2563eb;
+	--monti-color-gray: #656c7a;
+	--monti-color-red: #b91c1c;
+	--monti-color-orange: #c2410c;
+	--monti-color-yellow: #9c5e06;
+	--monti-color-green: #15803d;
+	--monti-color-blue: #1d4ed8;
 	--monti-color-purple: #9333ea;
-	--monti-color-pink: #db2777;
+	--monti-color-pink: #be185d;
 	--monti-background-gray: #f1f2f4;
 	--monti-background-red: #fee2e2;
 	--monti-background-orange: #ffedd5;

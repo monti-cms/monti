@@ -1,7 +1,7 @@
 "use client";
 
 import type { Block } from "@monti-cms/core";
-import { type KeyboardEvent, useRef } from "react";
+import { type KeyboardEvent, useId, useRef } from "react";
 
 export interface TabItem {
 	key: string;
@@ -14,6 +14,12 @@ export const tabItems = (block: Block): TabItem[] =>
 		key: id || String(index),
 		label: String(attrs?.label || `탭 ${index + 1}`),
 	}));
+
+/** 탭 막대 하나에서 탭과 패널에 붙일 `id`를 만드는 함수. */
+export function useTabIds(): TabListProps["idOf"] {
+	const id = useId();
+	return (part, index) => `${id}${part}-${index}`;
+}
 
 /** 처음 보일 탭의 차례. `defaultValue`와 이름이 같은 탭이 없으면 첫 탭이다. */
 export const defaultTab = (items: readonly TabItem[], defaultValue: string | undefined) =>
@@ -35,8 +41,8 @@ export interface TabListProps {
 	/** 보이는 탭의 차례. */
 	shown: number;
 	onShow: (index: number) => void;
-	/** 탭과 패널을 잇는 `id`. 패널을 직접 그리지 않으면 없다. */
-	idOf?: (part: "tab" | "panel", index: number) => string;
+	/** 탭과 패널을 잇는 `id`. */
+	idOf: (part: "tab" | "panel", index: number) => string;
 }
 
 /** 읽는 화면의 글자 밑줄 탭 막대. */
@@ -56,10 +62,10 @@ export function TabList({ items, shown, onShow, idOf }: TabListProps) {
 					key={key}
 					type="button"
 					role="tab"
-					id={idOf?.("tab", index)}
+					id={idOf("tab", index)}
 					className="monti-block-tabs-tab"
 					aria-selected={index === shown}
-					aria-controls={idOf?.("panel", index)}
+					aria-controls={idOf("panel", index)}
 					tabIndex={index === shown ? 0 : -1}
 					onClick={() => onShow(index)}
 					onKeyDown={(event) => move(event, index)}

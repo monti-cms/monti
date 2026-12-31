@@ -1,7 +1,7 @@
 /// <reference types="vite/client" />
 /// <reference types="@vitest/browser-playwright" />
 import "@monti-cms/blocks/styles.css";
-import { components } from "@monti-cms/blocks/react";
+import { COLOR_NAMES, components } from "@monti-cms/blocks/react";
 import type { Block } from "@monti-cms/core";
 import { MontiDoc } from "@monti-cms/render";
 import { createRoot } from "react-dom/client";
@@ -50,6 +50,20 @@ async function inThemes<T>(read: () => T) {
 	return { light, byClass, byData, bySystem, pinned };
 }
 
+/** `rgb()` 색 둘의 WCAG 대비. */
+function contrast(...colors: string[]) {
+	const [dim = 0, bright = 0] = colors
+		.map((color) => {
+			const [r = 0, g = 0, b = 0] = (color.match(/\d+/g) ?? []).map((each) => {
+				const value = Number(each) / 255;
+				return value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
+			});
+			return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+		})
+		.sort((one, other) => one - other);
+	return (bright + 0.05) / (dim + 0.05);
+}
+
 const HTML = "<img src=x onerror=alert(1)>";
 const column = (name: string) => holding("column", undefined, paragraph(text(name)));
 
@@ -69,6 +83,7 @@ test("BLK-RCT-3 `<MontiDoc />`에 `components`와 `styles.css`를 연결하면 `
 			text("파랑", { type: "color", color: "blue", background: "yellow" }),
 			text("모르는 색", { type: "color", color: "__proto__", background: "constructor" }),
 		),
+		paragraph(...COLOR_NAMES.map((name) => text(name, { type: "color", color: name, background: name }))),
 		holding("codeExplorer", undefined, code("<b>설명</b>")),
 		block("math", { source: HTML }),
 		block("mermaid", { source: "<b>설명</b>" }),
@@ -155,12 +170,19 @@ test("BLK-RCT-3 `<MontiDoc />`에 `components`와 `styles.css`를 연결하면 `
 		0,
 		["<b>설명</b>", HTML, "<b>설명</b>", ""],
 	]);
-	const colors = find(".monti-block-color");
+	const [colors, pairs] = [find(".monti-block-color").slice(0, 2), find(".monti-block-color").slice(2)];
 	// BLK-RCT-3.4
 	expect(colors.map((each) => ({ ...each.dataset }))).toEqual([{ color: "blue", background: "yellow" }, {}]);
+	const faint = await inThemes(() =>
+		pairs
+			.filter((each) => contrast(...styleOf(each, "color", "background-color")) < 4.5)
+			.map((each) => each.textContent),
+	);
+	// BLK-RCT-3.4
+	expect([pairs.length, faint.light, faint.byClass]).toEqual([COLOR_NAMES.length, [], []]);
 	const shown = await inThemes(() => styleOf(colors[0], "color", "background-color"));
 	const [light, dark] = [
-		["rgb(37, 99, 235)", "rgb(254, 243, 199)"],
+		["rgb(29, 78, 216)", "rgb(254, 243, 199)"],
 		["rgb(96, 165, 250)", "rgb(69, 58, 18)"],
 	];
 	// BLK-RCT-3.4

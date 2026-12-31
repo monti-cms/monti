@@ -331,6 +331,38 @@ export const RegressionHostAdd: Story = {
 	},
 };
 
+const book = { type: "book", holds: "nothing", attrs: z.object({ info: z.object({ title: z.string() }) }) } as const;
+const shelf = { type: "shelf", holds: "blocks", children: ["book"] } as const;
+let shelfAdd: EditorBlockViewProps["addChild"];
+const shelfScene = bodyScene([{ id: "shelf-1", type: "shelf", children: [] }], [], {
+	site: {
+		blocks: [shelf, book],
+		editorComponents: {
+			shelf: ({ children, addChild }: EditorBlockViewProps) => {
+				shelfAdd = addChild;
+				return <section data-editor="shelf">{children}</section>;
+			},
+		} as EditorBlockComponents,
+	},
+});
+
+export const ExplicitChildOnly: Story = {
+	name: "회귀: 자식이 모두 자동으로 넣을 수 없는 종류여도 `addChild`에 속성을 직접 넘기면 더하고, 속성 없이 부르면 `false`를 돌려준다",
+	render: shelfScene.render,
+	play: async ({ canvasElement }) => {
+		const body = await findBody(canvasElement);
+		await findDrawn(body, "shelf");
+		expect([
+			shelfAdd?.(),
+			shelfAdd?.("book"),
+			shelfAdd?.("book", { info: {} }),
+			shelfAdd?.("book", { info: { title: "첫 책" } }),
+		]).toEqual([false, false, false, true]);
+		const [saved] = await saveBody(canvasElement, shelfScene);
+		expect(saved?.children?.map(({ type, attrs }) => [type, attrs])).toEqual([["book", { info: { title: "첫 책" } }]]);
+	},
+};
+
 const strictTabs = { ...tabs, attrs: z.object({ defaultValue: z.string().min(1).optional() }) } as const;
 const strictBlocks = [strictTabs, tab] as const;
 const COLORS = z.enum(["red", "yellow"]).optional();

@@ -5,9 +5,10 @@
 	margin-block: 0;
 }
 
-/* 보이지 않는 글자가 폭을 정하고 입력 칸이 그 위에 겹친다. */
+/* 보이지 않는 글자가 폭을 정하고 입력 칸이 그 위에 겹친다. 담은 곳보다 긴 글은 입력 칸 안에서 옆으로 넘겨 본다. */
 .monti-block-inline {
 	display: inline-grid;
+	grid-template-columns: minmax(0, 1fr);
 	max-width: 100%;
 	overflow: hidden;
 }
@@ -15,6 +16,7 @@
 .monti-block-inline::after {
 	content: attr(data-value) " ";
 	grid-area: 1 / 1;
+	overflow: hidden;
 	visibility: hidden;
 	white-space: pre;
 }
@@ -119,6 +121,7 @@
 	margin-block: -0.125rem 0;
 }
 
+/* 열과 같은 비율로 나눠 제 열 위에 선다. 열이 좁아도 단추만큼은 자리를 차지해 줄 밖으로 밀리지 않는다. */
 .monti-block-columns-ratios {
 	display: flex;
 	flex-wrap: wrap;
@@ -129,19 +132,21 @@
 	line-height: 1.5rem;
 }
 
-.monti-block-columns-ratios > div,
-.monti-block-columns-all {
+.monti-block-columns-ratios div {
 	display: flex;
 	align-items: center;
 	gap: 0.25rem;
-	min-width: 0;
 }
 
-@media (min-width: 48rem) {
-	.monti-block-columns-ratios {
-		display: grid;
-		grid-template-columns: var(--monti-columns);
-	}
+.monti-block-columns-ratios > div {
+	flex: 1 1 0;
+	flex-wrap: wrap;
+	align-content: flex-start;
+	min-width: min-content;
+}
+
+.monti-block-columns-ratios .monti-block-inline {
+	max-width: 4rem;
 }
 
 /*

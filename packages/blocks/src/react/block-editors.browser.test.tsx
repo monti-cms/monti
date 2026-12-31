@@ -53,6 +53,9 @@ test("BLK-RCT-5 `<MontiAdmin />`에 `editorComponents`를 연결하면 `callout`
 	expect(collapsible?.attrs).toEqual({ title: "더 보기", defaultOpen: true });
 });
 
+/** 요소가 안의 것을 옆으로 넘치지 않게 담는지. */
+const holdsWidth = (element: Element) => element.scrollWidth <= element.clientWidth;
+
 const tab = (label: string, value: string) => holding("tab", { label }, paragraph(text(value)));
 const column = (value: string) => holding("column", undefined, paragraph(text(value)));
 
@@ -102,6 +105,22 @@ test("BLK-RCT-6 `<MontiAdmin />`에서 `tabs`·`tab`과 `columns`·`column`을 �
 	// BLK-RCT-6.1
 	await expect.poll(panels).toEqual(["첫 글"]);
 
+	const long = "긴이름".repeat(50);
+	await page.viewport(900, 800);
+	await typeOver(field("탭 이름"), `${long}{Enter}`);
+	const bar = inBody(".monti-block-tabs-bar");
+	// BLK-RCT-6.1
+	await expect.poll(() => bar.querySelector<HTMLElement>("[data-value]")?.dataset.value).toBe(long);
+	const input = field("탭 이름").element();
+	// BLK-RCT-6.1
+	expect([
+		holdsWidth(bar),
+		holdsWidth(input),
+		input.getBoundingClientRect().right <= bar.getBoundingClientRect().right,
+	]).toEqual([true, false, true]);
+	await typeOver(field("탭 이름"), "바뀐 탭{Enter}");
+	await page.viewport(1440, 900);
+
 	const cells = () =>
 		[...document.querySelectorAll('.ProseMirror [data-monti-custom="column"]')].map((each) =>
 			each.getBoundingClientRect(),
@@ -111,6 +130,21 @@ test("BLK-RCT-6 `<MontiAdmin />`에서 `tabs`·`tab`과 `columns`·`column`을 �
 	expect([left?.top === right?.top, (left?.right ?? 0) < (right?.left ?? 0)]).toEqual([true, true]);
 	// BLK-RCT-6.2
 	expect((left?.width ?? 0) / (right?.width ?? 1)).toBeCloseTo(1.5, 1);
+	await page.viewport(900, 800);
+	await typeOver(field("1번 열 비율"), "99{Enter}");
+	await typeOver(field("2번 열 비율"), "1{Enter}");
+	const ratios = inBody(".monti-block-columns-ratios");
+	// BLK-RCT-6.2
+	await expect.poll(() => (cells()[1]?.width ?? 99) < 10).toBe(true);
+	const edge = ratios.getBoundingClientRect().right;
+	// BLK-RCT-6.2
+	expect([
+		holdsWidth(ratios),
+		[...ratios.querySelectorAll("button")]
+			.filter((each) => each.getBoundingClientRect().right > edge)
+			.map((each) => each.ariaLabel),
+	]).toEqual([true, []]);
+	await page.viewport(1440, 900);
 	await typeOver(field("1번 열 비율"), "50{Enter}");
 	await typeOver(field("2번 열 비율"), "50{Enter}");
 	// BLK-RCT-6.2
@@ -174,6 +208,13 @@ test("BLK-RCT-7 `발행본 보기`(`readOnly`)에서는 `editorComponents`와 `e
 			.map((each) => each.textContent);
 	// BLK-RCT-7.1
 	expect(panels()).toEqual(["둘째 글"]);
+	const tabs = [...document.querySelectorAll<HTMLElement>('.ProseMirror [role="tab"]')];
+	const controlled = tabs.map((each) => document.getElementById(each.getAttribute("aria-controls") ?? ""));
+	// BLK-RCT-7.1
+	expect(controlled.map((each) => [each?.role, each?.textContent, each?.getAttribute("aria-labelledby")])).toEqual([
+		["tabpanel", "첫 글", tabs[0]?.id],
+		["tabpanel", "둘째 글", tabs[1]?.id],
+	]);
 	await page.getByRole("tab", { name: "첫 탭" }).click();
 	// BLK-RCT-7.1
 	await expect.poll(panels).toEqual(["첫 글"]);

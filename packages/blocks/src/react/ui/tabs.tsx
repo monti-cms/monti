@@ -1,10 +1,10 @@
 "use client";
 
 import type { BlockRenderProps } from "@monti-cms/render";
-import { Children, useId, useState } from "react";
+import { Children, useState } from "react";
 import type { z } from "zod";
 import type { tabs } from "../../blocks";
-import { defaultTab, TabList, tabItems } from "./tab-list";
+import { defaultTab, TabList, tabItems, useTabIds } from "./tab-list";
 
 export type TabsAttrs = z.input<typeof tabs.attrs>;
 
@@ -12,8 +12,7 @@ export type TabsAttrs = z.input<typeof tabs.attrs>;
 export function Tabs({ attrs, block, children }: BlockRenderProps<TabsAttrs>) {
 	const items = tabItems(block);
 	const [shown, setShown] = useState(() => defaultTab(items, attrs.defaultValue));
-	const id = useId();
-	const idOf = (part: string, index: number) => `${id}${part}-${index}`;
+	const idOf = useTabIds();
 	return (
 		<div className="monti-block monti-block-tabs">
 			<TabList items={items} shown={shown} onShow={setShown} idOf={idOf} />

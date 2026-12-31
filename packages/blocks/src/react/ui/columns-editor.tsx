@@ -22,7 +22,7 @@ export function ColumnsEditor(props: EditorBlockViewProps<ColumnsAttrs>) {
 		return parseColumnWidths(widths, count) !== null && setAttrs({ widths });
 	};
 	const tools = (
-		<div className="monti-block-columns-all">
+		<div>
 			{attrs.widths === undefined ? null : (
 				<ToolButton icon={Equal} label="같은 너비로" onClick={() => setAttrs({ widths: undefined })} />
 			)}
@@ -32,26 +32,28 @@ export function ColumnsEditor(props: EditorBlockViewProps<ColumnsAttrs>) {
 	const style = columnsStyle(attrs.widths, count);
 	return (
 		<div className="monti-block">
-			<div className="monti-block-columns-ratios" style={style}>
+			<div className="monti-block-columns-ratios">
 				{cells.map(({ key, name }, index) => (
-					<div key={key}>
-						<InlineText
-							value={String(ratios[index])}
-							label={`${name} 비율`}
-							inputMode="decimal"
-							onCommit={(value) => setRatio(index, value)}
-						/>
-						{count > 1 ? (
-							<ToolButton
-								icon={Trash2}
-								label={`${name} 삭제`}
-								onClick={() => removeChild?.(index, { widths: undefined })}
+					<div key={key} style={{ flexGrow: ratios[index] }}>
+						<div>
+							<InlineText
+								value={String(ratios[index])}
+								label={`${name} 비율`}
+								inputMode="decimal"
+								onCommit={(value) => setRatio(index, value)}
 							/>
-						) : null}
+							{count > 1 ? (
+								<ToolButton
+									icon={Trash2}
+									label={`${name} 삭제`}
+									onClick={() => removeChild?.(index, { widths: undefined })}
+								/>
+							) : null}
+						</div>
 						{index === count - 1 ? tools : null}
 					</div>
 				))}
-				{count === 0 ? tools : null}
+				{count === 0 ? <div>{tools}</div> : null}
 			</div>
 			<div className="monti-block-columns" style={style}>
 				{children}
