@@ -310,7 +310,7 @@ import { components } from "@monti-cms/blocks/react";
   - 원시 펜스 블록(`// [!code ++]`, `meta: "lnum"` 등)은 초안에서 열기만 했을 때 문서를 수정하지 않고 원문과 `meta`를 그대로 보존하며, Shiki는 실제 TipTap 텍스트 오프셋에 맞춰 색칠한다. 복사 버튼은 `resolveCodeBlock(block).code`의 지시자 없는 순수 코드를 복사한다.
   - 이 블록에서 사용자가 GUI로 줄 효과·접기·규칙·코드 마크·`줄 번호`/`파일 이름` 토글(메타에 `lnum`/`title`이 있을 때 포함)을 처음 적용하면 `resolveCodeBlock(block)`으로 기존 펜스 지시자와 `meta` 옵션을 구조화한 뒤 사용자 변경을 합쳐 `materialize`로 **단일 트랜잭션** 반영한다:
     - 주석 지시자 줄이 제거될 때 사용자가 고른 원시 줄 범위 `[rawStart, rawEnd)`는 지시자 줄을 제외한 정제 코드 줄 인덱스 `[cleanStart, cleanEnd)`로 매핑하고(지시자 줄만 골랐으면 바로 다음 정제 코드 줄로 매핑), 글자 선택도 정제 텍스트의 대응 오프셋으로 매핑한다.
-    - `resolveCodeBlock`이 생성한 마크 가운데 `allowedCodeMarks`에 없는 미등록 마크(예: 기본 2종 `marks`만 등록한 환경에서 `@char tooltip`으로 생성된 `codeTip`)는 서버 `validateDoc` 거절을 막기 위해 `materialize` 출력 `content`에 넣지 않고 제외한다(등록된 환경에서는 그대로 보존).
+    - `resolveCodeBlock`이 생성한 마크 가운데 `allowedCodeMarks`에 없는 미등록 마크(예: 명시적 부분 구성 `[tooltip, color]`만 등록한 환경에서 `@char tooltip`으로 생성된 `codeTip`)는 서버 `validateDoc` 거절을 막기 위해 `materialize` 출력 `content`에 넣지 않고 제외한다(전체 `marks` 등록 환경에서는 그대로 보존).
     - 기존 `plus` 등 유효 효과는 유실되지 않고 `meta`의 `lnum`/`title`이 정리되며, 직후 **1회 `되돌리기`**로 원래 원시 펜스 텍스트와 `meta` 전체가 복구된다.
   - `발행본 보기`(`readOnly: true`)에서는 `resolveCodeBlock(block)` 기준으로 지시자가 빠진 코드·해석된 줄 효과·제목·줄 번호·접기를 블로그와 동일하게 표시한다.
 - **줄 번호 선택 · `LineMenu` · 접기**:
@@ -336,9 +336,9 @@ import { components } from "@monti-cms/blocks/react";
 
 ### 8.1 `@monti-cms/ui` 확장
 
-- **`ModeBar`**: 선택적 `action?: { label: string; shortcut?: string; onClick: () => void }` prop을 추가해 키보드 본문 글자 선택 완료 시 `[연결 Enter] | [취소 Esc]`를 같은 반전 막대 안에 표시한다(기존 호출부는 무변경).
+- **`ModeBar`**: 선택적 `action?: { label: string; shortcut?: string; onClick: () => void }` prop을 추가해 키보드 본문 글자 선택 완료 시 `[연결 Enter] | [취소 Esc]`를 같은 반전 막대 안에 표시한다(`action` 버튼은 `onMouseDown={(e) => e.preventDefault()}`로 클릭 순간 본문 선택이 풀리지 않게 지키며 기존 호출부는 무변경).
 - **`CodeEditorFrame` · `CodeNumber`**:
-  - `CodeEditorFrame`은 선택적 `data-code-block`(HTML 속성 스프레드, 기존 지원)과 링크 선택 대상 표시를 지원한다.
+  - `CodeEditorFrame`은 HTML 속성 스프레드(`data-code-block`, `data-code-scope`)를 유지한다.
   - `CodeNumber`는 선택적 `linked?: boolean`(앵커가 걸린 줄의 미세한 표시)과 `pickable?: boolean`(본문→코드 연결 대기 중 키보드 `tabIndex={0}` 및 `Enter`/`Space` 선택 가능)을 지원한다.
 
 ### 8.2 `@monti-cms/admin` 본문 전역 작업 · 마크 확장 · 발행 전 경고 호스트 계약
@@ -346,39 +346,53 @@ import { components } from "@monti-cms/blocks/react";
 `@monti-cms/admin`은 `codeRef`나 `@monti-cms/blocks`를 직접 알지 않고 아래 범용 계약만 제공한다:
 
 - **`AtomicBodyEdit` · `EditorBodySession`** (`EditorMarkActionContext`, `EditorMarkCardProps`, `EditorCodeBlockProps.body`로 전달):
-  - `doc: Doc` (편집기 최신 초안 문서), `blockLinks?: Readonly<Record<string, string>>` (번역 글일 때 `translationStatus.blocks`의 `sourceId → translatedId` 매핑).
+  - `scope: string` (`BodySurface` 인스턴스별 고유 `useId()` 스코프 — `.ma-editor-canvas`의 `data-code-scope`에 부착되어 번역 분할 화면의 원문 칸과 번역 칸, 다중 `BodyEditor` 간 DOM 탐색을 엄격히 격리한다).
+  - `doc: Doc` (편집기 최신 초안 문서), `blockLinks?: Readonly<Record<string, string>>` (번역 글에서 `translationStatus`가 로드된 경우 `sourceId → translatedId` 매핑; 번역 글이면서 상태가 아직 미로드이면 `undefined`, 원문 글이면 `{}`).
   - `marksOf(type: string): readonly { from: number; to: number; attrs: Readonly<Record<string, unknown>> }[]`: 현재 ProseMirror 문서에서 해당 커스텀 마크 타입이 걸린 모든 정확한 범위를 반환한다(굵게 등 중첩 서식으로 쪼개진 단일 연결을 중복 카운트하지 않고 정확히 제외할 수 있게 한다).
-  - `applyEdit(edit: AtomicBodyEdit): boolean`: 선택적 `codeBlocks?: readonly { id: string; attrs: Attrs; content?: Inline[] }[]`와 선택적 `mark?: { type: string; from: number; to: number; attrs: Attrs | null }`를 **단일 ProseMirror 트랜잭션**으로 반영한다(1회 `되돌리기`로 블록과 마크가 함께 복구). `readOnly`, 없는 `codeBlock.id`, 중복 `codeBlock.id`, `changeCodeAttrs`/`materialize` 규칙 위반, 비정수/범위 밖/`from >= to`/코드 블록 내부에 겹치는 문단 마크 범위, 미등록 마크, `attrs` 스키마 위반 중 하나라도 있으면 아무 변경 없이 `false`를 반환한다. `mark`를 먼저 반영한 뒤 `codeBlocks`를 반영해 `content` 교체 시에도 마크 위치가 밀리지 않게 보장하며, `codeBlocks`에 `content`가 포함된 경우 `SKIP_CODE_TRACK` 메타를 설정해 `onTextEdit` 중복 호출을 막는다.
-  - `revealBlock(blockId: string, detail?: Readonly<Record<string, unknown>>): boolean`: 현재 `BodyEditor` DOM 범위 안에서만 `[data-block-id="<blockId>"]` 요소를 찾아 버블링 `monti:reveal` 커스텀 이벤트(`{ bubbles: true, detail }`)를 보내 숨긴 컨테이너(`Tabs`·`CodeExplorer`·`Collapsible`)와 닫힌 줄 접기를 펼치고, 대상 블록/줄을 화면 안으로 스크롤한다(번역 분할 화면의 반대편 `SourcePane`은 건드리지 않는다).
+  - `applyEdit(edit: AtomicBodyEdit): boolean`: 선택적 `codeBlocks?: readonly { id: string; attrs: Attrs; content?: Inline[] }[]`와 선택적 `mark?: { type: string; from: number; to: number; attrs: Attrs | null }`를 **독립된 단일 ProseMirror 트랜잭션(`closeHistory`로 앞선 타이핑 이력과 분리)**으로 반영한다(1회 `되돌리기`로 블록과 마크가 함께 복구).
+    - **사전 검증 및 원자 거절**: `readOnly`, 편집기 언마운트/파괴, 없는 `codeBlock.id`, `codeBlocks` 내 중복 `id`, `changeCodeAttrs`/`materialize` 규칙 위반(프로토타입 키 포함), 비정수/범위 밖/`from >= to`/코드 블록과 겹치거나 마크 가능한 문단 텍스트가 없는 문단 마크 범위, 미등록 마크, `attrs` 스키마 위반(프로토타입 키 포함) 중 하나라도 있으면 아무 변경 없이 `false`를 반환한다.
+    - **위치 불변성**: `mark`를 먼저 반영한 뒤 `codeBlocks`는 각 항목 적용 직전 `tr.doc`에서 `id` 위치를 다시 조회해(또는 문서 위치 내림차순으로) 갱신하므로 본문 앞쪽 원시 펜스 블록이 `materialize`되어 길이가 바뀌어도 뒤쪽 중첩 `codeBlock`과 본문 마크 위치가 어긋나지 않는다. `codeBlocks`에 `content`가 포함된 경우 `SKIP_CODE_TRACK` 메타를 설정해 `onTextEdit` 중복 호출을 막는다.
+  - `revealBlock(blockId: string, detail?: Readonly<Record<string, unknown>>): boolean`: 현재 `BodyEditor`의 `editor.view.dom` 범위 안에서만 `[data-block-id="<blockId>"]` 요소를 찾아 버블링 `CustomEvent("monti:reveal", { bubbles: true, detail })`을 보낸다.
+    - **중첩 조상 펼침 규약**: `monti:reveal`을 받는 어드민 컨테이너(`CollapsibleEditor`·`TabsEditor`·`CodeExplorerEditor`·`CodeWriter`)는 `stopPropagation()`을 호출하지 않고 각자 자신의 패널·접기를 동기 개방해 다중 중첩(닫힌 `Collapsible` → 비활성 `Tabs` → 비활성 `CodeExplorer` 파일 → 닫힌 `collapse` 줄 접기)이 한 번에 모두 열린다.
+    - **스크롤 순서**: 이벤트 전파로 컨테이너와 줄이 열린 뒤 다음 프레임(`requestAnimationFrame`)에 `detail.start`가 있으면 대상 블록 안의 해당 줄 요소(`[data-line="<start+1>"]`), 없으면 대상 블록 요소를 `scrollIntoView({ block: "center" })`로 스크롤한다(번역 분할 화면 반대편 `SourcePane`은 건드리지 않는다).
   - `mode` · `startMode` · `endMode`:
-    - `kind: "pick-target"`: `{ kind: "pick-target", token: string, range: { from: number; to: number }, label: string, cancelLabel?: string, onCancel?: () => void }`. `BodyEditor`가 `tr.mapping`으로 `range`를 추적하며 `from >= to`로 무효화되면 모드를 자동 종료한다.
-    - `kind: "pick-prose"`: `{ kind: "pick-prose", label: string, actionLabel?: string, cancelLabel?: string, onPick: (range: { from: number; to: number }) => void, onCancel?: () => void }`. 마우스 드래그/더블클릭 뗌(`mouseup`) 시 코드 블록 밖의 비어 있지 않은(공백 전용 제외) 본문 선택이 있으면 즉시 `onPick`을 호출하고 모드를 종료하며, 키보드(`Shift+Arrow`) 선택 시에는 즉시 확정하지 않고 `ModeBar`의 `action` 버튼(`연결 Enter`)과 `Enter` 키로 확정한다. 코드 블록 안 클릭·선택이나 빈 클릭은 무시한다.
-    - 두 모드 모두 활성 동안 `FormattingToolbar`·`BodyMarkCard`·`BlockTools`·`TableTools`·`CustomTools`를 숨겨 선택을 방해하지 않으며, `ModeBar`를 판 아래 가운데(`TranslationFrame` 분할/단일 양쪽 모두 + 단독 `BodyEditor` 폴백)에 띄우고 `Escape`·`취소`로 문서 무변경 종료한다. 번역 블록 연결(`linking`) 진입·`readOnly` 전환·글 전환 시 상호 배타로 즉시 자동 취소된다.
+    - `kind: "pick-target"`: `{ kind: "pick-target", token: string, range: { from: number; to: number }, label: string, cancelLabel?: string, onCancel?: () => void }`.
+    - `kind: "pick-prose"`: `{ kind: "pick-prose", label: string, actionLabel?: string, cancelLabel?: string, onPick: (range: { from: number; to: number }) => void, onCancel?: () => void }`.
+      - 마우스 드래그 또는 더블클릭 뗌(`mouseup` 후 브라우저 선택 반영 시점): 코드 블록 밖의 비어 있지 않고 공백 전용이 아니며 코드 블록을 가로지르지 않는 유효 문단 선택이 있으면 즉시 `onPick`을 호출하고 모드를 종료한다.
+      - 키보드 선택(`Shift+Arrow`): 선택 변화마다 즉시 확정하지 않고 유효 문단 선택이 있는 동안 `ModeBar`의 `action` 버튼(`연결 Enter`, `onMouseDown` 기본 동작 차단으로 선택 유지)과 `Enter`(IME 조합 중 무시)로 확정한다. 코드 블록 안 클릭·선택, 코드 블록을 가로지르는 선택, 빈 클릭은 무시한다.
+    - **수명 · 오래된 상태 차단 · 상호 배타**: 두 모드 모두 활성 동안 `FormattingToolbar`·`BodyMarkCard`·`BlockTools`·`TableTools`·`CustomTools`를 숨기고 판 아래 가운데(`TranslationFrame` 분할/단일 양쪽 + 단독 `BodyEditor` 폴백)에 `ModeBar`를 띄우며 `Escape`·`취소`로 문서 무변경 종료 및 본문 초점 복귀한다. **모드 중 어떤 `tr.docChanged`(타이핑·붙여넣기·되돌리기·플러그인 문서 교체)가 발생하거나**, 번역 블록 연결(`linking`) 진입·`readOnly` 전환·글 전환이 일어나면 오래된 줄 번호·속성·범위 커밋을 막기 위해 모드를 즉시 자동 취소한다.
 - **`EditorMarkConfig<TAttrs>` 확장**:
-  - `onAction?: (ctx: EditorMarkActionContext<TAttrs>) => void`: 서식 막대(`FormattingToolbar` 및 `더 보기`)에서 이 마크 단추를 눌렀을 때 기본 편집 카드 대신 실행한다(`try/catch` 격리).
-  - `Card?: ComponentType<EditorMarkCardProps<TAttrs>>`: 초안 커서가 이 마크 위에 있을 때 `BodyMarkCard`의 기본 `MarkCard` 대신 렌더한다(`SiteFrame` 격리, 예외/비동기 시 기본 `MarkCard` 폴백). `Card`가 있으면 `hasCard`는 자동 참이다.
-  - `DraftView?: ComponentType<EditorMarkDraftViewProps<TAttrs>>`: 초안(`!readOnly`) 본문에서 `CustomMarkView`가 `<SiteMark>` 대신 사용하는 인라인 편집 래퍼(`SiteFrame` 격리, 예외/비동기 시 평문 폴백; `readOnly` `발행본 보기`에서는 기존 `<SiteMark>`를 그대로 사용).
-  - `diagnose?: (ctx: { doc: Doc; blockLinks?: Readonly<Record<string, string>> }) => readonly BodyDiagnostic[]`: 초안 문서 진단을 반환한다(`try/catch` 격리). `useEditorStatusBar`가 이를 `확인할 일` 목록에 포함하고(클릭 시 `blockId` 블록으로 바로 가기), `warnOnPublish: true`인 항목이 하나라도 있으면 `발행` · `변경 발행` · `지금 시각으로 다시 발행` 실행 시(필수 필드 검사 통과 후) 즉시 발행하지 않고 `@monti-cms/ui` `ConfirmDialog`로 확인을 묻는다(`돌아가서 확인` → 대화창 닫고 첫 문제 블록으로 이동, `그대로 발행` → 발행 진행).
+  - `available?: (site: SiteBlocks) => boolean`: 툴바·`더 보기` 표시 여부 동적 판별(`try/catch` 격리, 기본 `true`).
+  - `onAction?: (ctx: EditorMarkActionContext<TAttrs>) => void`: 서식 막대(`FormattingToolbar`)와 `더 보기`(`MoreMarks`) 양쪽에서 이 마크 단추를 눌렀을 때 기본 편집 카드 대신 실행한다(동기 예외와 반환 Promise 거절을 모두 격리하며, `onAction`이 있으면 자동 폼이나 `Editor`가 없어도 `canAdd`가 참이다).
+  - `Card?: ComponentType<EditorMarkCardProps<TAttrs>>`: 초안 커서가 이 마크 위에 있을 때 `BodyMarkCard`의 기본 `MarkCard` 대신 렌더한다(`SiteFrame` 격리, 예외/비동기 시 기본 `MarkCard` 폴백). `Card`가 있으면 `hasCard`는 자동 참이며, 카드가 닫히거나 언마운트된 뒤 늦게 호출된 쓰기 콜백은 무시/`false` 반환한다.
+  - `DraftView?: ComponentType<EditorMarkDraftViewProps<TAttrs>>`: 초안(`!readOnly`) 본문에서 `CustomMarkView`가 `<SiteMark>` 대신 사용하는 인라인 편집 래퍼(`SiteFrame` 격리, 예외/비동기 시 평문 폴백).
+  - `ReadView?: ComponentType<EditorMarkReadViewProps<TAttrs>>`: 읽기 전용(`readOnly: true`, `발행본 보기` 및 `SourcePane`) 본문에서 `CustomMarkView`가 `blockLinks`와 `scope`를 함께 전달받아 렌더링하는 래퍼(`SiteFrame` 격리, 예외/비동기 시 `<SiteMark>` 폴백).
+  - `diagnose?: (ctx: { doc: Doc; blockLinks?: Readonly<Record<string, string>>; blockLinksLoaded: boolean }) => readonly BodyDiagnostic[]`: 초안 문서 진단을 반환한다(`try/catch` 격리; 반환값이 배열이 아니거나 항목의 `id`·`label`이 비어 있는 문자열이 아닌 잘못된 항목은 폐기하며 모든 문구는 React 평문 텍스트로만 표시).
+    - `useEditorStatusBar`가 이를 `확인할 일`에 포함해 클릭 시 해당 `blockId` 블록으로 이동한다.
+    - `EditorPage`의 `발행` · `변경 발행` · `지금 시각으로 다시 발행`이 공유하는 발행 경계는 **① `busy()`·업로드 대기(`holdForUploads`) → ② 필수 필드 검사(`validateForPublish`) → ③ `warnOnPublish: true` 진단 확인** 순서로 실행한다. 경고가 있으면 즉시 API를 호출하지 않고 현재 `draft.body`·`blockLinks` 스냅샷과 함께 `@monti-cms/ui` `ConfirmDialog`를 연다(`돌아가서 확인` → 대화창 닫고 첫 문제 블록으로 이동; `그대로 발행` → 확인 시점과 현재 `draft.body`·`blockLinks`가 달라졌으면 최신 상태로 재진단해 경고가 바뀌었으면 대화창을 갱신하고, 동일하거나 경고가 0건이면 발행 진행). 본문이 없는 `EntrySideEditor`(`body: false`)는 본문 진단 없이 기존 발행 경로를 그대로 탄다.
 
-### 8.3 `@monti-cms/blocks/admin` 시각적 코드 링크 · `CodeRefCard` · 발행 전 검사
+### 8.3 `@monti-cms/blocks/code` · `@monti-cms/blocks/admin` 시각적 코드 링크 · `CodeRefCard` · 발행 전 검사
 
-- **순수 앵커 관리 헬퍼 (`packages/blocks/src/admin/model/code-anchors.ts`, Stryker 대상)**:
-  - `nextAnchorId(effects)`: 기존 `anchor` ID와 겹치지 않는 가장 작은 `c1`, `c2`, `c3`, ... 반환.
-  - `ensureAnchor(effects, range)`: 정확히 같은 `[start, end)`의 기존 `anchor`가 있으면 그 ID를 재사용하고, 없으면 `nextAnchorId`로 새 `anchor`를 추가한 `{ id, lines }` 반환.
-  - `removeAnchor(effects, id)`: 지정 `id`의 `anchor`만 제거한 새 `LineEffect[]` 반환.
+- **순수 앵커 관리 헬퍼 (`packages/blocks/src/code/anchors.ts`, `@monti-cms/blocks/code` export · Stryker 변이 검사 대상)**:
+  - `nextAnchorId(effects, reserved?: Iterable<string>)`: 기존 `effects`의 `anchor` ID와 `reserved`(문서 안 `codeRef`가 여전히 가리키는 끊긴 앵커 ID 포함) 모두와 겹치지 않는 가장 작은 `c1`, `c2`, `c3`, ...를 반환해, 줄 삭제로 끊긴 기존 `codeRef`가 새 줄에 우연히 재연결되는 사고를 원천 차단한다.
+  - `ensureAnchor(effects, range, reserved?: Iterable<string>)`: 정확히 같은 `[start, end)`의 기존 `anchor`가 있으면 그 ID를 재사용하고, 없으면 `nextAnchorId(effects, reserved)`로 새 `anchor`를 추가한 `{ id, lines }`를 반환한다.
+  - `removeAnchor(effects, id)`: 지정 `id`의 `anchor`만 제거한 새 `LineEffect[]`를 반환한다(다른 앵커와 줄 효과 보존).
 - **본문 → 코드 연결 (`editorMarks.codeRef.onAction` · `CodeRefCard` `다시 연결`)**:
-  - 본문에서 글자를 선택하고 서식 막대의 `코드 연결`(`Code2`) 단추를 누르면 `body.startMode({ kind: "pick-target", token: "code-line", range, label: "연결할 코드 줄을 선택하세요" })`로 진입한다.
-  - 모든 `CodeWriter`(`settings.tools.links !== false`)가 `body.mode?.token === "code-line"`을 감지해 줄 번호 선택 대기 상태가 된다. 줄 번호 클릭·드래그·`Shift+클릭`, 키보드 `CodeNumber` `Enter`/`Space`, 또는 코드 블록 안 줄 선택 후 도구 행의 `이 줄에 연결` 버튼으로 줄을 고르면 `ensureAnchor`(원시 펜스면 `materialize`로 정제 줄 매핑) + `codeRef` 적용(+ `다시 연결` 시 이전 미참조 `anchor` 정리)을 **단일 `body.applyEdit` 트랜잭션**으로 커밋한다(1회 되돌리기).
+  - `createCodeEditor(config)`는 `WeakMap<EditorCodeBlockConfig, CodeBlockSettings>`에 설정을 보관하고 `editorMarks.codeRef.available(site)`가 `settings.tools.links`를 확인한다. 따라서 `createCodeEditor({ tools: { links: false } })` 설정 시 `LineMenu`의 `"본문 글자와 연결"`과 `FormattingToolbar`·`더 보기`의 `코드 연결` 단추가 모두 숨겨진다.
+  - `코드 연결`(`Code2`) 단추를 누르면 `body.startMode({ kind: "pick-target", token: "code-line", range, label: "연결할 코드 줄을 선택하세요" })`로 진입한다.
+  - `CodeWriter`(`settings.tools.links !== false`)는 `body.mode?.token === "code-line"` 동안 `CodeNumber`를 `pickable` 상태로 표시하고, 줄 번호 클릭·드래그·`Shift+클릭` 또는 키보드 `CodeNumber` `Enter`/`Space`로 줄을 고르면 `ensureAnchor`(문서의 기존 `codeRef`가 해당 블록에 예약한 ID를 `reserved`로 전달, 원시 펜스면 `materialize`로 정제 줄 매핑) + `codeRef` 적용(+ `다시 연결` 시 이전 미참조 `anchor` 정리 — 같은 `codeBlock` 안 재연결은 단일 `codeBlocks` 항목으로 합산)을 **단일 `body.applyEdit` 트랜잭션**으로 커밋한다(1회 되돌리기).
 - **코드 → 본문 연결 (`LineMenu` `"본문 글자와 연결"`)**:
   - `settings.tools.links`가 참이고 `codeRef`가 등록되어 있으면 `LineMenu` 하단 구분선 아래에 `"본문 글자와 연결"` 항목을 둔다.
   - 클릭 시 `body.startMode({ kind: "pick-prose", label: "연결할 본문 글자를 선택하세요", actionLabel: "연결", onPick })`로 진입하고, 마우스 드래그/더블클릭 뗌 또는 키보드 `Shift+Arrow` 후 `Enter` / `ModeBar` `연결` 버튼으로 본문 글자를 고르면 동일하게 **단일 `body.applyEdit` 트랜잭션**으로 앵커 추가(또는 재사용)와 `codeRef` 마크를 함께 커밋한다(1회 되돌리기).
-- **초안 `CodeRefDraftView` · `CodeRefCard` · `발행본 보기` `CodeReader`**:
-  - `CodeRefDraftView`: `<span data-code-ref="valid" | "broken">`으로 편집 가능한 인라인 텍스트를 유지한다(블로그 `<button>`으로 감싸지 않아 커서·입력을 방해하지 않음). `codeBlocksByRef(doc, { blockLinks })`로 대상 블록과 앵커를 실시간 판별해(문서 객체 기준 메모이제이션) 끊긴 링크는 **빨간 점선 밑줄**(`data-code-ref="broken"`)로 표시한다.
+- **초안 `CodeRefDraftView` · `CodeRefCard` · `발행본 보기` `CodeRefReadView` & `CodeReader`**:
+  - `CodeRefDraftView`: `<span data-code-ref="valid" | "broken">`으로 편집 가능한 인라인 텍스트를 유지한다(블로그 `<button>`으로 감싸지 않아 커서·입력을 방해하지 않음). `codeBlocksByRef(doc, { blockLinks })`로 대상 블록과 앵커를 실시간 판별해(문서 기준 `WeakMap` 메모이제이션) 끊긴 링크는 **빨간 점선 밑줄**(`data-code-ref="broken"`)로 표시한다.
   - `CodeRefCard`: `@monti-cms/ui` `FloatingBar`로 구성한다.
-    - 유효 연결: `[Code2] [파일명 또는 언어 · N–M번째 줄] | [코드로 이동] [다시 연결] [연결 해제]`. `코드로 이동`은 `body.revealBlock(resolved.block, { start, end })`로 숨긴 `Tabs`·`CodeExplorer`·`Collapsible`과 닫힌 `collapse`를 문서 변경 없이 펼치고 대상 줄로 스크롤해 잠깐 강조한다.
-    - 끊긴 연결: `[Unlink/경고 색] [끊긴 코드 연결] | [다시 연결] [연결 해제]`.
-    - `연결 해제`: `body.marksOf("codeRef")`로 다른 `codeRef`가 같은 대상 `(resolved.block, anchor)`를 참조하는지 확인하고, 참조가 없을 때만 구조화된 대상 `codeBlock`의 미참조 `anchor`도 같은 단일 트랜잭션에서 함께 제거한다(1회 되돌리기).
-  - `CodeReader`(`발행본 보기` `readOnly: true`): `CodeEditorFrame`에 `data-code-block={block.id}`, 각 코드 줄에 `nameToken` 이스케이프 `data-anchor`를 부착해 블로그 `CodeRef`의 미리보기·이동·복귀·끊긴 링크 평문 폴백이 `발행본 보기`에서도 그대로 동작한다.
+    - 유효 연결: `[Code2] [파일명 또는 언어 · N–M번째 줄] | [코드로 이동] [다시 연결] [연결 해제]`. `코드로 이동`은 `body.revealBlock(resolved.block, { start, end })`로 닫힌 `Collapsible`·비활성 `Tabs`·비활성 `CodeExplorer` 파일·닫힌 `collapse`를 문서 변경 없이 모두 펼치고 대상 줄로 스크롤해 잠깐 강조한다.
+    - 끊긴 연결: `[경고 색 아이콘] [끊긴 코드 연결] | [다시 연결] [연결 해제]`.
+    - `연결 해제`: `body.marksOf("codeRef")`로 제외 범위를 뺀 다른 `codeRef`가 같은 대상 `(resolved.block, anchor)`(번역 `blockLinks` 포함)를 참조하는지 확인하고, 참조가 없을 때만 구조화된 대상 `codeBlock`의 미참조 `anchor`도 같은 단일 트랜잭션에서 함께 제거한다(1회 되돌리기). 참고로 `FormattingToolbar`의 일반 `서식 지우기`(`clearFormat`)는 기존 계약대로 문단 마크만 지우고 `codeBlock`의 `anchor`는 건드리지 않는다(문단에 `codeRef`가 남지 않으므로 끊긴 링크가 발생하지 않음).
+  - `CodeRefReadView` & `CodeReader`(`readOnly: true`, `발행본 보기` 및 `SourcePane`):
+    - `CodeRefReadView`는 블로그 `<CodeRef blockLinks={blockLinks} scope={scope}>`를 렌더링해 번역 `blockLinks`와 `BodyEditor`별 `scope` 격리를 보장한다.
+    - `CodeReader`는 `CodeEditorFrame`에 `data-code-block={block.id}`와 `data-code-scope={body.scope}`를 붙이고, 닫힌 `collapse` 내부 줄도 DOM에서 제거하지 않고 `data-code-hidden=""`으로 숨긴 채 모든 줄에 `data-line`과 `nameToken` 이스케이프 `data-anchor`를 부착한다. `CodeReader`가 `monti:reveal`을 받으면 대상 줄이 속한 닫힌 `collapse`를 로컬로 펼쳐 블로그 `CodeRef`의 미리보기·이동·복귀·끊긴 링크 일반 글자 폴백이 닫힌 접기와 중복 블록 ID 분할 화면에서도 정확히 동작한다.
 - **발행 전 끊긴 코드 링크 검사 (`editorMarks.codeRef.diagnose`)**:
-  - `brokenCodeRefs(doc, { blockLinks })`로 끊긴 `codeRef` 목록을 수집해 각각 `label: "끊긴 코드 연결"`, `tone: "warning"`, `blockId`, `warnOnPublish: true`로 반환한다(HTML 문자열은 평문 텍스트로만 표시).
-  - 번역 글에서 `blockLinks`로 이어진 번역 코드 블록의 앵커는 정상 연결로 인정해 오경고를 내지 않는다.
+  - `blockLinksLoaded === false`(번역 상태 조회 중)이면 빈 배열을 반환해 오경고를 막는다.
+  - 그 외에는 `brokenCodeRefs(doc, { blockLinks })` 결과를 `(blockId, ref.block, ref.anchor)` 단위로 중복 제거해(굵게 등 중첩 서식으로 쪼개진 단일 `codeRef`를 1건으로 계산) 각각 `label: "끊긴 코드 연결"`, `tone: "warning"`, `blockId`, `warnOnPublish: true`로 반환한다(파일명·앵커의 HTML 문자열은 평문 텍스트로만 표시).

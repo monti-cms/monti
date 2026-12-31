@@ -258,26 +258,26 @@
 </details>
 
 <details>
-<summary><strong><code>ADM-CBL-29</code></strong> <code>[story]</code> <code>EditorMarkConfig</code>의 <code>onAction</code>·<code>Card</code>·<code>DraftView</code>와 <code>EditorBodySession</code>의 원자적 <code>applyEdit</code>·<code>bodyMode</code>·<code>revealBlock</code>이 1회 되돌리기와 오류·입력 격리를 보장한다</summary>
+<summary><strong><code>ADM-CBL-29</code></strong> <code>[story]</code> <code>EditorMarkConfig</code>의 <code>available</code>·<code>onAction</code>·<code>Card</code>·<code>DraftView</code>·<code>ReadView</code>와 <code>EditorBodySession</code>의 원자적 <code>applyEdit</code>·<code>bodyMode</code>·<code>revealBlock</code>이 1회 되돌리기와 오류·입력 격리를 보장한다</summary>
 
-- **전제**: `onAction`, `Card`, `DraftView`를 등록한 커스텀 마크(`refMark`)와 `codeEditor`가 연결된 `<MontiAdmin />` 초안·`발행본 보기`, 그리고 예외·Promise를 반환하는 `onAction`·`Card`·`DraftView` 시험 구성이 준비되어 있다
-- **행동**: 문단 글자를 선택해 `FormattingToolbar`에서 `refMark` 단추를 눌러 `onAction` 실행과 `startMode("pick-target")`·`ModeBar` 표시·`Escape` 취소를 확인하고, 이어서 `startMode("pick-prose")`에서 마우스 드래그 및 키보드 선택+`Enter`로 본문 글자를 고른 뒤 `applyEdit`으로 `codeBlocks`와 문단 `mark`를 함께 갱신해 1회 `되돌리기`를 실행하며, 커서를 `refMark` 위에 두어 `DraftView`·`Card`와 `revealBlock`(현재 편집기 DOM 한정)을 확인하고, `applyEdit`에 `readOnly`·없는 블록 ID·중복 블록 ID·무효 속성·코드 블록과 겹치는 문단 마크 범위·스키마 위반 마크를 호출하며 예외·비동기 `onAction`·`Card`·`DraftView`를 실행한다
+- **전제**: `available`, `onAction`, `Card`, `DraftView`, `ReadView`를 등록한 커스텀 마크(`refMark`)와 `codeEditor`가 연결된 `<MontiAdmin />` 초안(본문 앞 원시 펜스 `codeBlock` + 중첩 `codeBlock` + 문단)·`발행본 보기`, 그리고 동기 예외·거절 Promise를 내는 `onAction`과 렌더 예외·비동기 Promise를 내는 `Card`·`DraftView`·`ReadView` 시험 구성이 준비되어 있다
+- **행동**: 문단 글자를 선택해 `FormattingToolbar`와 `더 보기`(`MoreMarks`)에서 `refMark` `onAction` 실행과 `startMode("pick-target")`·`ModeBar` 표시·`tr.docChanged` 자동 취소·`Escape` 취소 후 초점 복귀를 확인하고, `startMode("pick-prose")`에서 코드 블록 교차 선택·IME 조합 `Enter` 무시 및 마우스 드래그/더블클릭과 키보드 `Shift+Arrow`+`ModeBar` `연결` 버튼 확정을 확인하며, 본문 앞 원시 펜스 `materialize`와 두 번째 중첩 `codeBlock`과 문단 `mark`를 한 번의 `applyEdit`으로 커밋한 뒤 직전 타이핑과 분리된 1회 `되돌리기`를 실행하고, 커서 `Card`(닫힘 후 늦은 쓰기 콜백 포함)·`DraftView`·`ReadView`(`scope`·`blockLinks` 전달)·`revealBlock`(현재 편집기 DOM 한정)을 확인한 뒤, `applyEdit`에 `readOnly`·없는/중복 ID·프로토타입 키·무효 `codeBlocks`·코드 블록 교차/스키마 위반 `mark`를 호출하고 예외·비동기 `onAction`·`Card`·`DraftView`·`ReadView`를 실행한다
 - **결과**:
-  - `ADM-CBL-29.1` `onAction` 클릭 시 기본 편집 카드 대신 액션이 실행되고, `startMode` 활성 중에는 `ModeBar`가 표시되고 `FormattingToolbar`·`BodyMarkCard`·블록 도구가 숨겨지며 `Escape`·`취소`·번역 연결 전환·`발행본 보기` 전환 시 문서 변경 없이 종료된다
-  - `ADM-CBL-29.2` 유효 `applyEdit`이 `codeBlocks`(복수 블록·`materialize` 포함)와 `mark`를 단일 트랜잭션으로 커밋해 1회 `되돌리기`로 양쪽이 함께 복구되고, `marksOf`가 정확한 ProseMirror 마크 범위를 반환하며 `revealBlock`이 현재 편집기 DOM 안의 대상 블록에만 `monti:reveal`을 전달한다
-  - `ADM-CBL-29.3` `applyEdit`의 모든 무효 입력(`readOnly`, 없는/중복 ID, 무효 `codeBlocks`, 범위 밖·코드 블록 교차·스키마 위반 `mark`)은 `false`를 반환하고 문서를 전혀 변경하지 않으며, 예외·비동기 `onAction`·`Card`·`DraftView`는 각각 격리되어 기본 `MarkCard`/평문 폴백으로 안전하게 유지된다
+  - `ADM-CBL-29.1` `onAction`은 자동 폼/`Editor` 없이도 `FormattingToolbar`와 `더 보기` 양쪽에서 같은 선택으로 실행되고 `available: () => false`이면 두 곳에서 숨겨지며, `startMode` 중에는 `ModeBar`가 뜨고 편집 도구가 숨겨지며 `Escape`·`취소`·`tr.docChanged`·번역 연결 전환·`발행본 보기` 전환 시 문서 변경 없이 종료된다
+  - `ADM-CBL-29.2` `pick-prose`는 코드 블록 안/교차 선택·IME 조합 `Enter`를 무시하고 마우스 드래그/더블클릭 및 키보드+`ModeBar` 버튼(선택 유지)으로 확정하며, `applyEdit`은 앞쪽 원시 펜스 `materialize`·뒤쪽 중첩 `codeBlock`·문단 `mark`를 독립된 1개 이력으로 커밋해 1회 `되돌리기`로 세 변경만 함께 복구하고, `marksOf`·`revealBlock`·`ReadView`(`scope`·`blockLinks`)가 정확히 동작한다
+  - `ADM-CBL-29.3` `applyEdit`의 모든 무효 입력(`readOnly`, 없는/중복 ID, 프로토타입 키, 무효 `codeBlocks`, 범위 밖·코드 블록 교차·스키마 위반 `mark`)과 닫힌 `Card`의 늦은 쓰기 콜백은 모두 `false`/무변경으로 거절되며, 예외·비동기 `onAction`·`Card`·`DraftView`·`ReadView`는 미처리 거절 없이 기본 `MarkCard`·평문·`<SiteMark>` 폴백으로 안전하게 격리된다
 
 </details>
 
 <details>
-<summary><strong><code>ADM-CBL-30</code></strong> <code>[story]</code> <code>EditorMarkConfig.diagnose</code>가 <code>확인할 일</code> 경고와 <code>warnOnPublish</code> 발행 전 확인 대화창을 제공하고 번역 <code>blockLinks</code> 전달과 예외 격리를 보장한다</summary>
+<summary><strong><code>ADM-CBL-30</code></strong> <code>[story]</code> <code>EditorMarkConfig.diagnose</code>가 <code>확인할 일</code> 경고와 <code>warnOnPublish</code> 발행 전 확인 대화창을 제공하고 초안 변경 재진단·번역 <code>blockLinks</code>·예외 격리를 보장한다</summary>
 
-- **전제**: `diagnose`가 `warnOnPublish: true` 경고를 돌려주는 마크가 연결된 `<MontiAdmin />` 초안(필수 필드가 채워진 글과 빠진 글, 번역 `blockLinks`가 있는 글)과 예외를 던지는 `diagnose` 시험 구성이 준비되어 있다
-- **행동**: 초안에서 `확인할 일` 목록을 열어 경고 항목을 클릭한 뒤, 필수 필드가 빠진 상태에서 `발행`을 누르고, 필수 필드를 채운 뒤 다시 `발행`을 눌러 확인 대화창에서 `돌아가서 확인`을 누른 다음, 다시 `발행`을 눌러 `그대로 발행`을 선택하고, 번역 글에서 `blockLinks` 전달을 확인하며 예외 `diagnose`에서 `발행`을 실행한다
+- **전제**: `diagnose`가 `warnOnPublish: true` 경고(HTML 특수문자 포함 문구)를 돌려주는 마크가 연결된 `<MontiAdmin />` 초안(필수 필드 누락 글, 필수 필드 충족 글, 번역 `blockLinks` 로딩 중·완료 글, 본문 없는 `EntrySideEditor` 컬렉션)과 예외·비배열·잘못된 항목을 반환하는 `diagnose` 시험 구성이 준비되어 있다
+- **행동**: 초안에서 `확인할 일` 목록의 평문 표시와 블록 이동을 확인하고, 필수 필드 누락 상태의 `발행`, 필수 필드 충족 상태의 `발행`·`지금 시각으로 다시 발행` 확인 대화창(`돌아가서 확인` → 블록 이동, 대화창 열린 사이 초안 변경 후 `그대로 발행` → 재진단, 변경 없는 상태에서 `그대로 발행` → 발행 완료), 번역 글의 `blockLinksLoaded`·`blockLinks` 전달, 본문 없는 `EntrySideEditor` 발행, 그리고 예외·비정상 반환 `diagnose`에서의 `발행`을 각각 확인한다
 - **결과**:
-  - `ADM-CBL-30.1` `diagnose` 경고가 `확인할 일`에 표시되고 클릭 시 해당 `blockId` 블록으로 스크롤하며, 필수 필드가 빠진 상태에서는 발행 전 확인 대화창 대신 기존 필수 필드 검사(글 설정 열기)가 우선한다
-  - `ADM-CBL-30.2` 필수 필드가 채워진 상태에서 `warnOnPublish: true` 경고가 있으면 `발행`·`지금 시각으로 다시 발행`이 즉시 API를 호출하지 않고 확인 대화창을 열며, `돌아가서 확인`은 발행을 막고 첫 문제 블록으로 이동하고 `그대로 발행`은 발행을 완료한다
-  - `ADM-CBL-30.3` 번역 글에서는 `translationStatus`의 `blockLinks`가 `diagnose`에 전달되고, `diagnose`가 예외를 던져도 편집기·`확인할 일`·발행이 깨지지 않고 정상 동작한다
+  - `ADM-CBL-30.1` `diagnose` 경고 문구가 HTML 실행 없이 평문으로 `확인할 일`에 표시되어 클릭 시 해당 `blockId` 블록으로 이동하고, 필수 필드 누락·업로드 대기 상태에서는 발행 전 확인 대화창보다 기존 검사가 우선하며 본문 없는 `EntrySideEditor`는 진단 없이 즉시 발행된다
+  - `ADM-CBL-30.2` 필수 필드 충족 상태에서 `warnOnPublish: true` 경고가 있으면 `발행`·`지금 시각으로 다시 발행`이 확인 대화창을 열어 `돌아가서 확인`은 발행을 막고 첫 문제 블록으로 이동하며, 확인 전 초안·`blockLinks`가 바뀌면 재진단 결과를 반영하고 변경이 없으면 `그대로 발행`으로 발행을 완료한다
+  - `ADM-CBL-30.3` 번역 글에서는 상태 로딩 완료 전 `blockLinksLoaded: false`가, 완료 후 `blockLinksLoaded: true`와 `blockLinks`가 전달되며, `diagnose`가 예외나 비배열·잘못된 항목을 반환해도 편집기·`확인할 일`·발행이 깨지지 않고 정상 동작한다
 
 </details>
 
