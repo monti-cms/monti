@@ -75,7 +75,7 @@
 - **결과**:
   - `BLK-EXP-2.1` `blocks`, `marks`, `components`가 `@monti-cms/blocks/react`와 동일한 참조이다
   - `BLK-EXP-2.2` `editorComponents`가 `EditorBlockComponentsFor<typeof blocks>`를 충족하며 2B-1 6종(`callout`, `collapsible`, `tabs`, `tab`, `columns`, `column`)이 모두 함수로 존재한다
-  - `BLK-EXP-2.3` `editorMarks`가 `EditorMarkConfigsFor<readonly [...typeof marks, ...typeof codeMarks]>`를 충족하며 `tooltip`·`color` 각각에 `icon`, `label`, `Editor`가 존재한다
+  - `BLK-EXP-2.3` `editorMarks`가 `EditorMarkConfigsFor<typeof marks>`를 충족하며 `tooltip`·`color` 각각에 `icon`, `label`, `Editor`가, `codeRef`에 `icon`, `label`, `onAction`, `Card`, `DraftView`, `diagnose`가, `codeTip`·`codeFold`에 `scope: "code"`가 존재한다
 
 </details>
 

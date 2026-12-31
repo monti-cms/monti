@@ -4,7 +4,7 @@
 
 | 영역 | 하는 일 | 주요 경계 · 거절 |
 |---|---|---|
-| 코드 마크 계약 · 진입점 (`BLK-CMK`) | `codeRef`·`codeTip`·`codeFold`와 동결 묶음 `codeMarks`, `./react`·`./admin`의 16키 `components`·팩토리가 `validateDoc`·MDX JSX·`RenderComponentsFor`와 호환된다 | 빈 `block`/`anchor`/`text`, `open: false`, 기존 2종 `marks` 불변 |
+| 코드 마크 계약 · 진입점 (`BLK-CMK`) | `codeRef`·`codeTip`·`codeFold`를 `marks` 5종에 통합하고 동결 부분 묶음 `codeMarks`, `./react`·`./admin`의 16키 `components`·팩토리가 `validateDoc`·MDX JSX·`RenderComponentsFor`와 호환된다 | 빈 `block`/`anchor`/`text`, `open: false`, `marks`·`codeMarks` 동결·동일 참조 |
 | 코드 검증 · 줄 이동 (`BLK-CVL`) | `codeProblems`가 줄·글자 효과와 규칙을 검증하고, `moveLineEffects`·`moveLineRules`가 편집에 따라 효과를 이동한다 | `start < 0`·비정수·범위 초과, 교차·동일 시작 접기(정상 중첩 허용), 빈/공백/중복 앵커, 프로토타입 키, 잘못된 규칙·마크 거절 |
 | 정규식 규칙 계산 (`BLK-CRL`) | `ruleRegex`·`ruleRanges`가 문서 전체·한 줄 규칙의 일치 오프셋을 반환한다 | 빈/길이 초과/문법 오류 패턴, 허용 외 플래그, 빈 문자열 매칭·역참조·중첩/인접 반복 수량자(ReDoS) 거절, 길이 0 매칭·서로게이트 전진, `MAX_RULE_MATCHES`·`MAX_RULE_CODE_CHARS` 상한 |
 | 사이트 코드 설정 (`BLK-CST`) | `codeBlockSettings`가 기본 26종 언어·듀얼 테마·6종 줄 효과·도구 토글과 사이트 덮어쓰기를 병합한다 | 잘못된 효과 이름 및 예약 이름(`collapse`, `anchor`) 오류 거절 |
@@ -21,23 +21,23 @@
 ### 핵심 요구사항
 
 <details>
-<summary><strong><code>BLK-CMK-1</code></strong> 코드 전용 마크 3종을 기존 마크 묶음과 분리해 동결된 묶음으로 제공한다</summary>
+<summary><strong><code>BLK-CMK-1</code></strong> 코드 전용 마크 3종이 `marks` 5종에 통합되고 동결된 부분 묶음 `codeMarks`로도 제공된다</summary>
 
 - **전제**: `@monti-cms/blocks`의 `marks`, `codeMarks`, `codeRef`, `codeTip`, `codeFold`와 `@monti-cms/blocks/react`, `@monti-cms/blocks/admin`이 준비되어 있다
 - **행동**: 각 진입점의 마크 묶음 구성과 동결 상태를 확인한다
 - **결과**:
-  - `BLK-CMK-1.1` `marks`는 기존 2종(`tooltip`, `color`)을 그대로 유지한다
+  - `BLK-CMK-1.1` `marks`는 5종(`tooltip`, `color`, `codeRef`, `codeTip`, `codeFold`)을 개별 export와 동일한 참조로 순서대로 담는다
   - `BLK-CMK-1.2` `codeMarks`는 `codeRef`, `codeTip`, `codeFold` 3종을 개별 export와 동일한 참조로 순서대로 담는다
-  - `BLK-CMK-1.3` `codeMarks`와 각 마크 정의 객체가 모두 `Object.isFrozen` 참이다
-  - `BLK-CMK-1.4` `@monti-cms/blocks/react`와 `@monti-cms/blocks/admin`이 `codeMarks`, `codeRef`, `codeTip`, `codeFold`를 루트와 동일한 참조로 re-export한다
+  - `BLK-CMK-1.3` `marks`, `codeMarks`와 각 마크 정의 객체가 모두 `Object.isFrozen` 참이다
+  - `BLK-CMK-1.4` `@monti-cms/blocks/react`와 `@monti-cms/blocks/admin`이 `marks`, `codeMarks`, `codeRef`, `codeTip`, `codeFold`를 루트와 동일한 참조로 re-export한다
 
 </details>
 
 <details>
-<summary><strong><code>BLK-CMK-2</code></strong> 유효한 코드 전용 마크 3종은 문서 검증을 통과한다</summary>
+<summary><strong><code>BLK-CMK-2</code></strong> 유효한 코드 전용 마크 3종은 `marks`만으로 문서 검증을 통과한다</summary>
 
 - **전제**: `codeRef`(`{ block: "b1", anchor: "c1" }`), `codeTip`(`{ text: "설명" }`), `codeFold`(`{ open: true }` 1건과 속성 없음 1건)를 사용한 `Doc`이 있다
-- **행동**: `validateDoc(doc, { blocks, marks: [...marks, ...codeMarks] })`를 실행한다
+- **행동**: `validateDoc(doc, { blocks, marks })`를 실행한다
 - **결과**:
   - `BLK-CMK-2.1` 반환된 문제 목록이 빈 배열이다
 
@@ -47,10 +47,10 @@
 <summary><strong><code>BLK-CMK-3</code></strong> 코드 전용 마크 3종은 MDX로 직렬화하고 다시 읽어도 속성 값과 타입이 유지된다</summary>
 
 - **전제**: 문단 안에 `codeRef`, `codeTip`, `codeFold`(`open: true` 1건과 속성 없음 1건)가 모두 들어 있는 `Doc`이 있다
-- **행동**: `toMdx(doc)`로 직렬화한 문자열을 `readMarkdown(mdx, { blocks, marks: [...marks, ...codeMarks] })`로 다시 읽는다
+- **행동**: `toMdx(doc)`로 직렬화한 문자열을 `readMarkdown(mdx, { blocks, marks })`로 다시 읽는다
 - **결과**:
   - `BLK-CMK-3.1` `result.kept`가 빈 배열이다
-  - `BLK-CMK-3.2` `validateDoc(result.doc, { blocks, marks: [...marks, ...codeMarks] })`가 빈 배열을 반환한다
+  - `BLK-CMK-3.2` `validateDoc(result.doc, { blocks, marks })`가 빈 배열을 반환한다
   - `BLK-CMK-3.3` 복원된 3종 마크의 속성 값과 타입(`open: true` 불리언 포함)이 원래 문서와 일치한다
 
 </details>
@@ -61,7 +61,7 @@
 - **전제**: `@monti-cms/blocks/react`와 `@monti-cms/blocks/admin`이 준비되어 있다
 - **행동**: 두 진입점의 `components`, 개별 컴포넌트, 팩토리 함수와 `RenderComponentsFor` 타입 호환성을 확인한다
 - **결과**:
-  - `BLK-CMK-4.1` `components`가 `RenderComponentsFor<typeof blocks, readonly [...typeof marks, ...typeof codeMarks]>`를 충족하며 16개 키(10종 블록 + 5종 마크 + 내장 `codeBlock`)를 모두 함수로 담는다
+  - `BLK-CMK-4.1` `components`가 `RenderComponentsFor<typeof blocks, typeof marks>`를 충족하며 16개 키(10종 블록 + 5종 마크 + 내장 `codeBlock`)를 모두 함수로 담는다
   - `BLK-CMK-4.2` `@monti-cms/blocks/react`와 `@monti-cms/blocks/admin` 모두 `CodeBlock`, `CodeRef`, `createCodeBlock`, `createComponents`를 동일한 참조로 내보낸다
 
 </details>
@@ -72,7 +72,7 @@
 <summary><strong><code>BLK-CMK-5</code></strong> 필수 속성이 비어 있거나 허용되지 않은 값을 넣은 코드 전용 마크는 거절한다</summary>
 
 - **전제**: 잘못된 코드 마크 7건(`codeRef` 빈 `block`·누락 `anchor`·빈 `anchor`, `codeTip` 누락 `text`·빈 `text`, `codeFold` `open: false`·`open: "true"`)을 문단에 담은 `Doc`이 있다
-- **행동**: `validateDoc(doc, { blocks, marks: [...marks, ...codeMarks] })`를 실행한다
+- **행동**: `validateDoc(doc, { blocks, marks })`를 실행한다
 - **결과**:
   - `BLK-CMK-5.1` 잘못된 마크 7건이 모두 각 마크 경로 문제로 보고된다
 

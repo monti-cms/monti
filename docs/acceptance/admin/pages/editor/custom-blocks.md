@@ -257,6 +257,30 @@
 
 </details>
 
+<details>
+<summary><strong><code>ADM-CBL-29</code></strong> <code>[story]</code> <code>EditorMarkConfig</code>의 <code>onAction</code>·<code>Card</code>·<code>DraftView</code>와 <code>EditorBodySession</code>의 원자적 <code>applyEdit</code>·<code>bodyMode</code>·<code>revealBlock</code>이 1회 되돌리기와 오류·입력 격리를 보장한다</summary>
+
+- **전제**: `onAction`, `Card`, `DraftView`를 등록한 커스텀 마크(`refMark`)와 `codeEditor`가 연결된 `<MontiAdmin />` 초안·`발행본 보기`, 그리고 예외·Promise를 반환하는 `onAction`·`Card`·`DraftView` 시험 구성이 준비되어 있다
+- **행동**: 문단 글자를 선택해 `FormattingToolbar`에서 `refMark` 단추를 눌러 `onAction` 실행과 `startMode("pick-target")`·`ModeBar` 표시·`Escape` 취소를 확인하고, 이어서 `startMode("pick-prose")`에서 마우스 드래그 및 키보드 선택+`Enter`로 본문 글자를 고른 뒤 `applyEdit`으로 `codeBlocks`와 문단 `mark`를 함께 갱신해 1회 `되돌리기`를 실행하며, 커서를 `refMark` 위에 두어 `DraftView`·`Card`와 `revealBlock`(현재 편집기 DOM 한정)을 확인하고, `applyEdit`에 `readOnly`·없는 블록 ID·중복 블록 ID·무효 속성·코드 블록과 겹치는 문단 마크 범위·스키마 위반 마크를 호출하며 예외·비동기 `onAction`·`Card`·`DraftView`를 실행한다
+- **결과**:
+  - `ADM-CBL-29.1` `onAction` 클릭 시 기본 편집 카드 대신 액션이 실행되고, `startMode` 활성 중에는 `ModeBar`가 표시되고 `FormattingToolbar`·`BodyMarkCard`·블록 도구가 숨겨지며 `Escape`·`취소`·번역 연결 전환·`발행본 보기` 전환 시 문서 변경 없이 종료된다
+  - `ADM-CBL-29.2` 유효 `applyEdit`이 `codeBlocks`(복수 블록·`materialize` 포함)와 `mark`를 단일 트랜잭션으로 커밋해 1회 `되돌리기`로 양쪽이 함께 복구되고, `marksOf`가 정확한 ProseMirror 마크 범위를 반환하며 `revealBlock`이 현재 편집기 DOM 안의 대상 블록에만 `monti:reveal`을 전달한다
+  - `ADM-CBL-29.3` `applyEdit`의 모든 무효 입력(`readOnly`, 없는/중복 ID, 무효 `codeBlocks`, 범위 밖·코드 블록 교차·스키마 위반 `mark`)은 `false`를 반환하고 문서를 전혀 변경하지 않으며, 예외·비동기 `onAction`·`Card`·`DraftView`는 각각 격리되어 기본 `MarkCard`/평문 폴백으로 안전하게 유지된다
+
+</details>
+
+<details>
+<summary><strong><code>ADM-CBL-30</code></strong> <code>[story]</code> <code>EditorMarkConfig.diagnose</code>가 <code>확인할 일</code> 경고와 <code>warnOnPublish</code> 발행 전 확인 대화창을 제공하고 번역 <code>blockLinks</code> 전달과 예외 격리를 보장한다</summary>
+
+- **전제**: `diagnose`가 `warnOnPublish: true` 경고를 돌려주는 마크가 연결된 `<MontiAdmin />` 초안(필수 필드가 채워진 글과 빠진 글, 번역 `blockLinks`가 있는 글)과 예외를 던지는 `diagnose` 시험 구성이 준비되어 있다
+- **행동**: 초안에서 `확인할 일` 목록을 열어 경고 항목을 클릭한 뒤, 필수 필드가 빠진 상태에서 `발행`을 누르고, 필수 필드를 채운 뒤 다시 `발행`을 눌러 확인 대화창에서 `돌아가서 확인`을 누른 다음, 다시 `발행`을 눌러 `그대로 발행`을 선택하고, 번역 글에서 `blockLinks` 전달을 확인하며 예외 `diagnose`에서 `발행`을 실행한다
+- **결과**:
+  - `ADM-CBL-30.1` `diagnose` 경고가 `확인할 일`에 표시되고 클릭 시 해당 `blockId` 블록으로 스크롤하며, 필수 필드가 빠진 상태에서는 발행 전 확인 대화창 대신 기존 필수 필드 검사(글 설정 열기)가 우선한다
+  - `ADM-CBL-30.2` 필수 필드가 채워진 상태에서 `warnOnPublish: true` 경고가 있으면 `발행`·`지금 시각으로 다시 발행`이 즉시 API를 호출하지 않고 확인 대화창을 열며, `돌아가서 확인`은 발행을 막고 첫 문제 블록으로 이동하고 `그대로 발행`은 발행을 완료한다
+  - `ADM-CBL-30.3` 번역 글에서는 `translationStatus`의 `blockLinks`가 `diagnose`에 전달되고, `diagnose`가 예외를 던져도 편집기·`확인할 일`·발행이 깨지지 않고 정상 동작한다
+
+</details>
+
 ---
 
 ## 2. 순수 계산 규칙 (`[unit]`)

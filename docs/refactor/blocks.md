@@ -1,17 +1,17 @@
 # `@monti-cms/blocks` 설계
 
-상태: 1단계 완료 · 2B-1단계 완료 · 2B-2단계 완료 · 3A단계 완료 · 3B-1단계(어드민 GUI 코드 블록 편집기) 설계 (2026-12-31).
+상태: 1단계 완료 · 2B-1단계 완료 · 2B-2단계 완료 · 3A단계 완료 · 3B-1단계 완료 · 3B-2단계(시각적 코드 링크 · `CodeRefCard` · 발행 전 검사 · `marks` 통합) 설계 (2027-01-01).
 
 ## 1. 책임과 경계
 
-`@monti-cms/blocks`는 블로그·기술 문서에서 자주 쓰는 확장 블록 10종과 인라인 마크 2종(`marks`: `tooltip`, `color`) + 코드 전용 마크 3종(`codeMarks`: `codeRef`, `codeTip`, `codeFold`)의 **순수 데이터 계약(`@monti-cms/blocks`)**, 순수 Chart DSL(`@monti-cms/blocks/chart`), **코드 블록 엔진(`@monti-cms/blocks/code`, Shiki JS 엔진)**, 블로그용 **기본 React 컴포넌트(`@monti-cms/blocks/react`, `@monti-cms/blocks/styles.css`)**, 그리고 `@monti-cms/ui` 디자인 시스템으로 만든 **어드민 편집기 UI(`@monti-cms/blocks/admin`)**를 제공하는 일반 npm 패키지다.
+`@monti-cms/blocks`는 블로그·기술 문서에서 자주 쓰는 확장 블록 10종과 인라인 마크 5종(`marks`: `tooltip`, `color`, `codeRef`, `codeTip`, `codeFold`; 코드 전용 부분 묶음 `codeMarks`: `codeRef`, `codeTip`, `codeFold`)의 **순수 데이터 계약(`@monti-cms/blocks`)**, 순수 Chart DSL(`@monti-cms/blocks/chart`), **코드 블록 엔진(`@monti-cms/blocks/code`, Shiki JS 엔진)**, 블로그용 **기본 React 컴포넌트(`@monti-cms/blocks/react`, `@monti-cms/blocks/styles.css`)**, 그리고 `@monti-cms/ui` 디자인 시스템으로 만든 **어드민 편집기 UI(`@monti-cms/blocks/admin`)**를 제공하는 일반 npm 패키지다.
 
 - **일반 npm 직접 import**: 예전의 복사 레지스트리(`monti add`, `registry.json`, `blocks/` 폴더)는 폐기한다. 리팩토링된 Monti는 데이터 계약(`@monti-cms/blocks`), 코드 엔진(`@monti-cms/blocks/code`), 블로그 표현(`@monti-cms/blocks/react` + `<MontiDoc />`), 어드민 편집기 UI(`@monti-cms/blocks/admin` + `<MontiAdmin />`)가 역할별로 나뉘어 있다. `monti.config.ts`(서버·CLI)는 React·Shiki 없는 `@monti-cms/blocks`만, 공개 블로그 페이지는 `@monti-cms/ui` 의존이 없는 `@monti-cms/blocks/react`만(서버 사전 하이라이트가 필요하면 `@monti-cms/blocks/code`와 조합), 어드민 `monti.blocks.tsx`는 `@monti-cms/blocks/admin`을 import해 2줄로 연결한다.
 - **데이터 계약 진입점 순수성 유지 (`@monti-cms/blocks`)**: 루트 진입점의 블록·서식 정의에는 `@monti-cms/core`의 `BlockDefinition` · `MarkDefinition` 데이터 키(`type`, `holds`, `children`, `attrs` / `type`, `attrs`)만 둔다. 루트 진입점은 `zod`만 런타임 의존성으로 유지하고 `react`, `react-dom`, `next`, `katex`, `mermaid`, `shiki`, `lucide-react`, `@monti-cms/admin`, `@monti-cms/ui`를 import하지 않는다.
-- **3A·3B 단계 경계 (`marks` vs `codeMarks` · 어드민 코드 편집기)**:
-  - **3A단계**: `@monti-cms/admin`을 수정하지 않고 순수 코드 엔진(`@monti-cms/blocks/code`)과 블로그 `<MontiDoc />` 컴포넌트(`@monti-cms/blocks/react`)를 완결한다(`codeMarks` 분리 유지).
-  - **3B-1단계**: `@monti-cms/ui` `CodeEditorFrame` 시각 부품 + `@monti-cms/admin` 코드 블록 호스트 계약(`SiteBlocks.codeEditor`, `EditorMarkConfig.scope`, `doc-adapter` 코드 안 마크 보존, `prepare.mjs`의 `codeEditor` 자동 연결) + `@monti-cms/blocks/admin` GUI 코드 블록 편집기(`codeEditor` · `createCodeEditor(config?)`: 실시간 Shiki 색칠 · `FloatingBar` 도구 행 · 검색 가능 언어 선택기 · 파일명 · 줄 번호 드래그 `LineMenu` · 접기 세로선 · `RulesCard` · 코드 안 `codeTip`/`codeFold` 마크 · `발행본 보기` 읽기 전용 뷰)를 도입한다. 3B-1에서도 루트 `marks`는 2종(`tooltip`, `color`)을 유지해 `BLK-CMK-1.1`·`BLK-EXP-2.1` 동일 참조 계약을 지키고, `editorMarks`에 `codeTip`(`scope: "code"`)·`codeFold`(`scope: "code"`)를 함께 등록한다. 따라서 3B-1에서 코드 블록 GUI 편집기(`lines`·`rules`·`title`·`lineNumbers`·실시간 Shiki)는 기존 `monti.blocks.tsx` 2줄(`export * from "@monti-cms/blocks/admin"`)만으로 즉시 자동 연결되며, 코드 안 `codeTip`·`codeFold` 마크까지 저장하려면 `monti.config.ts`(서버 `validateDoc`)와 `monti.blocks.tsx` 양쪽에 `marks: [...marks, ...codeMarks]`를 함께 등록한다(`codeMarks`를 `marks`에 합치는 최종 통합은 `codeRef` UI가 들어가는 3B-2에서 수행).
-  - **3B-2단계**: 2단계 시각 `CodeLinkBanner`(본문→코드·코드→본문) · `CodeRefCard` · 발행 전 끊긴 코드 링크 검사 · `codeMarks`의 `marks` 통합.
+- **3A·3B 단계 경계 (`marks` 통합 · 어드민 코드 편집기 · 시각적 코드 링크)**:
+  - **3A단계**: `@monti-cms/admin`을 수정하지 않고 순수 코드 엔진(`@monti-cms/blocks/code`)과 블로그 `<MontiDoc />` 컴포넌트(`@monti-cms/blocks/react`)를 완결한다.
+  - **3B-1단계**: `@monti-cms/ui` `CodeEditorFrame` 시각 부품 + `@monti-cms/admin` 코드 블록 호스트 계약(`SiteBlocks.codeEditor`, `EditorMarkConfig.scope`, `doc-adapter` 코드 안 마크 보존, `prepare.mjs`의 `codeEditor` 자동 연결) + `@monti-cms/blocks/admin` GUI 코드 블록 편집기(`codeEditor` · `createCodeEditor(config?)`: 실시간 Shiki 색칠 · `FloatingBar` 도구 행 · 검색 가능 언어 선택기 · 파일명 · 줄 번호 드래그 `LineMenu` · 접기 세로선 · `RulesCard` · 코드 안 `codeTip`/`codeFold` 마크 · `발행본 보기` 읽기 전용 뷰)를 도입한다.
+  - **3B-2단계**: `codeMarks`(`codeRef`, `codeTip`, `codeFold`)를 루트 `marks` 5종에 최종 통합해 `monti.config.ts`(`blocks, marks`)와 `monti.blocks.tsx` 2줄(`export * from "@monti-cms/blocks/admin"`)만으로 코드 블록 GUI·코드 마크·코드 링크·발행 전 검사가 전부 자동 연결되게 한다(`codeMarks`는 3종 부분 묶음으로 동일 참조를 계속 내보낸다). 또한 2단계 시각 `CodeLinkBanner`(본문→코드·코드→본문, 자동 `c1`/`c2` 앵커 부여·재사용, 단일 트랜잭션 1회 되돌리기) · `CodeRefCard`(이동·다시 연결·연결 해제·미참조 앵커 정리·초안 빨간 점선 끊긴 링크 표시) · 발행 전 끊긴 코드 링크 검사(`확인할 일` 경고 + 발행 전 `ConfirmDialog`)를 추가한다.
   - 코드 펜스(```` ```mermaid ```` 등)는 `@monti-cms/mdx`에서 별도 펜스 매핑 없이 표준 `codeBlock`으로 왕복하며, 블록 계약으로 등록된 `math`·`mermaid`·`chart`는 JSX(`<Math source="..." />`) 또는 지시자(`::math{source="..."}`)로 왕복한다. 구조화 코드 블록의 펜스 직렬화·역직렬화는 `@monti-cms/blocks/code`의 `readFence`·`writeFence`를 사용한다.
 
 ---
@@ -30,7 +30,7 @@ export type ColorName = (typeof COLOR_NAMES)[number];
 
 ### 2.2 블록 정의 10종 (`BlockDefinition`)
 
-모든 개별 정의는 `@monti-cms/core`의 `BlockDefinition`을 충족하면서 리터럴 `type`과 구체적 Zod `attrs` 스키마 타입을 보존한다(예: 각 정의에서 리터럴 좁힘 + `satisfies BlockDefinition`, 묶음에 `as const`). 덕분에 `@monti-cms/render`의 `RenderComponentsFor<typeof blocks, typeof marks>`가 필수 커스텀 키 12개와 각 `attrs` 타입(`column`은 `Record<string, unknown>`)을 정확히 추론한다.
+모든 개별 정의는 `@monti-cms/core`의 `BlockDefinition`을 충족하면서 리터럴 `type`과 구체적 Zod `attrs` 스키마 타입을 보존한다(예: 각 정의에서 리터럴 좁힘 + `satisfies BlockDefinition`, 묶음에 `as const`). 덕분에 `@monti-cms/render`의 `RenderComponentsFor<typeof blocks, typeof marks>`가 필수 커스텀 키 15개(10종 블록 + 5종 마크)와 각 `attrs` 타입(`column`은 `Record<string, unknown>`)을 정확히 추론한다.
 
 | export | `type` | `holds` | `children` | `attrs` (Zod 스키마) |
 |---|---|---|---|---|
@@ -53,22 +53,22 @@ export type ColorName = (typeof COLOR_NAMES)[number];
 |---|---|---|---|
 | `tooltip` | `marks` | `"tooltip"` | `z.object({ text: z.string().min(1) })` |
 | `color` | `marks` | `"color"` | `z.object({ color: z.enum(COLOR_NAMES).optional(), background: z.enum(COLOR_NAMES).optional() }).refine((v) => v.color !== undefined || v.background !== undefined, "글자 색(color)이나 배경 색(background) 중 하나 이상이 있어야 합니다.")` |
-| `codeRef` | `codeMarks` | `"codeRef"` | `z.object({ block: z.string().min(1), anchor: z.string().min(1) })` |
-| `codeTip` | `codeMarks` | `"codeTip"` | `z.object({ text: z.string().min(1) })` |
-| `codeFold` | `codeMarks` | `"codeFold"` | `z.object({ open: z.literal(true).optional() })` |
+| `codeRef` | `marks`, `codeMarks` | `"codeRef"` | `z.object({ block: z.string().min(1), anchor: z.string().min(1) })` |
+| `codeTip` | `marks`, `codeMarks` | `"codeTip"` | `z.object({ text: z.string().min(1) })` |
+| `codeFold` | `marks`, `codeMarks` | `"codeFold"` | `z.object({ open: z.literal(true).optional() })` |
 
 ### 2.4 묶음 내보내기
 
 - `blocks`: `[callout, tabs, tab, columns, column, collapsible, codeExplorer, math, mermaid, chart] as const` (`readonly BlockDefinition[]` 충족)
-- `marks`: `[tooltip, color] as const` (`readonly MarkDefinition[]` 충족)
-- `codeMarks`: `[codeRef, codeTip, codeFold] as const` (`readonly MarkDefinition[]` 충족, 3A단계 분리 제공 → 3B단계에서 어드민 코드 편집기 도입과 함께 `marks` 통합)
+- `marks`: `[tooltip, color, codeRef, codeTip, codeFold] as const` (`readonly MarkDefinition[]` 충족, 3B-2에서 코드 마크 3종 통합)
+- `codeMarks`: `[codeRef, codeTip, codeFold] as const` (`readonly MarkDefinition[]` 충족, 코드 마크 3종만 따로 쓰는 소비자를 위한 동일 참조 부분 묶음)
 
 ### 2.5 불변성 · 확장성 · 생태계 호환 규칙
 
 - **공유 상수 불변성**: 공개 상수 배열(`CALLOUT_TONES`, `COLOR_NAMES`), 묶음 배열(`blocks`, `marks`, `codeMarks`), 각 정의 객체와 `children` 배열은 `Object.freeze`로 동결해 실행 중 변이를 차단한다.
 - **예약 속성 및 확장 호환**: `attrs` 스키마는 `z.strictObject`가 아닌 `z.object`를 사용한다. `@monti-cms/core`의 `validateDoc`이 모든 블록에서 허용하는 예약 속성(`mediaId`, `mediaIds`)과 충돌하지 않으며, 소비자가 `{ ...callout, attrs: callout.attrs.extend({ ... }) }` 형태로 손쉽게 속성을 확장할 수 있다.
-- **MDX 왕복 호환**: 10종 블록과 5종 마크(`marks` + `codeMarks`)의 `type`은 서로 및 내장 `<File>`과 PascalCase JSX 태그명이 충돌하지 않는다. `@monti-cms/mdx`가 지원하는 입력 경계(NUL 없음, 기본 `maxBytes`·중첩 깊이 상한 이내) 안에서 기본 JSX 문법(`toMdx` → `readMarkdown(..., { blocks, marks: [...marks, ...codeMarks] })`)으로 왕복하면 `kept`가 남지 않고 정규화 이후 의미 구조(블록 `type`·계층·`collapsible.defaultOpen`의 `true`/`false` 불리언을 포함한 속성·마크 속성)가 보존된다(블록 `id` 재발급, 빈 `attrs` 생략, 빈 `children: []` 보완 등 MDX 정규화 규칙은 `docs/refactor/mdx.md`를 따른다; `codeBlock`의 구조화 효과 펜스 왕복은 `@monti-cms/blocks/code`의 `readFence`·`writeFence`가 담당하며 `codeRef`의 `block` 속성은 MDX가 재발급한 새 블록 ID로 자동 재매핑하지 않고 원래 문자열 값을 보존한다).
-- **렌더러 타입 호환**: `RenderComponentsFor<typeof blocks, typeof marks>`는 필수 커스텀 키 12개를, `RenderComponentsFor<typeof blocks, readonly [...typeof marks, ...typeof codeMarks]>`는 필수 커스텀 키 15개와 각 `attrs` 입력 타입을 정확히 추론한다.
+- **MDX 왕복 호환**: 10종 블록과 5종 마크(`marks`)의 `type`은 서로 및 내장 `<File>`과 PascalCase JSX 태그명이 충돌하지 않는다. `@monti-cms/mdx`가 지원하는 입력 경계(NUL 없음, 기본 `maxBytes`·중첩 깊이 상한 이내) 안에서 기본 JSX 문법(`toMdx` → `readMarkdown(..., { blocks, marks })`)으로 왕복하면 `kept`가 남지 않고 정규화 이후 의미 구조(블록 `type`·계층·`collapsible.defaultOpen`의 `true`/`false` 불리언을 포함한 속성·마크 속성)가 보존된다(블록 `id` 재발급, 빈 `attrs` 생략, 빈 `children: []` 보완 등 MDX 정규화 규칙은 `docs/refactor/mdx.md`를 따른다; `codeBlock`의 구조화 효과 펜스 왕복은 `@monti-cms/blocks/code`의 `readFence`·`writeFence`가 담당하며 `codeRef`의 `block` 속성은 MDX가 재발급한 새 블록 ID로 자동 재매핑하지 않고 원래 문자열 값을 보존한다).
+- **렌더러 타입 호환**: `RenderComponentsFor<typeof blocks, typeof marks>`는 필수 커스텀 키 15개(10종 블록 + 5종 마크)와 각 `attrs` 입력 타입을 정확히 추론한다.
 
 ---
 
@@ -106,8 +106,8 @@ import { components } from "@monti-cms/blocks/react";
   - **블로그·공용 컴포넌트**: `components` (`RenderComponentsFor<typeof blocks, typeof marks>` 충족, 2B-1 필수 12키를 포함하며 3A에서 `codeBlock`·`codeRef`·`codeTip`·`codeFold`를 더해 총 16키) 및 개별 컴포넌트(`Callout`, `Tabs`, `Tab`, `Columns`, `Column`, `Collapsible`, `CodeExplorer`, `CodeBlock`, `CodeRef`, `MathBlock`, `MermaidBlock`, `ChartBlock`, `TooltipMark`, `ColorMark`)
   - **순수 헬퍼**: `parseColumnWidths`, `columnsGridTemplate`
 - `@monti-cms/blocks/admin`은 위 공용 내보내기(`export * from "../react/index"` — 3A의 `codeMarks` · 16키 `components` · `CodeBlock` · `CodeRef` · `createCodeBlock` · `createComponents` 포함)에 더해 `@monti-cms/ui` 기반 에디터 전용 구성을 함께 제공한다:
-  - **편의 re-export**: `blocks`, `marks`, `components` 및 `@monti-cms/blocks/react`의 공용 export 전체(`marks` 2종은 3B-1까지 유지하고 3B-2에서 `codeMarks` 통합)
-  - **에디터 전용 컴포넌트 · 마크 설정 · 코드 편집기**: `editorComponents` (`EditorBlockComponentsFor<typeof blocks>` 충족, 10종 완결: `callout`, `collapsible`, `tabs`, `tab`, `columns`, `column`, `codeExplorer`, `chart`, `math`, `mermaid`), `editorMarks` (`EditorMarkConfigsFor<readonly [...typeof marks, ...typeof codeMarks]>` 충족: `tooltip`, `color`, `codeTip` [`scope: "code"`], `codeFold` [`scope: "code"`]), `codeEditor` (`EditorCodeBlockConfig`, 기본 설정), `createCodeEditor(config?: CodeBlockConfig)` (사이트 `languages`·`themes`·`tools`·`omitLineEffects`·`lineEffects` 주입)
+  - **편의 re-export**: `blocks`, `marks`, `codeMarks`, `components` 및 `@monti-cms/blocks/react`의 공용 export 전체(`marks`에 5종 마크 통합 완료)
+  - **에디터 전용 컴포넌트 · 마크 설정 · 코드 편집기**: `editorComponents` (`EditorBlockComponentsFor<typeof blocks>` 충족, 10종 완결: `callout`, `collapsible`, `tabs`, `tab`, `columns`, `column`, `codeExplorer`, `chart`, `math`, `mermaid`), `editorMarks` (`EditorMarkConfigsFor<typeof marks>` 충족, 5종 완결: `tooltip`, `color`, `codeRef` [시각 연결 `onAction` · `CodeRefCard` · 초안 `DraftView` · 끊긴 링크 `diagnose`], `codeTip` [`scope: "code"`], `codeFold` [`scope: "code"`]), `codeEditor` (`EditorCodeBlockConfig`, 기본 설정), `createCodeEditor(config?: CodeBlockConfig)` (사이트 `languages`·`themes`·`tools`·`omitLineEffects`·`lineEffects` 주입)
 
 ### 4.2 2B-1 컴포넌트 명세 (확정 디자인 기준)
 
@@ -248,7 +248,7 @@ import { components } from "@monti-cms/blocks/react";
   1. **`@monti-cms/ui`**: 순수 시각 부품(`CodeEditorFrame`, `CodeEditorArea`, `CodeNumber`, `CodeGround`, `CodeAside`)을 `packages/ui/styles/theme.css`의 기존 토큰만으로 제공한다(Shiki·TipTap·도메인 로직 금지, 공개 prop에 `className`/`style` 금지, `theme.css` 수정 없음, Storybook `:6007` 라이트·다크 스토리 포함).
   2. **`@monti-cms/admin`**: `shiki`나 `@monti-cms/blocks`를 import하지 않고 범용 호스트 계약(`SiteBlocks.codeEditor: EditorCodeBlockConfig`, `EditorMarkConfig.scope?: "prose" | "code" | "both"`, `codeBlock` 인라인 마크 보존 및 양방향 범위 격리, `prepare.mjs`의 `codeEditor` 자동 연결)만 제공한다. `codeEditor`를 넘기지 않은 어드민은 기존 경량 `CodeView`를 그대로 유지한다.
   3. **`@monti-cms/blocks/admin`**: `@monti-cms/blocks/code`의 지연 Shiki·규칙·줄 이동 엔진과 `@monti-cms/ui` 부품으로 `codeEditor`와 `createCodeEditor(config?: CodeBlockConfig)`를 구현해 내보내며, `editorMarks`에 `codeTip`(`scope: "code"`)·`codeFold`(`scope: "code"`)를 함께 등록한다.
-  - **3B-1 등록 경로**: 기존 `monti.blocks.tsx` 2줄(`export * from "@monti-cms/blocks/admin"`)만으로 GUI 코드 블록 편집기(`codeEditor`: 실시간 Shiki·언어·파일명·줄 번호·줄 효과·접기·정규식 규칙)가 초안과 `발행본 보기` 양쪽에 자동 연결된다. 코드 블록 안의 `codeTip`·`codeFold` 마크까지 서버 검증(`validateDoc`)을 통과해 저장하려면 3B-1에서는 `monti.config.ts`와 `monti.blocks.tsx` 양쪽에 `marks: [...marks, ...codeMarks]`를 등록한다(3B-2에서 `codeMarks`를 `marks`에 통합하면 2줄만으로 전부 자동 연결).
+  - **3B-1 등록 경로(→ 3B-2에서 완전 통합)**: 3B-2에서 `codeMarks`가 `marks`에 통합되어 `monti.config.ts`(`blocks, marks`)와 `monti.blocks.tsx` 2줄(`export * from "@monti-cms/blocks/admin"`)만으로 코드 블록 GUI 편집기·`codeTip`·`codeFold`·`codeRef` 시각 링크·발행 전 검사가 모두 자동 연결된다. 사이트가 의도적으로 기본 2종 마크(`[tooltip, color]`)만 등록한 경우에도 원시 펜스 `@char tooltip` 전환 시 미등록 마크 제외 폴백은 그대로 유지된다.
 
 ### 7.1 `@monti-cms/ui` 코드 편집기 부품
 
@@ -325,3 +325,60 @@ import { components } from "@monti-cms/blocks/react";
   - 블록이 마운트되거나 언어가 바뀔 때 `@monti-cms/blocks/code`의 지연 하이라이터(`codeHighlighter(config, { lazy: true })`)로 해당 언어만 1회 로드(시퀀스 번호·언마운트 취소 가드 + `setDecorations`의 `{ code, language }` 검증)하고, Shiki 토큰 + `ruleRanges` 글자 효과 + 닫힌 접기 숨김 범위를 전달한다(`MAX_HIGHLIGHT_CHARS`·`MAX_HIGHLIGHT_LINE_CHARS` 상한 유지).
   - `발행본 보기`(`readOnly: true`)에서는 쓰기 컨트롤 없이 Shiki·제목·줄 번호·줄 효과·접기 열닫기·글자 접기(`codeFold` 클릭 펼침)·코드 툴팁(`codeTip` 호버/포커스 확인)·순수 코드 복사만 동작한다.
   - 모든 파일명·언어명·툴팁·규칙 패턴·오류 메시지는 React 텍스트 노드로만 출력하며 `dangerouslySetInnerHTML`을 사용하지 않는다.
+
+---
+
+## 8. 3B-2단계: 시각적 코드 링크 · `CodeRefCard` · 발행 전 끊긴 링크 검사 · `marks` 통합
+
+**시각 디자인 및 아키텍처 기준 (2027-01-01 오너 확정)**:
+- 본문과 코드 줄 사이의 연결(`codeRef` + `anchor`)을 원시 블록 ID/앵커 문자열 입력 없이 **2단계 시각적 선택(`CodeLinkBanner`)**으로 양방향 생성하고, 커서 카드(`CodeRefCard`)·초안 빨간 점선 깨짐 표시·발행 전 확인 대화창으로 완결한다.
+- 3계층 경계(`@monti-cms/ui` 순수 시각 부품 · `@monti-cms/admin` 도메인 비의존 호스트 계약 · `@monti-cms/blocks/admin` 코드 링크 도메인)를 그대로 유지한다.
+
+### 8.1 `@monti-cms/ui` 확장
+
+- **`ModeBar`**: 선택적 `action?: { label: string; shortcut?: string; onClick: () => void }` prop을 추가해 키보드 본문 글자 선택 완료 시 `[연결 Enter] | [취소 Esc]`를 같은 반전 막대 안에 표시한다(기존 호출부는 무변경).
+- **`CodeEditorFrame` · `CodeNumber`**:
+  - `CodeEditorFrame`은 선택적 `data-code-block`(HTML 속성 스프레드, 기존 지원)과 링크 선택 대상 표시를 지원한다.
+  - `CodeNumber`는 선택적 `linked?: boolean`(앵커가 걸린 줄의 미세한 표시)과 `pickable?: boolean`(본문→코드 연결 대기 중 키보드 `tabIndex={0}` 및 `Enter`/`Space` 선택 가능)을 지원한다.
+
+### 8.2 `@monti-cms/admin` 본문 전역 작업 · 마크 확장 · 발행 전 경고 호스트 계약
+
+`@monti-cms/admin`은 `codeRef`나 `@monti-cms/blocks`를 직접 알지 않고 아래 범용 계약만 제공한다:
+
+- **`AtomicBodyEdit` · `EditorBodySession`** (`EditorMarkActionContext`, `EditorMarkCardProps`, `EditorCodeBlockProps.body`로 전달):
+  - `doc: Doc` (편집기 최신 초안 문서), `blockLinks?: Readonly<Record<string, string>>` (번역 글일 때 `translationStatus.blocks`의 `sourceId → translatedId` 매핑).
+  - `marksOf(type: string): readonly { from: number; to: number; attrs: Readonly<Record<string, unknown>> }[]`: 현재 ProseMirror 문서에서 해당 커스텀 마크 타입이 걸린 모든 정확한 범위를 반환한다(굵게 등 중첩 서식으로 쪼개진 단일 연결을 중복 카운트하지 않고 정확히 제외할 수 있게 한다).
+  - `applyEdit(edit: AtomicBodyEdit): boolean`: 선택적 `codeBlocks?: readonly { id: string; attrs: Attrs; content?: Inline[] }[]`와 선택적 `mark?: { type: string; from: number; to: number; attrs: Attrs | null }`를 **단일 ProseMirror 트랜잭션**으로 반영한다(1회 `되돌리기`로 블록과 마크가 함께 복구). `readOnly`, 없는 `codeBlock.id`, 중복 `codeBlock.id`, `changeCodeAttrs`/`materialize` 규칙 위반, 비정수/범위 밖/`from >= to`/코드 블록 내부에 겹치는 문단 마크 범위, 미등록 마크, `attrs` 스키마 위반 중 하나라도 있으면 아무 변경 없이 `false`를 반환한다. `mark`를 먼저 반영한 뒤 `codeBlocks`를 반영해 `content` 교체 시에도 마크 위치가 밀리지 않게 보장하며, `codeBlocks`에 `content`가 포함된 경우 `SKIP_CODE_TRACK` 메타를 설정해 `onTextEdit` 중복 호출을 막는다.
+  - `revealBlock(blockId: string, detail?: Readonly<Record<string, unknown>>): boolean`: 현재 `BodyEditor` DOM 범위 안에서만 `[data-block-id="<blockId>"]` 요소를 찾아 버블링 `monti:reveal` 커스텀 이벤트(`{ bubbles: true, detail }`)를 보내 숨긴 컨테이너(`Tabs`·`CodeExplorer`·`Collapsible`)와 닫힌 줄 접기를 펼치고, 대상 블록/줄을 화면 안으로 스크롤한다(번역 분할 화면의 반대편 `SourcePane`은 건드리지 않는다).
+  - `mode` · `startMode` · `endMode`:
+    - `kind: "pick-target"`: `{ kind: "pick-target", token: string, range: { from: number; to: number }, label: string, cancelLabel?: string, onCancel?: () => void }`. `BodyEditor`가 `tr.mapping`으로 `range`를 추적하며 `from >= to`로 무효화되면 모드를 자동 종료한다.
+    - `kind: "pick-prose"`: `{ kind: "pick-prose", label: string, actionLabel?: string, cancelLabel?: string, onPick: (range: { from: number; to: number }) => void, onCancel?: () => void }`. 마우스 드래그/더블클릭 뗌(`mouseup`) 시 코드 블록 밖의 비어 있지 않은(공백 전용 제외) 본문 선택이 있으면 즉시 `onPick`을 호출하고 모드를 종료하며, 키보드(`Shift+Arrow`) 선택 시에는 즉시 확정하지 않고 `ModeBar`의 `action` 버튼(`연결 Enter`)과 `Enter` 키로 확정한다. 코드 블록 안 클릭·선택이나 빈 클릭은 무시한다.
+    - 두 모드 모두 활성 동안 `FormattingToolbar`·`BodyMarkCard`·`BlockTools`·`TableTools`·`CustomTools`를 숨겨 선택을 방해하지 않으며, `ModeBar`를 판 아래 가운데(`TranslationFrame` 분할/단일 양쪽 모두 + 단독 `BodyEditor` 폴백)에 띄우고 `Escape`·`취소`로 문서 무변경 종료한다. 번역 블록 연결(`linking`) 진입·`readOnly` 전환·글 전환 시 상호 배타로 즉시 자동 취소된다.
+- **`EditorMarkConfig<TAttrs>` 확장**:
+  - `onAction?: (ctx: EditorMarkActionContext<TAttrs>) => void`: 서식 막대(`FormattingToolbar` 및 `더 보기`)에서 이 마크 단추를 눌렀을 때 기본 편집 카드 대신 실행한다(`try/catch` 격리).
+  - `Card?: ComponentType<EditorMarkCardProps<TAttrs>>`: 초안 커서가 이 마크 위에 있을 때 `BodyMarkCard`의 기본 `MarkCard` 대신 렌더한다(`SiteFrame` 격리, 예외/비동기 시 기본 `MarkCard` 폴백). `Card`가 있으면 `hasCard`는 자동 참이다.
+  - `DraftView?: ComponentType<EditorMarkDraftViewProps<TAttrs>>`: 초안(`!readOnly`) 본문에서 `CustomMarkView`가 `<SiteMark>` 대신 사용하는 인라인 편집 래퍼(`SiteFrame` 격리, 예외/비동기 시 평문 폴백; `readOnly` `발행본 보기`에서는 기존 `<SiteMark>`를 그대로 사용).
+  - `diagnose?: (ctx: { doc: Doc; blockLinks?: Readonly<Record<string, string>> }) => readonly BodyDiagnostic[]`: 초안 문서 진단을 반환한다(`try/catch` 격리). `useEditorStatusBar`가 이를 `확인할 일` 목록에 포함하고(클릭 시 `blockId` 블록으로 바로 가기), `warnOnPublish: true`인 항목이 하나라도 있으면 `발행` · `변경 발행` · `지금 시각으로 다시 발행` 실행 시(필수 필드 검사 통과 후) 즉시 발행하지 않고 `@monti-cms/ui` `ConfirmDialog`로 확인을 묻는다(`돌아가서 확인` → 대화창 닫고 첫 문제 블록으로 이동, `그대로 발행` → 발행 진행).
+
+### 8.3 `@monti-cms/blocks/admin` 시각적 코드 링크 · `CodeRefCard` · 발행 전 검사
+
+- **순수 앵커 관리 헬퍼 (`packages/blocks/src/admin/model/code-anchors.ts`, Stryker 대상)**:
+  - `nextAnchorId(effects)`: 기존 `anchor` ID와 겹치지 않는 가장 작은 `c1`, `c2`, `c3`, ... 반환.
+  - `ensureAnchor(effects, range)`: 정확히 같은 `[start, end)`의 기존 `anchor`가 있으면 그 ID를 재사용하고, 없으면 `nextAnchorId`로 새 `anchor`를 추가한 `{ id, lines }` 반환.
+  - `removeAnchor(effects, id)`: 지정 `id`의 `anchor`만 제거한 새 `LineEffect[]` 반환.
+- **본문 → 코드 연결 (`editorMarks.codeRef.onAction` · `CodeRefCard` `다시 연결`)**:
+  - 본문에서 글자를 선택하고 서식 막대의 `코드 연결`(`Code2`) 단추를 누르면 `body.startMode({ kind: "pick-target", token: "code-line", range, label: "연결할 코드 줄을 선택하세요" })`로 진입한다.
+  - 모든 `CodeWriter`(`settings.tools.links !== false`)가 `body.mode?.token === "code-line"`을 감지해 줄 번호 선택 대기 상태가 된다. 줄 번호 클릭·드래그·`Shift+클릭`, 키보드 `CodeNumber` `Enter`/`Space`, 또는 코드 블록 안 줄 선택 후 도구 행의 `이 줄에 연결` 버튼으로 줄을 고르면 `ensureAnchor`(원시 펜스면 `materialize`로 정제 줄 매핑) + `codeRef` 적용(+ `다시 연결` 시 이전 미참조 `anchor` 정리)을 **단일 `body.applyEdit` 트랜잭션**으로 커밋한다(1회 되돌리기).
+- **코드 → 본문 연결 (`LineMenu` `"본문 글자와 연결"`)**:
+  - `settings.tools.links`가 참이고 `codeRef`가 등록되어 있으면 `LineMenu` 하단 구분선 아래에 `"본문 글자와 연결"` 항목을 둔다.
+  - 클릭 시 `body.startMode({ kind: "pick-prose", label: "연결할 본문 글자를 선택하세요", actionLabel: "연결", onPick })`로 진입하고, 마우스 드래그/더블클릭 뗌 또는 키보드 `Shift+Arrow` 후 `Enter` / `ModeBar` `연결` 버튼으로 본문 글자를 고르면 동일하게 **단일 `body.applyEdit` 트랜잭션**으로 앵커 추가(또는 재사용)와 `codeRef` 마크를 함께 커밋한다(1회 되돌리기).
+- **초안 `CodeRefDraftView` · `CodeRefCard` · `발행본 보기` `CodeReader`**:
+  - `CodeRefDraftView`: `<span data-code-ref="valid" | "broken">`으로 편집 가능한 인라인 텍스트를 유지한다(블로그 `<button>`으로 감싸지 않아 커서·입력을 방해하지 않음). `codeBlocksByRef(doc, { blockLinks })`로 대상 블록과 앵커를 실시간 판별해(문서 객체 기준 메모이제이션) 끊긴 링크는 **빨간 점선 밑줄**(`data-code-ref="broken"`)로 표시한다.
+  - `CodeRefCard`: `@monti-cms/ui` `FloatingBar`로 구성한다.
+    - 유효 연결: `[Code2] [파일명 또는 언어 · N–M번째 줄] | [코드로 이동] [다시 연결] [연결 해제]`. `코드로 이동`은 `body.revealBlock(resolved.block, { start, end })`로 숨긴 `Tabs`·`CodeExplorer`·`Collapsible`과 닫힌 `collapse`를 문서 변경 없이 펼치고 대상 줄로 스크롤해 잠깐 강조한다.
+    - 끊긴 연결: `[Unlink/경고 색] [끊긴 코드 연결] | [다시 연결] [연결 해제]`.
+    - `연결 해제`: `body.marksOf("codeRef")`로 다른 `codeRef`가 같은 대상 `(resolved.block, anchor)`를 참조하는지 확인하고, 참조가 없을 때만 구조화된 대상 `codeBlock`의 미참조 `anchor`도 같은 단일 트랜잭션에서 함께 제거한다(1회 되돌리기).
+  - `CodeReader`(`발행본 보기` `readOnly: true`): `CodeEditorFrame`에 `data-code-block={block.id}`, 각 코드 줄에 `nameToken` 이스케이프 `data-anchor`를 부착해 블로그 `CodeRef`의 미리보기·이동·복귀·끊긴 링크 평문 폴백이 `발행본 보기`에서도 그대로 동작한다.
+- **발행 전 끊긴 코드 링크 검사 (`editorMarks.codeRef.diagnose`)**:
+  - `brokenCodeRefs(doc, { blockLinks })`로 끊긴 `codeRef` 목록을 수집해 각각 `label: "끊긴 코드 연결"`, `tone: "warning"`, `blockId`, `warnOnPublish: true`로 반환한다(HTML 문자열은 평문 텍스트로만 표시).
+  - 번역 글에서 `blockLinks`로 이어진 번역 코드 블록의 앵커는 정상 연결로 인정해 오경고를 내지 않는다.
