@@ -319,19 +319,28 @@ it("INB-LNK-9 여러 홉에 걸친 전체 응답 시간이 5초를 넘으면 중
 	expect(code).toBe("BAD_REQUEST");
 });
 
-it("INB-LNK-10 압축 해제 후 본문 크기가 정확히 512 KiB까지는 허용하고 1바이트라도 넘으면 거절한다", async () => {
-	const sized = (bytes: number) => Buffer.from(page("<title>size</title>").padEnd(bytes, " "));
-	const over = sized(524_289);
+it("INB-LNK-10 `</head>`에서 읽기를 조기 중단하고 압축 해제 후 `<head>`가 2 MiB까지는 허용하며 넘으면 거절한다", async () => {
+	const limit = 2 * 1024 * 1024;
+	const exactHead = (bytes: number) => {
+		const prefix = "<!doctype html><html><head><title>size</title>";
+		const suffix = "</head>";
+		return Buffer.from(`${prefix}${" ".repeat(bytes - prefix.length - suffix.length)}${suffix}`);
+	};
+	const unclosedHead = (bytes: number) =>
+		Buffer.from("<!doctype html><html><head><title>size</title>".padEnd(bytes, " "));
+	const largeBody = Buffer.from(`${page("<title>size</title>")}${"x".repeat(limit + 64_000)}`);
+	const over = unclosedHead(limit + 1);
 	const encoded =
 		(encoding: string, body: Buffer): RequestListener =>
 		(_request, response) => {
 			response.writeHead(200, { "content-type": "text/html", "content-encoding": encoding }).end(body);
 		};
-	const small = sized(1024);
+	const small = exactHead(1024);
 	const { network } = await opened(
 		openWeb(
 			routes({
-				"/exact": html(sized(524_288).toString()),
+				"/exact": html(exactHead(limit).toString()),
+				"/large-body": html(largeBody.toString()),
 				"/small/gzip": encoded("gzip", gzipSync(small)),
 				"/small/deflate": encoded("deflate", deflateSync(small)),
 				"/small/br": encoded("br", brotliCompressSync(small)),
@@ -344,15 +353,17 @@ it("INB-LNK-10 압축 해제 후 본문 크기가 정확히 512 KiB까지는 허
 	);
 	const titleAt = async (path: string) => (await fetchPreview(`http://site.test${path}`, network)).title;
 
-	// 작은 압축 응답은 읽는다: 큰 응답을 거절하는 까닭이 압축이 아니라 크기임을 함께 보인다.
+	// 작은 압축 응답과 큰 본문은 읽는다: 초과 응답 거절의 까닭이 압축이나 `</head>` 이후 본문이 아님을 함께 보인다.
 	const titles = [];
-	for (const path of ["/exact", "/small/gzip", "/small/deflate", "/small/br"]) titles.push(await titleAt(path));
+	for (const path of ["/exact", "/large-body", "/small/gzip", "/small/deflate", "/small/br"]) {
+		titles.push(await titleAt(path));
+	}
 	const codes = await codesOf(
 		["identity", "gzip", "deflate", "br"].map((encoding) => () => titleAt(`/over/${encoding}`)),
 	);
 
 	// INB-LNK-10.1
-	expect(titles).toEqual(["size", "size", "size", "size"]);
+	expect(titles).toEqual(["size", "size", "size", "size", "size"]);
 	// INB-LNK-10.2
 	expect(codes).toEqual(codes.map(() => "BAD_REQUEST"));
 });

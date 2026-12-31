@@ -4,12 +4,13 @@ import { type IncomingMessage, request } from "node:http";
 import { connect, isIP, type Socket } from "node:net";
 import { PassThrough, type Transform } from "node:stream";
 import { pipeline } from "node:stream/promises";
+import { StringDecoder } from "node:string_decoder";
 import { connect as connectTls } from "node:tls";
 import { createBrotliDecompress, createGunzip, createInflate } from "node:zlib";
 import { MontiError } from "@monti-cms/core";
 import type { InboxLink } from "../types";
 import { hostOf, isHttpUrl, publicAddressOf, type Resolve, targetOf } from "./guard";
-import { metadataOf } from "./parse";
+import { createHeadParser, type Metadata } from "./parse";
 
 /** 따라가는 리다이렉트의 최대 횟수. */
 const MAX_REDIRECTS = 3;
@@ -17,8 +18,10 @@ const MAX_REDIRECTS = 3;
 /** DNS 조회부터 모든 리다이렉트와 본문 읽기까지 합친 제한 시간. */
 const TOTAL_TIMEOUT_MS = 5000;
 
-/** 압축을 푼 본문의 최대 바이트 수. */
-const MAX_BODY_BYTES = 524_288;
+/** 압축을 푼 `<head>` 읽기의 최대 바이트 수(2 MiB). */
+const MAX_BODY_BYTES = 2 * 1024 * 1024;
+
+const HEAD_DONE = Symbol("head-done");
 
 const REQUEST_HEADERS = {
 	accept: "text/html,application/xhtml+xml",
@@ -94,25 +97,35 @@ async function follow(start: string, network: Network, signal: AbortSignal) {
 	throw new Error("리다이렉트가 너무 많다");
 }
 
-/** 압축을 푼 본문. 푼 크기를 세며 읽어, 상한을 넘으면 나머지를 받지 않고 던진다. */
-async function readBody(response: IncomingMessage, signal: AbortSignal): Promise<string> {
+/** 압축을 풀며 `<head>`만 스트리밍 파싱한다. `</head>`가 끝나면 즉시 중단하고, 2 MiB 안에 끝나지 않으면 던진다. */
+async function readMetadata(response: IncomingMessage, xmlMode: boolean, signal: AbortSignal): Promise<Metadata> {
 	const encoding = response.headers["content-encoding"] ?? "identity";
 	const createDecoder = DECODERS.get(encoding.toLowerCase());
 	if (createDecoder === undefined) {
 		response.destroy();
 		throw new Error("모르는 압축 방식이다");
 	}
-	const chunks: Buffer[] = [];
+	const head = createHeadParser(xmlMode);
+	const utf8 = new StringDecoder("utf8");
 	let size = 0;
 	async function collect(source: AsyncIterable<Buffer>): Promise<void> {
 		for await (const chunk of source) {
-			size += chunk.length;
-			if (size > MAX_BODY_BYTES) throw new Error("본문이 너무 크다");
-			chunks.push(chunk);
+			const remaining = MAX_BODY_BYTES - size;
+			const overflow = chunk.length > remaining;
+			const slice = overflow ? chunk.subarray(0, remaining) : chunk;
+			size += slice.length;
+			head.write(utf8.write(slice));
+			if (head.isDone()) throw HEAD_DONE;
+			if (overflow) throw new Error("본문이 너무 크다");
 		}
+		head.write(utf8.end());
 	}
-	await pipeline(response, createDecoder(), collect, { signal });
-	return Buffer.concat(chunks).toString("utf8");
+	try {
+		await pipeline(response, createDecoder(), collect, { signal });
+	} catch (error) {
+		if (error !== HEAD_DONE) throw error;
+	}
+	return head.end();
 }
 
 /** 최종 주소를 기준으로 절대 주소로 바꾼 이미지. 조각의 링크에 저장할 수 없는 주소면 버린다. */
@@ -130,7 +143,7 @@ async function preview(start: string, network: Network, signal: AbortSignal): Pr
 		response.destroy();
 		return link;
 	}
-	const { image, site_name, ...texts } = metadataOf(await readBody(response, signal), type === XHTML);
+	const { image, site_name, ...texts } = await readMetadata(response, type === XHTML, signal);
 	return { ...link, ...texts, image: imageUrl(image, url), site_name: site_name ?? link.site_name };
 }
 

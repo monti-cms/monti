@@ -7,7 +7,7 @@
 | 기능 | 하는 일 | 주요 거절 |
 |---|---|---|
 | 초안 승격 (`inbox.promote`) | 선택한 조각 1~50개를 전달 순서대로 조각별 검증·병합(블록 ID 재발급·각주 ID 재매핑·비활성 미디어 제거)해 대상 컬렉션 초안을 만들고 글 연결·수정 시각 갱신·선택적 보관(`archive`, 기본 `true`)을 한 트랜잭션으로 처리한다(`dryRun` 지원) | 빈 목록·중복 ID·50개 초과·없는 컬렉션/언어·본문 꺼진 컬렉션에 명시적 `body` 전달·잘못된 직접 `body` `BAD_REQUEST`, 없는 조각 포함 `NOT_FOUND`, 슬러그 중복 `CONFLICT` |
-| 링크 미리보기 (`inbox.fetchLink`) | DB 트랜잭션 밖(`effect`)에서 외부 URL을 SSRF·DNS 재바인딩 IP 고정 연결과 리다이렉트(상대 주소 포함 최대 3회)·전체 시간(5초)·압축 해제 후 크기(512 KiB) 제한 아래 조회해 HTML `<head>` 메타데이터를 추출한다 | 잘못된 URL·자격 증명·사설/루프백/예약 IP(혼합 DNS 포함)·4회 이상 리다이렉트·`Location` 누락·비-`2xx`·시간/크기 초과·연결/TLS 실패 `BAD_REQUEST`(내부 정보 비노출), `transaction`·`dryRun` 미노출 |
+| 링크 미리보기 (`inbox.fetchLink`) | DB 트랜잭션 밖(`effect`)에서 외부 URL을 SSRF·DNS 재바인딩 IP 고정 연결과 리다이렉트(상대 주소 포함 최대 3회)·전체 시간(5초)·`<head>` 조기 중단 및 압축 해제 후 크기(2 MiB) 제한 아래 조회해 HTML `<head>` 메타데이터를 추출한다 | 잘못된 URL·자격 증명·사설/루프백/예약 IP(혼합 DNS 포함)·4회 이상 리다이렉트·`Location` 누락·비-`2xx`·시간/크기 초과·연결/TLS 실패 `BAD_REQUEST`(내부 정보 비노출), `transaction`·`dryRun` 미노출 |
 
 ---
 
@@ -312,13 +312,13 @@
 </details>
 
 <details>
-<summary><strong><code>INB-LNK-10</code></strong> 압축 해제 후 본문 크기가 정확히 512 KiB까지는 허용하고 1바이트라도 넘으면 거절한다</summary>
+<summary><strong><code>INB-LNK-10</code></strong> `</head>`에서 읽기를 조기 중단하고 압축 해제 후 `<head>`가 2 MiB까지는 허용하며 넘으면 거절한다</summary>
 
-- **전제**: 로컬 HTTP 서버가 ① 무압축 정확히 524,288바이트 HTML, ② 무압축 524,289바이트 HTML, ③ 압축 크기는 작지만 해제 후 524,289바이트가 되는 `gzip`·`deflate`·`br` HTML을 각각 응답한다
+- **전제**: 로컬 HTTP 서버가 ① `<head>`가 정확히 2,097,152바이트인 무압축 HTML, ② 짧은 `<head>` 뒤에 2 MiB를 넘는 `<body>`가 이어지는 HTML, ③ `<head>`가 닫히지 않은 채 2,097,153바이트를 넘는 무압축·`gzip`·`deflate`·`br` HTML을 각각 응답한다
 - **행동**: 각 경로에 대해 링크 미리보기 조회를 실행한다
 - **결과**:
-  - `INB-LNK-10.1` 정확히 524,288바이트 HTML 응답은 성공해 제목을 돌려준다
-  - `INB-LNK-10.2` 무압축·`gzip`·`deflate`·`br`의 524,289바이트 초과 응답은 모두 `BAD_REQUEST` 오류를 던진다
+  - `INB-LNK-10.1` 정확히 2,097,152바이트 `<head>` 응답과 `</head>` 뒤 본문이 2 MiB를 넘는 응답은 모두 성공해 제목을 돌려준다
+  - `INB-LNK-10.2` `<head>`가 2,097,153바이트를 넘는 무압축·`gzip`·`deflate`·`br` 응답은 모두 `BAD_REQUEST` 오류를 던진다
 
 </details>
 
