@@ -185,6 +185,18 @@
 
 </details>
 
+<details>
+<summary><strong><code>ADM-CBL-23</code></strong> <code>[story]</code> 컨테이너 에디터의 원자적 자식 제어(`childAt`·`focusChild`·`setChildAttrs`·`removeChild`·`addChild`)와 혼합 마크 조각 정리(`apply(..., { removeEmpty: true })`)가 단일 트랜잭션과 1회 되돌리기로 동작한다</summary>
+
+- **전제**: ① 엄격 스키마 `tabs`(`defaultValue: z.string().min(1).optional()`, `children: ["tab"]`)와 `tab`(`label: z.string().min(1)`) 2개(`defaultValue: "첫 탭"`) 및 `childAt`·`focusChild`·`setChildAttrs`·`removeChild`·`addChild`를 호출하는 `editorComponents.tabs`, ② 앞 조각에 `{ color: "red" }`만·뒤 조각에 `{ color: "red", background: "yellow", extra: "keep" }`이 붙은 문단과 `color` 전용 `Editor`, ③ `a?: string`·`b?: string` + `.refine(v => Boolean(v.b))` 스키마의 `pairMark`가 앞 조각 `{ b: "only" }`·뒤 조각 `{ a: "keep", b: "only" }`로 붙은 문단과 `pairMark` 전용 `Editor`가 연결된 초안 편집기가 열려 있다
+- **행동**: ① `focusChild(1)`로 둘째 `tab`에 초점을 옮겨 `childAt === 1`을 확인한 뒤, `setChildAttrs(0, { label: "바뀐 탭" }, { defaultValue: "바뀐 탭" })`, 자식 무효 `setChildAttrs(0, { label: "" }, { defaultValue: "바뀐 탭" })`(`false`), 부모 무효 `setChildAttrs(0, { label: "유효 탭" }, { defaultValue: "" })`(`false`), 인자 없는 `addChild()`(입력 팝오버 열림·`true`), 명시적 무효 `addChild("tab", { label: "" })`(`false`·팝오버 미표시), 유효 `addChild("tab", { label: "셋째 탭" }, { defaultValue: "셋째 탭" })`, `removeChild(0, { defaultValue: undefined })`와 각각 1회 `되돌리기`를 확인하고, ② `color` 혼합 선택에서 `apply({ color: undefined }, { removeEmpty: true })`와 1회 `되돌리기`를 확인한 뒤 `pairMark` 두 조각을 함께 선택해 `apply({ b: undefined }, { removeEmpty: true })`를 실행하고, ③ `발행본 보기`(`readOnly`)에서 `childAt === null`과 `focusChild`/`setChildAttrs`/`removeChild`/`addChild` 생략을 확인한다
+- **결과**:
+  - `ADM-CBL-23.1` `focusChild(1)` 호출 시 둘째 `tab`에 초점이 들어가 `childAt === 1`이 되고, `addChild()`는 `needs-input` 팝오버를 열며 `true`를 반환하고, 명시적 무효 `addChild("tab", { label: "" })`와 자식·부모 어느 한쪽이라도 무효한 `setChildAttrs`는 `false`를 반환하며 팝오버를 열거나 문서를 바꾸지 않고, 유효한 `setChildAttrs`·`addChild(type, attrs, ownPatch)`·`removeChild`는 자식과 부모 속성을 단일 변경·1회 `되돌리기`로 원자 갱신한다
+  - `ADM-CBL-23.2` `color` 혼합 선택에서 `apply({ color: undefined }, { removeEmpty: true })` 실행 시 선언 속성이 모두 비워진 앞 조각의 `color` 마크만 제거되고 뒤 조각은 `{ background: "yellow", extra: "keep" }`이 유지되며 1회 `되돌리기`로 양쪽이 복구되고, `pairMark` 혼합 선택에서 `apply({ b: undefined }, { removeEmpty: true })` 실행 시 뒤 조각의 검증 실패로 전체가 롤백(`false`)되어 앞·뒤 두 조각의 마크가 모두 호출 전과 동일하게 남는다
+  - `ADM-CBL-23.3` `발행본 보기`에서는 `childAt`이 `null`이고 `focusChild`·`setChildAttrs`·`removeChild`·`addChild`가 모두 `undefined`다
+
+</details>
+
 ---
 
 ## 2. 순수 계산 규칙 (`[unit]`)

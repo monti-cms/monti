@@ -1,0 +1,152 @@
+/* ── 편집기: 본문에서 고치는 칸과 단추 ── */
+
+/* 블록 사이는 편집기가 바깥 칸에 둔다. */
+[data-monti-site] > .monti-block {
+	margin-block: 0;
+}
+
+/* 보이지 않는 글자가 폭을 정하고 입력 칸이 그 위에 겹친다. 담은 곳보다 긴 글은 입력 칸 안에서 옆으로 넘겨 본다. */
+.monti-block-inline {
+	display: inline-grid;
+	grid-template-columns: minmax(0, 1fr);
+	max-width: 100%;
+	overflow: hidden;
+}
+
+.monti-block-inline::after {
+	content: attr(data-value) " ";
+	grid-area: 1 / 1;
+	overflow: hidden;
+	visibility: hidden;
+	white-space: pre;
+}
+
+.monti-block-inline > input {
+	grid-area: 1 / 1;
+	width: 100%;
+	min-width: 0;
+	margin: 0;
+	padding: 0;
+	border: 0;
+	outline: 0;
+	background: none;
+	color: inherit;
+	font: inherit;
+	letter-spacing: inherit;
+}
+
+.monti-block-inline > input::placeholder {
+	color: var(--monti-block-muted);
+	opacity: 1;
+}
+
+/* 가리키거나 고르거나 커서가 들었을 때만 보인다. 자리는 늘 있어 글이 밀리지 않는다. */
+.monti-block-tools {
+	/* 켜진 단추의 면. 콜아웃의 옅은 바탕에서도 보이게 한 단계 짙은 칸을 쓴다. */
+	--monti-fill: var(--monti-fill-hover);
+	display: flex;
+	flex: none;
+	align-items: center;
+	gap: 0.125rem;
+	min-width: 0;
+	margin: 0;
+	padding: 0;
+	border: 0;
+	opacity: 0;
+}
+
+.monti-block:hover > * > .monti-block-tools,
+.monti-block-callout:hover > * > * > .monti-block-tools,
+.monti-block-tools:is(:focus-within, [data-active]) {
+	opacity: 1;
+}
+
+.monti-block-callout-head {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 0.5rem;
+	height: 1lh;
+}
+
+/* 편집기는 누른 것이 단추 자신일 때만 물러선다. 아이콘이 눌리면 커서를 옮겨 버린다. */
+.monti-block button > svg {
+	pointer-events: none;
+}
+
+.monti-block-collapsible-toggle {
+	margin: -0.25rem;
+	padding: 0.25rem;
+	border: 0;
+	background: none;
+	color: inherit;
+	cursor: pointer;
+}
+
+/* 단추는 글자 높이의 탭 막대를 키우지 않는다. */
+.monti-block-tabs-bar > :not(.monti-block-tabs-tab) {
+	align-self: flex-start;
+	margin-block: -0.125rem 0;
+}
+
+/* 열과 같은 비율로 나눠 제 열 위에 선다. 열이 좁아도 단추만큼은 자리를 차지해 줄 밖으로 밀리지 않는다. */
+.monti-block-columns-ratios {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0.25rem 1.5rem;
+	margin-bottom: 0.25rem;
+	color: var(--monti-block-muted);
+	font-size: 0.75rem;
+	line-height: 1.5rem;
+}
+
+.monti-block-columns-ratios div {
+	display: flex;
+	align-items: center;
+	gap: 0.25rem;
+}
+
+.monti-block-columns-ratios > div {
+	flex: 1 1 0;
+	flex-wrap: wrap;
+	align-content: flex-start;
+	min-width: min-content;
+}
+
+.monti-block-columns-ratios .monti-block-inline {
+	max-width: 4rem;
+}
+
+/*
+ * 편집기는 자식 블록을 두 겹의 칸(`data-node-view-content`)과 바깥 칸(`.react-renderer`)에 담는다. 열은 그 칸들이 자리를 차지하지
+ * 않아야 그리드에 바로 선다. 클래스를 겹쳐 적은 것은 관리자 본문의 규칙보다 앞서기 위해서다.
+ */
+.monti-block-column.monti-block-column.monti-block-column > [data-node-view-content] > [data-node-view-content-react] {
+	gap: 0.75rem;
+}
+
+.monti-block-column.monti-block-column.monti-block-column
+	> [data-node-view-content]
+	> [data-node-view-content-react]
+	> * {
+	margin-block: 0;
+}
+
+.monti-block-columns.monti-block-columns.monti-block-columns.monti-block-columns > [data-node-view-content],
+.monti-block-columns.monti-block-columns.monti-block-columns.monti-block-columns
+	> [data-node-view-content]
+	> [data-node-view-content-react] {
+	display: contents;
+}
+
+.monti-block-columns.monti-block-columns.monti-block-columns
+	> [data-node-view-content]
+	> [data-node-view-content-react]
+	> *,
+.monti-block-tabs-body.monti-block-tabs-body.monti-block-tabs-body
+	> [data-node-view-content]
+	> [data-node-view-content-react]
+	> * {
+	min-width: 0;
+	margin: 0;
+}

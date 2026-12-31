@@ -1,0 +1,89 @@
+/* ── 편집기: 마크의 창. 관리자의 떠 있는 판 안에 서므로 색 · 모서리 · 글자 크기는 `@monti-cms/ui`의 토큰을 쓴다 ── */
+.monti-block-tooltip-editor {
+	display: flex;
+	flex-direction: column;
+	gap: 0.5rem;
+	width: 16rem;
+	max-width: 100%;
+}
+
+.monti-block-tooltip-editor > p {
+	margin: 0;
+	padding-inline: 0.375rem;
+	color: var(--monti-danger, var(--monti-callout-danger));
+	font-size: var(--monti-text-caption-size, 0.75rem);
+	line-height: var(--monti-text-caption-line, 1rem);
+}
+
+.monti-block-tooltip-actions {
+	display: flex;
+	justify-content: flex-end;
+	gap: 0.25rem;
+}
+
+.monti-block-colors {
+	display: flex;
+	flex-direction: column;
+	gap: 0.625rem;
+}
+
+.monti-block-colors-row {
+	display: flex;
+	flex-direction: column;
+	gap: 0.25rem;
+	min-width: 0;
+	margin: 0;
+	padding: 0;
+	border: 0;
+}
+
+.monti-block-colors-row > span {
+	padding-inline: 0.25rem;
+	color: var(--monti-ink-soft);
+	font-size: var(--monti-text-caption-size, 0.75rem);
+	font-weight: 500;
+	line-height: var(--monti-text-caption-line, 1rem);
+}
+
+.monti-block-colors-row > div {
+	display: flex;
+	align-items: center;
+	gap: 0.25rem;
+}
+
+/* 칸의 모서리는 관리자의 단추와 같아, 여백만큼 더 둥근 판의 모서리와 중심이 같다. */
+.monti-block-swatch {
+	display: inline-flex;
+	flex: none;
+	align-items: center;
+	justify-content: center;
+	width: 1.75rem;
+	height: 1.75rem;
+	margin: 0;
+	padding: 0;
+	/* 어두운 떠 있는 판은 `--monti-line`과 같은 색이라 비어 있는 칸이 안 보인다. */
+	border: 1px solid var(--monti-fill-hover);
+	border-radius: var(--monti-corner-control, 8px);
+	background: var(--monti-block-background, transparent);
+	color: var(--monti-block-color, var(--monti-ink, currentColor));
+	font-size: 0.8125rem;
+	font-weight: 600;
+	line-height: 1;
+	cursor: pointer;
+}
+
+/* 고른 칸은 안쪽 선, 초점은 바깥 고리다. 둘이 겹쳐도 사이의 테두리가 둘을 가른다. */
+.monti-block-swatch[aria-pressed="true"] {
+	box-shadow: inset 0 0 0 1.5px var(--monti-ink, currentColor);
+}
+
+.monti-block-swatch:focus-visible {
+	outline: 0;
+	box-shadow: 0 0 0 2px var(--monti-focus);
+}
+
+.monti-block-swatch[aria-pressed="true"]:focus-visible {
+	box-shadow:
+		inset 0 0 0 1.5px var(--monti-ink, currentColor),
+		0 0 0 2px var(--monti-focus);
+}

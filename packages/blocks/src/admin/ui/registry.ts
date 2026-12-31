@@ -1,0 +1,28 @@
+import type { EditorBlockComponentsFor, EditorMarkConfigsFor } from "@monti-cms/admin";
+import { MessageSquareText, Palette } from "lucide-react";
+import type { blocks } from "../../blocks";
+import type { marks } from "../../marks";
+import { Column } from "../../react/ui/columns";
+import { Tab } from "../../react/ui/tab";
+import { CalloutEditor } from "./callout-editor";
+import { CollapsibleEditor } from "./collapsible-editor";
+import { ColorEditor } from "./color-editor";
+import { ColumnsEditor } from "./columns-editor";
+import { TabsEditor } from "./tabs-editor";
+import { TooltipEditor } from "./tooltip-editor";
+
+/** 본문에서 블록을 바로 고치는 컴포넌트. `<MontiAdmin />`의 `editorComponents`에 그대로 넘길 수 있다. */
+export const editorComponents = {
+	callout: CalloutEditor,
+	collapsible: CollapsibleEditor,
+	tabs: TabsEditor,
+	tab: Tab,
+	columns: ColumnsEditor,
+	column: Column,
+} satisfies EditorBlockComponentsFor<typeof blocks>;
+
+/** 마크의 아이콘 · 이름 · 편집 UI. `<MontiAdmin />`의 `editorMarks`에 그대로 넘길 수 있다. */
+export const editorMarks = {
+	tooltip: { icon: MessageSquareText, label: "툴팁", Editor: TooltipEditor },
+	color: { icon: Palette, label: "글자 색", Editor: ColorEditor },
+} satisfies EditorMarkConfigsFor<typeof marks>;

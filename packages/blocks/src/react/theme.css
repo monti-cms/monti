@@ -1,0 +1,84 @@
+/* 색 값. `:root`에서 덮어써 바꾼다. 같은 이름의 글자색과 배경색은 함께 써도 대비가 4.5 이상이다. */
+:root,
+.light,
+[data-theme="light"] {
+	--monti-callout-note: oklch(0.5 0.015 260);
+	--monti-callout-tip: oklch(0.55 0.13 155);
+	--monti-callout-info: oklch(0.55 0.13 245);
+	--monti-callout-warning: oklch(0.64 0.15 70);
+	--monti-callout-danger: oklch(0.56 0.19 25);
+	--monti-color-gray: #656c7a;
+	--monti-color-red: #b91c1c;
+	--monti-color-orange: #c2410c;
+	--monti-color-yellow: #9c5e06;
+	--monti-color-green: #15803d;
+	--monti-color-blue: #1d4ed8;
+	--monti-color-purple: #9333ea;
+	--monti-color-pink: #be185d;
+	--monti-background-gray: #f1f2f4;
+	--monti-background-red: #fee2e2;
+	--monti-background-orange: #ffedd5;
+	--monti-background-yellow: #fef3c7;
+	--monti-background-green: #dcfce7;
+	--monti-background-blue: #dbeafe;
+	--monti-background-purple: #f3e8ff;
+	--monti-background-pink: #fce7f3;
+	--monti-tooltip-fill: oklch(0.25 0.01 260);
+	--monti-tooltip-ink: oklch(0.98 0 0);
+}
+
+.dark,
+[data-theme="dark"] {
+	--monti-callout-note: oklch(0.7 0.015 260);
+	--monti-callout-tip: oklch(0.73 0.13 155);
+	--monti-callout-info: oklch(0.73 0.13 245);
+	--monti-callout-warning: oklch(0.78 0.13 75);
+	--monti-callout-danger: oklch(0.72 0.16 25);
+	--monti-color-gray: #9ca3af;
+	--monti-color-red: #f87171;
+	--monti-color-orange: #fb923c;
+	--monti-color-yellow: #facc15;
+	--monti-color-green: #4ade80;
+	--monti-color-blue: #60a5fa;
+	--monti-color-purple: #c084fc;
+	--monti-color-pink: #f472b6;
+	--monti-background-gray: #2f3237;
+	--monti-background-red: #4a1f1f;
+	--monti-background-orange: #4a2a14;
+	--monti-background-yellow: #453a12;
+	--monti-background-green: #173d2a;
+	--monti-background-blue: #172f4d;
+	--monti-background-purple: #33224d;
+	--monti-background-pink: #4a1d38;
+	--monti-tooltip-fill: oklch(0.93 0.005 260);
+	--monti-tooltip-ink: oklch(0.22 0.01 260);
+}
+
+/* 사이트가 화면 모드를 정하지 않았으면 시스템을 따른다. */
+@media (prefers-color-scheme: dark) {
+	:root:not(.light, [data-theme="light"]) {
+		--monti-callout-note: oklch(0.7 0.015 260);
+		--monti-callout-tip: oklch(0.73 0.13 155);
+		--monti-callout-info: oklch(0.73 0.13 245);
+		--monti-callout-warning: oklch(0.78 0.13 75);
+		--monti-callout-danger: oklch(0.72 0.16 25);
+		--monti-color-gray: #9ca3af;
+		--monti-color-red: #f87171;
+		--monti-color-orange: #fb923c;
+		--monti-color-yellow: #facc15;
+		--monti-color-green: #4ade80;
+		--monti-color-blue: #60a5fa;
+		--monti-color-purple: #c084fc;
+		--monti-color-pink: #f472b6;
+		--monti-background-gray: #2f3237;
+		--monti-background-red: #4a1f1f;
+		--monti-background-orange: #4a2a14;
+		--monti-background-yellow: #453a12;
+		--monti-background-green: #173d2a;
+		--monti-background-blue: #172f4d;
+		--monti-background-purple: #33224d;
+		--monti-background-pink: #4a1d38;
+		--monti-tooltip-fill: oklch(0.93 0.005 260);
+		--monti-tooltip-ink: oklch(0.22 0.01 260);
+	}
+}

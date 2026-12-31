@@ -7,44 +7,152 @@
 			"correctness": {
 				"noUnusedVariables": "error",
 				"noUnusedImports": "error"
-			},
-			"style": {
-				"noRestrictedImports": {
-					"level": "error",
-					"options": {
-						"patterns": [
-							{
-								"group": [
-									"next",
-									"next/**",
-									"react",
-									"react/**",
-									"react-dom",
-									"react-dom/**",
-									"katex",
-									"katex/**",
-									"mermaid",
-									"mermaid/**",
-									"@monti-cms/admin",
-									"@monti-cms/admin/**",
-									"@monti-cms/ui",
-									"@monti-cms/ui/**"
-								],
-								"message": "@monti-cms/blocks is a framework- and UI-agnostic pure data contract package."
-							}
-						]
-					}
-				}
 			}
 		}
 	},
 	"overrides": [
 		{
-			"includes": ["src/**", "!**/*.test.{ts,mts,cts,tsx}", "!**/__test__/**"],
+			"includes": ["src/**", "!src/react/**", "!src/admin/**", "!**/*.test.{ts,mts,cts,tsx}", "!**/__test__/**"],
+			"linter": {
+				"rules": {
+					"style": {
+						"noRestrictedImports": {
+							"level": "error",
+							"options": {
+								"patterns": [
+									{
+										"group": [
+											"next",
+											"next/**",
+											"react",
+											"react/**",
+											"react-dom",
+											"react-dom/**",
+											"lucide-react",
+											"lucide-react/**",
+											"katex",
+											"katex/**",
+											"mermaid",
+											"mermaid/**",
+											"@monti-cms/admin",
+											"@monti-cms/admin/**",
+											"@monti-cms/ui",
+											"@monti-cms/ui/**"
+										],
+										"message": "@monti-cms/blocks root data contracts must stay framework- and UI-agnostic."
+									}
+								]
+							}
+						}
+					}
+				}
+			}
+		},
+		{
+			"includes": ["src/react/**", "!**/*.test.{ts,mts,cts,tsx}", "!**/__test__/**"],
+			"linter": {
+				"rules": {
+					"style": {
+						"noRestrictedImports": {
+							"level": "error",
+							"options": {
+								"patterns": [
+									{
+										"group": [
+											"next",
+											"next/**",
+											"katex",
+											"katex/**",
+											"mermaid",
+											"mermaid/**",
+											"@monti-cms/ui",
+											"@monti-cms/ui/**",
+											"@base-ui/react",
+											"@base-ui/react/**",
+											"kysely",
+											"pg"
+										],
+										"message": "@monti-cms/blocks/react (blog renderers) uses pure React + CSS + lucide-react only."
+									}
+								]
+							}
+						}
+					},
+					"nursery": {
+						"noExcessiveLinesPerFile": {
+							"level": "error",
+							"options": {
+								"maxLines": 300,
+								"skipBlankLines": true
+							}
+						}
+					}
+				}
+			}
+		},
+		{
+			"includes": ["src/admin/**", "!**/*.test.{ts,mts,cts,tsx}", "!**/__test__/**"],
+			"linter": {
+				"rules": {
+					"style": {
+						"noRestrictedImports": {
+							"level": "error",
+							"options": {
+								"patterns": [
+									{
+										"group": [
+											"next",
+											"next/**",
+											"katex",
+											"katex/**",
+											"mermaid",
+											"mermaid/**",
+											"@base-ui/react",
+											"@base-ui/react/**",
+											"kysely",
+											"pg"
+										],
+										"message": "@monti-cms/blocks/admin uses @monti-cms/ui components rather than raw @base-ui/react or server packages."
+									}
+								]
+							}
+						}
+					},
+					"nursery": {
+						"noExcessiveLinesPerFile": {
+							"level": "error",
+							"options": {
+								"maxLines": 300,
+								"skipBlankLines": true
+							}
+						}
+					}
+				}
+			}
+		},
+		{
+			"includes": ["src/**", "!src/react/**", "!src/admin/**", "!**/*.test.{ts,mts,cts,tsx}", "!**/__test__/**"],
 			"plugins": [
 				"../../biome-plugins/no-inline-function-in-object.grit",
 				"../../biome-plugins/no-double-assertion.grit"
 			],
+			"linter": {
+				"rules": {
+					"complexity": {
+						"noExcessiveLinesPerFunction": {
+							"level": "error",
+							"options": {
+								"maxLines": 30,
+								"skipBlankLines": true
+							}
+						}
+					}
+				}
+			}
+		},
+		{
+			"includes": ["src/react/model/**", "!**/*.test.{ts,mts,cts,tsx}"],
+			"plugins": ["../../biome-plugins/no-double-assertion.grit"],
 			"linter": {
 				"rules": {
 					"complexity": {

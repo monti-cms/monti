@@ -96,7 +96,7 @@ export const editorMarks: EditorMarkConfigsFor<typeof marks> = {
 |---|---|
 | `type`, `attrs` | The mark and its attributes. Before the mark is applied, required attributes are blank, and nested objects and lists are missing. A stored attribute that does not match the schema is missing too. So every attribute is typed as optional (`Partial`): check it before use, as in `attrs.target?.id` |
 | `active` | Whether all of the text being edited has the mark |
-| `apply(patch)` | Applies the mark, or changes only the attributes in `patch` (`undefined` removes one). Returns `false` and changes nothing when any piece of the text would not match the schema. The window stays open, and each call is one undo step |
+| `apply(patch, options?)` | Applies the mark, or changes only the attributes in `patch` (`undefined` removes one). Returns `false` and changes nothing when any piece of the text would not match the schema. The window stays open, and each call is one undo step.<br>With `{ removeEmpty: true }` and a `patch` that only clears (every value `undefined`), the mark also comes off the pieces that no longer match the schema and have none of its attributes left; attributes outside the schema do not count |
 | `remove()` | Removes the mark and closes the window |
 | `close()` | Closes the window and returns to the text |
 
@@ -138,14 +138,20 @@ It gets the props of a blog component (`attrs`, `children`, `block`, `media`, `m
 | Prop | |
 |---|---|
 | `setAttrs(patch)` | Changes only the attributes in `patch` (`undefined` removes one). Returns `false` and changes nothing when the result does not match the schema, or when read-only |
-| `addChild?(type?)` | Adds a child at the end; without `type`, the first one that can be added. Asks for required attributes first. Absent when read-only, or when the definition has no `children` to add |
+| `childAt` | Index of the direct child that holds the caret or the selection, or `null` |
+| `focusChild?(index)` | Moves the caret and the focus into a direct child |
+| `addChild?(type?, attrs?, ownPatch?)` | Adds a child at the end; without `type`, the first one that can be added. Without `attrs`, asks for required attributes first and returns `true`; with `attrs` (custom blocks only), adds it at once without asking. Returns `false` when nothing can be added, such as a child whose required attributes the form cannot ask for and `attrs` is missing. Absent when the definition has no `children` |
+| `setChildAttrs?(index, patch, ownPatch?)` | Changes the attributes of a direct child, as `setAttrs` does. Custom blocks only |
+| `removeChild?(index, ownPatch?)` | Deletes a direct child |
 | `remove()` | Deletes the block |
 | `selectOuter?()` | Selects the custom block around this one. Absent when there is none, or when read-only |
 | `readOnly`, `selected` | Whether the body is read-only (the published view), and whether this block is selected |
 
+`ownPatch` changes the attributes of this block in the same step, such as the default tab when its name changes. Each of these calls checks the child and the block, is one undo step, and returns `false` and changes nothing when either does not match its schema or the index is out of range. `focusChild`, `setChildAttrs` and `removeChild` are given to blocks that hold blocks.
+
 The body redraws after the event, so give a text input its own state and call `setAttrs` from there (or on blur). Otherwise the caret jumps to the end while typing.
 
-In the published view (`readOnly`), hide the controls that write, as above. The functions do nothing there, and `addChild` is absent.
+In the published view (`readOnly`), hide the controls that write, as above. There `setAttrs` and `remove` do nothing, `childAt` is `null`, and the other functions are absent.
 
 The editor's own attribute form and delete button stay available next to it. Its `+ Add` button does not: a block with `children` needs a button of its own that calls `addChild`. While the component cannot be drawn, the plain card brings `+ Add` back. The rules for `children` and for components that throw or return a promise are the same as above.
 
@@ -248,6 +254,14 @@ export const marks = [color];
 export const components = { callout: Callout, color: Color };
 export const editorComponents = { callout: CalloutEditor };
 export const editorMarks = { color: { icon: Palette, label: "Text color" } };
+```
+
+The ready-made blocks of [`@monti-cms/blocks`](../blocks) take two lines. The site's own pages import `components` from `@monti-cms/blocks/react` instead:
+
+```tsx
+// monti.blocks.tsx
+import "@monti-cms/blocks/styles.css";
+export * from "@monti-cms/blocks/admin";
 ```
 
 All five are optional. One `export default { blocks, marks, components, editorComponents, editorMarks }` works too; a named export wins over the same item there. With this file, `withMonti` and `monti prepare` also write `.monti/admin-blocks.ts`, `withMonti` points the reserved name `@monti-cms/admin/blocks` at it and adds `@monti-cms/blocks` to `transpilePackages`, and `prepareAdminPlugins` returns the file's name as `blocks`. Without it none of this happens, and a generated file left from before is deleted. Restart the dev server after adding or deleting the file. A symbolic link to a file outside the project is refused.

@@ -1,0 +1,111 @@
+/* 마크의 모양. */
+/* ── tooltip ── */
+.monti-block-tooltip {
+	position: relative;
+}
+
+.monti-block-tooltip-text {
+	text-decoration: underline dotted;
+	text-underline-offset: 0.2em;
+	cursor: help;
+}
+
+.monti-block-tooltip-bubble {
+	box-sizing: border-box;
+	position: absolute;
+	z-index: 50;
+	bottom: calc(100% + 6px);
+	left: 50%;
+	width: max-content;
+	max-width: min(20rem, var(--monti-tooltip-room, 100vw - 16px));
+	padding: 0.375rem 0.625rem;
+	border-radius: 0.375rem;
+	background: var(--monti-tooltip-fill);
+	color: var(--monti-tooltip-ink);
+	font-size: 0.8125rem;
+	font-style: normal;
+	font-weight: 400;
+	line-height: 1.25rem;
+	text-align: start;
+	white-space: pre-line;
+	overflow-wrap: anywhere;
+	translate: calc(-50% + var(--monti-tooltip-shift, 0px));
+}
+
+.monti-block-tooltip-bubble[hidden] {
+	display: none;
+}
+
+.monti-block-tooltip-bubble[data-side="bottom"] {
+	top: calc(100% + 6px);
+	bottom: auto;
+}
+
+/* 글자에서 말풍선으로 가는 사이에 닫히지 않게 틈을 메운다. */
+.monti-block-tooltip-bubble::before {
+	content: "";
+	position: absolute;
+	inset: -6px 0;
+	z-index: -1;
+}
+
+/* ── color ── */
+[data-color="gray"]:is(.monti-block-color, .monti-block-swatch) {
+	--monti-block-color: var(--monti-color-gray);
+}
+[data-color="red"]:is(.monti-block-color, .monti-block-swatch) {
+	--monti-block-color: var(--monti-color-red);
+}
+[data-color="orange"]:is(.monti-block-color, .monti-block-swatch) {
+	--monti-block-color: var(--monti-color-orange);
+}
+[data-color="yellow"]:is(.monti-block-color, .monti-block-swatch) {
+	--monti-block-color: var(--monti-color-yellow);
+}
+[data-color="green"]:is(.monti-block-color, .monti-block-swatch) {
+	--monti-block-color: var(--monti-color-green);
+}
+[data-color="blue"]:is(.monti-block-color, .monti-block-swatch) {
+	--monti-block-color: var(--monti-color-blue);
+}
+[data-color="purple"]:is(.monti-block-color, .monti-block-swatch) {
+	--monti-block-color: var(--monti-color-purple);
+}
+[data-color="pink"]:is(.monti-block-color, .monti-block-swatch) {
+	--monti-block-color: var(--monti-color-pink);
+}
+[data-background="gray"]:is(.monti-block-color, .monti-block-swatch) {
+	--monti-block-background: var(--monti-background-gray);
+}
+[data-background="red"]:is(.monti-block-color, .monti-block-swatch) {
+	--monti-block-background: var(--monti-background-red);
+}
+[data-background="orange"]:is(.monti-block-color, .monti-block-swatch) {
+	--monti-block-background: var(--monti-background-orange);
+}
+[data-background="yellow"]:is(.monti-block-color, .monti-block-swatch) {
+	--monti-block-background: var(--monti-background-yellow);
+}
+[data-background="green"]:is(.monti-block-color, .monti-block-swatch) {
+	--monti-block-background: var(--monti-background-green);
+}
+[data-background="blue"]:is(.monti-block-color, .monti-block-swatch) {
+	--monti-block-background: var(--monti-background-blue);
+}
+[data-background="purple"]:is(.monti-block-color, .monti-block-swatch) {
+	--monti-block-background: var(--monti-background-purple);
+}
+[data-background="pink"]:is(.monti-block-color, .monti-block-swatch) {
+	--monti-block-background: var(--monti-background-pink);
+}
+
+.monti-block-color[data-color] {
+	color: var(--monti-block-color);
+}
+
+.monti-block-color[data-background] {
+	padding: 0.05em 0.2em;
+	border-radius: 0.25em;
+	background: var(--monti-block-background);
+	box-decoration-break: clone;
+}

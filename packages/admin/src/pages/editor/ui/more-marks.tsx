@@ -4,28 +4,26 @@ import { type Editor, useEditorState } from "@tiptap/react";
 import { Check, Ellipsis } from "lucide-react";
 import { useState } from "react";
 import { useMessages } from "../../../shared/i18n/i18n.tsx";
-import { useSiteBlocks } from "../../../shared/lib/site-blocks.ts";
-import { markView, useCustomMark } from "./custom-mark.ts";
-import { CustomMarkForm } from "./custom-mark-form.tsx";
+import { useCustomMark } from "./custom-mark.ts";
 import { customMarkOn, selectedRanges } from "./engine/mark-edits.ts";
-import { useEditSession } from "./use-edit-session.ts";
 
 interface MarkItemProps {
 	editor: Editor;
 	definition: MarkDefinition;
-	/** 속성 창을 열 마크를 골랐다. */
-	onPick: () => void;
+	/** 이 마크의 속성을 고치려 한다. */
+	onEdit: () => void;
+	/** 켜거나 껐다. */
 	onDone: () => void;
 }
 
-function MarkItem({ editor, definition, onPick, onDone }: MarkItemProps) {
+function MarkItem({ editor, definition, onEdit, onDone }: MarkItemProps) {
 	const { icon, label, form, active, toggle } = useCustomMark(editor, definition);
 	const press = () => {
 		toggle();
 		onDone();
 	};
 	return (
-		<PopoverItem selected={active} aria-pressed={active} onClick={form.canEdit ? onPick : press}>
+		<PopoverItem selected={active} aria-pressed={active} onClick={form.canEdit ? onEdit : press}>
 			<Icon icon={icon} />
 			<span className="min-w-0 flex-1 truncate">{label}</span>
 			{active ? <Icon icon={Check} size="sm" /> : null}
@@ -33,26 +31,26 @@ function MarkItem({ editor, definition, onPick, onDone }: MarkItemProps) {
 	);
 }
 
-/** 서식 막대에 다 서지 못한 맞춤 마크들. 속성이 있는 마크를 고르면 같은 창이 그 마크의 속성 창이 된다. */
-export function MoreMarks({ editor, definitions }: { editor: Editor; definitions: readonly MarkDefinition[] }) {
+export interface MoreMarksProps {
+	editor: Editor;
+	definitions: readonly MarkDefinition[];
+	/** 속성을 고칠 마크를 골랐다. */
+	onEdit: (type: string) => void;
+}
+
+/** 서식 막대에 다 서지 못한 맞춤 마크들. 속성이 있는 마크를 고르면 목록이 닫히고 막대가 그 마크의 속성 카드로 바뀐다. */
+export function MoreMarks({ editor, definitions, onEdit }: MoreMarksProps) {
 	const { more } = useMessages().editor.toolbar;
-	const { editorMarks } = useSiteBlocks();
-	const { session, open, close } = useEditSession();
-	const [picked, setPicked] = useState<MarkDefinition | null>(null);
+	const [open, setOpen] = useState(false);
 	const active = useEditorState({
 		editor,
 		selector: ({ editor: { state } }) =>
 			definitions.some(({ type }) => customMarkOn(state.doc, selectedRanges(state.selection), type).active),
 	});
-	const view = picked && markView(editorMarks, picked);
 	const change = (next: boolean) => {
-		if (next) {
-			setPicked(null);
-			open();
-		} else {
-			close();
-			editor.commands.focus();
-		}
+		setOpen(next);
+		// 목록이 닫히면 여는 버튼이 아니라 본문으로 초점을 돌려보내 이어 쓸 수 있게 한다.
+		if (!next) editor.commands.focus();
 	};
 	return (
 		<FloatingBarButton
@@ -61,28 +59,27 @@ export function MoreMarks({ editor, definitions }: { editor: Editor; definitions
 			trigger={(button) => (
 				<Popover
 					trigger={button}
-					label={view?.label ?? more}
-					size={view?.size}
-					open={session !== null}
+					label={more}
+					align="end"
+					open={open}
 					onOpenChange={change}
 					restoreFocus={false}
 					initialFocus="popup"
 				>
-					{picked ? (
-						<CustomMarkForm editor={editor} definition={picked} session={session} onDone={close} takeFocus />
-					) : (
-						<div className="flex w-54 flex-col gap-0.5">
-							{definitions.map((each) => (
-								<MarkItem
-									key={each.type}
-									editor={editor}
-									definition={each}
-									onPick={() => setPicked(each)}
-									onDone={close}
-								/>
-							))}
-						</div>
-					)}
+					<div className="flex w-54 flex-col gap-0.5">
+						{definitions.map((each) => (
+							<MarkItem
+								key={each.type}
+								editor={editor}
+								definition={each}
+								onEdit={() => {
+									setOpen(false);
+									onEdit(each.type);
+								}}
+								onDone={() => setOpen(false)}
+							/>
+						))}
+					</div>
 				</Popover>
 			)}
 		>

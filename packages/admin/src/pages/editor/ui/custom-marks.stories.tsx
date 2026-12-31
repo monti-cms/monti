@@ -532,6 +532,31 @@ export const RegressionCrowdedDesktop: Story = {
 	},
 };
 
+export const RegressionResizeEveryFrame: Story = {
+	name: "회귀: `더 보기`가 떠 있는 채 글 칸의 너비가 프레임마다 바뀌어 막대의 마크 수가 달라져도 `ResizeObserver` 오류가 나지 않는다",
+	render: crowded.render,
+	play: async ({ canvasElement }) => {
+		const body = await findBody(canvasElement);
+		const column = body.parentElement as HTMLElement;
+		column.style.width = "480px";
+		await openCrowded(canvasElement, body);
+		const bar = screen.getByRole("toolbar", { name: "글자 서식", hidden: true });
+		const shown = () => bar.querySelectorAll("button").length;
+		const errors: string[] = [];
+		const listen = ({ message }: ErrorEvent) => errors.push(message);
+		window.addEventListener("error", listen);
+		const before = shown();
+		for (let width = 480; width <= 660; width += 10) {
+			column.style.width = `${width}px`;
+			await new Promise((resolve) => requestAnimationFrame(resolve));
+		}
+		await waitFor(() => expect(shown()).toBeGreaterThan(before));
+		window.removeEventListener("error", listen);
+		column.style.width = "";
+		expect(errors).toEqual([]);
+	},
+};
+
 const keyboard = bodyScene([line("p-1", "강조할 글")], [], { site });
 
 /** 초점이 막대의 `name` 단추에 닿을 때까지 Tab을 누른다. */

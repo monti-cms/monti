@@ -1,51 +1,165 @@
+import type { BlockRenderProps } from "@monti-cms/render";
 import type { Anchor } from "@monti-cms/ui";
+import { closeHistory } from "@tiptap/pm/history";
 import type { Node as ProseMirrorNode } from "@tiptap/pm/model";
-import type { Editor } from "@tiptap/react";
+import type { Transaction } from "@tiptap/pm/state";
+import { type Editor, useEditorState } from "@tiptap/react";
 import { useMessages } from "../../../../shared/i18n/i18n.tsx";
 import type { EditorBlockViewProps } from "../../../../shared/lib/editor-block-view.ts";
-import { type CustomBlock, customNodeName } from "../../model/block-registry.ts";
+import { type CustomBlock, customNodeName, customNodeOf } from "../../model/block-registry.ts";
 import { isSavableAttrs } from "../../model/pasted-block.ts";
 import { changeAttrs } from "../../model/zod-attrs.ts";
 import { removeBlock } from "./block-edits.ts";
 import { editBody, setBlockAttrs, useBodyHost } from "./body-host.tsx";
-import { appendChildren, childStart, customAround, newChildNode, newCustomNode } from "./custom-edits.ts";
+import {
+	appendChildren,
+	childIndexAt,
+	childOf,
+	childStart,
+	customAround,
+	enter,
+	newChildNode,
+	newCustomNode,
+} from "./custom-edits.ts";
 
 // 본문의 맞춤 블록 하나를 고치는 동작. 본문의 단추와 사이트의 `editorComponents`가 함께 쓴다.
 
 type GetPos = () => number | undefined;
 
-/** 컨테이너의 끝에 자식을 더하는 일. 더할 수 있는 종류(`choices`)와, 필요하면 속성이나 파일을 먼저 받아 넣는 `add`. */
-export function useAddChild(editor: Editor, getPos: GetPos, childTypes: readonly string[]) {
+type Attrs = Readonly<Record<string, unknown>>;
+
+/** 본문에 있는 블록 하나. */
+interface Spot {
+	pos: number;
+	node: ProseMirrorNode;
+}
+
+/** 지금 `pos`에 있는 `custom` 블록. 그새 지워졌거나 다른 블록이면 `null`이다. */
+function spotOf(editor: Editor, getPos: GetPos, custom: CustomBlock | undefined): Spot | null {
+	const pos = getPos();
+	const node = pos === undefined ? null : editor.state.doc.nodeAt(pos);
+	return custom && pos !== undefined && node?.type.name === customNodeName(custom) ? { pos, node } : null;
+}
+
+/** 블록의 속성에 `patch`를 합친 것. 저장할 수 없거나 정의에 맞지 않으면 `null`이다. */
+function useMergedAttrs() {
+	const m = useMessages().editor.custom;
+	return (custom: CustomBlock, before: Attrs, patch: Attrs): Attrs | null => {
+		if (!isSavableAttrs(patch)) return null;
+		const { attrs, errors } = changeAttrs(custom, before, patch, m);
+		return errors ? null : attrs;
+	};
+}
+
+/** 자식을 더하면서 함께 바꿀 것: 자식의 속성(`attrs`, 적으면 묻지 않는다)과 컨테이너의 속성(`ownPatch`), 입력 창이 가리킬 곳. */
+interface Addition {
+	anchor: Anchor | null;
+	attrs?: Attrs;
+	ownPatch?: Attrs;
+}
+
+/** 컨테이너의 끝에 자식을 더하는 일. 묻지 않고 더할 수 있는 종류(`choices`)와, 필요하면 속성이나 파일을 먼저 받아 넣는 `add`. */
+export function useAddChild(editor: Editor, getPos: GetPos, custom: CustomBlock | undefined) {
 	const host = useBodyHost();
+	const merge = useMergedAttrs();
 	const { registry } = host;
 	const { schema } = editor;
-	const append = (nodes: readonly (ProseMirrorNode | null | undefined)[]) => {
-		const pos = getPos();
+	/** 컨테이너에 `ownPatch`를 합친 속성. 바꿀 것이 없으면 지금 속성이다. */
+	const ownAttrs = ({ node }: Spot, ownPatch: Attrs | undefined): Attrs | null =>
+		custom && ownPatch ? merge(custom, node.attrs.attrs ?? {}, ownPatch) : node.attrs.attrs;
+	/** 자식을 더하고 컨테이너의 속성을 함께 바꾼다. 하나라도 맞지 않으면 아무것도 바꾸지 않는다. */
+	const append = (nodes: readonly (ProseMirrorNode | null | undefined)[], ownPatch: Attrs | undefined): boolean => {
+		const at = spotOf(editor, getPos, custom);
 		const made = nodes.filter((node): node is ProseMirrorNode => Boolean(node));
-		if (pos !== undefined) editBody(editor, (tr) => appendChildren(tr, pos, made));
+		if (!at || made.length === 0) return false;
+		const own = ownAttrs(at, ownPatch);
+		if (ownPatch && !own) return false;
+		editBody(editor, (tr) => {
+			closeHistory(tr);
+			if (ownPatch) tr.setNodeAttribute(at.pos, "attrs", own);
+			appendChildren(tr, at.pos, made);
+		});
+		return true;
 	};
-	/** `anchor`는 입력 창이 가리킬 곳이다. */
-	const add = (type: string, anchor: Anchor | null) => {
-		const custom = registry.get(type);
+	const add = (type: string, { anchor, attrs, ownPatch }: Addition): boolean => {
+		const child = registry.get(type);
+		if (!custom?.children?.includes(type)) return false;
+		if (attrs) {
+			const own = child && merge(child, {}, attrs);
+			return own ? append([newCustomNode(schema, registry, child, own)], ownPatch) : false;
+		}
 		const start = childStart(registry, type);
-		if (start === "ready") append([newChildNode(schema, registry, type)]);
-		else if (start === "pick-media") {
+		if (start === "ready") return append([newChildNode(schema, registry, type)], ownPatch);
+		// 넣지 못할 것을 묻지 않는다. 묻는 동안 본문이 바뀔 수 있어 넣을 때 다시 검사한다.
+		const at = spotOf(editor, getPos, custom);
+		if (!start || !at || (ownPatch && !ownAttrs(at, ownPatch))) return false;
+		if (start === "pick-media") {
 			host.pickMedia({
 				kind: type === "image" ? "image" : "file",
 				many: true,
-				onPick: (items) => append(items.map(({ id }) => schema.nodes[type]?.create({ mediaId: id }))),
+				onPick: (items) =>
+					append(
+						items.map(({ id }) => schema.nodes[type]?.create({ mediaId: id })),
+						ownPatch,
+					),
 			});
-		} else if (start && custom && anchor) {
-			const onSubmit = (attrs: Record<string, unknown>) => append([newCustomNode(schema, registry, custom, attrs)]);
-			host.askAttrs({ custom, anchor, onSubmit });
+			return true;
 		}
+		if (!child || !anchor) return false;
+		const onSubmit = (own: Record<string, unknown>) => append([newCustomNode(schema, registry, child, own)], ownPatch);
+		host.askAttrs({ custom: child, anchor, onSubmit });
+		return true;
 	};
-	return { choices: childTypes.filter((type) => childStart(registry, type) !== null), add };
+	return { choices: (custom?.children ?? []).filter((type) => childStart(registry, type) !== null), add };
 }
 
-const NO_CHILDREN: readonly string[] = [];
+/** 직계 자식을 고치는 동작. 자식과 이 블록의 속성을 되돌리기 한 번에 함께 바꾼다. */
+function useChildEdits(editor: Editor, getPos: GetPos, custom: CustomBlock | undefined) {
+	const { registry } = useBodyHost();
+	const merge = useMergedAttrs();
+	const childAt = (index: number) => {
+		const at = spotOf(editor, getPos, custom);
+		const child = at && childOf(at.node, at.pos, index);
+		return at && child ? { at, child } : null;
+	};
+	/** 이 블록의 속성과 자식을 함께 바꾼다. */
+	const commit = (
+		{ pos, node }: Spot,
+		ownPatch: Attrs | undefined,
+		edit: (tr: Transaction) => void,
+		focus: boolean,
+	) => {
+		const own = custom && ownPatch ? merge(custom, node.attrs.attrs ?? {}, ownPatch) : undefined;
+		if (own === null) return false;
+		const change = (tr: Transaction) => {
+			closeHistory(tr);
+			if (own) tr.setNodeAttribute(pos, "attrs", own);
+			edit(tr);
+		};
+		editBody(editor, change, { scroll: false, focus });
+		return true;
+	};
+	return {
+		focusChild: (index: number) => {
+			const found = childAt(index);
+			if (found) editBody(editor, (tr) => enter(tr, found.child.pos));
+			return found !== null;
+		},
+		setChildAttrs: (index: number, patch: Attrs, ownPatch?: Attrs) => {
+			const found = childAt(index);
+			const child = found && registry.get(customNodeOf(found.child.node.type.name)?.type ?? "");
+			const attrs = child && merge(child, found.child.node.attrs.attrs ?? {}, patch);
+			if (!attrs) return false;
+			return commit(found.at, ownPatch, (tr) => tr.setNodeAttribute(found.child.pos, "attrs", attrs), false);
+		},
+		removeChild: (index: number, ownPatch?: Attrs) => {
+			const found = childAt(index);
+			return found ? commit(found.at, ownPatch, (tr) => removeBlock(tr, found.child.pos), true) : false;
+		},
+	};
+}
 
-type BlockHandle = Pick<EditorBlockViewProps, "readOnly" | "setAttrs" | "addChild" | "remove" | "selectOuter">;
+type BlockHandle = Omit<EditorBlockViewProps, keyof BlockRenderProps | "selected">;
 
 /** `editorComponents`에 넘기는 편집 동작. 부르는 순간의 본문을 읽고 고친다. */
 export function useBlockHandle(
@@ -54,17 +168,21 @@ export function useBlockHandle(
 	custom: CustomBlock | undefined,
 	anchorOf: () => Anchor | null,
 ): BlockHandle {
-	const m = useMessages().editor.custom;
 	const { readOnly } = useBodyHost();
-	const { choices, add } = useAddChild(editor, getPos, custom?.children ?? NO_CHILDREN);
-	if (readOnly || !custom) return { readOnly, setAttrs: () => false, remove: () => {} };
+	const merge = useMergedAttrs();
+	const { choices, add } = useAddChild(editor, getPos, custom);
+	const children = useChildEdits(editor, getPos, custom);
+	const holdsBlocks = custom?.holds === "blocks" && !readOnly;
+	const here = () => spotOf(editor, getPos, custom);
+	const childAt = useEditorState({
+		editor,
+		selector: () => {
+			const at = holdsBlocks ? here() : null;
+			return at && childIndexAt(editor.state.selection, at.node, at.pos);
+		},
+	});
+	if (readOnly || !custom) return { readOnly, childAt: null, setAttrs: () => false, remove: () => {} };
 
-	/** 지금 이 블록이 있는 자리. 그새 지워졌으면 `null`이다. */
-	const here = () => {
-		const pos = getPos();
-		const node = pos === undefined ? null : editor.state.doc.nodeAt(pos);
-		return pos !== undefined && node?.type.name === customNodeName(custom) ? { pos, node } : null;
-	};
 	const outerOf = () => {
 		const at = here();
 		return at && customAround(editor.state.doc.resolve(at.pos));
@@ -72,20 +190,19 @@ export function useBlockHandle(
 	const [first] = choices;
 	return {
 		readOnly,
+		childAt,
+		...(holdsBlocks ? children : {}),
 		setAttrs: (patch) => {
 			const at = here();
-			if (!at || !isSavableAttrs(patch)) return false;
-			const { attrs, errors } = changeAttrs(custom, at.node.attrs.attrs ?? {}, patch, m);
-			if (errors) return false;
+			const attrs = at && merge(custom, at.node.attrs.attrs ?? {}, patch);
+			if (!attrs) return false;
 			setBlockAttrs(editor, at.pos, { attrs });
 			return true;
 		},
-		addChild:
-			first === undefined
-				? undefined
-				: (type = first) => {
-						if (choices.includes(type)) add(type, anchorOf());
-					},
+		// 자동으로 넣을 수 있는 종류가 없어도 속성을 직접 받으면 넣을 수 있다.
+		addChild: custom.children?.length
+			? (type = first, attrs, ownPatch) => type !== undefined && add(type, { anchor: anchorOf(), attrs, ownPatch })
+			: undefined,
 		remove: () => {
 			const at = here();
 			if (at) editBody(editor, (tr) => removeBlock(tr, at.pos), { scroll: false });

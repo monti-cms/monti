@@ -46,8 +46,8 @@ export function newChildNode(
 	return (name && schema.nodes[name]?.createAndFill()) || null;
 }
 
-/** 넣은 블록 안에 글이 있으면 첫 글줄에 커서를 두고, 없으면 블록을 고른다. */
-function enter(tr: Transaction, pos: number): void {
+/** `pos`의 블록 안에 글이 있으면 첫 글줄에 커서를 두고, 없으면 블록을 고른다. */
+export function enter(tr: Transaction, pos: number): void {
 	const node = tr.doc.nodeAt(pos);
 	if (!node) return;
 	const inside = Selection.findFrom(tr.doc.resolve(pos + (node.isLeaf ? 0 : 1)), 1, true);
@@ -69,6 +69,31 @@ export function appendChildren(tr: Transaction, pos: number, nodes: readonly Pro
 	const end = pos + container.nodeSize - 1;
 	tr.insert(end, nodes);
 	enter(tr, tr.mapping.map(end) - last.nodeSize);
+}
+
+/** `pos`에 있는 컨테이너의 `index`번째 직계 자식과 그 자리. 없으면 `null`이다. */
+export function childOf(
+	container: ProseMirrorNode,
+	pos: number,
+	index: number,
+): { pos: number; node: ProseMirrorNode } | null {
+	const node = container.maybeChild(index);
+	if (!node) return null;
+	let at = pos + 1;
+	for (let i = 0; i < index; i++) at += container.child(i).nodeSize;
+	return { pos: at, node };
+}
+
+/** `pos`에 있는 컨테이너에서 커서나 고른 것이 통째로 든 직계 자식의 차례. 자식 사이에 있거나 여럿에 걸치면 `null`이다. */
+export function childIndexAt({ from, to }: Selection, container: ProseMirrorNode, pos: number): number | null {
+	let start = pos + 1;
+	for (let i = 0; i < container.childCount; i++) {
+		const end = start + container.child(i).nodeSize;
+		const isBetween = from === to && (from === start || from === end);
+		if (from >= start && to <= end) return isBetween ? null : i;
+		start = end;
+	}
+	return null;
 }
 
 /** 고른 맞춤 블록이나 커서를 감싼 가장 안쪽 맞춤 블록. 글자를 골랐으면 서식 막대에 자리를 내주려고 없다고 본다. */

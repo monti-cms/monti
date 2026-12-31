@@ -13,8 +13,11 @@ export interface EditorMarkEditorProps<TAttrs = Record<string, unknown>> {
 	/**
 	 * 바꿀 속성만 넘겨 마크를 걸거나 고친다(`undefined`면 뺀다). 고치는 글자의 조각마다 정의의 `attrs`로 검사해, 하나라도 맞지 않으면 아무것도
 	 * 바꾸지 않고 `false`를 돌려준다. 창은 열린 채라 거듭 부를 수 있다. 창이 닫힌 뒤에 부르면 `false`다.
+	 *
+	 * `removeEmpty`를 켜고 속성을 비우기만 하면(`patch`의 값이 모두 `undefined`), 비운 뒤 정의에 맞지 않는 조각 가운데 정의에 적힌 속성이
+	 * 하나도 남지 않은 조각에서는 마크를 뺀다. 정의에 없는 속성은 남은 것으로 치지 않는다.
 	 */
-	apply: (patch: Partial<TAttrs>) => boolean;
+	apply: (patch: Partial<TAttrs>, options?: { removeEmpty?: boolean }) => boolean;
 	/** 마크를 빼고 창을 닫는다. */
 	remove: () => void;
 	/** 창을 닫고 본문으로 돌아간다. */

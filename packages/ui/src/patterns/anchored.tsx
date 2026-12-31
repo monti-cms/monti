@@ -83,11 +83,17 @@ function useColumn(within: Element | null | undefined) {
 			);
 		};
 		measure();
-		const watch = new ResizeObserver(measure);
+		let frame = 0;
+		// 알림을 받은 자리에서 띄운 것을 옮기면 브라우저가 알림을 다 전하지 못했다는 오류를 낸다. 다음 프레임에 잰다.
+		const watch = new ResizeObserver(() => {
+			cancelAnimationFrame(frame);
+			frame = requestAnimationFrame(measure);
+		});
 		for (let at: Element | null = within; at; at = at.parentElement) watch.observe(at);
 		window.addEventListener("resize", measure);
 		return () => {
 			watch.disconnect();
+			cancelAnimationFrame(frame);
 			window.removeEventListener("resize", measure);
 		};
 	}, [within]);

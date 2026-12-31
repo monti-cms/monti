@@ -2,34 +2,78 @@
 	"name": "@monti-cms/blocks",
 	"version": "0.2.0-next.16",
 	"private": true,
-	"description": "Monti's extra blocks (callout, tabs, columns, collapsible, code explorer, math, Mermaid, chart) and marks (tooltip, text colour) as pure data contracts for `monti.config.ts`.",
+	"description": "Monti's extra blocks (callout, tabs, columns, collapsible, code explorer, math, Mermaid, chart) and marks (tooltip, text colour) as pure data contracts (.), blog React components (./react, ./styles.css), and @monti-cms/ui admin editors (./admin).",
 	"license": "MIT",
 	"type": "module",
 	"exports": {
-		".": "./src/index.ts"
+		".": "./src/index.ts",
+		"./react": "./src/react/index.ts",
+		"./admin": "./src/admin/index.ts",
+		"./styles.css": "./src/react/styles.css"
 	},
+	"sideEffects": [
+		"./src/react/*.css"
+	],
 	"scripts": {
 		"lint:deps": "depcruise --config .dependency-cruiser.cjs src",
 		"lint:dup": "jscpd src",
 		"lint:unused": "knip --no-config-hints",
 		"typecheck": "tsc --noEmit -p .",
-		"test": "vitest run",
+		"test": "vitest run --project unit",
+		"test:stories": "vitest run --project browser",
 		"test:mutation": "stryker run"
 	},
 	"peerDependencies": {
-		"@monti-cms/core": "workspace:*"
+		"@monti-cms/admin": "workspace:*",
+		"@monti-cms/core": "workspace:*",
+		"@monti-cms/render": "workspace:*",
+		"@monti-cms/ui": "workspace:*",
+		"lucide-react": "^1.90.0",
+		"react": ">=19",
+		"react-dom": ">=19"
+	},
+	"peerDependenciesMeta": {
+		"@monti-cms/admin": {
+			"optional": true
+		},
+		"@monti-cms/render": {
+			"optional": true
+		},
+		"@monti-cms/ui": {
+			"optional": true
+		},
+		"lucide-react": {
+			"optional": true
+		},
+		"react": {
+			"optional": true
+		},
+		"react-dom": {
+			"optional": true
+		}
 	},
 	"dependencies": {
 		"zod": "^4.6.7"
 	},
 	"devDependencies": {
+		"@monti-cms/admin": "workspace:*",
 		"@monti-cms/core": "workspace:*",
 		"@monti-cms/mdx": "workspace:*",
 		"@monti-cms/render": "workspace:*",
+		"@monti-cms/ui": "workspace:*",
 		"@stryker-mutator/core": "^10.1.1",
 		"@stryker-mutator/vitest-runner": "^10.1.1",
+		"@tailwindcss/vite": "^4.3.3",
 		"@types/node": "^24.19.2",
+		"@types/react": "^19.3.0",
+		"@types/react-dom": "^19.3.0",
+		"@vitest/browser-playwright": "^5.1.0",
+		"lucide-react": "^1.90.0",
+		"playwright": "^1.66.0",
+		"react": "19.2.3",
+		"react-dom": "19.2.3",
+		"tailwindcss": "^4.3.3",
+		"vite": "^8.3.0",
 		"vitest": "^5.1.0"
-	},
-	"sideEffects": false
+	}
 }

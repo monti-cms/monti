@@ -92,8 +92,7 @@ export function CustomBlockView({ editor, node, getPos, selected }: ReactNodeVie
 		const pos = getPos();
 		if (pos !== undefined) editor.chain().setNodeSelection(pos).focus(undefined, { scrollIntoView: false }).run();
 	};
-	const add =
-		custom?.children && !readOnly ? <AddChild editor={editor} getPos={getPos} childTypes={custom.children} /> : null;
+	const add = custom?.children && !readOnly ? <AddChild editor={editor} getPos={getPos} custom={custom} /> : null;
 	return (
 		<NodeViewWrapper data-monti-custom={type} data-block-id={node.attrs.blockId ?? undefined}>
 			<BlockBox selected={isSelected} pointable={isLeaf && !readOnly} onMouseDown={press}>
