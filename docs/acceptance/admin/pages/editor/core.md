@@ -375,6 +375,17 @@
 </details>
 
 <details>
+<summary><strong><code>ADM-EDT-52</code></strong> <code>[story]</code> 공개 <code>DocEditor</code>는 별도 미디어 래퍼 없이 본문 편집과 지정 폴더 이미지 업로드를 수행한다</summary>
+
+- **전제**: 메모리 클라이언트에 실제 미디어 폴더 `"folder-inbox"`가 미리 존재하고, `MediaWorkspace`로 감싸지 않은 공개 `DocEditor`가 `uploadFolderId: async () => "folder-inbox"`와 `onChange` 스파이를 연결해 마운트되어 있다
+- **행동**: 문단에 글자를 입력해 `onChange`를 확인한 뒤 PNG 이미지 파일을 본문에 드롭한다
+- **결과**:
+  - `ADM-EDT-52.1` 별도 `MediaWorkspace` 없이도 입력한 글자가 `onChange`의 `Doc`에 반영된다
+  - `ADM-EDT-52.2` 이미지 드롭 시 `media.startUpload` → 전송 뒤 `media.create`가 `folder_id: "folder-inbox"`로 호출되고 본문에 새 `image` 블록이 추가된다
+
+</details>
+
+<details>
 <summary><strong><code>ADM-EDT-41</code></strong> <code>[unit]</code> 제목을 주소로 바꾸는 함수가 한글 로마자 변환과 영문·숫자·하이픈 정규화를 수행한다</summary>
 
 - **전제**: 한글 제목(`"제주 여행"`), 영문·기호 혼합 제목(`"Hello, Monti CMS 2026!"`), 기호·공백뿐인 제목(`"   ---   "`)이 있다
@@ -527,6 +538,28 @@
 - **결과**:
   - `ADM-EDT-30.1` `발행하기` 버튼과 분할 메뉴 열기 버튼이 비활성화된다
   - `ADM-EDT-30.2` 응답이 끝나면 분할 메뉴 버튼이 다시 활성화되고 상태 배지가 `발행됨`으로 바뀐다
+
+</details>
+
+<details>
+<summary><strong><code>ADM-EDT-53</code></strong> <code>[story]</code> 공개 <code>DocEditor</code>에 <code>readOnly</code>를 주면 편집 영역이 잠겨 수정할 수 없다</summary>
+
+- **전제**: `MediaWorkspace`로 감싸지 않은 공개 `DocEditor`가 `readOnly: true`로 마운트되어 있다
+- **행동**: 편집 영역의 상태를 확인한다
+- **결과**:
+  - `ADM-EDT-53.1` 편집 영역이 `contenteditable="false"`로 유지된다
+
+</details>
+
+<details>
+<summary><strong><code>ADM-EDT-54</code></strong> <code>[story]</code> <code>DocEditor</code>의 비동기 업로드 폴더 해석이 실패하거나 취소되면 최상위 폴더로 잘못 올리지 않고 안전하게 중단한다</summary>
+
+- **전제**: 메모리 클라이언트에 실제 미디어 폴더 `"folder-inbox"`가 있고, 공개 `DocEditor`의 `uploadFolderId`가 ① 첫 호출에서는 실패하고 재시도 호출에서는 `"folder-inbox"`를 돌려주는 상태와, ② 지연된 Promise로 대기 중인 상태가 준비되어 있다
+- **행동**: ① 첫 실패 상태에서 PNG 이미지 파일을 드롭해 실패 카드와 `media.startUpload` 미호출을 확인한 뒤 `다시 시도`를 클릭하고, ② 지연 대기 상태에서 두 번째 PNG 파일을 드롭한 뒤 해석 완료 전에 업로드 카드의 취소(`닫기`)를 누르고 지연된 폴더 Promise를 완료한다
+- **결과**:
+  - `ADM-EDT-54.1` 폴더 해석 실패 시 최상위(`folder_id: null`)로 `media.startUpload`·`media.create`가 호출되지 않고 실패·재시도 카드가 표시된다
+  - `ADM-EDT-54.2` `다시 시도` 클릭 시 `"folder-inbox"`로 정상 업로드되어 `image` 블록이 삽입된다
+  - `ADM-EDT-54.3` 폴더 해석 중 취소하면 뒤늦게 폴더 Promise가 완료되어도 `media.startUpload`가 호출되지 않는다
 
 </details>
 

@@ -136,6 +136,17 @@
 
 </details>
 
+<details>
+<summary><strong><code>ADM-APP-67</code></strong> <code>[story]</code> 쿼리 문자열이 붙은 플러그인 페이지로 이동하면 현재 쿼리가 페이지 컴포넌트에 전달된다</summary>
+
+- **전제**: 인증된 앱에 전달받은 `search`를 화면에 표시하는 플러그인 페이지(`/p/demo/board`)가 등록되어 있다
+- **행동**: `#/p/demo/board?item=abc&tab=open`으로 진입한 뒤 페이지 안에서 `api.navigate("/p/demo/board?item=xyz")`를 호출한다
+- **결과**:
+  - `ADM-APP-67.1` 첫 진입 시 페이지 컴포넌트에 `"?item=abc&tab=open"`이 전달되어 표시된다
+  - `ADM-APP-67.2` `api.navigate` 호출 뒤 페이지 컴포넌트의 `search`가 `"?item=xyz"`로 갱신된다
+
+</details>
+
 ### 경계 · 방어 검증
 
 <details>
@@ -732,6 +743,29 @@
   - `ADM-APP-63.3` 새 세션 확인 직후 `GET /api/entries`가 보류된 상태에서도 이전 세션의 글이 표시되지 않는다
   - `ADM-APP-63.4` 이전 세션의 늦은 목록 응답이 도착한 뒤에도 화면에는 새 세션의 글만 표시되고 이전 세션의 글은 표시되지 않는다
   - `ADM-APP-63.5` 전환 완료 뒤 새 세션의 글 링크 `href`가 `"/cms/c/posts/..."`로 생성된다
+
+</details>
+
+<details>
+<summary><strong><code>ADM-APP-66</code></strong> <code>[story]</code> <code>useUnsavedGuard</code>가 켜진 플러그인 페이지에서 다른 화면으로 이동하려 하면 호스트 이탈 확인 창으로 보호한다</summary>
+
+- **전제**: 인증된 앱에 `useUnsavedGuard(dirty)`를 사용하는 플러그인 페이지(`/p/demo/board`)가 등록되어 있고 `dirty` 상태가 참으로 켜져 있다
+- **행동**: 사이드바에서 `미디어`를 클릭해 열린 확인 창에서 `취소`를 누른 뒤, 다시 `미디어`를 클릭해 확인 창에서 `나가기`를 누른다
+- **결과**:
+  - `ADM-APP-66.1` 첫 클릭 시 호스트 이탈 확인 창이 열리고 `취소`를 누르면 `/p/demo/board`에 그대로 머문다
+  - `ADM-APP-66.2` 다시 클릭해 `나가기`를 누르면 `/media`로 이동한다
+
+</details>
+
+<details>
+<summary><strong><code>ADM-APP-68</code></strong> <code>[story]</code> <code>useUnsavedGuard</code>의 <code>confirmDiscard</code>는 변경이 없으면 바로 통과하고 변경이 있으면 공통 확인 창을 공유해 결과를 돌려준다</summary>
+
+- **전제**: 인증된 앱에 `useUnsavedGuard(dirty)`의 `confirmDiscard()`를 호출해 반환 결과를 표시하는 플러그인 페이지(`/p/demo/board`)가 등록되어 있고 처음에는 `dirty`가 거짓이다
+- **행동**: ① `dirty`가 거짓일 때 `confirmDiscard()`를 호출한 뒤, ② `dirty`를 참으로 켜고 `confirmDiscard()`를 호출해 열린 확인 창에서 `취소`를 누르고, ③ 다시 `confirmDiscard()`를 연속으로 두 번 호출해 열린 하나의 확인 창에서 `나가기`를 누른다
+- **결과**:
+  - `ADM-APP-68.1` `dirty`가 거짓일 때는 확인 창 없이 즉시 `true`를 돌려준다
+  - `ADM-APP-68.2` `dirty`가 참일 때 `취소`를 누르면 `false`를 돌려준다
+  - `ADM-APP-68.3` 연속 호출 시 확인 창은 하나만 열리고 `나가기`를 누르면 대기 중인 두 호출 모두 `true`를 돌려준다
 
 </details>
 
