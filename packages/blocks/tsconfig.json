@@ -1,7 +1,7 @@
 {
 	"compilerOptions": {
 		"target": "ES2022",
-		"lib": ["esnext"],
+		"lib": ["esnext", "DOM", "DOM.Iterable"],
 		"jsx": "react-jsx",
 		"skipLibCheck": true,
 		"strict": true,
