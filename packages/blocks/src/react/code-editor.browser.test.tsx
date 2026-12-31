@@ -152,10 +152,21 @@ test("BLK-CED-3 도구 행의 파일 이름 카드가 IME 조합을 지키며 �
 	await typeOver(name, "src/app.ts");
 	await userEvent.keyboard("{Enter}");
 	// BLK-CED-3.1
-	await expect.poll(() => [name.query(), headOf("b1")]).toEqual([null, "TypeScript\nsrc/app.ts"]);
+	await expect.poll(() => [name.query(), headOf("b1")]).toEqual([null, "src/app.ts\nTypeScript"]);
 	const [block] = await save();
 	// BLK-CED-3.1
 	expect(block?.attrs).toEqual({ language: "ts", title: "src/app.ts" });
+	// 헤더의 파일 이름을 직접 클릭해 바로 수정하고, 헤더의 언어 이름을 직접 클릭해 언어 선택기를 연다.
+	await page.getByRole("button", { name: "src/app.ts" }).click();
+	const inline = page.getByRole("textbox", { name: "파일 이름 수정" });
+	await typeOver(inline, "src/main.ts");
+	await userEvent.keyboard("{Enter}");
+	// BLK-CED-3.1
+	await expect.poll(() => headOf("b1")).toBe("src/main.ts\nTypeScript");
+	await page.getByRole("button", { name: "TypeScript" }).click();
+	// BLK-CED-3.1
+	await expect.element(page.getByRole("combobox", { name: "언어 찾기" })).toHaveFocus();
+	await userEvent.keyboard("{Escape}");
 });
 
 const digits = (id: string) =>
@@ -205,7 +216,7 @@ test("BLK-CED-6 코드 탐색기 직계 자식 코드 블록만 중복 파일명
 	]).toEqual([false, ["0px", "0px", "0px"], [true, true]]);
 	await expect.element(await tool("note", "파일 이름")).toBeVisible();
 	// BLK-CED-6.2
-	expect([headOf("note"), styleOf(frameOf("note"), "border-top-width")]).toEqual(["TypeScript\nsrc/note.ts", ["1px"]]);
+	expect([headOf("note"), styleOf(frameOf("note"), "border-top-width")]).toEqual(["src/note.ts\nTypeScript", ["1px"]]);
 });
 
 const RAW = "// [!code ++]\nconst a = 1;";
@@ -286,7 +297,7 @@ test("BLK-CED-8 발행본 보기에서는 쓰기 컨트롤 없이 구조화 블�
 	expect([
 		document.querySelectorAll('[role="toolbar"][aria-label="코드 블록"], [role="dialog"]').length,
 		headOf("b1"),
-	]).toEqual([0, "TypeScript\nsrc/run.ts"]);
+	]).toEqual([0, "src/run.ts\nTypeScript"]);
 	// BLK-CED-8.1
 	expect([numbersOf("b1"), digits("b1"), numbersOf("b2"), digits("b2"), shownCode("b2")]).toEqual([
 		[

@@ -75,11 +75,10 @@ export function usePublishCheck({ ctrl, translation }: UsePublishCheckInput) {
 			setOpen(true);
 			return false;
 		};
-		const before = async () => {
-			await translation.waitForStatus();
-			return passes();
-		};
-		void session?.publish(publishedAt, { before, atTurn: passes });
+		void session?.publish(publishedAt, {
+			prepare: () => translation.waitForStatus(),
+			atTurn: passes,
+		});
 	};
 
 	return {

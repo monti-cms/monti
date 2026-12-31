@@ -119,30 +119,34 @@ export const unlinkEdit = (body: Body, range: BodyRange): AtomicBodyEdit => ({
 	mark: { type: CODE_REF, ...range, attrs: null },
 });
 
-/** 글 한 줄기에서 끊긴 연결의 수. 굵게 같은 서식으로 조각이 나뉘어도 같은 곳을 가리키며 이어져 있으면 하나다. */
-function brokenRuns(group: readonly Inline[], blocks: ReadonlyMap<string, CodeRefBlock>): number {
-	const refs = group.map((part) => {
+/** 글 한 줄기에서 끊긴 연결마다의 글자. 굵게 같은 서식으로 조각이 나뉘어도 같은 곳을 가리키며 이어져 있으면 하나로 합친다. */
+function brokenRuns(group: readonly Inline[], blocks: ReadonlyMap<string, CodeRefBlock>): string[] {
+	const runs: { ref: CodeRefTarget | null; text: string }[] = [];
+	for (const part of group) {
 		const mark = part.type === "text" ? part.marks?.find(({ type }) => type === CODE_REF) : undefined;
-		return mark ? refTarget(mark) : null;
-	});
-	return refs.filter((ref, index) => {
-		const before = refs[index - 1];
-		return ref && !(before && isSameSpot(before, ref)) && resolveCodeRef(blocks, ref) === null;
-	}).length;
+		const ref = mark ? refTarget(mark) : null;
+		const text = part.type === "text" ? part.text : "";
+		const last = runs.at(-1);
+		if (ref && last?.ref && isSameSpot(last.ref, ref)) last.text += text;
+		else runs.push({ ref, text });
+	}
+	return runs.filter(({ ref }) => ref !== null && resolveCodeRef(blocks, ref) === null).map(({ text }) => text.trim());
 }
 
 /** 본문의 끊긴 코드 연결들. 번역 글의 이어진 블록을 다 읽기 전에는 묻지 않는다. */
 export function brokenRefIssues({ doc, blockLinks, blockLinksLoaded }: BodyDiagnoseContext): BodyDiagnostic[] {
 	if (!blockLinksLoaded) return [];
 	const blocks = refBlocks(doc, blockLinks);
-	return blocksWithin(doc.blocks).flatMap((block) => {
-		const count = inlineGroups(block).reduce((sum, group) => sum + brokenRuns(group, blocks), 0);
-		return Array.from({ length: count }, (_, index) => ({
-			id: `${block.id}:${index}`,
-			label: "끊긴 코드 연결",
-			tone: "warning" as const,
-			blockId: block.id,
-			warnOnPublish: true,
-		}));
-	});
+	return blocksWithin(doc.blocks).flatMap((block) =>
+		inlineGroups(block)
+			.flatMap((group) => brokenRuns(group, blocks))
+			.map((detail, index) => ({
+				id: `${block.id}:${index}`,
+				label: "끊긴 코드 연결",
+				...(detail ? { detail } : {}),
+				tone: "warning" as const,
+				blockId: block.id,
+				warnOnPublish: true,
+			})),
+	);
 }

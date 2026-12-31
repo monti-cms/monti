@@ -101,10 +101,17 @@ const scene = translationScene(
 		override: gated,
 		seed: (fixtures) => addPost(fixtures, { ko: KO, en: EN, seen: seenOf(KO, { "ko-1": { link: "en-1" } }) }),
 	},
+	{
+		siteBlocks: linking,
+		locale: "en",
+		override: gated,
+		seed: (fixtures) => addPost(fixtures, { ko: KO, en: EN, seen: seenOf(KO, { "ko-1": { link: "en-1" } }) }),
+	},
 	...[
 		() => {
 			throw new Error(SECRET);
 		},
+		() => Promise.reject(new Error(SECRET)),
 		() => ({ length: 1 }),
 		() => [null, "글자", { id: "", label: "빈 이름" }, { id: "x", label: 3 }, neutral, neutral],
 	].map((diagnose) => post("글", siteOf(diagnose))),
@@ -255,9 +262,22 @@ export const PublishCheck: Story = {
 		// ADM-CBL-30.1
 		expect(contexts).toEqual([]);
 
-		// 번역 글은 이어진 블록을 다 읽은 뒤에 살핀다.
+		// 번역 상태를 기다리는 동안 필수 제목을 지우면 끊긴 링크 창 대신 필수 필드 안내가 먼저 뜬다.
 		reading.hold();
 		await reopen(4);
+		await findBodyNow();
+		await press("발행하기");
+		await settle();
+		const titleBox = screen.getByRole<HTMLTextAreaElement>("textbox", { name: "제목" });
+		await userEvent.clear(titleBox);
+		reading.release();
+		await screen.findByText(/^발행하려면 먼저 채워야 할 항목이 있어요/);
+		// ADM-CBL-30.1
+		expect([dialog(), publishes()]).toEqual([null, []]);
+
+		// 번역 글은 이어진 블록을 다 읽은 뒤에 살핀다.
+		reading.hold();
+		await reopen(5);
 		const translated = await findBodyNow();
 		await press("발행하기");
 		await settle();
@@ -285,10 +305,14 @@ export const PublishCheck: Story = {
 		expect(publishes()).toHaveLength(1);
 		await answer("돌아가서 확인");
 
+		const rejections: unknown[] = [];
+		const onRejection = (event: PromiseRejectionEvent) => rejections.push(event.reason);
+		window.addEventListener("unhandledrejection", onRejection);
 		for (const [at, labels] of [
-			[5, []],
 			[6, []],
-			[7, [neutral.label]],
+			[7, []],
+			[8, []],
+			[9, [neutral.label]],
 		] as const) {
 			await reopen(at);
 			await findBodyNow();
@@ -307,5 +331,9 @@ export const PublishCheck: Story = {
 			// ADM-CBL-30.3
 			expect((await findBodyNow()).textContent).toContain("나쁨 하나");
 		}
+		await settle();
+		window.removeEventListener("unhandledrejection", onRejection);
+		// ADM-CBL-30.3
+		expect(rejections).toEqual([]);
 	},
 };

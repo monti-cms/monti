@@ -31,10 +31,18 @@ function checked(type: string, item: Partial<BodyDiagnostic> | null | undefined)
 	];
 }
 
-/** 마크 하나의 진단. 오류를 던지거나 배열이 아니면 없다. */
+/** 마크 하나의 진단. 오류를 던지거나 Promise·비배열이면 없다. */
 function diagnose(configs: EditorMarkConfigs | undefined, type: string, context: BodyDiagnoseContext) {
 	try {
 		const found: unknown = markConfig(configs, type)?.diagnose?.(context);
+		if (
+			found !== null &&
+			(typeof found === "object" || typeof found === "function") &&
+			typeof (found as PromiseLike<unknown>).then === "function"
+		) {
+			Promise.resolve(found).catch(() => {});
+			return [];
+		}
 		return Array.isArray(found) ? found.flatMap((item) => checked(type, item)) : [];
 	} catch {
 		return [];

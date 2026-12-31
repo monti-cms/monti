@@ -145,14 +145,23 @@ const focused = (root: ParentNode) =>
 
 test("BLK-CRD-5 발행본 보기와 번역 분할 화면에서 닫힌 접기 줄 연결과 중복 블록 ID 격리가 정확히 동작한다", async () => {
 	const post = (word: string) => [
-		paragraph(text(`${word} 연결`, ref("code")), text(" 그리고 "), text(`${word} 끊김`, ref("none"))),
-		code("code", [effect("collapse", 0, 4), anchor("c1", 2)]),
+		paragraph(
+			text(`${word} 연결`, ref("code")),
+			text(" · "),
+			text(`${word} 걸침`, ref("code", "c2")),
+			text(" 그리고 "),
+			text(`${word} 끊김`, ref("none")),
+		),
+		code("code", [effect("collapse", 0, 4), anchor("c1", 2), anchor("c2", 0, 3)]),
 	];
 	await openPost(post("초안"), post("발행"), SITE, { source: post("원문") });
 	await button("발행 및 글 작업").click();
 	await page.getByRole("menuitem", { name: "발행본 보기" }).click();
-	await button("발행 연결").click();
+	await button("발행 걸침").click();
 	const published = (button("발행 연결").element() as HTMLElement).closest(".ProseMirror") as HTMLElement;
+	// BLK-CRD-5.1
+	await expect.poll(() => focused(published)).toEqual(["alpha", "bravo", "charlie"]);
+	await button("발행 연결").click();
 	// BLK-CRD-5.1
 	await expect.poll(() => focused(published)).toEqual(["charlie"]);
 	// BLK-CRD-5.1

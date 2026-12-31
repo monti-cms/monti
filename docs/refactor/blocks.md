@@ -298,7 +298,7 @@ import { components } from "@monti-cms/blocks/react";
 
 - **상자 · 도구 행 · 중첩 규칙**:
   - `createCodeEditor(config?: CodeBlockConfig)`가 `codeBlockSettings(config)`로 사이트의 `languages`·`themes`·`tools`·`omitLineEffects`·`lineEffects`를 기본값에 합쳐 `EditorCodeBlockConfig`를 반환하고, 기본 `codeEditor = createCodeEditor()`를 함께 내보낸다.
-  - 상단 헤더에 언어 표시 이름(`languageName`, 없으면 `"일반 텍스트"`)과 파일 이름(`title`, 단 `parentType === "codeExplorer"`일 때만 `CodeExplorer` 상단 `파일 경로` 바와 중복되지 않도록 생략; `callout`·`tabs`·`columns`·`collapsible` 안에서는 유지)을 표시한다. `CodeExplorer` 내부에서는 `[data-slot="code-editor-frame"]`의 이중 테두리·모서리를 제거한다.
+  - 상단 헤더는 **A안(2027-01-01 오너 확정)**: 파일 이름(`title`, `parentType !== "codeExplorer"`)이 있으면 왼쪽에 `FileCode2` 아이콘 + 파일명(초안에서 클릭 시 그 자리 인라인 편집, IME 가드·`Enter`/블러 저장·`Escape` 취소), 오른쪽 끝에 언어 표시 이름(`languageName`, 없으면 `"일반 텍스트"`, 초안에서 클릭 시 해당 위치에 `LanguagePicker` 바로 열림; `readOnly`에서는 복사 버튼 왼쪽에 정적 표시)을 둔다. 파일 이름이 없거나 `codeExplorer` 직계 자식일 때는 왼쪽에 언어 표시 이름만 둔다. `CodeExplorer` 내부에서는 `[data-slot="code-editor-frame"]`의 이중 테두리·모서리를 제거한다.
   - 초안(`!readOnly`)에서 포인터 호버·커서 진입·줄 선택·하위 팝오버 열림 동안 `@monti-cms/ui` `Anchored` 위에 `FloatingBar` 도구 행을 띄워 `CodeExplorer`의 `overflow: hidden`에 잘리지 않게 한다:
     - `언어`(`CommandList` 검색 팝오버: `"언어 찾기"`, `"일반 텍스트"`, 26종 + 사이트 언어의 이름·코드·`✓`, 목록 밖 언어도 현재 항목으로 안전 표시) · `파일 이름`(`parentType !== "codeExplorer"`, `Input` 1개 카드, IME 조합 가드 + `Enter`/포커스 아웃 반영)
     - `줄 번호` 토글 · `줄 효과`(`LineMenu`) · `정규식 규칙`(`RulesCard`, 개수 배지)

@@ -83,10 +83,17 @@ function writeCode(tr: Transaction, { id, attrs, content }: CodeEdit, marks: Mar
 	return next !== null;
 }
 
-const isEdits = (value: unknown): value is readonly CodeEdit[] =>
-	Array.isArray(value) &&
-	value.every((each) => isPlainObject(each) && typeof each.id === "string") &&
-	new Set(value.map(({ id }) => id)).size === value.length;
+function isEdits(value: unknown): value is readonly CodeEdit[] {
+	if (!Array.isArray(value)) return false;
+	const ids = new Set<string>();
+	for (let index = 0; index < value.length; index += 1) {
+		if (!(index in value)) return false;
+		const each = value[index];
+		if (!isPlainObject(each) || typeof each.id !== "string" || ids.has(each.id)) return false;
+		ids.add(each.id);
+	}
+	return true;
+}
 
 /**
  * `edit`을 담은 트랜잭션. 하나라도 할 수 없으면 `null`이다. 마크를 먼저 걸고, 코드 블록은 앞의 것이 길이를 바꿔도 맞게 하나씩 다시 찾아
@@ -98,5 +105,8 @@ export function bodyEdit(state: EditorState, marks: MarkRegistry, edit: AtomicBo
 	if (!isEdits(codeBlocks) || (codeBlocks.length === 0 && mark === undefined)) return null;
 	const tr = closeHistory(state.tr);
 	if (mark !== undefined && !writeMark(tr, mark, marks)) return null;
-	return codeBlocks.every((each) => writeCode(tr, each, marks)) ? tr : null;
+	for (const each of codeBlocks) {
+		if (!writeCode(tr, each, marks)) return null;
+	}
+	return tr;
 }

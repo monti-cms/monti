@@ -35,8 +35,17 @@ interface SiteCardProps {
 	fallback: ReactNode;
 }
 
-/** 사이트가 준 카드(`editorMarks`의 `Card`). 카드가 사라진 뒤에 부른 일은 그때의 엉뚱한 글자를 고치게 되므로 받지 않는다. */
-function SiteCard({ type, range, mark, onClose, fallback }: SiteCardProps) {
+interface LiveSiteCardProps {
+	Card: NonNullable<ReturnType<typeof siteComponent>>;
+	type: string;
+	range: BodyRange;
+	attrs: Record<string, unknown>;
+	mark: CustomMark;
+	onClose: () => void;
+}
+
+/** `SiteFrame` 안에서 실제 카드와 같은 수명으로 쓰기 권한을 관리한다. 카드가 오류로 떨어지면 즉시 쓰기가 닫힌다. */
+function LiveSiteCard({ Card, type, range, attrs, mark, onClose }: LiveSiteCardProps) {
 	const site = useSiteBlocks();
 	const session = useBodySession();
 	const shown = useRef(false);
@@ -47,9 +56,6 @@ function SiteCard({ type, range, mark, onClose, fallback }: SiteCardProps) {
 		};
 	}, []);
 	const body = useMemo(() => whileLive(session, () => shown.current), [session]);
-	const attrs = mark.attrs ?? NO_ATTRS;
-	const Card = siteComponent(mark.Card);
-	if (!Card) return fallback;
 	const close = (edit?: () => void) => {
 		if (!shown.current) return;
 		shown.current = false;
@@ -65,9 +71,17 @@ function SiteCard({ type, range, mark, onClose, fallback }: SiteCardProps) {
 		remove: () => close(mark.remove),
 		close: () => close(),
 	};
+	return <Card {...props} />;
+}
+
+/** 사이트가 준 카드(`editorMarks`의 `Card`). 카드가 사라지거나 오류로 떨어진 뒤에 부른 일은 받지 않는다. */
+function SiteCard({ type, range, mark, onClose, fallback }: SiteCardProps) {
+	const attrs = mark.attrs ?? NO_ATTRS;
+	const Card = siteComponent(mark.Card);
+	if (!Card) return fallback;
 	return (
 		<SiteFrame site={mark.Card} attrs={attrs} failed={fallback} pending={null}>
-			<Card {...props} />
+			<LiveSiteCard Card={Card} type={type} range={range} attrs={attrs} mark={mark} onClose={onClose} />
 		</SiteFrame>
 	);
 }

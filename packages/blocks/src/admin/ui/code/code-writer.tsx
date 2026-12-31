@@ -36,8 +36,10 @@ export function CodeWriter({ host, settings, open }: CodeWriterProps) {
 	const { block, code, selection, parentType, children } = host;
 	const frame = useRef<HTMLDivElement>(null);
 	const languageButton = useRef<HTMLButtonElement>(null);
+	const headLanguageButton = useRef<HTMLButtonElement>(null);
 	const linesButton = useRef<HTMLButtonElement>(null);
 	const [opened, setOpened] = useState<ToolName | null>(null);
+	const [languageOrigin, setLanguageOrigin] = useState<"bar" | "head">("bar");
 	/** 줄 효과 판을 닫으면 초점이 돌아갈 곳. 줄 번호로 열었으면 본문이다. */
 	const returnsToButton = useRef(false);
 
@@ -65,12 +67,18 @@ export function CodeWriter({ host, settings, open }: CodeWriterProps) {
 	const picked = opened === "lines" || picking ? picks.picked && fitted(picks.picked, lineCount) : null;
 	useCodePaint({ host, draft, effects, picked, closed: folds.closed, open });
 	const openTool = (name: ToolName, isOpen: boolean) => {
+		if (name === "language" && isOpen) setLanguageOrigin("bar");
 		if (name === "lines" && isOpen) {
 			returnsToButton.current = true;
 			setPicked(caret ?? { start: 0, end: 1 });
 		}
 		setOpened((current) => (isOpen ? name : current === name ? null : current));
 	};
+	const toggleHeadLanguage = () => {
+		setLanguageOrigin("head");
+		setOpened((current) => (current === "language" && languageOrigin === "head" ? null : "language"));
+	};
+	const activeLanguageButton = languageOrigin === "head" ? headLanguageButton : languageButton;
 	const keys = useToolKeys({ frame, hasCaret: selection !== null, hasPanel: opened !== null, onLeave: focusBody });
 
 	const changeLines = (lines: LineEffect[]) => {
@@ -89,7 +97,17 @@ export function CodeWriter({ host, settings, open }: CodeWriterProps) {
 			<CodeEditorFrame
 				ref={frame}
 				{...hover}
-				head={<CodeHead source={draft.source} parentType={parentType} copies={false} />}
+				head={
+					<CodeHead
+						source={draft.source}
+						parentType={parentType}
+						copies={false}
+						onTitleCommit={mode === null ? (title) => writeAttrs(host, draft, { title }) : undefined}
+						languageButton={headLanguageButton}
+						languageOpen={opened === "language" && languageOrigin === "head"}
+						onLanguageClick={mode === null ? toggleHeadLanguage : undefined}
+					/>
+				}
 			>
 				<CodeBody
 					lineCount={lineCount}
@@ -115,11 +133,11 @@ export function CodeWriter({ host, settings, open }: CodeWriterProps) {
 			) : null}
 			{opened === "language" ? (
 				<ToolPanel
-					anchor={languageButton.current}
-					keeps={isTool(languageButton.current)}
+					anchor={activeLanguageButton.current}
+					keeps={(target) => isTool(languageButton.current)(target) || isTool(headLanguageButton.current)(target)}
 					onClose={(restores) => {
 						setOpened(null);
-						if (restores) languageButton.current?.focus();
+						if (restores) activeLanguageButton.current?.focus();
 					}}
 				>
 					<LanguagePicker
@@ -128,7 +146,7 @@ export function CodeWriter({ host, settings, open }: CodeWriterProps) {
 						onPick={(language) => {
 							host.setAttrs({ language });
 							setOpened(null);
-							languageButton.current?.focus();
+							activeLanguageButton.current?.focus();
 						}}
 					/>
 				</ToolPanel>

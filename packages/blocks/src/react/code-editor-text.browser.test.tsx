@@ -200,7 +200,7 @@ test("BLK-CMR-6 파일명과 코드 툴팁에 HTML 문자열이 들어 있어도
 	// BLK-CMR-6.1
 	await expect
 		.poll(() => [headOf("code"), (field("툴팁 글").query() as HTMLInputElement | null)?.value])
-		.toEqual([`TypeScript\n${HTML}`, HTML]);
+		.toEqual([`${HTML}\nTypeScript`, HTML]);
 	// BLK-CMR-6.1
 	expect([block?.attrs?.title, block?.content, document.querySelectorAll('img[src="x"]').length]).toEqual([
 		HTML,

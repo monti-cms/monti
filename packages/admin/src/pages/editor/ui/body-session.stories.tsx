@@ -115,9 +115,16 @@ const siteWith = (config: EditorMarkConfigs[string]): SiteBlocks => ({ ...site, 
 const thrower = () => {
 	throw new Error(SECRET);
 };
+let crashedCard: EditorMarkCardProps | null = null;
+const crashAfterCapture = (props: EditorMarkCardProps) => {
+	crashedCard = props;
+	throw new Error(SECRET);
+};
 const later = () => Promise.resolve(null);
-const failing = (view: () => never | Promise<null>): SiteBlocks =>
-	siteWith({ onAction: view, Card: view, DraftView: view, ReadView: view });
+const failing = (
+	view: () => never | Promise<null>,
+	card: NonNullable<EditorMarkConfigs[string]>["Card"] = view,
+): SiteBlocks => siteWith({ onAction: view, Card: card, DraftView: view, ReadView: view });
 
 const seed: Parameters<typeof translationScene>[0]["seed"] = (fixtures) =>
 	addPost(fixtures, {
@@ -131,7 +138,7 @@ const scene = translationScene(
 		site,
 		{ ...site, marks: [...FILLERS, REF] },
 		siteWith({ ...refMark, available: () => false }),
-		failing(thrower),
+		failing(thrower, crashAfterCapture),
 		failing(later),
 	].map((siteBlocks) => ({ locale: "en", seed, siteBlocks })),
 );
@@ -302,10 +309,13 @@ export const BodySession: Story = {
 		const mark = { type: "refMark", ...range, attrs: { id: "two" } };
 		const whole = editorOf(body).state.doc.content.size;
 		const proto = JSON.parse('{ "__proto__": { "x": 1 }, "id": "a" }');
+		const sparse: unknown[] = [edit.codeBlocks?.[1]];
+		sparse.length = 2;
 		const refused: unknown[] = [
 			null,
 			{},
 			{ codeBlocks: "x" },
+			{ codeBlocks: sparse },
 			{ codeBlocks: [{ id: "없는 블록", attrs: {} }], mark },
 			{ codeBlocks: [{ id: "en-1", attrs: {} }], mark },
 			{ codeBlocks: [edit.codeBlocks?.[1], edit.codeBlocks?.[1]] },
@@ -419,6 +429,11 @@ export const BodySession: Story = {
 				drawnText(failed, "[data-site-mark]"),
 				drawnText(await sourcePane(), "[data-site-mark]"),
 			]).toEqual(["이미 이은", "", "이미 이은"]);
+			if (at === 3) {
+				const stale = crashedCard;
+				// ADM-CBL-29.3
+				expect(stale?.body.applyEdit({ codeBlocks: [{ id: "en-raw", attrs: { title: "hijack.ts" } }] })).toBe(false);
+			}
 		}
 		window.removeEventListener("unhandledrejection", onRejection);
 		// ADM-CBL-29.3

@@ -1,6 +1,7 @@
 "use client";
 
 import {
+	Button,
 	CodeAside,
 	CodeBlockActions,
 	CodeBlockCopyButton,
@@ -10,13 +11,16 @@ import {
 	CodeGround,
 	CodeNumber,
 	type CodeNumberProps,
+	Icon,
 } from "@monti-cms/ui";
-import type { ReactNode } from "react";
+import { FileCode2 } from "lucide-react";
+import { type ReactNode, type RefObject, useEffect, useRef, useState } from "react";
 import { languageName } from "../../../code/highlight";
 import type { LineEffect, ResolvedCodeBlock } from "../../../code/types";
 import { ANCHOR } from "../../../code/values";
 import { type CodeLines, foldsIn } from "../../model/code-lines";
 import { groundOf, lookOf } from "../../model/code-look";
+import { isComposing } from "../inline-text";
 import type { Folds } from "./use-folds";
 
 /** 언어를 정하지 않은 코드. */
@@ -28,15 +32,117 @@ export interface CodeHeadProps {
 	parentType: string | null;
 	/** 읽기만 할 때 머리 줄에 서는 복사 버튼. */
 	copies: boolean;
+	/** 초안에서 머리 줄의 파일 이름을 눌러 바로 고친다. */
+	onTitleCommit?: (title: string | undefined) => boolean;
+	/** 초안에서 머리 줄의 언어 이름을 눌러 언어 선택기를 연다. */
+	languageButton?: RefObject<HTMLButtonElement | null>;
+	languageOpen?: boolean;
+	onLanguageClick?: () => void;
 }
 
-/** 머리 줄: 언어와 파일 이름. */
-export function CodeHead({ source, parentType, copies }: CodeHeadProps) {
+/** 머리 줄 안에서 파일 이름을 눌러 바로 고치는 입력. Enter나 떠날 때 적고, Escape는 취소한다. */
+function HeadTitle({ value, onCommit }: { value: string; onCommit: (title: string | undefined) => boolean }) {
+	const [editing, setEditing] = useState(false);
+	const [text, setText] = useState(value);
+	const input = useRef<HTMLInputElement>(null);
+	const done = useRef(false);
+	useEffect(() => {
+		if (!editing) return;
+		input.current?.focus();
+		input.current?.select();
+	}, [editing]);
+	const finish = (save: boolean) => {
+		if (done.current) return;
+		done.current = true;
+		if (save) {
+			const trimmed = text.trim();
+			if (trimmed !== value) onCommit(trimmed || undefined);
+		}
+		setEditing(false);
+	};
+	if (editing) {
+		return (
+			<input
+				ref={input}
+				className="monti-block-code-title-input"
+				aria-label="파일 이름 수정"
+				value={text}
+				onChange={(event) => setText(event.target.value)}
+				onBlur={() => finish(true)}
+				onKeyDown={(event) => {
+					if ((event.metaKey || event.ctrlKey) && text.trim() !== value) onCommit(text.trim() || undefined);
+					if (isComposing(event)) return;
+					if (event.key === "Escape") {
+						event.preventDefault();
+						finish(false);
+					} else if (event.key === "Enter") {
+						event.preventDefault();
+						finish(true);
+					}
+				}}
+			/>
+		);
+	}
+	return (
+		<button
+			type="button"
+			className="monti-block-code-title-btn"
+			title="파일 이름 수정"
+			onClick={() => {
+				done.current = false;
+				setText(value);
+				setEditing(true);
+			}}
+		>
+			{value}
+		</button>
+	);
+}
+
+/** 머리 줄: 파일 이름이 있으면 왼쪽에 아이콘+파일명, 오른쪽에 언어를 두고, 파일 이름이 없으면 왼쪽에 언어를 둔다. */
+export function CodeHead({
+	source,
+	parentType,
+	copies,
+	onTitleCommit,
+	languageButton,
+	languageOpen = false,
+	onLanguageClick,
+}: CodeHeadProps) {
 	const { code, language, title } = source;
+	const langLabel = language ? languageName(language) : PLAIN_TEXT;
+	const showTitle = Boolean(title) && parentType !== "codeExplorer";
+	const langNode = onLanguageClick ? (
+		<Button
+			ref={languageButton}
+			variant="quiet"
+			size="xs"
+			aria-haspopup="dialog"
+			aria-expanded={languageOpen}
+			onClick={onLanguageClick}
+		>
+			{langLabel}
+		</Button>
+	) : (
+		<CodeBlockLanguage readOnly value={langLabel} />
+	);
+	if (showTitle && title) {
+		return (
+			<>
+				<CodeBlockTitle>
+					<Icon icon={FileCode2} size="sm" />
+					{onTitleCommit ? <HeadTitle value={title} onCommit={onTitleCommit} /> : title}
+				</CodeBlockTitle>
+				<CodeBlockActions>
+					{langNode}
+					{copies ? <CodeBlockCopyButton value={code} /> : null}
+				</CodeBlockActions>
+			</>
+		);
+	}
 	return (
 		<>
-			<CodeBlockLanguage readOnly value={language ? languageName(language) : PLAIN_TEXT} />
-			{title && parentType !== "codeExplorer" ? <CodeBlockTitle>{title}</CodeBlockTitle> : null}
+			{langNode}
 			{copies ? (
 				<CodeBlockActions>
 					<CodeBlockCopyButton value={code} />

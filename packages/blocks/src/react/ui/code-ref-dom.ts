@@ -42,25 +42,28 @@ function innerRect(box: HTMLElement): DOMRect {
 	);
 }
 
-/** 한 줄이라도 화면 안에 보이는지. 숨긴 패널이나 닫힌 접기 안의 줄, 스크롤 상자 밖으로 잘린 줄은 보이지 않는다. */
-export const isOnScreen = (lines: readonly HTMLElement[]): boolean =>
-	lines.some((line) => {
-		if (!line.checkVisibility()) return false;
-		const { clientWidth, clientHeight } = document.documentElement;
-		const boxes = ancestorsOf(line).filter(isClipping).map(innerRect);
-		const rects = [line.getBoundingClientRect(), new DOMRect(0, 0, clientWidth, clientHeight), ...boxes];
-		const isTall = Math.max(...rects.map(({ top }) => top)) < Math.min(...rects.map(({ bottom }) => bottom));
-		return isTall && Math.max(...rects.map(({ left }) => left)) < Math.min(...rects.map(({ right }) => right));
-	});
+/** 줄 하나가 화면과 감싼 스크롤 상자 안에 보이는지. */
+function isRectVisible(line: HTMLElement): boolean {
+	const { clientWidth, clientHeight } = document.documentElement;
+	const boxes = ancestorsOf(line).filter(isClipping).map(innerRect);
+	const rects = [line.getBoundingClientRect(), new DOMRect(0, 0, clientWidth, clientHeight), ...boxes];
+	const isTall = Math.max(...rects.map(({ top }) => top)) < Math.min(...rects.map(({ bottom }) => bottom));
+	return isTall && Math.max(...rects.map(({ left }) => left)) < Math.min(...rects.map(({ right }) => right));
+}
 
-/** 줄들을 강조하고 같은 코드의 나머지 줄을 흐린다. 돌려준 함수가 되돌린다. */
+/** 대상 줄이 모두 펼쳐져 있고 그중 한 줄이라도 화면 안에 보이는지. 숨긴 패널이나 닫힌 접기 안의 줄이 하나라도 있으면 보이지 않는 것으로 본다. */
+export const isOnScreen = (lines: readonly HTMLElement[]): boolean =>
+	lines.length > 0 && lines.every((line) => line.checkVisibility()) && lines.some(isRectVisible);
+
+/** 줄들을 강조하고 같은 코드의 나머지 줄을 흐린다. 앞선 강조가 남아 있으면 먼저 비우고, 돌려준 함수가 되돌린다. */
 export function focusLines(lines: readonly HTMLElement[]): () => void {
 	const code = lines[0]?.closest("pre");
+	for (const prev of code?.querySelectorAll("[data-focused]") ?? []) prev.removeAttribute("data-focused");
 	code?.toggleAttribute("data-code-focus", true);
 	for (const line of lines) line.toggleAttribute("data-focused", true);
 	return () => {
-		code?.removeAttribute("data-code-focus");
 		for (const line of lines) line.removeAttribute("data-focused");
+		if (code && !code.querySelector("[data-focused]")) code.removeAttribute("data-code-focus");
 	};
 }
 

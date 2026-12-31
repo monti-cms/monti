@@ -46,9 +46,9 @@ export interface SessionCore {
 
 /** 발행하기 전에 화면이 확인할 것. 거짓이면 발행하지 않는다. */
 export interface PublishCheck {
-	/** 빠진 칸이 없을 때 한 번. 읽을 것이 있으면 기다린다. */
-	before: () => Promise<boolean>;
-	/** 차례가 와서 저장하기 직전에. 줄에 서 있는 동안 고친 초안을 확인한다. */
+	/** 빠진 칸이 없을 때 발행 전 진단을 위해 기다릴 비동기 준비(예: 번역 상태 조회). */
+	prepare?: () => Promise<void>;
+	/** 빠진 칸이 없는 상태에서 발행 전과 저장하기 직전에 확인한다. */
 	atTurn: () => boolean;
 }
 
@@ -71,9 +71,8 @@ export function sessionTasks(core: SessionCore) {
 		return waiting;
 	}
 
-	/** 지금 발행할 수 있는지. 빠진 칸이 있으면 알린다. */
-	function canPublish(): boolean {
-		if (busy() || holdForUploads()) return false;
+	/** 빠진 필수 칸이 없는지. 있으면 알린다. */
+	function fieldsReady(): boolean {
 		const missing = validateForPublish(collection, core.state().draft);
 		if (missing.length === 0) return true;
 		core.update((s) => missingFound(s, missing));
@@ -82,17 +81,21 @@ export function sessionTasks(core: SessionCore) {
 		return false;
 	}
 
-	/** `check.before`를 기다리는 동안 다시 누른 것은 받지 않는다. */
+	/** 지금 발행할 수 있는지. 빠진 칸이 있으면 알린다. */
+	const canPublish = () => !busy() && !holdForUploads() && fieldsReady();
+
+	/** `check.prepare`를 기다리는 동안 다시 누른 것은 받지 않는다. */
 	let checking = false;
 	async function passes(check: PublishCheck): Promise<boolean> {
 		if (checking) return false;
 		checking = true;
-		// 기다리는 동안 파일을 올리거나 칸을 비웠을 수 있어 처음부터 다시 본다.
-		return (
-			(await check.before().finally(() => {
-				checking = false;
-			})) && canPublish()
-		);
+		try {
+			await check.prepare?.();
+		} finally {
+			checking = false;
+		}
+		// 기다리는 동안 파일을 올리거나 필수 칸을 비웠을 수 있어 확인창을 띄우기 전에 처음부터 다시 본다.
+		return canPublish() && check.atTurn();
 	}
 
 	/**
@@ -102,7 +105,7 @@ export function sessionTasks(core: SessionCore) {
 	async function publish(publishedAt?: string, check?: PublishCheck): Promise<void> {
 		if (!canPublish() || (check && !(await passes(check)))) return;
 		await core.enqueue("publish", async () => {
-			if (check && !check.atTurn()) return null;
+			if (holdForUploads() || !fieldsReady() || (check && !check.atTurn())) return null;
 			const ready = await core.ensureSaved();
 			if (!ready) return null;
 			const at = publishedAt === undefined ? {} : { published_at: publishedAt };
