@@ -918,22 +918,22 @@
 <details>
 <summary><strong><code>ADM-NXT-77</code></strong> <code>[unit]</code> 프로젝트 루트에 <code>monti.blocks.tsx</code> 또는 <code>monti.blocks.ts</code>가 있으면 <code>prepareAdminPlugins</code>와 <code>withMonti</code>가 <code>.monti/admin-blocks.ts</code>와 <code>@monti-cms/admin/blocks</code> 별칭을 자동 연결하고, 소스 삭제 시 이전 생성물을 정리하며 심볼릭 링크를 거절한다</summary>
 
-- **전제**: ① named export(`blocks`, `marks`, `components`, `editorComponents`)의 `monti.blocks.tsx`와 `monti.blocks.ts`가 모두 있는 프로젝트, ② `default` export 객체만 있는 `monti.blocks.ts` 프로젝트, ③ 블록 파일이 없는 프로젝트, ④ 프로젝트 밖을 가리키는 심볼릭 링크 `monti.blocks.tsx` 프로젝트, ⑤ 출력 파일 `.monti/admin-blocks.ts`가 외부 심볼릭 링크인 프로젝트가 준비되어 있다
+- **전제**: ① named export(`blocks`, `marks`, `components`, `editorComponents`, `editorMarks`, `codeEditor`)의 `monti.blocks.tsx`(및 다른 `codeEditor`를 담은 `default` export 포함)와 `monti.blocks.ts`가 모두 있는 프로젝트, ② `default` export 객체(`codeEditor` 포함)만 있는 `monti.blocks.ts` 프로젝트, ③ 블록 파일이 없는 프로젝트, ④ 프로젝트 밖을 가리키는 심볼릭 링크 `monti.blocks.tsx` 프로젝트, ⑤ 출력 파일 `.monti/admin-blocks.ts`가 외부 심볼릭 링크인 프로젝트가 준비되어 있다
 - **행동**: 각 프로젝트에서 `prepareAdminPlugins({ cwd })`와 `withMonti({}, { cwd })("phase-development-server", { defaultConfig: {} })`를 실행하고, ①·②에서 생성된 `.monti/admin-blocks.ts`를 동적 `import`해 기본 내보내기를 확인하며, ①에서는 무변경 재실행 `mtime` 확인과 `monti.blocks.tsx`·`.ts` 삭제 후 재실행 정리를 함께 확인한다
 - **결과**:
-  - `ADM-NXT-77.1` ①에서는 `.tsx`를 우선 선택해 `prepareAdminPlugins`가 `blocks: "monti.blocks.tsx"`를 반환하고, 생성된 `.monti/admin-blocks.ts`의 기본 내보내기가 `blocks`·`marks`·`components`·`editorComponents` 네 항목을 모두 전달하며, 무변경 재실행 시 `mtime`이 바뀌지 않는다
-  - `ADM-NXT-77.2` ②에서는 `prepareAdminPlugins`가 `blocks: "monti.blocks.ts"`를 반환하고 생성된 `.monti/admin-blocks.ts`의 기본 내보내기가 네 항목을 모두 전달하며, ①·②의 `withMonti` 결과에 `turbopack.resolveAlias["@monti-cms/admin/blocks"]`·`webpack` alias와 `transpilePackages`의 `"@monti-cms/blocks"`가 설정된다
+  - `ADM-NXT-77.1` ①에서는 `.tsx`를 우선 선택해 `prepareAdminPlugins`가 `blocks: "monti.blocks.tsx"`를 반환하고, 생성된 `.monti/admin-blocks.ts`의 기본 내보내기가 `blocks`·`marks`·`components`·`editorComponents`·`editorMarks`·`codeEditor`(named 우선)를 모두 전달하며, 무변경 재실행 시 `mtime`이 바뀌지 않는다
+  - `ADM-NXT-77.2` ②에서는 `prepareAdminPlugins`가 `blocks: "monti.blocks.ts"`를 반환하고 생성된 `.monti/admin-blocks.ts`의 기본 내보내기가 `codeEditor`를 포함한 모든 항목을 전달하며, ①·②의 `withMonti` 결과에 `turbopack.resolveAlias["@monti-cms/admin/blocks"]`·`webpack` alias와 `transpilePackages`의 `"@monti-cms/blocks"`가 설정된다
   - `ADM-NXT-77.3` ③에서는 `.monti/admin-blocks.ts`를 생성하지 않고 반환 객체에 `blocks` 키가 없으며 `@monti-cms/admin/blocks` 별칭을 추가하지 않는다. ①에서 소스 파일을 삭제한 뒤 다시 실행하면 남아 있던 `.monti/admin-blocks.ts`가 제거된다
   - `ADM-NXT-77.4` ④의 외부 심볼릭 링크 입력과 ⑤의 외부 심볼릭 링크 출력 `.monti/admin-blocks.ts`는 모두 오류를 던져 거절한다
 
 </details>
 
 <details>
-<summary><strong><code>ADM-NXT-78</code></strong> <code>[unit]</code> 실제 Next.js 앱에서 <code>monti.blocks.tsx</code>와 <code>&lt;AdminPage /&gt;</code>만 두면 수동 래퍼 없이 편집기에 등록 블록·마크·<code>editorComponents</code>가 자동 연결된다</summary>
+<summary><strong><code>ADM-NXT-78</code></strong> <code>[unit]</code> 실제 Next.js 앱에서 <code>monti.blocks.tsx</code>와 <code>&lt;AdminPage /&gt;</code>만 두면 수동 래퍼 없이 편집기에 등록 블록·마크·<code>editorComponents</code>·<code>codeEditor</code>가 자동 연결되고 코드 마크를 저장한다</summary>
 
-- **전제**: `withMonti()`와 `<AdminPage />`만 연결된 Next.js App Router 앱의 루트에 `callout` 블록, `color` 마크, 블로그 `components`, 에디터 `editorComponents`를 내보내는 `monti.blocks.tsx`가 놓여 있고, 편집할 글 본문에 `callout` 블록과 `color` 마크가 들어 있다
-- **행동**: Turbopack 개발 서버에서 실제 브라우저(Playwright Chromium)로 `/admin/c/posts/<id>`를 열어 편집기 본문 렌더링을 확인한다
+- **전제**: `withMonti()`와 `<AdminPage />`만 연결된 Next.js App Router 앱의 `monti.config.ts`에 `blocks`와 `[...marks, ...codeMarks]`가 등록되어 있고, 루트 `monti.blocks.tsx`가 `blocks`, `marks: [...marks, ...codeMarks]`, `components`, `editorComponents`, `editorMarks`, `codeEditor`를 내보내며, 편집할 글 본문에 `callout` 블록, `color` 마크, `codeBlock`이 들어 있다
+- **행동**: Turbopack 개발 서버에서 실제 브라우저(Playwright Chromium)로 `/admin/c/posts/<id>`를 열어 본문 렌더링을 확인하고 `codeBlock`에 `codeTip` 마크를 걸어 저장한다
 - **결과**:
-  - `ADM-NXT-78.1` 별도 `<MontiAdmin>` 래퍼 없이 `<AdminPage />`만으로 본문에 `callout`이 `monti.blocks.tsx`의 `editorComponents.callout`으로 그려지고, `color` 마크가 `components.color`로 그려진다
+  - `ADM-NXT-78.1` 별도 `<MontiAdmin>` 래퍼 없이 `<AdminPage />`만으로 본문에 `callout`이 `editorComponents.callout`으로, `color` 마크가 `components.color`로, `codeBlock`이 `codeEditor.Editor`로 그려지고, `codeTip` 마크를 적용해 저장한 결과가 서버 검증을 통과해 저장된다
 
 </details>
