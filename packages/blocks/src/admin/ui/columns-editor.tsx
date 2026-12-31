@@ -2,8 +2,8 @@
 
 import type { EditorBlockViewProps } from "@monti-cms/admin";
 import { Equal, Plus, Trash2 } from "lucide-react";
-import { parseColumnWidths } from "../model/column-widths";
-import { Columns, type ColumnsAttrs, columnsStyle } from "./columns";
+import { parseColumnWidths } from "../../react/model/column-widths";
+import { Columns, type ColumnsAttrs, columnsStyle } from "../../react/ui/columns";
 import { InlineText } from "./inline-text";
 import { ToolButton } from "./tool-button";
 

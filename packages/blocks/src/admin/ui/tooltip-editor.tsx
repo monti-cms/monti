@@ -1,9 +1,10 @@
 "use client";
 
 import type { EditorMarkEditorProps } from "@monti-cms/admin";
+import { Button, Textarea } from "@monti-cms/ui";
 import { useState } from "react";
+import type { TooltipAttrs } from "../../react/ui/tooltip-mark";
 import { isComposing } from "./inline-text";
-import type { TooltipAttrs } from "./tooltip-mark";
 
 /** 툴팁의 설명을 적는 두 줄 칸. */
 export function TooltipEditor({ attrs, active, apply, remove, close }: EditorMarkEditorProps<TooltipAttrs>) {
@@ -16,7 +17,7 @@ export function TooltipEditor({ attrs, active, apply, remove, close }: EditorMar
 	};
 	return (
 		<div className="monti-block-tooltip-editor">
-			<textarea
+			<Textarea
 				rows={2}
 				value={text}
 				aria-label="툴팁 설명"
@@ -33,15 +34,15 @@ export function TooltipEditor({ attrs, active, apply, remove, close }: EditorMar
 				}}
 			/>
 			{error ? <p role="alert">{error}</p> : null}
-			<div>
+			<div className="monti-block-tooltip-actions">
 				{active ? (
-					<button type="button" onClick={remove}>
+					<Button variant="quiet" size="sm" onClick={remove}>
 						제거
-					</button>
+					</Button>
 				) : null}
-				<button type="button" data-primary="" onClick={submit}>
+				<Button variant="primary" size="sm" onClick={submit}>
 					적용
-				</button>
+				</Button>
 			</div>
 		</div>
 	);

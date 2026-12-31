@@ -3,9 +3,9 @@
 import type { EditorBlockViewProps } from "@monti-cms/admin";
 import { Plus, Star, Trash2 } from "lucide-react";
 import { useState } from "react";
+import { defaultTab, TabList, tabItems, useTabIds } from "../../react/ui/tab-list";
+import type { TabsAttrs } from "../../react/ui/tabs";
 import { InlineText } from "./inline-text";
-import { defaultTab, TabList, tabItems, useTabIds } from "./tab-list";
-import type { TabsAttrs } from "./tabs";
 import { ToolButton } from "./tool-button";
 import { useShownChild } from "./use-shown-child";
 

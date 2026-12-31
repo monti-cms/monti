@@ -256,6 +256,14 @@ export const editorComponents = { callout: CalloutEditor };
 export const editorMarks = { color: { icon: Palette, label: "Text color" } };
 ```
 
+The ready-made blocks of [`@monti-cms/blocks`](../blocks) take two lines. The site's own pages import `components` from `@monti-cms/blocks/react` instead:
+
+```tsx
+// monti.blocks.tsx
+import "@monti-cms/blocks/styles.css";
+export * from "@monti-cms/blocks/admin";
+```
+
 All five are optional. One `export default { blocks, marks, components, editorComponents, editorMarks }` works too; a named export wins over the same item there. With this file, `withMonti` and `monti prepare` also write `.monti/admin-blocks.ts`, `withMonti` points the reserved name `@monti-cms/admin/blocks` at it and adds `@monti-cms/blocks` to `transpilePackages`, and `prepareAdminPlugins` returns the file's name as `blocks`. Without it none of this happens, and a generated file left from before is deleted. Restart the dev server after adding or deleting the file. A symbolic link to a file outside the project is refused.
 
 ### Wiring by hand

@@ -1,6 +1,7 @@
 import type { EditorBlockComponentsFor, EditorMarkConfigsFor } from "@monti-cms/admin";
 import type { RenderComponentsFor } from "@monti-cms/render";
 import { describe, expect, it } from "vitest";
+import * as admin from "../admin/index";
 import * as root from "../index";
 import * as react from "./index";
 
@@ -8,7 +9,7 @@ type Blocks = typeof root.blocks;
 type Marks = typeof root.marks;
 
 describe("진입점", () => {
-	it("BLK-RCT-2 `@monti-cms/blocks/react`가 `blocks`·`marks`·`components`(12키)·`editorComponents`(6종)·`editorMarks`(2종)와 모든 개별 공개 export를 계약에 맞게 내보낸다", () => {
+	it("BLK-RCT-2 `@monti-cms/blocks/react`와 `@monti-cms/blocks/admin`이 `blocks`·`marks`·`components`(12키)·`editorComponents`(6종)·`editorMarks`(2종)와 모든 개별 공개 export를 계약에 맞게 내보낸다", () => {
 		const shared: Partial<Record<string, unknown>> = react;
 		// BLK-RCT-2.1
 		expect(Object.entries(root).filter(([name, value]) => shared[name] !== value)).toEqual([]);
@@ -34,12 +35,18 @@ describe("진입점", () => {
 			[...Object.values(own), react.parseColumnWidths, react.columnsGridTemplate].map((each) => typeof each),
 		).toEqual(Array.from({ length: 14 }, () => "function"));
 
-		const editorComponents = react.editorComponents satisfies EditorBlockComponentsFor<Blocks>;
+		// BLK-RCT-2.1
+		expect(Object.keys(react).filter((name) => /^editor/i.test(name))).toEqual([]);
+
+		const again: Partial<Record<string, unknown>> = admin;
+		// BLK-RCT-2.2
+		expect(Object.entries(react).filter(([name, value]) => again[name] !== value)).toEqual([]);
+		const editorComponents = admin.editorComponents satisfies EditorBlockComponentsFor<Blocks>;
 		// BLK-RCT-2.2
 		expect(Object.entries(editorComponents).map(([type, each]) => [type, typeof each])).toEqual(
 			["callout", "collapsible", "tabs", "tab", "columns", "column"].map((type) => [type, "function"]),
 		);
-		const editorMarks = react.editorMarks satisfies EditorMarkConfigsFor<Marks>;
+		const editorMarks = admin.editorMarks satisfies EditorMarkConfigsFor<Marks>;
 		// BLK-RCT-2.2
 		expect(
 			Object.entries(editorMarks).map(([type, { icon, label, Editor }]) => [

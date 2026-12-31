@@ -18,7 +18,7 @@ export { Callout } from "./ui/callout";
 export { Collapsible } from "./ui/collapsible";
 export { ColorMark } from "./ui/color-mark";
 export { Column, Columns } from "./ui/columns";
-export { components, editorComponents, editorMarks } from "./ui/registry";
+export { components } from "./ui/registry";
 export { ChartBlock, CodeExplorer, MathBlock, MermaidBlock } from "./ui/source-blocks";
 export { Tab } from "./ui/tab";
 export { Tabs } from "./ui/tabs";

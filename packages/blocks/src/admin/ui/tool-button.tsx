@@ -1,5 +1,6 @@
 "use client";
 
+import { Button, Icon, Tooltip } from "@monti-cms/ui";
 import type { LucideIcon } from "lucide-react";
 
 export interface ToolButtonProps {
@@ -13,15 +14,17 @@ export interface ToolButtonProps {
 /** 본문의 블록을 고치는 작은 아이콘 단추. */
 export function ToolButton({ icon: ToolIcon, label, pressed, onClick }: ToolButtonProps) {
 	return (
-		<button
-			type="button"
-			className="monti-block-tool"
-			aria-label={label}
-			title={label}
-			aria-pressed={pressed}
-			onClick={onClick}
-		>
-			<ToolIcon aria-hidden="true" />
-		</button>
+		<Tooltip label={label}>
+			<Button
+				variant={pressed ? "secondary" : "quiet"}
+				size="xs"
+				iconOnly
+				aria-label={label}
+				aria-pressed={pressed}
+				onClick={onClick}
+			>
+				<Icon icon={ToolIcon} size="sm" />
+			</Button>
+		</Tooltip>
 	);
 }

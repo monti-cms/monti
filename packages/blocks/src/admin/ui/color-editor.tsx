@@ -1,9 +1,10 @@
 "use client";
 
 import type { EditorMarkEditorProps } from "@monti-cms/admin";
+import { Icon } from "@monti-cms/ui";
 import { Check } from "lucide-react";
+import type { ColorAttrs } from "../../react/ui/color-mark";
 import { COLOR_NAMES, type ColorName } from "../../values";
-import type { ColorAttrs } from "./color-mark";
 
 const COLOR_LABELS: Readonly<Record<ColorName, string>> = {
 	gray: "회색",
@@ -37,11 +38,12 @@ export function ColorEditor({ attrs, apply }: EditorMarkEditorProps<ColorAttrs>)
 								className="monti-block-swatch"
 								{...{ [`data-${key}`]: name ?? "" }}
 								aria-label={label}
+								// `Tooltip`의 말풍선은 윗줄의 칸을 덮어 누르지 못하게 하고 창을 닫을 Escape도 먼저 받는다.
 								title={label}
 								aria-pressed={attrs[key] === name}
 								onClick={() => apply({ [key]: name }, name ? undefined : { removeEmpty: true })}
 							>
-								{attrs[key] === name ? <Check aria-hidden="true" /> : null}
+								{attrs[key] === name ? <Icon icon={Check} size="sm" /> : null}
 							</button>
 						);
 					})}

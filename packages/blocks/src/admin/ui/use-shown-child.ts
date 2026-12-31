@@ -1,7 +1,7 @@
 "use client";
 
 import { useLayoutEffect, useRef } from "react";
-import type { TabListProps } from "./tab-list";
+import type { TabListProps } from "../../react/ui/tab-list";
 
 /** 편집기가 자식 블록을 바로 담는 요소. 자식은 저마다 다른 React 포털에서 그려져 props로는 숨길 수 없다. */
 const CONTENT = "[data-node-view-content-react]";

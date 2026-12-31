@@ -2,7 +2,7 @@
 import "@monti-cms/admin/styles.css";
 import "@monti-cms/blocks/styles.css";
 import { MontiAdmin, type MontiAdminProps } from "@monti-cms/admin";
-import * as site from "@monti-cms/blocks/react";
+import * as site from "@monti-cms/blocks/admin";
 import type { Block, Doc } from "@monti-cms/core";
 import { createRoot } from "react-dom/client";
 import { onTestFinished, vi } from "vitest";
@@ -75,7 +75,7 @@ export function inBody<T extends HTMLElement = HTMLElement>(selector: string): T
 	return found;
 }
 
-/** `draft`가 본문인 글을 `@monti-cms/blocks/react`가 연결된 관리자로 연다. */
+/** `draft`가 본문인 글을 `@monti-cms/blocks/admin`이 연결된 관리자로 연다. */
 export async function openPost(draft: readonly Block[], published?: readonly Block[]) {
 	await page.viewport(1440, 900);
 	const { href } = window.location;

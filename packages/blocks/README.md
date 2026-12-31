@@ -5,7 +5,8 @@ Extra blocks and marks for Monti documents: 10 block definitions, 2 mark definit
 | Entry | What it holds |
 |---|---|
 | `@monti-cms/blocks` | Pure data: the definitions (`type`, `holds`, `children`, `attrs`) and the constants of the values they allow. It needs only `zod`, so `monti.config.ts` and servers can import it |
-| `@monti-cms/blocks/react` | Everything above, plus the components that draw the blocks on the site and the ones that edit them in the admin. It needs `react` and `lucide-react` |
+| `@monti-cms/blocks/react` | Everything above, plus the components that draw the blocks on the site. It needs `react` and `lucide-react` |
+| `@monti-cms/blocks/admin` | Everything above, plus the editor UI that edits the blocks and marks in the admin. It is built with `@monti-cms/ui`, so import it only in `monti.blocks.tsx` |
 | `@monti-cms/blocks/styles.css` | The styles of those components |
 
 ## Usage
@@ -31,10 +32,10 @@ Put both lines in `monti.blocks.tsx`, next to `monti.config.ts`, and the admin d
 
 ```tsx
 import "@monti-cms/blocks/styles.css";
-export * from "@monti-cms/blocks/react";
+export * from "@monti-cms/blocks/admin";
 ```
 
-Pass the same `components` on the site:
+On the site, pass the same `components` from `@monti-cms/blocks/react`, which does not bring in `@monti-cms/ui`:
 
 ```tsx
 import { components } from "@monti-cms/blocks/react";
@@ -100,12 +101,15 @@ const myCallout = { ...callout, attrs: callout.attrs.extend({ badge: z.string().
 - `CALLOUT_TONES` / `CalloutTone`: `note`, `tip`, `info`, `warning`, `danger`.
 - `COLOR_NAMES` / `ColorName`: `gray`, `red`, `orange`, `yellow`, `green`, `blue`, `purple`, `pink`.
 
-Only in `@monti-cms/blocks/react`:
+In `@monti-cms/blocks/react` and `@monti-cms/blocks/admin`:
 
 - `components`: a component for each of the 10 blocks and 2 marks. Also one by one: `Callout`, `Tabs`, `Tab`, `Columns`, `Column`, `Collapsible`, `CodeExplorer`, `MathBlock`, `MermaidBlock`, `ChartBlock`, `TooltipMark`, `ColorMark`.
-- `editorComponents`: in-place editors for `callout`, `collapsible`, `tabs`, `tab`, `columns` and `column`.
-- `editorMarks`: the icon, name and editor of `tooltip` and `color`.
 - `parseColumnWidths(value, count)`: the ratios in `columns`' `widths` (`"60,40"` → `[60, 40]`), or `null` unless it has `count` positive numbers.
 - `columnsGridTemplate(widths, count)`: the `grid-template-columns` value of those ratios, or `count` equal columns when they cannot be used.
+
+Only in `@monti-cms/blocks/admin`:
+
+- `editorComponents`: in-place editors for `callout`, `collapsible`, `tabs`, `tab`, `columns` and `column`.
+- `editorMarks`: the icon, name and editor of `tooltip` and `color`.
 
 With [`@monti-cms/mdx`](../mdx), pass the same definitions to `readMarkdown(source, { blocks, marks })` to read back what `toMdx` wrote. The design is in [`docs/refactor/blocks.md`](../../docs/refactor/blocks.md).

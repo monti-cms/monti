@@ -1,9 +1,10 @@
 "use client";
 
 import type { EditorBlockViewProps } from "@monti-cms/admin";
+import { Button } from "@monti-cms/ui";
 import { ChevronRight } from "lucide-react";
 import { useId, useState } from "react";
-import { Collapsible, type CollapsibleAttrs, NO_TITLE } from "./collapsible";
+import { Collapsible, type CollapsibleAttrs, NO_TITLE } from "../../react/ui/collapsible";
 import { InlineText } from "./inline-text";
 
 /** 본문에서 고치는 접는 글. 접힌 동안에도 커서가 안으로 들어가면 펼친다. */
@@ -37,14 +38,14 @@ export function CollapsibleEditor(props: EditorBlockViewProps<CollapsibleAttrs>)
 					onCommit={(title) => setAttrs({ title: title || undefined })}
 				/>
 				<div className="monti-block-tools" data-active={selected || childAt !== null || undefined}>
-					<button
-						type="button"
-						className="monti-block-tool"
+					<Button
+						variant={attrs.defaultOpen ? "secondary" : "quiet"}
+						size="xs"
 						aria-pressed={Boolean(attrs.defaultOpen)}
 						onClick={() => setAttrs({ defaultOpen: attrs.defaultOpen ? undefined : true })}
 					>
 						처음 펼침
-					</button>
+					</Button>
 				</div>
 			</div>
 			<div id={bodyId} className="monti-block-collapsible-body" hidden={!open}>

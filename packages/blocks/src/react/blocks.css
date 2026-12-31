@@ -18,7 +18,7 @@
 	margin-bottom: 0;
 }
 
-.monti-block :is(button, summary):focus-visible,
+.monti-block :is(button, summary):not([data-slot]):focus-visible,
 .monti-block-tooltip-text:focus-visible {
 	outline: 2px solid currentColor;
 	outline-offset: 2px;

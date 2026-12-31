@@ -256,6 +256,14 @@ export const editorComponents = { callout: CalloutEditor };
 export const editorMarks = { color: { icon: Palette, label: "글자색" } };
 ```
 
+[`@monti-cms/blocks`](../blocks)의 만들어 둔 블록은 두 줄이면 된다. 사이트의 페이지는 대신 `@monti-cms/blocks/react`에서 `components`를 가져온다:
+
+```tsx
+// monti.blocks.tsx
+import "@monti-cms/blocks/styles.css";
+export * from "@monti-cms/blocks/admin";
+```
+
 다섯 항목은 모두 없어도 된다. `export default { blocks, marks, components, editorComponents, editorMarks }` 하나로 적어도 되고, 같은 항목이면 이름 붙인 내보내기가 앞선다. 이 파일이 있으면 `withMonti`와 `monti prepare`가 `.monti/admin-blocks.ts`도 만든다. `withMonti`는 예약된 이름 `@monti-cms/admin/blocks`를 그 파일로 잇고 `@monti-cms/blocks`를 `transpilePackages`에 더하며, `prepareAdminPlugins`는 파일 이름을 `blocks`로 돌려준다. 파일이 없으면 이 일을 모두 하지 않고, 전에 만든 파일이 남아 있으면 지운다. 파일을 더하거나 지우면 개발 서버를 다시 띄운다. 프로젝트 밖의 파일을 가리키는 심볼릭 링크는 거절한다.
 
 ### 손으로 잇기

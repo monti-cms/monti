@@ -1,8 +1,8 @@
 "use client";
 
 import type { EditorBlockViewProps } from "@monti-cms/admin";
+import { Callout, type CalloutAttrs, CalloutBox, TONE_ICONS, toneOf } from "../../react/ui/callout";
 import { CALLOUT_TONES, type CalloutTone } from "../../values";
-import { Callout, type CalloutAttrs, CalloutBox, TONE_ICONS, toneOf } from "./callout";
 import { InlineText } from "./inline-text";
 import { ToolButton } from "./tool-button";
 
