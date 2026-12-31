@@ -1,33 +1,12 @@
 /// <reference types="vite/client" />
 /// <reference types="@vitest/browser-playwright" />
-import "@monti-cms/blocks/styles.css";
-import { COLOR_NAMES, components } from "@monti-cms/blocks/react";
-import type { Block } from "@monti-cms/core";
-import { MontiDoc } from "@monti-cms/render";
-import { createRoot } from "react-dom/client";
-import { expect, onTestFinished, test, vi } from "vitest";
+import { COLOR_NAMES } from "@monti-cms/blocks/react";
+import { expect, test } from "vitest";
 import { cdp, page, userEvent } from "vitest/browser";
-import { block, code, holding, paragraph, text } from "../__test__/docs";
+import { block, holding, paragraph, text } from "../__test__/docs";
+import { openDoc, styleOf } from "./__test__/blog";
 
 // 블로그처럼 `<MontiDoc />`에 `components`와 `styles.css`를 연결해 그린다.
-
-async function openDoc(...blocks: Block[]) {
-	await page.viewport(1280, 900);
-	const container = document.body.appendChild(document.createElement("div"));
-	const root = createRoot(container);
-	onTestFinished(() => {
-		root.unmount();
-		container.remove();
-	});
-	root.render(<MontiDoc doc={{ blocks }} components={components} />);
-	await vi.waitUntil(() => container.firstElementChild);
-	return (selector: string) => [...container.querySelectorAll<HTMLElement>(selector)];
-}
-
-const styleOf = (element: Element | undefined, ...names: string[]) => {
-	const style = getComputedStyle(element ?? document.body);
-	return names.map((name) => style.getPropertyValue(name));
-};
 
 /** 화면 모드마다의 값. 시스템이 어두운 모드이면 사이트가 밝은 모드로 못 박지 않는 한 어둡다. */
 async function inThemes<T>(read: () => T) {
@@ -67,7 +46,7 @@ function contrast(...colors: string[]) {
 const HTML = "<img src=x onerror=alert(1)>";
 const column = (name: string) => holding("column", undefined, paragraph(text(name)));
 
-test("BLK-RCT-3 `<MontiDoc />`에 `components`와 `styles.css`를 연결하면 `callout`·`collapsible`·`columns`·`tooltip`·`color`와 4종 폴백이 확정 스타일과 경계 규칙을 지켜 렌더링된다", async () => {
+test("BLK-RCT-3 `<MontiDoc />`에 `components`와 `styles.css`를 연결하면 `callout`·`collapsible`·`columns`·`tooltip`·`color`가 확정 스타일과 경계 규칙을 지켜 렌더링된다", async () => {
 	const find = await openDoc(
 		holding("callout", { tone: "tip", title: "제목" }, paragraph(text("팁 본문"))),
 		holding("callout", { tone: "info" }, paragraph(text("정보 본문"))),
@@ -84,10 +63,6 @@ test("BLK-RCT-3 `<MontiDoc />`에 `components`와 `styles.css`를 연결하면 `
 			text("모르는 색", { type: "color", color: "__proto__", background: "constructor" }),
 		),
 		paragraph(...COLOR_NAMES.map((name) => text(name, { type: "color", color: name, background: name }))),
-		holding("codeExplorer", undefined, code("<b>설명</b>")),
-		block("math", { source: HTML }),
-		block("mermaid", { source: "<b>설명</b>" }),
-		block("chart", { source: "" }),
 	);
 
 	const callouts = find('[role="note"]');
@@ -166,10 +141,7 @@ test("BLK-RCT-3 `<MontiDoc />`에 `components`와 `styles.css`를 연결하면 `
 	// BLK-RCT-3.4
 	await expect.poll(() => bubble?.checkVisibility()).toBe(false);
 	// BLK-RCT-3.4
-	expect([find("img, b").length, find("pre").map((each) => each.textContent)]).toEqual([
-		0,
-		["<b>설명</b>", HTML, "<b>설명</b>", ""],
-	]);
+	expect(find("img").length).toBe(0);
 	const [colors, pairs] = [find(".monti-block-color").slice(0, 2), find(".monti-block-color").slice(2)];
 	// BLK-RCT-3.4
 	expect(colors.map((each) => ({ ...each.dataset }))).toEqual([{ color: "blue", background: "yellow" }, {}]);

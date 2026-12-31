@@ -5,9 +5,13 @@ import type { marks } from "../../marks";
 import { Column } from "../../react/ui/columns";
 import { Tab } from "../../react/ui/tab";
 import { CalloutEditor } from "./callout-editor";
+import { ChartEditor } from "./chart-editor";
+import { CodeExplorerEditor } from "./code-explorer-editor";
 import { CollapsibleEditor } from "./collapsible-editor";
 import { ColorEditor } from "./color-editor";
 import { ColumnsEditor } from "./columns-editor";
+import { MathEditor } from "./math-editor";
+import { MermaidEditor } from "./mermaid-editor";
 import { TabsEditor } from "./tabs-editor";
 import { TooltipEditor } from "./tooltip-editor";
 
@@ -19,6 +23,10 @@ export const editorComponents = {
 	tab: Tab,
 	columns: ColumnsEditor,
 	column: Column,
+	codeExplorer: CodeExplorerEditor,
+	chart: ChartEditor,
+	math: MathEditor,
+	mermaid: MermaidEditor,
 } satisfies EditorBlockComponentsFor<typeof blocks>;
 
 /** 마크의 아이콘 · 이름 · 편집 UI. `<MontiAdmin />`의 `editorMarks`에 그대로 넘길 수 있다. */

@@ -1,0 +1,150 @@
+/* 차트의 모양. */
+.monti-block-chart {
+	max-width: 40rem;
+	margin-inline: auto;
+	font-size: 0.75rem;
+	line-height: 1.25rem;
+}
+
+.monti-block-chart[data-type="pie"] {
+	max-width: 24rem;
+}
+
+.monti-block-chart-plot {
+	position: relative;
+}
+
+.monti-block-chart[data-type="pie"] .monti-block-chart-plot {
+	max-width: 15rem;
+	margin-inline: auto;
+}
+
+.monti-block-chart-plot > svg {
+	display: block;
+	width: 100%;
+	height: auto;
+	overflow: visible;
+	fill: currentColor;
+	font-size: 12px;
+	font-variant-numeric: tabular-nums;
+}
+
+.monti-block-chart-grid {
+	stroke: var(--monti-block-line);
+	stroke-width: 1px;
+}
+
+.monti-block-chart-axis {
+	stroke: currentColor;
+	stroke-width: 1px;
+	opacity: 0.55;
+}
+
+.monti-block-chart-tick,
+.monti-block-chart-label {
+	fill: var(--monti-block-muted);
+}
+
+.monti-block-chart-value {
+	font-size: 11px;
+}
+
+.monti-block-chart-area {
+	opacity: 0.16;
+}
+
+.monti-block-chart-line {
+	fill: none;
+	stroke-width: 2px;
+	stroke-linecap: round;
+	stroke-linejoin: round;
+}
+
+.monti-block-chart :is(.monti-block-chart-bar, .monti-block-chart-slice)[data-dim] {
+	opacity: 0.45;
+}
+
+/* 그림 위에 겹친 투명한 자리. 모양은 `clip-path`가 정한다. */
+.monti-block-chart-spot {
+	position: absolute;
+	inset: 0;
+	margin: 0;
+	padding: 0;
+	border: 0;
+	background: none;
+	cursor: default;
+}
+
+/* 잘려 나간 바깥 고리 대신 옅은 면으로 초점을 알린다. */
+.monti-block-chart .monti-block-chart-spot.monti-block-chart-spot:focus-visible {
+	outline: 0;
+	background: color-mix(in oklch, currentColor 10%, transparent);
+}
+
+.monti-block-chart-tooltip {
+	position: absolute;
+	z-index: 1;
+	display: grid;
+	gap: 0.125rem;
+	max-width: calc(50% - 0.75rem);
+	margin-inline: 0.75rem;
+	padding: 0.375rem 0.625rem;
+	border-radius: 0.375rem;
+	background: var(--monti-tooltip-fill);
+	color: var(--monti-tooltip-ink);
+	overflow-wrap: anywhere;
+	pointer-events: none;
+}
+
+.monti-block-chart-tooltip > strong {
+	font-weight: 600;
+}
+
+.monti-block-chart-tooltip > span {
+	display: flex;
+	align-items: baseline;
+	gap: 0.375rem;
+}
+
+.monti-block-chart-tooltip b {
+	margin-inline-start: auto;
+	padding-inline-start: 0.5rem;
+	font-weight: 600;
+	font-variant-numeric: tabular-nums;
+	overflow-wrap: normal;
+}
+
+.monti-block-chart-swatch {
+	display: inline-block;
+	flex: none;
+	width: 0.625rem;
+	height: 0.625rem;
+	border-radius: 2px;
+}
+
+/* 클래스를 겹쳐 적은 것은 본문의 목록 규칙보다 앞서기 위해서다. */
+.monti-block-chart-legend.monti-block-chart-legend.monti-block-chart-legend {
+	display: flex;
+	flex-wrap: wrap;
+	justify-content: center;
+	gap: 0.25rem 1rem;
+	margin: 0.5rem 0 0;
+	padding: 0;
+	list-style: none;
+}
+
+.monti-block-chart-legend.monti-block-chart-legend.monti-block-chart-legend > li {
+	display: flex;
+	align-items: baseline;
+	gap: 0.375rem;
+	min-width: 0;
+	margin: 0;
+	padding: 0;
+	overflow-wrap: anywhere;
+}
+
+.monti-block-chart-empty {
+	padding-block: 2.5rem;
+	color: var(--monti-block-muted);
+	text-align: center;
+}

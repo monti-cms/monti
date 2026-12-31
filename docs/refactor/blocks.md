@@ -1,6 +1,6 @@
 # `@monti-cms/blocks` 설계
 
-상태: 1단계(순수 데이터 계약) 완료 · 2B-1단계(React 기본 디자인 컴포넌트 · 에디터 UI) 설계 (2026-12-31).
+상태: 1단계(순수 데이터 계약) 완료 · 2B-1단계 완료 · 2B-2단계(비주얼 블록 4종 · Chart DSL · 에디터 UI) 설계 (2026-12-31).
 
 ## 1. 책임과 경계
 
@@ -8,8 +8,7 @@
 
 - **일반 npm 직접 import**: 예전의 복사 레지스트리(`monti add`, `registry.json`, `blocks/` 폴더)는 폐기한다. 리팩토링된 Monti는 데이터 계약(`@monti-cms/blocks`), 블로그 표현(`@monti-cms/blocks/react` + `<MontiDoc />`), 어드민 편집기 UI(`@monti-cms/blocks/admin` + `<MontiAdmin />`)가 역할별로 나뉘어 있다. `monti.config.ts`(서버·CLI)는 React 없는 `@monti-cms/blocks`만, 공개 블로그 페이지는 `@monti-cms/ui` 의존이 없는 `@monti-cms/blocks/react`만, 어드민 `monti.blocks.tsx`는 `@monti-cms/blocks/admin`을 import해 2줄로 연결한다.
 - **데이터 계약 진입점 순수성 유지 (`@monti-cms/blocks`)**: 루트 진입점의 블록·서식 정의에는 `@monti-cms/core`의 `BlockDefinition` · `MarkDefinition` 데이터 키(`type`, `holds`, `children`, `attrs` / `type`, `attrs`)만 둔다. 루트 진입점은 `zod`만 런타임 의존성으로 유지하고 `react`, `react-dom`, `next`, `katex`, `mermaid`, `lucide-react`, `@monti-cms/admin`, `@monti-cms/ui`를 import하지 않는다.
-- **후속 범위 (2B-2 · 3단계)**:
-  - **2B-2단계**: 비주얼 블록 4종(`codeExplorer` 파일 트리 + 인터랙티브 탐색기, `chart` DSL 파서 + 순수 SVG 차트, `math` 선택적 `katex` 수식 렌더, `mermaid` 선택적 `mermaid` 동적 다이어그램)의 `8f46f1b10` 디자인·에디터 UI 이관(2B-1에서는 이 4종에 안전한 최소 폴백 컴포넌트를 두어 `RenderComponentsFor<typeof blocks, typeof marks>` 12키 타입을 먼저 완결한다).
+- **후속 범위 (3단계)**:
   - **3단계**: 기존 `core/code` 이관(Shiki 문법 색칠, 언어·테마 처리, 줄 강조·집중·접기·글자 효과·코드 줄 참조).
   - 코드 펜스(```` ```mermaid ```` 등)는 `@monti-cms/mdx`에서 별도 펜스 매핑 없이 표준 `codeBlock`으로 왕복하며, 블록 계약으로 등록된 `math`·`mermaid`·`chart`는 JSX(`<Math source="..." />`) 또는 지시자(`::math{source="..."}`)로 왕복한다.
 
@@ -69,11 +68,11 @@ export type ColorName = (typeof COLOR_NAMES)[number];
 
 ## 3. 패키지 품질 · 의존 규칙
 
-- `packages/blocks/src/`에 소스를 두고 `package.json`의 `exports`는 `"."`(순수 데이터 계약), `"./react"`(블로그용 React 컴포넌트 · 편의 re-export), `"./admin"`(`@monti-cms/ui` 기반 어드민 편집기 UI · 편의 re-export), `"./styles.css"`(블록 스타일시트)로 노출한다. `sideEffects`는 `["./src/react/*.css"]`만 선언한다.
+- `packages/blocks/src/`에 소스를 두고 `package.json`의 `exports`는 `"."`(순수 데이터 계약), `"./chart"`(순수 TypeScript Chart DSL 파서·정규화·오류 메시지), `"./react"`(블로그용 React 컴포넌트 · 편의 re-export), `"./admin"`(`@monti-cms/ui` 기반 어드민 편집기 UI · 편의 re-export), `"./styles.css"`(블록 스타일시트 + KaTeX 스타일)로 노출한다. `sideEffects`는 `["./src/react/*.css"]`만 선언한다.
 - 루트 `package.json`의 `test`, `test:stories`, `typecheck`, `lint:deps`, `lint:unused`, `lint:dup`과 `.github/workflows/ci.yml`의 억제 주석·`stories` 검사 대상에 `@monti-cms/blocks`를 포함한다.
-- `biome.json`의 `noRestrictedImports`는 루트 데이터 소스(`src/**`, `!src/react/**`, `!src/admin/**`, 테스트 제외)에서 `react`, `react-dom`, `next`, `katex`, `mermaid`, `lucide-react`, `@monti-cms/admin`, `@monti-cms/ui` import를 계속 금지한다. `src/react/**` 운영 코드(블로그 렌더러, 테스트 제외)는 순수 React + `lucide-react` + 타입 전용 `@monti-cms/render`로만 구성한다(`@monti-cms/ui`, `@base-ui/react`, `next`, `katex`, `mermaid`, DB 패키지 import 금지, 파일 300줄 상한, `src/react/model/**` 함수 30줄 상한). `src/admin/**` 운영 코드(어드민 편집기 UI, 테스트 제외)는 외부 배포 디자인 시스템 `@monti-cms/ui`의 부품(`<Textarea>`, `<Button>`, `<Tooltip>`, `<Icon>` 등)과 `--monti-*` 토큰을 직접 사용해 어드민 화면과 모서리·여백·색상·포커스 링을 자동 일치시킨다(`@base-ui/react` 직접 import 및 서버 패키지 import 금지, 파일 300줄 상한). 브라우저 통합 테스트(`src/**/*.browser.test.{ts,tsx}`)는 실제 `<MontiDoc />`·`<MontiAdmin />` 검증을 위해 `@monti-cms/render`·`@monti-cms/admin` 런타임 import를 허용한다.
-- `.dependency-cruiser.cjs`로 순환 의존, 루트 데이터→`src/react/`·`src/admin/` 역참조, `src/react/`→`src/admin/`·`@monti-cms/ui` 역참조, 운영 코드(`src/**`, 테스트 제외)의 `@monti-cms/core`/`@monti-cms/render`/`@monti-cms/admin` 런타임 import(타입 전용만 허용), 프로덕션→테스트 헬퍼 참조를 차단한다(`src/react/index.ts`와 `src/admin/index.ts`는 `src/index.ts`를 거치지 않고 정의 모듈에서 직접 re-export해 기존 `nobody-imports-root-index` 규칙을 그대로 유지한다).
-- `knip.jsonc`는 진입점 `["src/index.ts", "src/react/index.ts", "src/admin/index.ts"]`과 프로젝트 `["src/**/*.{ts,tsx}"]`를 검사한다. Vitest는 `@monti-cms/mdx`와 동일하게 `unit`(Node)과 `browser`(Playwright Chromium, `src/**/*.browser.test.{ts,tsx}`) 프로젝트로 분리하고, Stryker(`stryker.config.mjs`)는 `vitest.unit.config.ts`로 순수 로직(`src/**/*.ts`, `src/react/ui/**`·`src/admin/**`·`*.browser.test.*` 제외)만 변이 검사한다.
+- `biome.json`의 `noRestrictedImports`는 루트 데이터 소스(`src/**`, `!src/react/**`, `!src/admin/**`, 테스트 제외 — `src/chart/**` 포함)에서 `react`, `react-dom`, `next`, `katex`, `mermaid`, `lucide-react`, `@monti-cms/admin`, `@monti-cms/ui` import를 계속 금지한다. `src/react/**` 운영 코드(블로그 렌더러, 테스트 제외)는 순수 React + `lucide-react` + `katex`(동기 수식 렌더) + 동적 `import("mermaid")`(클라이언트 전용 지연 청크) + 타입 전용 `@monti-cms/render`로 구성한다(`@monti-cms/ui`, `@base-ui/react`, `next`, DB 패키지 import 금지, 파일 300줄 상한, `src/react/model/**`·`src/chart/**` 함수 30줄 상한). `src/admin/**` 운영 코드(어드민 편집기 UI, 테스트 제외)는 외부 배포 디자인 시스템 `@monti-cms/ui`의 부품(`<Textarea>`, `<Button>`, `<Tooltip>`, `<Icon>` 등)과 `--monti-*` 토큰을 직접 사용해 어드민 화면과 모서리·여백·색상·포커스 링을 자동 일치시킨다(`@base-ui/react` 직접 import 및 서버 패키지 import 금지, 파일 300줄 상한). 브라우저 통합 테스트(`src/**/*.browser.test.{ts,tsx}`)는 실제 `<MontiDoc />`·`<MontiAdmin />` 검증을 위해 `@monti-cms/render`·`@monti-cms/admin` 런타임 import를 허용한다.
+- `.dependency-cruiser.cjs`로 순환 의존, 루트 데이터·`src/chart/`→`src/react/`·`src/admin/` 역참조, `src/react/`→`src/admin/`·`@monti-cms/ui` 역참조, 운영 코드(`src/**`, 테스트 제외)의 `@monti-cms/core`/`@monti-cms/render`/`@monti-cms/admin` 런타임 import(타입 전용만 허용), 프로덕션→테스트 헬퍼 참조를 차단한다(`src/react/index.ts`, `src/admin/index.ts`, `src/chart/index.ts`는 `src/index.ts`를 거치지 않고 정의 모듈에서 직접 re-export해 기존 `nobody-imports-root-index` 규칙을 그대로 유지한다).
+- `knip.jsonc`는 진입점 `["src/index.ts", "src/chart/index.ts", "src/react/index.ts", "src/admin/index.ts"]`과 프로젝트 `["src/**/*.{ts,tsx}"]`를 검사한다. Vitest는 `@monti-cms/mdx`와 동일하게 `unit`(Node)과 `browser`(Playwright Chromium, `src/**/*.browser.test.{ts,tsx}`) 프로젝트로 분리하고, Stryker(`stryker.config.mjs`)는 `vitest.unit.config.ts`로 순수 로직(`src/**/*.ts`, `src/react/ui/**`·`src/admin/**`·`*.browser.test.*` 제외)만 변이 검사한다.
 
 ---
 
@@ -102,7 +101,7 @@ import { components } from "@monti-cms/blocks/react";
   - **순수 헬퍼**: `parseColumnWidths`, `columnsGridTemplate`
 - `@monti-cms/blocks/admin`은 위 공용 내보내기에 더해 `@monti-cms/ui` 기반 에디터 전용 구성을 함께 제공한다:
   - **편의 re-export**: `blocks`, `marks`, `components` 및 `@monti-cms/blocks/react`의 공용 export 전체
-  - **에디터 전용 컴포넌트 · 마크 설정**: `editorComponents` (`EditorBlockComponentsFor<typeof blocks>` 충족: `callout`, `collapsible`, `tabs`, `tab`, `columns`, `column`), `editorMarks` (`EditorMarkConfigsFor<typeof marks>` 충족: `tooltip`, `color`)
+  - **에디터 전용 컴포넌트 · 마크 설정**: `editorComponents` (`EditorBlockComponentsFor<typeof blocks>` 충족, 10종 완결: `callout`, `collapsible`, `tabs`, `tab`, `columns`, `column`, `codeExplorer`, `chart`, `math`, `mermaid`), `editorMarks` (`EditorMarkConfigsFor<typeof marks>` 충족: `tooltip`, `color`)
 
 ### 4.2 2B-1 컴포넌트 명세 (확정 디자인 기준)
 
@@ -120,3 +119,26 @@ import { components } from "@monti-cms/blocks/react";
 - `readOnly: true`(`발행본 보기`)에서 `editorComponents`는 블로그와 같은 시각 모양을 유지하되 모든 쓰기 컨트롤(`+`, 톤 변경, 비율 변경, 삭제, 편집 가능한 제목 input 등)을 렌더링하지 않으며 문서 변경을 일으키지 않는다.
 - 어떤 컴포넌트도 `dangerouslySetInnerHTML`이나 원시 CSS 문자열 주입을 사용하지 않는다. `widths`는 숫자 파싱 후 `minmax(0, Nfr)`로만 출력하고, `tone`·`color`·`background`는 `Object.hasOwn`/허용 상수 배열로만 검증한다.
 - 모든 `editorComponents`·`editorMarks`는 동기 React 컴포넌트이며(`Promise` 반환 금지), `setAttrs`·`setChildAttrs`·`removeChild`·`apply`가 `false`를 반환해도 예외를 던지지 않고 문서와 편집 UI 상태를 안전하게 유지한다.
+
+---
+
+## 5. 2B-2단계: 비주얼 블록 4종 (`codeExplorer` · `chart` · `math` · `mermaid`)
+
+**시각 디자인 및 인터랙션 기준 (2026-12-31 오너 확정)**:
+- 블로그 컴포넌트 4종은 `bh2980/bh2980_blog`의 정갈한 책·기술문서 감성과 2B-1의 Callout D안 모서리 규칙(`10px`)을 따른다.
+- 어드민 편집기 4종(`@monti-cms/blocks/admin`)은 모두 `@monti-cms/ui`(`<Textarea>`, `<Button>`, `<Tooltip>`, `<Icon>`)로 만들고, `chart`·`math`·`mermaid`는 팝업 대신 **본문 전체 폭 그대로 인라인 전개(위: 실시간 미리보기, 아래: 모노스페이스 `<Textarea>` 소스 입력 + 오류 안내)**로 인터랙션을 통일한다.
+
+### 5.1 2B-2 컴포넌트 명세
+
+| 대상 | 블로그 컴포넌트 (`@monti-cms/blocks/react`) | 어드민 편집기 UI (`@monti-cms/blocks/admin`) |
+|---|---|---|
+| `codeExplorer` | **1px 테두리 · 10px 둥근 프레임**: 좌측 파일 트리 사이드바 + 우측 코드 패널(상단 바에 **파일 트리 접기·펼치기 토글 버튼** `aria-expanded`·`aria-controls` + 현재 파일 경로 + 복사 버튼). 데스크톱과 좁은 화면(`< 640px`, 초기 접힘) 모두 토글 버튼으로 파일 트리를 접고 펼쳐 코드를 넓게 볼 수 있다. `parsePath`·`normalizePath`·`buildTree`는 `./`·앞뒤 `/`·중복 `/`·`.` 세그먼트를 정규화하고, `..` 상위 경로 이탈·빈 경로·코드가 든 폴더(`/` 끝)·중복 경로·파일/폴더 이름 충돌은 `rejected`로 분리해 `<MontiDoc />`가 넘긴 원본 `children` 요소(사이트 `codeBlock` 오버라이드 보존)를 탐색기 아래에 유실 없이 그대로 표시한다. `open`은 `normalizePath`로 정규화해 비교하며(일치하는 선택 가능 파일이 없으면 첫 선택 가능 파일), 비활성 패널은 DOM `hidden` 유지, 복사 버튼은 활성 `codeBlock`의 평문 코드를 복사, WAI-ARIA `tree`(`role="tree"`/`treeitem`/`group`, `↑`/`↓`/`←`/`→`/`Home`/`End`/`Enter`) 탐색 지원. 빈 `children: []` 안전 렌더 | 같은 좌우 탐색기 프레임 안에서 `useShownChild` + `focusChild`로 원래 **직계 자식 인덱스**를 사용해 활성 `codeBlock`을 전환·편집한다. 초안(`!readOnly`)에서는 `/`·`+`로 방금 만든 빈 `codeBlock`, 제목 없는 `codeBlock`("제목 없음" 표시), 거절 경로(`..`·중복 등, 경고 표시) 자식도 모두 사이드바에서 클릭해 열고 경로 수정·코드 입력을 할 수 있다. `CodeView`의 언어 입력·복사 헤더는 활성 코드 패널 안에 그대로 두고, 탐색기 상단 바에는 중복 복사 버튼 없이 **파일 트리 접기·펼치기 토글**, 활성 파일 경로(`title`) 인라인 수정, 기본 열림 파일 지정(`★`), 파일 삭제(`🗑`), 트리 상단 `+` 파일 추가(`addChild("codeBlock", { title: "file-N.ts", language: "ts" })`)를 `@monti-cms/ui` 버튼·툴팁으로 제공한다. 기본 열림 파일 여부는 경로 문자열 비교가 아니라 정규화 `open`이 실제로 가리키는 **유효 트리 파일의 직계 자식 인덱스(`defaultIndex`)**로 판별한다: `shown === defaultIndex`일 때만 이름 변경(`setChildAttrs(shown, { title }, { open: nextNormalized ?? undefined })`)과 삭제(`removeChild(shown, { open: undefined })`)가 `open`을 원자 동기화하며, 중복/거절 자식을 수정·삭제해도 원래 기본 파일의 `open`은 유지된다. 거절 경로 자식에서는 `★` 버튼을 비활성화(또는 숨김)해 잘못된 경로가 `open`으로 지정되지 않게 한다. `readOnly`에서는 쓰기 컨트롤을 숨기고 블로그와 동일한 트리 탐색·접기만 유지한다 |
+| `chart` | **`bh2980_blog` 책 속 도판 스타일 (순수 React SVG · 외부 차트 라이브러리 0)**: 바깥 카드 상자 없이 본문 중앙 정렬(`max-width: 40rem`, 파이는 `24rem`), 점선 가로 눈금(`stroke-dasharray: 2 4`), 바닥 `1px` 기준선(`currentColor`), 세로 눈금 없음. `bh2980/bh2980_blog` (`77e473b5`)의 DSL 문법·유효 정규화 결과와 호환되는 `parseChartDsl` · `normalizeChartDsl` · `chartErrorMessage` · 타입을 `@monti-cms/blocks/chart`에서 순수 TS로 내보내되, ① `data` 구간 중간에 빈 줄이 있어도 원본 파일 기준 정확한 줄 번호를 보고하고 ② 프로토타입 키 열 헤더(`__proto__`·`constructor`·`toString`)를 자체 속성으로 안전 보존하는 두 가지 개선을 적용한다(`CartesianChartSpec`: `{ type: "bar" \| "line" \| "area", xKey, data, series, options: { showTooltip, showLegend, showValues, hideGrid, hideYAxis, yRange? } }`, `PieChartSpec`: `{ type: "pie", labelKey, valueKey, data, series: [], options: { showTooltip, showLegend } }`). 다중 시리즈/조각(`options.showLegend`) 시 범례, 호버·포커스 툴팁을 표시하고, 빈 `data`·합계 `<= 0` 파이·모든 값이 같은 상수 계열에서도 `NaN`/`Infinity` 없는 유한 SVG 좌표 또는 안전한 빈 상태 안내를 렌더링한다. 문법 오류 시 `role="alert"` 오류 카드로 줄 번호별 원인을 표시하고 사용자 문자열은 평문으로만 출력한다 | 평소에는 블로그와 동일한 실시간 SVG 차트를 표시하고, 블록을 클릭하거나 우상단 `소스` 토글 버튼(`<Button variant="quiet" size="xs">`)을 누르면 바로 아래에 본문 전체 폭 모노스페이스 `<Textarea>`와 `접기` 버튼이 펼쳐진다. 입력할 때마다 `setAttrs({ source })`로 초안에 반영되어 위 SVG 차트가 실시간 갱신되고(문법 작성 중 오류 입력도 유실 없이 보존되며 아래 `role="alert"`에 줄 번호별 원인 표시), `접기` 후 완성 차트만 남는다. `readOnly`에서는 차트만 표시하고 소스 편집을 숨긴다 |
+| `math` | **`bh2980_blog` 스타일**: 바깥 상자 없이 본문 중앙 정렬된 KaTeX 디스플레이 수식(`.monti-block-math`, `overflow-x: auto`, `katex.renderToString(source, { displayMode: true, throwOnError: true, trust: false, maxSize: 10, maxExpand: 1000, output: "htmlAndMathml" })`, 입력 상한 `20_000`자, `styles.css`에 `katex/dist/katex.min.css` 포함). 빈 문자열은 출력하지 않고, 위험 명령(`\href{javascript:...}` 등)은 `trust: false`로 실행 가능한 링크·리소스 생성을 차단하며, 문법 오류 및 입력 상한 초과는 안전한 원문 `<pre><code>` 폴백으로 표시한다 | 평소에는 렌더된 KaTeX 수식(비었으면 자리 안내)을 표시하고, 클릭/선택·`소스` 토글 시 바로 아래에 모노스페이스 `<Textarea>`가 펼쳐져 입력할 때마다 `setAttrs({ source })`와 위 수식 미리보기가 실시간 갱신된다. 문법 오류·상한 초과 시 입력칸 아래 `role="alert"`에 오류 원인을 표시한다. `readOnly`에서는 수식만 표시한다 |
+| `mermaid` | **`bh2980_blog` 스타일**: 바깥 상자 없이 중앙 정렬된 SVG 다이어그램(`.monti-block-mermaid`, `overflow-x: auto`). 클라이언트 `useEffect` 안에서 `import("mermaid")`로 지연 로드해(SSR 안전 · 미사용 페이지 다운로드 0) `securityLevel: "strict"` · `maxTextSize: 50_000`으로 고정하고 사이트 CSS 토큰(`--background`·`--foreground`·`--primary`·`--border` 등)과 라이트·다크 모드를 읽어 테마를 자동 동기화한다. 인스턴스별 고유 ID(`useId` 기반)와 단조 증가 시퀀스 번호로 빠른 소스·테마 전환 경쟁 상태를 차단하고, 언마운트 시 결과와 임시 DOM을 정리한다. 삽입된 SVG DOM에는 `<script>` · `on*` 이벤트 속성 · `javascript:` 링크가 존재하지 않도록 방어하고, `50_000`자 초과·문법 오류 시 내부 스택 없는 평문 `role="alert"` 오류 안내를 표시한다 | 평소에는 렌더된 Mermaid SVG(비었으면 자리 안내)를 표시하고, 클릭/선택·`소스` 토글 시 바로 아래에 모노스페이스 `<Textarea>`가 펼쳐져 `setAttrs({ source })` 반영 및 짧은 디바운스 후 위 다이어그램을 실시간 갱신한다(타이핑 중 문법 미완성 오류 시 직전 정상 SVG를 유지해 깜빡임을 막고 아래 `role="alert"`로 오류 안내). `readOnly`에서는 다이어그램만 표시한다 |
+
+### 5.2 보안 · 경계 규칙 (2B-2)
+- **`MathBlock`**: `trust: false` · `maxSize: 10` · `maxExpand: 1000` · 입력 상한 `20_000`자를 강제해 `\href{javascript:...}` · 매크로 폭탄을 차단하고, KaTeX 생성 마크업 외의 사용자 HTML을 절대 주입하지 않는다.
+- **`MermaidBlock`**: `securityLevel: "strict"` · `maxTextSize: 50_000`을 매 렌더마다 고정 적용하고 결과 SVG에서 위험 노드·속성(`<script>`, `on*`, `javascript:`)을 차단하며, 다중 인스턴스 고유 ID 격리 및 비동기 요청 경합·언마운트 정리를 보장한다.
+- **`CodeExplorer`**: `parsePath`가 `..` 세그먼트를 포함한 상위 경로 이탈을 거절하고, 모든 파일명·경로는 평문 텍스트로만 렌더링한다.
+- **`Chart`**: `parseChartDsl` · `normalizeChartDsl`은 프로토타입 키(`__proto__`, `constructor`, `toString`)를 `Object.defineProperty` / `Object.hasOwn`으로 안전하게 자체 속성 보존하고(`Object.prototype` 미오염), 데이터·라벨·오류 메시지는 모두 React 텍스트 노드로만 출력한다.

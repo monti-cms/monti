@@ -5,8 +5,8 @@
 | 영역 | 하는 일 | 주요 경계 · 거절 |
 |---|---|---|
 | 순수 계산 (`parseColumnWidths`, `columnsGridTemplate`) | 쉼표 구분 열 너비 비율(`"60,40"` 등)을 숫자 배열과 CSS 그리드 템플릿(`minmax(0, Nfr)`)으로 변환한다 | 빈 문자열, 개수 불일치, 0·음수·`NaN`·`Infinity`, CSS 주입 문자열, `count <= 0`과 직접 넘긴 잘못된 배열은 안전 폴백(`null`, `""`, 균등 `repeat`) |
-| 진입점 · 타입 계약 (`@monti-cms/blocks/react` · `@monti-cms/blocks/admin`) | `./react`는 순수 블로그 `blocks`·`marks`·`components`(12키)·개별 컴포넌트·헬퍼를, `./admin`은 이에 더해 `@monti-cms/ui` 기반 `editorComponents`(6종)·`editorMarks`(2종)를 내보낸다 | 루트 `@monti-cms/blocks`와 `./react`의 순수성 유지(`@monti-cms/ui` 비의존), 공개 export 실존 및 `RenderComponentsFor`·`EditorBlockComponentsFor`·`EditorMarkConfigsFor` 타입 충족 |
-| 블로그 렌더링 (`<MontiDoc />` + `styles.css`, 브라우저) | 확정 디자인(`callout` D안 6% 톤 면+1px 선+기본 이름표 없음, `collapsible` 위아래 선만, `tabs` 글자 밑줄 탭+내용 상자 없음, `columns` 다단 그리드, `tooltip`, `color` 라이트·다크 토큰)과 4종 최소 폴백을 렌더링한다 | 허용 밖 `tone`·`color`·`background`·프로토타입 키 무시/폴백, 빈 `tabs`·빈 `columns` 크래시 없음, HTML 문자열 주입 실행 없음 |
+| 진입점 · 타입 계약 (`@monti-cms/blocks/react` · `@monti-cms/blocks/admin`) | `./react`는 순수 블로그 `blocks`·`marks`·`components`(12키)·개별 컴포넌트·헬퍼를, `./admin`은 이에 더해 `@monti-cms/ui` 기반 `editorComponents`·`editorMarks`(2종)를 내보낸다 | 루트 `@monti-cms/blocks`와 `./react`의 순수성 유지(`@monti-cms/ui` 비의존), 공개 export 실존 및 `RenderComponentsFor`·`EditorBlockComponentsFor`·`EditorMarkConfigsFor` 타입 충족 |
+| 블로그 렌더링 (`<MontiDoc />` + `styles.css`, 브라우저) | 확정 디자인(`callout` D안 6% 톤 면+1px 선+기본 이름표 없음, `collapsible` 위아래 선만, `tabs` 글자 밑줄 탭+내용 상자 없음, `columns` 다단 그리드, `tooltip`, `color` 라이트·다크 토큰)을 렌더링한다 | 허용 밖 `tone`·`color`·`background`·프로토타입 키 무시/폴백, 빈 `tabs`·빈 `columns` 크래시 없음, HTML 문자열 주입 실행 없음 |
 | 에디터 UI (`@monti-cms/blocks/admin` + `<MontiAdmin />`, 브라우저) | `@monti-cms/ui` 디자인 시스템으로 만든 `callout`·`collapsible`·`tabs`+`tab`·`columns`+`column`의 인플레이스 편집과 `TooltipEditor`(2줄 `<Textarea>` + `<Button>`)·`ColorEditor`(2줄 동심원 스와치)가 실제 편집기에서 동작한다 | `발행본 보기`(`readOnly`) 쓰기 차단, 제목·툴팁 IME 조합 중 `Enter` 차단, 공백·빈 툴팁 `role="alert"` 거절, `setAttrs`/`apply` 실패(`false`) 무예외 유지, 혼합 선택 색 비우기 시 남은 조각 보존 + 1회 되돌리기 |
 
 ---
@@ -27,13 +27,13 @@
 </details>
 
 <details>
-<summary><strong><code>BLK-RCT-2</code></strong> `@monti-cms/blocks/react`와 `@monti-cms/blocks/admin`이 `blocks`·`marks`·`components`(12키)·`editorComponents`(6종)·`editorMarks`(2종)와 모든 개별 공개 export를 계약에 맞게 내보낸다</summary>
+<summary><strong><code>BLK-RCT-2</code></strong> `@monti-cms/blocks/react`와 `@monti-cms/blocks/admin`이 `blocks`·`marks`·`components`(12키)·2B-1 기본 `editorComponents`·`editorMarks`(2종)와 모든 개별 공개 export를 계약에 맞게 내보낸다</summary>
 
 - **전제**: `@monti-cms/blocks`, `@monti-cms/blocks/react`, `@monti-cms/blocks/admin`, `@monti-cms/render`의 `RenderComponentsFor`, `@monti-cms/admin`의 `EditorBlockComponentsFor`·`EditorMarkConfigsFor`가 준비되어 있다
 - **행동**: `@monti-cms/blocks/react`와 `@monti-cms/blocks/admin`의 런타임 export 값과 타입 호환성(`satisfies`)을 확인한다
 - **결과**:
   - `BLK-RCT-2.1` `@monti-cms/blocks/react`의 `blocks`·`marks`·`CALLOUT_TONES`·`COLOR_NAMES`와 개별 정의 12종(`callout`..`color`)이 `@monti-cms/blocks`와 동일한 참조이고, `components`가 `RenderComponentsFor<typeof blocks, typeof marks>`를 충족하며 12개 필수 커스텀 키와 개별 컴포넌트 12종(`Callout`, `Tabs`, `Tab`, `Columns`, `Column`, `Collapsible`, `CodeExplorer`, `MathBlock`, `MermaidBlock`, `ChartBlock`, `TooltipMark`, `ColorMark`), 순수 헬퍼(`parseColumnWidths`, `columnsGridTemplate`)가 모두 런타임에 존재한다
-  - `BLK-RCT-2.2` `@monti-cms/blocks/admin`이 `blocks`·`marks`·`components`를 동일 참조로 re-export하고, `editorComponents`가 `EditorBlockComponentsFor<typeof blocks>`를 충족하며 6종(`callout`, `collapsible`, `tabs`, `tab`, `columns`, `column`)이 모두 존재하고, `editorMarks`가 `EditorMarkConfigsFor<typeof marks>`를 충족하며 `tooltip`·`color` 각각에 `icon`·`label`·`Editor`가 존재한다
+  - `BLK-RCT-2.2` `@monti-cms/blocks/admin`이 `blocks`·`marks`·`components`를 동일 참조로 re-export하고, `editorComponents`가 `EditorBlockComponentsFor<typeof blocks>`를 충족하며 2B-1 6종(`callout`, `collapsible`, `tabs`, `tab`, `columns`, `column`)이 모두 함수로 존재하고(전체 10키 완결은 `BLK-VIS-3`이 검증), `editorMarks`가 `EditorMarkConfigsFor<typeof marks>`를 충족하며 `tooltip`·`color` 각각에 `icon`·`label`·`Editor`가 존재한다
 
 </details>
 
@@ -44,15 +44,15 @@
 ### 핵심 요구사항
 
 <details>
-<summary><strong><code>BLK-RCT-3</code></strong> `<MontiDoc />`에 `components`와 `styles.css`를 연결하면 `callout`·`collapsible`·`columns`·`tooltip`·`color`와 4종 폴백이 확정 스타일과 경계 규칙을 지켜 렌더링된다</summary>
+<summary><strong><code>BLK-RCT-3</code></strong> `<MontiDoc />`에 `components`와 `styles.css`를 연결하면 `callout`·`collapsible`·`columns`·`tooltip`·`color`가 확정 스타일과 경계 규칙을 지켜 렌더링된다</summary>
 
-- **전제**: ① `callout`(제목 있는 `tip`, 제목 없이 본문만 있는 `info`, 제목·자식 없는 `note`, 허용 밖 `tone: "__proto__"`), ② `collapsible`(`defaultOpen: true`와 `defaultOpen: false`), ③ `columns`+`column`(`widths: "60,40"` 1건, 잘못된 `widths: "1fr; color:red"` 1건, 빈 `children: []` 1건), ④ `tooltip`과 4종 폴백(`codeExplorer`·`math`·`mermaid`·`chart`)에 HTML 태그 문자열 `"<img src=x onerror=alert(1)>"`·`"<b>설명</b>"` 포함, ⑤ `color`(유효한 `color: "blue", background: "yellow"` 1건, 허용 밖 `color: "__proto__"`·`background: "constructor"` 1건)를 담은 `Doc`을 `<MontiDoc doc={doc} components={components} />`로 브라우저에 렌더링한다
+- **전제**: ① `callout`(제목 있는 `tip`, 제목 없이 본문만 있는 `info`, 제목·자식 없는 `note`, 허용 밖 `tone: "__proto__"`), ② `collapsible`(`defaultOpen: true`와 `defaultOpen: false`), ③ `columns`+`column`(`widths: "60,40"` 1건, 잘못된 `widths: "1fr; color:red"` 1건, 빈 `children: []` 1건), ④ `tooltip`에 HTML 태그 문자열 `"<img src=x onerror=alert(1)>"` 포함, ⑤ `color`(유효한 `color: "blue", background: "yellow"` 1건, 허용 밖 `color: "__proto__"`·`background: "constructor"` 1건)를 담은 `Doc`을 `<MontiDoc doc={doc} components={components} />`로 브라우저에 렌더링한다
 - **행동**: 각 블록·마크의 DOM 구조·계산 스타일(라이트/다크 토큰 전환, 넓은 폭 vs 좁은 폭 `columns` 배치)을 확인하고, `collapsible`의 `<summary>`를 클릭하며, `tooltip` 트리거에 포커스한 뒤 `Escape`를 누른다
 - **결과**:
   - `BLK-RCT-3.1` `callout`은 `role="note"`·`data-tone`·1px 테두리·10px 둥근 모서리(두꺼운 왼쪽 바 없음)를 갖고 허용 밖 `tone`은 `"note"`로 폴백하며, 제목이 없을 때 기본 이름표(`NOTE`/`TIP`/`참고` 등)를 붙이지 않고 아이콘 옆에 본문을 바로 놓으며 자식이 없는 `callout`에는 `.monti-block-callout-body`가 생성되지 않는다
   - `BLK-RCT-3.2` `collapsible`은 바깥 좌우 테두리 없는 위아래 구분선(`border-top`/`border-bottom`) 네이티브 `<details>`로 `defaultOpen` 초기 상태를 반영하고 `<summary>` 클릭으로 열림·닫힘이 전환된다
   - `BLK-RCT-3.3` `columns`는 넓은 폭에서 `"60,40"`이 `minmax(0, 60fr) minmax(0, 40fr)` 비율의 나란한 2열 그리드로, 잘못된 `widths`는 균등 2열로, 좁은 폭에서는 1열로 배치되며 빈 `columns`(`children: []`)는 예외 없이 렌더링된다
-  - `BLK-RCT-3.4` `tooltip`은 `aria-describedby`로 `role="tooltip"`을 가리키고 포커스 시 열려 `Escape`로 닫히며, `tooltip`과 4종 폴백 소스의 HTML 문자열은 평문으로만 표시된다. `color`는 유효한 `data-color`/`data-background`만 적용(라이트·다크 토큰 값이 테마에 따라 전환)하고 허용 밖 `color`·`background` 프로토타입 키를 모두 무시한다
+  - `BLK-RCT-3.4` `tooltip`은 `aria-describedby`로 `role="tooltip"`을 가리키고 포커스 시 열려 `Escape`로 닫히며 HTML 문자열은 평문으로만 표시된다. `color`는 유효한 `data-color`/`data-background`만 적용(라이트·다크 토큰 값이 테마에 따라 전환)하고 허용 밖 `color`·`background` 프로토타입 키를 모두 무시한다
 
 </details>
 

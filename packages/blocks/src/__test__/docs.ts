@@ -24,7 +24,9 @@ export const paragraph = (...content: Content): Block => block("paragraph", unde
 export const holding = (type: string, attrs: Attrs | undefined, ...children: Block[]): Block =>
 	block(type, attrs, { children });
 
-export const code = (value: string): Block => block("codeBlock", { language: "ts" }, { content: [text(value)] });
+/** 코드 블록. `title`은 파일의 경로다. */
+export const code = (value: string, title?: string): Block =>
+	block("codeBlock", { language: "ts", ...(title === undefined ? {} : { title }) }, { content: [text(value)] });
 
 /** 최상위 블록 가운데 `from`번째부터 `size`개 안에서 찾은 문제의 경로. */
 export function pathsWithin(issues: readonly DocIssue[], from: number, size: number): string[] {
