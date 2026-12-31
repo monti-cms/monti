@@ -47,49 +47,58 @@
 </details>
 
 <details>
-<summary><strong><code>BLK-CED-4</code></strong> 도구 행의 줄 번호 토글이 저장되고 복사 버튼이 순수 코드만 복사한다</summary>
+<summary><strong><code>BLK-CED-4</code></strong> 도구 행의 줄 번호 토글이 화면과 저장 문서에 반영된다</summary>
 
 - **전제**: `codeBlock` 1개가 담긴 초안이 열려 있다
-- **행동**: 도구 행에서 `줄 번호` 토글을 켜서 저장하고, 이어서 복사 버튼을 누른다
+- **행동**: 도구 행에서 `줄 번호` 토글을 켜서 저장한다
 - **결과**:
   - `BLK-CED-4.1` 화면에 줄 번호가 표시되고 저장된 문서에 `lineNumbers: true`가 기록된다
-  - `BLK-CED-4.2` 복사 버튼을 누르면 클립보드에 UI 기호가 빠진 순수 코드 문자열만 기록된다
 
 </details>
 
 <details>
-<summary><strong><code>BLK-CED-5</code></strong> 코드 탐색기 직계 자식 코드 블록만 중복 파일명과 이중 테두리를 숨기고 다른 컨테이너 안에서는 파일명 컨트롤을 유지한다</summary>
+<summary><strong><code>BLK-CED-5</code></strong> 도구 행의 복사 버튼이 UI 기호가 빠진 순수 코드만 클립보드에 복사한다</summary>
+
+- **전제**: `codeFold`와 `codeTip` 마크가 들어 있는 `codeBlock` 1개가 담긴 초안이 열려 있다
+- **행동**: 도구 행의 복사 버튼을 누른다
+- **결과**:
+  - `BLK-CED-5.1` 클립보드에 UI 기호가 빠진 순수 코드 문자열만 기록된다
+
+</details>
+
+<details>
+<summary><strong><code>BLK-CED-6</code></strong> 코드 탐색기 직계 자식 코드 블록만 중복 파일명과 이중 테두리를 숨기고 다른 컨테이너 안에서는 파일명 컨트롤을 유지한다</summary>
 
 - **전제**: `codeExplorer` 직계 자식 `codeBlock`(`title: "src/run.ts"`) 1개와 `callout` 안의 `codeBlock`(`title: "src/note.ts"`) 1개가 담긴 초안이 열려 있다
 - **행동**: 두 코드 블록의 헤더·도구 행과 테두리 스타일을 확인한다
 - **결과**:
-  - `BLK-CED-5.1` `codeExplorer` 직계 자식 `codeBlock`은 중복 파일명 헤더·`파일 이름` 버튼·이중 테두리가 숨겨지고 도구 행은 탐색기 밖으로 잘리지 않고 열린다
-  - `BLK-CED-5.2` `callout` 안의 `codeBlock`은 파일명 헤더(`"src/note.ts"`)와 도구 행의 `파일 이름` 버튼을 그대로 유지한다
+  - `BLK-CED-6.1` `codeExplorer` 직계 자식 `codeBlock`은 중복 파일명 헤더·`파일 이름` 버튼·이중 테두리가 숨겨지고 도구 행은 탐색기 밖으로 잘리지 않고 열린다
+  - `BLK-CED-6.2` `callout` 안의 `codeBlock`은 파일명 헤더(`"src/note.ts"`)와 도구 행의 `파일 이름` 버튼을 그대로 유지한다
 
 </details>
 
 ### 경계 · 방어 검증
 
 <details>
-<summary><strong><code>BLK-CED-6</code></strong> 원시 펜스 주석이 든 코드 블록은 열기만 하면 원문을 보존하고 첫 구조화 편집 시 단일 이력으로 전환하며 1회 되돌리기로 복구한다</summary>
+<summary><strong><code>BLK-CED-7</code></strong> 원시 펜스 주석이 든 코드 블록은 열기만 하면 원문을 보존하고 첫 구조화 편집 시 단일 이력으로 전환하며 1회 되돌리기로 복구한다</summary>
 
 - **전제**: `attrs: { language: "ts", meta: "lnum" }`와 본문 `"// [!code ++]\nconst a = 1;"`만 가진 원시 펜스 `codeBlock` 2개가 초안에 열려 있다
 - **행동**: 첫 번째 블록을 수정 없이 저장·복사한 뒤, 코드 줄(`const a = 1;`)에 `warning` 효과 1건만 적용해 저장하고 즉시 1회 `되돌리기`를 실행한다. 이어서 두 번째 블록에서 `줄 번호` 토글만 꺼서 저장한다
 - **결과**:
-  - `BLK-CED-6.1` 열기만 하고 저장하면 원문 주석과 `meta: "lnum"`이 그대로 보존되며, 복사 버튼은 지시자가 빠진 `"const a = 1;"`만 복사한다
-  - `BLK-CED-6.2` 첫 번째 블록에 `warning` 적용 시 주석 줄이 제거되고 기존 `plus`와 새 `warning`이 정제된 1번째 줄(`[0, 1)`)에 함께 보존되며 `meta`의 `lnum`이 정리되고, 직후 1회 `되돌리기`로 원문 주석과 `meta: "lnum"`이 그대로 복구된다
-  - `BLK-CED-6.3` 두 번째 블록에서 `줄 번호`를 끄면 `meta`의 `lnum`이 제거되고 `lineNumbers`가 꺼진 상태로 저장된다
+  - `BLK-CED-7.1` 열기만 하고 저장하면 원문 주석과 `meta: "lnum"`이 그대로 보존되며, 복사 버튼은 지시자가 빠진 `"const a = 1;"`만 복사한다
+  - `BLK-CED-7.2` 첫 번째 블록에 `warning` 적용 시 주석 줄이 제거되고 기존 `plus`와 새 `warning`이 정제된 1번째 줄(`[0, 1)`)에 함께 보존되며 `meta`의 `lnum`이 정리되고, 직후 1회 `되돌리기`로 원문 주석과 `meta: "lnum"`이 그대로 복구된다
+  - `BLK-CED-7.3` 두 번째 블록에서 `줄 번호`를 끄면 `meta`의 `lnum`이 제거되고 `lineNumbers`가 꺼진 상태로 저장된다
 
 </details>
 
 <details>
-<summary><strong><code>BLK-CED-7</code></strong> 발행본 보기에서는 쓰기 컨트롤 없이 구조화 블록과 원시 펜스 블록의 문법 색·줄 효과·접기·글자 효과 확인과 복사만 동작한다</summary>
+<summary><strong><code>BLK-CED-8</code></strong> 발행본 보기에서는 쓰기 컨트롤 없이 구조화 블록과 원시 펜스 블록의 문법 색·줄 효과·접기·글자 효과 확인과 복사만 동작한다</summary>
 
 - **전제**: `title`, `lineNumbers: true`, `highlight`, 닫힌 `collapse`, `codeFold`, `codeTip`이 들어 있는 구조화 `codeBlock` 1개와 `meta: "lnum"`·`"// [!code ++]\nconst raw = 1;"` 원시 펜스 `codeBlock` 1개가 발행본으로 준비되어 `<MontiAdmin />`의 `발행본 보기`가 열려 있다
 - **행동**: `발행본 보기`에서 두 코드 블록의 표시와 쓰기 컨트롤 부재를 확인하고, 구조화 블록의 닫힌 줄 접기(`"접힌 N줄"`), 접힌 글자(`codeFold`), `codeTip` 툴팁, 복사 버튼을 각각 조작한다
 - **결과**:
-  - `BLK-CED-7.1` 두 블록 모두 `FloatingBar`·`LineMenu`·`RulesCard`가 렌더링되지 않고 문법 색과 줄 효과가 표시되며, 원시 펜스 블록에서는 `// [!code ++]` 주석 줄이 숨겨지고 `plus`와 줄 번호가 표시된다
-  - `BLK-CED-7.2` 닫힌 줄 접기와 `codeFold`를 클릭해 펼칠 수 있고 `codeTip` 툴팁이 표시되며 복사 버튼이 지시자 없는 순수 코드를 복사한다
+  - `BLK-CED-8.1` 두 블록 모두 `FloatingBar`·`LineMenu`·`RulesCard`가 렌더링되지 않고 문법 색과 줄 효과가 표시되며, 원시 펜스 블록에서는 `// [!code ++]` 주석 줄이 숨겨지고 `plus`와 줄 번호가 표시된다
+  - `BLK-CED-8.2` 닫힌 줄 접기와 `codeFold`를 클릭해 펼칠 수 있고 `codeTip` 툴팁이 표시되며 복사 버튼이 지시자 없는 순수 코드를 복사한다
 
 </details>
 
@@ -162,13 +171,13 @@
 </details>
 
 <details>
-<summary><strong><code>BLK-CMR-2</code></strong> 정규식 규칙 카드에서 선택한 글자로 기본 효과 글자 접기 새 규칙을 추가하고 기존 사이트 마크를 보존한 채 저장한다</summary>
+<summary><strong><code>BLK-CMR-2</code></strong> 정규식 규칙 카드에서 선택한 글자로 기본 효과 글자 접기 새 규칙을 추가하고 기존 사이트 마크와 리터럴 주석을 보존한 채 저장한다</summary>
 
-- **전제**: `"const a = className;\nconst b = className;"` 코드의 `"const"`에 `scope: "both"` 커스텀 사이트 마크가 걸려 있는 `codeBlock`이 초안에 열려 있다
-- **행동**: `"className"`을 선택한 상태로 도구 행의 `정규식 규칙` → `"+ 규칙 추가"`를 누르고 `"처음부터 펼치기"`를 켜서 저장한다
+- **전제**: `"// [!code ++]\nconst a = className;\nconst b = className;"` 코드의 `"const"`에 `scope: "both"` 커스텀 사이트 마크가 걸려 있는 `codeBlock`이 초안에 열려 있다
+- **행동**: 규칙 추가 전 표시를 확인한 뒤 `"className"`을 선택한 상태로 도구 행의 `정규식 규칙` → `"+ 규칙 추가"`를 누르고 `"처음부터 펼치기"`를 켜서 저장한다
 - **결과**:
   - `BLK-CMR-2.1` `"+ 규칙 추가"` 직후 패턴에 `"className"`이 채워지고 기본 효과가 `"글자 접기"`이며 `"2곳에 적용"`이 표시된다
-  - `BLK-CMR-2.2` 저장된 `attrs.rules`에 `scope: "document"`, `name: "codeFold"`, `pattern: "className"`, `attrs: { open: true }` 규칙이 기록되고 `"const"`의 기존 사이트 마크도 유실 없이 보존된다
+  - `BLK-CMR-2.2` 저장된 `attrs.rules`에 `scope: "document"`, `name: "codeFold"`, `pattern: "className"`, `attrs: { open: true }` 규칙이 기록되고, 규칙 추가 전후와 `발행본 보기` 모두에서 `"const"`의 기존 사이트 마크와 리터럴 `"// [!code ++]"` 줄이 동일하게 보존된다
 
 </details>
 

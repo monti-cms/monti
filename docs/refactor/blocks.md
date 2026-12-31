@@ -199,7 +199,7 @@ import { components } from "@monti-cms/blocks/react";
        - 별칭: `strong`→`bold`, `em`→`italic`, `del`→`strike`, `u`→`underline`, `fold`→`codeFold`, `Tooltip`/`tooltip`→`codeTip`, `content=`→`text=`.
      - **왕복 범위 (`writeFence` → `readFence`)**: 코드 본문에 원시 지시자 문법(`[!code ...]`, `@line`/`@char`/`@document`)이 들어 있지 않고 `line` 규칙이 줄 번호 비감소 순서이며 정규식 패턴에 불필요한 중복 `\/` 이스케이프나 원시 개행 문자(LF)가 없는 일반 코드 블록에 대해(한 줄 주석 특성상 원시 LF는 동일 의미의 `\n` 이스케이프로 직렬화됨), `writeFence`는 Shiki에 대응하는 무속성 줄 효과를 Shiki 표기로, 나머지 효과를 Monti 주석으로 직렬화하고(`document` 규칙은 선행 `line` 규칙 바로 뒤에 배치해 `[line 0, document, line 0]`까지 `rules` 순서를 보존), `readFence`는 `{re:/…/}` 내부의 `\/`만 토큰 단위로 `/`로 복원해(`\\/`의 리터럴 역슬래시를 훼손하지 않음) 다시 읽었을 때 `language`·`title`·`lineNumbers`·`meta`·`lines`·`rules`·`content`가 일치한다.
      - **`resolveCodeBlock(block)` 판별 규칙**:
-       - `attrs.lines !== undefined || attrs.rules !== undefined`이거나 `content`에 `CODE_TEXT_EFFECTS` 마크가 하나라도 있으면 **이미 구조화된 블록**으로 보고 코드 텍스트를 `readFence`로 다시 파싱하지 않는다(따라서 코드 본문 안의 리터럴 `// [!code ++]` 등도 원문 그대로 보존된다).
+       - `attrs.lines !== undefined || attrs.rules !== undefined`이거나 `content`에 마크(`CODE_TEXT_EFFECTS` 및 사이트 커스텀 마크 포함)가 하나라도 있으면 **이미 구조화된 블록**으로 보고 코드 텍스트를 `readFence`로 다시 파싱하지 않는다(따라서 코드 본문 안의 리터럴 `// [!code ++]` 등도 원문 그대로 보존되며 기존 사이트 마크도 유실되지 않는다).
        - 그 외(`attrs.title`·`attrs.lineNumbers`만 있거나 `attrs.meta`만 있는 일반 코드 블록 포함)에는 `readFence`로 주석 지시자와 `meta`를 해석한다.
        - 메타·속성 우선순위: 명시적 `attrs.title` > `meta`의 `title`; 명시적 `attrs.lineNumbers`(불리언) > `attrs.showLineNumbers` > `attrs.lnum` > `meta`의 `showLineNumbers`/`lnum`(`false`는 명시 해제).
 

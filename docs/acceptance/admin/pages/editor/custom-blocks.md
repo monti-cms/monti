@@ -237,11 +237,11 @@
 <summary><strong><code>ADM-CBL-27</code></strong> <code>[story]</code> <code>codeEditor</code>의 <code>onTextEdit</code>·<code>setAttrs</code>·<code>materialize</code>가 단계별 편집 추적·1회 되돌리기·입력 검증과 예외 격리를 보장한다</summary>
 
 - **전제**: `onTextEdit`·`setAttrs`·`materialize`를 연결한 `codeEditor`가 최상위 및 `codeExplorer` 중첩 `codeBlock`에 적용된 초안 편집기와, 예외 또는 무효 패치를 반환하는 `onTextEdit` 테스트 케이스가 준비되어 있다
-- **행동**: `codeBlock`에서 여러 줄 붙여넣기·삭제, 떨어진 두 구간 동시 편집, 한글 IME 조합 입력 뒤 각각 1회 `되돌리기`·`다시 실행`을 실행하고, 원시 펜스 블록에 유효 `materialize`와 1회 `되돌리기`를 실행하며, 초안 `setAttrs`와 `materialize`에 무효 입력(비객체·프로토타입 키·비문자열 `language`·비유한 숫자·잘못된 `mediaId`·허용 외/미등록 마크 `content`)을 호출하고 예외·무효 패치 `onTextEdit`에서 텍스트를 입력한다
+- **행동**: `codeBlock`에서 여러 줄 붙여넣기·삭제, 떨어진 두 구간 동시 편집, 한글 IME 조합 입력 뒤 각각 1회 `되돌리기`·`다시 실행`을 실행하고, 원시 펜스 블록에 유효 `materialize`와 1회 `되돌리기`를 실행하며, 초안 `setAttrs`와 `materialize`에 무효 입력(비객체·프로토타입 키·비문자열 `language`·비유한 숫자·잘못된 `mediaId`·비텍스트 `content`·허용 외/미등록 마크 `content`·등록된 `codeTip`의 빈 `text` 속성 `content`)을 호출하고 예외·무효 패치 `onTextEdit`에서 텍스트를 입력한다
 - **결과**:
   - `ADM-CBL-27.1` 각 텍스트 변경 단계와 한글 조합 입력이 순서대로 `onTextEdit`에 전달되어 손대지 않은 중간 줄 효과가 유지되고, 1회 `되돌리기`와 `다시 실행`에서 `onTextEdit`가 중복 실행되지 않으며 텍스트와 속성이 함께 복구된다
   - `ADM-CBL-27.2` 유효 `materialize`가 코드 `content`와 `attrs`를 단일 트랜잭션으로 교체하고 1회 `되돌리기`로 원문 텍스트와 이전 속성을 함께 복구한다
-  - `ADM-CBL-27.3` 초안 `setAttrs`와 `materialize`의 모든 무효 입력은 `false`를 반환하고 문서를 바꾸지 않으며, `onTextEdit`가 예외를 던지거나 무효 패치를 반환해도 텍스트 편집은 정상 완료되고 기존 속성이 훼손되지 않는다
+  - `ADM-CBL-27.3` 초안 `setAttrs`와 `materialize`의 모든 무효 입력(비텍스트 `content`·허용 외/미등록 마크·등록 마크의 Zod 스키마 위반 포함)은 `false`를 반환하고 문서를 바꾸지 않으며, `onTextEdit`가 예외를 던지거나 무효 패치를 반환해도 텍스트 편집은 정상 완료되고 기존 속성이 훼손되지 않는다
 
 </details>
 
