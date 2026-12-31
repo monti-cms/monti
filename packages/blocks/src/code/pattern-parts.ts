@@ -23,12 +23,11 @@ const ESCAPED_CHAR = /\\(?:u\{([\da-f]+)\}|u([\da-f]{4})|x([\da-f]{2}))/gi;
 const PROPERTY = /\\p/i;
 
 const LAST_CODE = 0x10ffff;
-const codesFrom = (start: number, end: number, step: number) =>
-	Array.from({ length: Math.ceil((end - start) / step) }, (_, at) => start + at * step);
+const codesFrom = (start: number, length: number, step: number) => Array.from({ length }, (_, at) => start + at * step);
 /** 아스키 전부와, 아스키가 아닌 빈칸이 이어지는 곳마다의 첫 글자. */
 const COMMON_CODES = [...codesFrom(0, 0x80, 1), 0xa0, 0x1680, 0x2000, 0x2028, 0x202f, 0x205f, 0x3000, 0xfeff];
 /** 유니코드 속성(`\p{…}`)이 맞는 글자를 찾는 성긴 견본. 다섯 글자 넘게 이어진 것은 모두 걸린다. */
-const PROPERTY_CODES = codesFrom(0x80, 0x20000, 5);
+const PROPERTY_CODES = codesFrom(0x80, 0x6666, 5);
 /** 견본에 걸리지 않은 글자들을 대신하는 것. 글자로 쓰지 않는 번호라, 무엇을 뺀 나머지(`[^…]`, `.`)만 맞는다. */
 const UNSAMPLED = "\uffff";
 
