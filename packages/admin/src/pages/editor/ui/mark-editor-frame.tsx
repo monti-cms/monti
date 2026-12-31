@@ -44,7 +44,7 @@ export function MarkEditorFrame({
 		attrs,
 		active: mark.active,
 		// 창이 열린 채 거듭 고칠 수 있게 초점을 본문으로 옮기지 않는다.
-		apply: (patch) => isLive() && mark.change(patch, { focus: false }) === null,
+		apply: (patch, { removeEmpty } = {}) => isLive() && mark.change(patch, { focus: false, removeEmpty }) === null,
 		remove: () => {
 			if (!isLive()) return;
 			mark.remove();

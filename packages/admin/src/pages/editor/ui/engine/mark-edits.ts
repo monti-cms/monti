@@ -109,6 +109,24 @@ export function applyCustomMark(
 	});
 }
 
+/** 이미 걸린 맞춤 마크에서 `patch`의 속성만 비운다. 비운 속성이 `isGone`이면 그 글자에서 마크를 뺀다. 걸리지 않은 글자는 그대로 둔다. */
+export function clearCustomMark(
+	tr: Transaction,
+	ranges: readonly TextRange[],
+	type: string,
+	patch: Readonly<Attrs>,
+	isGone: (attrs: Attrs) => boolean,
+): void {
+	closeHistory(tr);
+	eachText(tr.doc, ranges, type, (node, { from, to }) => {
+		const mark = customMarkIn(node, type);
+		if (!mark) return;
+		const attrs = mergedAttrs(node, type, patch);
+		if (isGone(attrs ?? {})) tr.removeMark(from, to, mark);
+		else tr.addMark(from, to, mark.type.create({ attrs }));
+	});
+}
+
 export function removeCustomMark(tr: Transaction, ranges: readonly TextRange[], type: string): void {
 	const mark = tr.doc.type.schema.marks[customMarkName(type)];
 	closeHistory(tr);

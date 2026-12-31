@@ -1,8 +1,12 @@
 # `@monti-cms/blocks`
 
-Monti 문서에 더해 쓰는 확장 블록과 마크의 순수 데이터 계약입니다. 블록 정의 10종, 마크 정의 2종, 허용 값 상수를 내보냅니다.
+Monti 문서에 더해 쓰는 확장 블록과 마크입니다. 블록 정의 10종과 마크 정의 2종, 그리고 바로 쓸 수 있는 React 컴포넌트와 편집 UI를 내보냅니다.
 
-이 패키지에는 데이터(`type`, `holds`, `children`, `attrs`)만 있습니다. 컴포넌트, 스타일, 프레임워크 코드는 없고 런타임 의존성은 `zod`뿐입니다. 블록의 모양은 사이트가 [`@monti-cms/render`](../render)의 `components`로 정합니다.
+| 진입점 | 담긴 것 |
+|---|---|
+| `@monti-cms/blocks` | 순수 데이터: 정의(`type`, `holds`, `children`, `attrs`)와 허용 값 상수. `zod`만 필요해 `monti.config.ts`와 서버에서 가져올 수 있습니다 |
+| `@monti-cms/blocks/react` | 위의 모든 것에 더해, 블록을 사이트에 그리는 컴포넌트와 관리자에서 고치는 컴포넌트. `react`와 `lucide-react`가 필요합니다 |
+| `@monti-cms/blocks/styles.css` | 그 컴포넌트들의 스타일 |
 
 ## 사용법
 
@@ -21,27 +25,41 @@ export default {
 } satisfies MontiConfig;
 ```
 
-### 2. 사이트에서 그리기
+### 2. 컴포넌트 연결
 
-`RenderComponentsFor`는 등록한 블록과 마크마다 컴포넌트를 요구하고 각 `attrs` 타입을 추론합니다:
+`monti.config.ts` 옆의 `monti.blocks.tsx`에 두 줄을 적으면 관리자가 블록을 그리고 본문에서 바로 고칩니다:
 
 ```tsx
-import type { callout, color } from "@monti-cms/blocks";
-import { MontiDoc, type RenderComponentsFor } from "@monti-cms/render";
+import "@monti-cms/blocks/styles.css";
+export * from "@monti-cms/blocks/react";
+```
 
-const components = {
-	callout: ({ attrs, children }) => <aside data-tone={attrs.tone ?? "note"}>{children}</aside>,
-	color: ({ attrs, children }) => (
-		<span data-color={attrs.color} data-bg={attrs.background}>
-			{children}
-		</span>
-	),
-} satisfies RenderComponentsFor<readonly [typeof callout], readonly [typeof color]>;
+사이트에도 같은 `components`를 넘깁니다:
+
+```tsx
+import { components } from "@monti-cms/blocks/react";
+import "@monti-cms/blocks/styles.css";
+import { MontiDoc } from "@monti-cms/render";
 
 <MontiDoc doc={doc} components={components} />;
 ```
 
-10종 블록과 2종 마크를 모두 등록해 구현할 때는 `RenderComponentsFor<typeof blocks, typeof marks>`를 넘깁니다.
+`codeExplorer`, `math`, `mermaid`, `chart`는 아직 원문을 평문으로 보여 줍니다.
+
+하나만 바꾸려면 `components`를 펼치고 그 위에 직접 만든 것을 얹습니다. `RenderComponentsFor`가 `attrs` 타입을 추론합니다:
+
+```tsx
+import type { blocks, marks } from "@monti-cms/blocks";
+import { components as base } from "@monti-cms/blocks/react";
+import type { RenderComponentsFor } from "@monti-cms/render";
+
+const components = {
+	...base,
+	callout: ({ attrs, children }) => <aside data-tone={attrs.tone ?? "note"}>{children}</aside>,
+} satisfies RenderComponentsFor<typeof blocks, typeof marks>;
+```
+
+스타일은 `.dark`와 `[data-theme="dark"]`를 따르고, 사이트가 이것도 `.light` / `[data-theme="light"]`도 정하지 않았으면 시스템의 화면 모드를 따릅니다. 색은 `--monti-callout-<tone>`, `--monti-color-<이름>`, `--monti-background-<이름>`을 덮어써 바꿉니다.
 
 ### 3. 정의 확장
 
@@ -81,5 +99,13 @@ const myCallout = { ...callout, attrs: callout.attrs.extend({ badge: z.string().
 - `blocks` / `marks`: 위 순서대로 담은 블록 정의 전체와 마크 정의 전체.
 - `CALLOUT_TONES` / `CalloutTone`: `note`, `tip`, `info`, `warning`, `danger`.
 - `COLOR_NAMES` / `ColorName`: `gray`, `red`, `orange`, `yellow`, `green`, `blue`, `purple`, `pink`.
+
+`@monti-cms/blocks/react`에만 있는 것:
+
+- `components`: 블록 10종과 마크 2종의 컴포넌트. 하나씩도 내보냅니다: `Callout`, `Tabs`, `Tab`, `Columns`, `Column`, `Collapsible`, `CodeExplorer`, `MathBlock`, `MermaidBlock`, `ChartBlock`, `TooltipMark`, `ColorMark`.
+- `editorComponents`: `callout`, `collapsible`, `tabs`, `tab`, `columns`, `column`을 본문에서 바로 고치는 컴포넌트.
+- `editorMarks`: `tooltip`과 `color`의 아이콘, 이름, 편집 UI.
+- `parseColumnWidths(value, count)`: `columns`의 `widths`에 적힌 비율(`"60,40"` → `[60, 40]`). 0보다 큰 수가 `count`개가 아니면 `null`입니다.
+- `columnsGridTemplate(widths, count)`: 그 비율의 `grid-template-columns` 값. 비율을 쓸 수 없으면 같은 너비의 `count`열입니다.
 
 [`@monti-cms/mdx`](../mdx)를 쓸 때는 같은 정의를 `readMarkdown(source, { blocks, marks })`에 넘겨야 `toMdx`가 쓴 것을 그대로 다시 읽습니다. 설계는 [`docs/refactor/blocks.md`](../../docs/refactor/blocks.md)에 있습니다.

@@ -1,0 +1,192 @@
+/* 블록의 모양. 중립색은 글자색(`currentColor`)에서 나와 어느 사이트의 바탕에도 맞는다. */
+/* ── 공통 ── */
+.monti-block {
+	--monti-block-line: color-mix(in oklch, currentColor 16%, transparent);
+	--monti-block-muted: color-mix(in oklch, currentColor 70%, transparent);
+	margin-block: 0 1rem;
+}
+
+/* 담은 글의 첫 위 여백과 끝 아래 여백은 상자의 안 여백에 더하지 않는다. */
+.monti-block :is(.monti-block-callout-body, .monti-block-collapsible-body, .monti-block-tab, .monti-block-column)
+	> :first-child {
+	margin-top: 0;
+}
+
+.monti-block
+	:is(.monti-block-callout-body, .monti-block-collapsible-body, .monti-block-tab, .monti-block-column)
+	> :last-child {
+	margin-bottom: 0;
+}
+
+.monti-block :is(button, summary):focus-visible,
+.monti-block-tooltip-text:focus-visible {
+	outline: 2px solid currentColor;
+	outline-offset: 2px;
+	border-radius: 0.25rem;
+}
+
+/* ── callout ── */
+.monti-block-callout {
+	display: flex;
+	gap: 0.625rem;
+	padding: 0.875rem 1rem;
+	border: 1px solid color-mix(in oklch, var(--monti-block-callout-tone) 22%, transparent);
+	border-radius: 10px;
+	background: color-mix(in oklch, var(--monti-block-callout-tone) 6%, transparent);
+}
+
+.monti-block-callout[data-tone="note"] {
+	--monti-block-callout-tone: var(--monti-callout-note);
+}
+.monti-block-callout[data-tone="tip"] {
+	--monti-block-callout-tone: var(--monti-callout-tip);
+}
+.monti-block-callout[data-tone="info"] {
+	--monti-block-callout-tone: var(--monti-callout-info);
+}
+.monti-block-callout[data-tone="warning"] {
+	--monti-block-callout-tone: var(--monti-callout-warning);
+}
+.monti-block-callout[data-tone="danger"] {
+	--monti-block-callout-tone: var(--monti-callout-danger);
+}
+
+/* 높이가 글 한 줄이라 첫 줄의 가운데에 선다. */
+.monti-block-callout-icon {
+	flex: none;
+	width: 1.125rem;
+	height: 1lh;
+	color: var(--monti-block-callout-tone);
+}
+
+.monti-block-callout-main {
+	flex: 1;
+	min-width: 0;
+}
+
+.monti-block-callout-title {
+	min-width: 0;
+	font-weight: 600;
+}
+
+.monti-block-callout-main > * + .monti-block-callout-body {
+	margin-top: 0.25rem;
+}
+
+/* ── collapsible ── */
+.monti-block-collapsible {
+	border-block: 1px solid var(--monti-block-line);
+}
+
+.monti-block-collapsible-head {
+	display: flex;
+	align-items: center;
+	gap: 0.5rem;
+	padding: 0.625rem 0;
+	font-size: 0.875rem;
+	font-weight: 500;
+	line-height: 1.25rem;
+	list-style: none;
+}
+
+summary.monti-block-collapsible-head {
+	cursor: pointer;
+}
+
+.monti-block-collapsible-head::-webkit-details-marker {
+	display: none;
+}
+
+.monti-block-collapsible-icon {
+	display: block;
+	flex: none;
+	width: 1rem;
+	height: 1rem;
+	color: var(--monti-block-muted);
+}
+
+.monti-block-collapsible:is([open], [data-open]) > .monti-block-collapsible-head .monti-block-collapsible-icon {
+	rotate: 90deg;
+}
+
+.monti-block-collapsible-body {
+	padding: 0.25rem 0 1rem 1.5rem;
+}
+
+/* ── tabs ── */
+.monti-block-tabs-bar {
+	display: flex;
+	flex-wrap: wrap;
+	column-gap: 1.25rem;
+	row-gap: 0.5rem;
+	border-bottom: 1px solid var(--monti-block-line);
+}
+
+.monti-block-tabs-tab {
+	position: relative;
+	margin: 0;
+	padding: 0 0 0.5rem;
+	border: 0;
+	background: none;
+	color: var(--monti-block-muted);
+	font: inherit;
+	font-size: 0.875rem;
+	font-weight: 500;
+	line-height: 1.25rem;
+	cursor: pointer;
+}
+
+.monti-block-tabs-tab:is(:hover, [aria-selected="true"], [data-shown]) {
+	color: inherit;
+}
+
+.monti-block-tabs-tab:is([aria-selected="true"], [data-shown])::after {
+	content: "";
+	position: absolute;
+	inset: auto 0 -1px;
+	height: 1px;
+	background: currentColor;
+}
+
+.monti-block-tabs-body {
+	padding-top: 1rem;
+}
+
+/* ── columns ── */
+.monti-block-columns,
+.monti-block-column {
+	display: flex;
+	flex-direction: column;
+	min-width: 0;
+}
+
+.monti-block-columns {
+	gap: 1rem;
+}
+
+.monti-block-column {
+	gap: 0.75rem;
+}
+
+.monti-block-columns > .monti-block-column.monti-block-column > * {
+	margin-block: 0;
+}
+
+@media (min-width: 48rem) {
+	.monti-block-columns {
+		display: grid;
+		grid-template-columns: var(--monti-columns);
+		gap: 1.5rem;
+	}
+}
+
+/* ── 아직 그리지 않는 블록의 원문 ── */
+.monti-block-source {
+	padding: 0.75rem 1rem;
+	border: 1px solid var(--monti-block-line);
+	border-radius: 0.5rem;
+	font-family: ui-monospace, monospace;
+	font-size: 0.875rem;
+	white-space: pre-wrap;
+	overflow-wrap: anywhere;
+}

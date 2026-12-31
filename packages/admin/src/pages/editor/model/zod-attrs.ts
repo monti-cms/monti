@@ -140,6 +140,12 @@ export function validAttrs(
 	);
 }
 
+/** 정의에 적힌 속성이 하나도 남지 않았는지. 정의에 없는 속성은 남은 것으로 치지 않는다. 어떤 속성이 있는지 알 수 없는 정의면 `false`다. */
+export function isEmptied({ attrs: schema }: AttrDefinition, attrs: Readonly<Record<string, unknown>>): boolean {
+	const names = schema ? Object.keys(shapeOf(schema)) : [];
+	return names.length > 0 && names.every((name) => attrs[name] === undefined);
+}
+
 /** 스키마에 문구가 없는 오류의 까닭. */
 export interface AttrReasons {
 	required: string;

@@ -96,7 +96,7 @@ export const editorMarks: EditorMarkConfigsFor<typeof marks> = {
 |---|---|
 | `type`, `attrs` | 마크와 그 속성. 아직 걸지 않았으면 필수 속성은 빈 값이고, 안쪽 객체와 목록은 빠져 있다. 저장된 속성이 스키마에 맞지 않으면 그 속성도 빠져 있다. 그래서 속성은 모두 없을 수 있는 타입(`Partial`)이므로 `attrs.target?.id`처럼 확인하고 읽는다 |
 | `active` | 고치는 글자 전체에 마크가 걸려 있는지 |
-| `apply(patch)` | 마크를 걸거나 `patch`에 있는 속성만 바꾼다(`undefined`면 뺀다). 글자 조각 하나라도 스키마에 맞지 않으면 아무것도 바꾸지 않고 `false`를 돌려준다. 창은 열린 채이고, 한 번 부를 때마다 되돌리기 한 번이다 |
+| `apply(patch, options?)` | 마크를 걸거나 `patch`에 있는 속성만 바꾼다(`undefined`면 뺀다). 글자 조각 하나라도 스키마에 맞지 않으면 아무것도 바꾸지 않고 `false`를 돌려준다. 창은 열린 채이고, 한 번 부를 때마다 되돌리기 한 번이다.<br>`{ removeEmpty: true }`를 주고 `patch`로 비우기만 하면(값이 모두 `undefined`), 스키마에 맞지 않게 된 조각 가운데 스키마의 속성이 하나도 남지 않은 조각에서는 마크를 뺀다. 스키마에 없는 속성은 남은 것으로 치지 않는다 |
 | `remove()` | 마크를 빼고 창을 닫는다 |
 | `close()` | 창을 닫고 본문으로 돌아간다 |
 
@@ -138,14 +138,20 @@ export const editorComponents: EditorBlockComponentsFor<typeof blocks> = {
 | Prop | |
 |---|---|
 | `setAttrs(patch)` | `patch`에 적은 속성만 바꾼다(`undefined`면 뺀다). 결과가 스키마에 맞지 않거나 읽기 전용이면 아무것도 바꾸지 않고 `false`를 돌려준다 |
-| `addChild?(type?)` | 끝에 자식을 더한다. `type`이 없으면 더할 수 있는 첫 종류다. 필수 속성이 있으면 먼저 묻는다. 읽기 전용이거나 정의에 더할 `children`이 없으면 이 함수도 없다 |
+| `childAt` | 커서나 고른 것이 든 직계 자식의 차례. 없으면 `null`이다 |
+| `focusChild?(index)` | 직계 자식 안으로 커서와 초점을 옮긴다 |
+| `addChild?(type?, attrs?, ownPatch?)` | 끝에 자식을 더한다. `type`이 없으면 더할 수 있는 첫 종류다. `attrs`가 없으면 필수 속성을 먼저 묻고 `true`를 돌려준다. `attrs`를 주면(맞춤 블록만) 묻지 않고 바로 넣는다. 정의에 더할 `children`이 없으면 이 함수도 없다 |
+| `setChildAttrs?(index, patch, ownPatch?)` | `setAttrs`처럼 직계 자식의 속성을 바꾼다. 맞춤 블록만 된다 |
+| `removeChild?(index, ownPatch?)` | 직계 자식을 지운다 |
 | `remove()` | 블록을 지운다 |
 | `selectOuter?()` | 바로 바깥의 맞춤 블록을 고른다. 바깥에 없거나 읽기 전용이면 이 함수도 없다 |
 | `readOnly`, `selected` | 본문이 읽기 전용인지(발행본 보기), 이 블록을 골랐는지 |
 
+`ownPatch`는 이 블록의 속성을 함께 바꾼다. 탭 이름을 바꾸면서 기본 탭도 맞출 때 쓴다. 이 함수들은 자식과 이 블록을 모두 검사하고 되돌리기 한 번이며, 어느 하나라도 스키마에 맞지 않거나 차례가 범위 밖이면 아무것도 바꾸지 않고 `false`를 돌려준다. `focusChild`, `setChildAttrs`, `removeChild`는 블록을 담는 블록에만 있다.
+
 본문은 이벤트가 끝난 뒤에 다시 그려진다. 그래서 글자를 치는 칸은 제 상태를 따로 두고 거기서(또는 초점이 떠날 때) `setAttrs`를 부른다. 그러지 않으면 글자를 칠 때 커서가 칸 끝으로 튄다.
 
-발행본 보기(`readOnly`)에서는 위처럼 고치는 단추와 칸을 숨긴다. 거기서는 함수를 불러도 아무 일도 하지 않고, `addChild`는 없다.
+발행본 보기(`readOnly`)에서는 위처럼 고치는 단추와 칸을 숨긴다. 거기서는 `setAttrs`와 `remove`를 불러도 아무 일도 하지 않고, `childAt`은 `null`이며, 나머지 함수는 없다.
 
 편집기의 속성 폼과 지우기 단추는 그 곁에 그대로 있다. 기본 `+ 추가`는 없으므로, `children`이 있는 블록은 `addChild`를 부르는 단추를 직접 그린다. 컴포넌트를 그리지 못한 동안에는 기본 카드와 함께 `+ 추가`가 다시 나온다. `children`과, 오류를 던지거나 Promise를 돌려주는 컴포넌트의 규칙은 위와 같다.
 

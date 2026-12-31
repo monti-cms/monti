@@ -55,6 +55,8 @@ describe("EditorMarkConfigsFor", () => {
 		expectTypeOf<{ Editor: EditorReading<Attrs> }>().not.toExtend<Config>();
 		expectTypeOf<{ Editor: EditorReading<Partial<Attrs>> }>().toExtend<Config>();
 		expectTypeOf<EditorMarkEditorProps<Attrs>["attrs"]["target"]>().toEqualTypeOf<{ id: string } | undefined>();
-		expectTypeOf<EditorMarkEditorProps<Attrs>["apply"]>().toEqualTypeOf<(patch: Partial<Attrs>) => boolean>();
+		expectTypeOf<EditorMarkEditorProps<Attrs>["apply"]>().toEqualTypeOf<
+			(patch: Partial<Attrs>, options?: { removeEmpty?: boolean }) => boolean
+		>();
 	});
 });
