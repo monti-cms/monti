@@ -4,9 +4,9 @@
 
 ## 1. 책임과 경계
 
-`@monti-cms/blocks`는 블로그·기술 문서에서 자주 쓰는 확장 블록 10종과 인라인 마크 2종의 **순수 데이터 계약(`@monti-cms/blocks`)**과, 이를 바로 렌더링·편집할 수 있는 **기본 React 컴포넌트 · 에디터 UI(`@monti-cms/blocks/react`, `@monti-cms/blocks/styles.css`)**를 제공하는 일반 npm 패키지다.
+`@monti-cms/blocks`는 블로그·기술 문서에서 자주 쓰는 확장 블록 10종과 인라인 마크 2종의 **순수 데이터 계약(`@monti-cms/blocks`)**, 블로그용 **기본 React 컴포넌트(`@monti-cms/blocks/react`, `@monti-cms/blocks/styles.css`)**, 그리고 `@monti-cms/ui` 디자인 시스템으로 만든 **어드민 편집기 UI(`@monti-cms/blocks/admin`)**를 제공하는 일반 npm 패키지다.
 
-- **일반 npm 직접 import**: 예전의 복사 레지스트리(`monti add`, `registry.json`, `blocks/` 폴더)는 폐기한다. 리팩토링된 Monti는 데이터 계약(`@monti-cms/blocks`)과 화면 표현(`@monti-cms/blocks/react`, `@monti-cms/render`의 `<MontiDoc components={...} />`)이 분리되어 있으므로, `monti.config.ts`(서버·CLI)는 React 없는 순수 진입점 `@monti-cms/blocks`만 import하고, 사이트·에디터(`monti.blocks.tsx`)는 `@monti-cms/blocks/react`와 `@monti-cms/blocks/styles.css`를 import해 바로 쓰거나 원하는 블록만 개별 덮어쓰기한다.
+- **일반 npm 직접 import**: 예전의 복사 레지스트리(`monti add`, `registry.json`, `blocks/` 폴더)는 폐기한다. 리팩토링된 Monti는 데이터 계약(`@monti-cms/blocks`), 블로그 표현(`@monti-cms/blocks/react` + `<MontiDoc />`), 어드민 편집기 UI(`@monti-cms/blocks/admin` + `<MontiAdmin />`)가 역할별로 나뉘어 있다. `monti.config.ts`(서버·CLI)는 React 없는 `@monti-cms/blocks`만, 공개 블로그 페이지는 `@monti-cms/ui` 의존이 없는 `@monti-cms/blocks/react`만, 어드민 `monti.blocks.tsx`는 `@monti-cms/blocks/admin`을 import해 2줄로 연결한다.
 - **데이터 계약 진입점 순수성 유지 (`@monti-cms/blocks`)**: 루트 진입점의 블록·서식 정의에는 `@monti-cms/core`의 `BlockDefinition` · `MarkDefinition` 데이터 키(`type`, `holds`, `children`, `attrs` / `type`, `attrs`)만 둔다. 루트 진입점은 `zod`만 런타임 의존성으로 유지하고 `react`, `react-dom`, `next`, `katex`, `mermaid`, `lucide-react`, `@monti-cms/admin`, `@monti-cms/ui`를 import하지 않는다.
 - **후속 범위 (2B-2 · 3단계)**:
   - **2B-2단계**: 비주얼 블록 4종(`codeExplorer` 파일 트리 + 인터랙티브 탐색기, `chart` DSL 파서 + 순수 SVG 차트, `math` 선택적 `katex` 수식 렌더, `mermaid` 선택적 `mermaid` 동적 다이어그램)의 `8f46f1b10` 디자인·에디터 UI 이관(2B-1에서는 이 4종에 안전한 최소 폴백 컴포넌트를 두어 `RenderComponentsFor<typeof blocks, typeof marks>` 12키 타입을 먼저 완결한다).
@@ -69,33 +69,40 @@ export type ColorName = (typeof COLOR_NAMES)[number];
 
 ## 3. 패키지 품질 · 의존 규칙
 
-- `packages/blocks/src/`에 소스를 두고 `package.json`의 `exports`는 `"."`(순수 데이터 계약), `"./react"`(React 컴포넌트 · 에디터 UI · 편의 re-export), `"./styles.css"`(블록 스타일시트)로 노출한다. `sideEffects`는 `["./src/react/*.css"]`만 선언한다.
+- `packages/blocks/src/`에 소스를 두고 `package.json`의 `exports`는 `"."`(순수 데이터 계약), `"./react"`(블로그용 React 컴포넌트 · 편의 re-export), `"./admin"`(`@monti-cms/ui` 기반 어드민 편집기 UI · 편의 re-export), `"./styles.css"`(블록 스타일시트)로 노출한다. `sideEffects`는 `["./src/react/*.css"]`만 선언한다.
 - 루트 `package.json`의 `test`, `test:stories`, `typecheck`, `lint:deps`, `lint:unused`, `lint:dup`과 `.github/workflows/ci.yml`의 억제 주석·`stories` 검사 대상에 `@monti-cms/blocks`를 포함한다.
-- `biome.json`의 `noRestrictedImports`는 루트 데이터 소스(`src/**`, `!src/react/**`, 테스트 제외)에서 `react`, `react-dom`, `next`, `katex`, `mermaid`, `lucide-react`, `@monti-cms/admin`, `@monti-cms/ui` import를 계속 금지한다. `src/react/**` 운영 코드(테스트 제외)는 순수 React + `lucide-react` + 타입 전용 `@monti-cms/render`/`@monti-cms/admin`으로만 구성한다(`@monti-cms/ui`, `@base-ui/react`, `next`, `katex`, `mermaid`, DB 패키지 import 금지, 파일 300줄 상한, `src/react/model/**` 함수 30줄 상한). 브라우저 통합 테스트(`src/**/*.browser.test.{ts,tsx}`)는 실제 `<MontiDoc />`·`<MontiAdmin />` 검증을 위해 `@monti-cms/render`·`@monti-cms/admin` 런타임 import를 허용한다.
-- `.dependency-cruiser.cjs`로 순환 의존, 루트 데이터→`src/react/` 역참조, 운영 코드(`src/**`, 테스트 제외)의 `@monti-cms/core`/`@monti-cms/render`/`@monti-cms/admin` 런타임 import(타입 전용만 허용), 프로덕션→테스트 헬퍼 참조를 차단한다(`src/react/index.ts`는 `src/index.ts`를 거치지 않고 정의 모듈에서 직접 re-export해 기존 `nobody-imports-root-index` 규칙을 그대로 유지한다).
-- `knip.jsonc`는 진입점 `["src/index.ts", "src/react/index.ts"]`과 프로젝트 `["src/**/*.{ts,tsx}"]`를 검사한다. Vitest는 `@monti-cms/mdx`와 동일하게 `unit`(Node)과 `browser`(Playwright Chromium, `src/**/*.browser.test.{ts,tsx}`) 프로젝트로 분리하고, Stryker(`stryker.config.mjs`)는 `vitest.unit.config.ts`로 순수 로직(`src/**/*.ts`, `src/react/ui/**`·`*.browser.test.*` 제외)만 변이 검사한다.
+- `biome.json`의 `noRestrictedImports`는 루트 데이터 소스(`src/**`, `!src/react/**`, `!src/admin/**`, 테스트 제외)에서 `react`, `react-dom`, `next`, `katex`, `mermaid`, `lucide-react`, `@monti-cms/admin`, `@monti-cms/ui` import를 계속 금지한다. `src/react/**` 운영 코드(블로그 렌더러, 테스트 제외)는 순수 React + `lucide-react` + 타입 전용 `@monti-cms/render`로만 구성한다(`@monti-cms/ui`, `@base-ui/react`, `next`, `katex`, `mermaid`, DB 패키지 import 금지, 파일 300줄 상한, `src/react/model/**` 함수 30줄 상한). `src/admin/**` 운영 코드(어드민 편집기 UI, 테스트 제외)는 외부 배포 디자인 시스템 `@monti-cms/ui`의 부품(`<Textarea>`, `<Button>`, `<Tooltip>`, `<Icon>` 등)과 `--monti-*` 토큰을 직접 사용해 어드민 화면과 모서리·여백·색상·포커스 링을 자동 일치시킨다(`@base-ui/react` 직접 import 및 서버 패키지 import 금지, 파일 300줄 상한). 브라우저 통합 테스트(`src/**/*.browser.test.{ts,tsx}`)는 실제 `<MontiDoc />`·`<MontiAdmin />` 검증을 위해 `@monti-cms/render`·`@monti-cms/admin` 런타임 import를 허용한다.
+- `.dependency-cruiser.cjs`로 순환 의존, 루트 데이터→`src/react/`·`src/admin/` 역참조, `src/react/`→`src/admin/`·`@monti-cms/ui` 역참조, 운영 코드(`src/**`, 테스트 제외)의 `@monti-cms/core`/`@monti-cms/render`/`@monti-cms/admin` 런타임 import(타입 전용만 허용), 프로덕션→테스트 헬퍼 참조를 차단한다(`src/react/index.ts`와 `src/admin/index.ts`는 `src/index.ts`를 거치지 않고 정의 모듈에서 직접 re-export해 기존 `nobody-imports-root-index` 규칙을 그대로 유지한다).
+- `knip.jsonc`는 진입점 `["src/index.ts", "src/react/index.ts", "src/admin/index.ts"]`과 프로젝트 `["src/**/*.{ts,tsx}"]`를 검사한다. Vitest는 `@monti-cms/mdx`와 동일하게 `unit`(Node)과 `browser`(Playwright Chromium, `src/**/*.browser.test.{ts,tsx}`) 프로젝트로 분리하고, Stryker(`stryker.config.mjs`)는 `vitest.unit.config.ts`로 순수 로직(`src/**/*.ts`, `src/react/ui/**`·`src/admin/**`·`*.browser.test.*` 제외)만 변이 검사한다.
 
 ---
 
-## 4. 2B-1단계: 기본 React 디자인 컴포넌트 · 에디터 UI (`@monti-cms/blocks/react`, `@monti-cms/blocks/styles.css`)
+## 4. 2B-1단계: 기본 React 디자인 컴포넌트 · 에디터 UI (`@monti-cms/blocks/react`, `@monti-cms/blocks/admin`, `@monti-cms/blocks/styles.css`)
 
 **시각 디자인 기준 (2026-12-31 오너 확정)**:
 - `Callout`: **D안(Apple/Radix 스타일)** — 두꺼운 왼쪽 바 없이 둥근 모서리(`10px`) + 6% 옅은 톤 바탕 + `1px` 은은한 톤 테두리(`color-mix(in oklch, var(--monti-block-callout-tone) 22%, transparent)`) + 톤 색 Lucide 아이콘(`AlertCircle` note · `Lightbulb` tip · `Info` info · `AlertTriangle` warning · `AlertOctagon` danger). 기본 이름표(`NOTE`/`TIP`/`참고` 등)를 두지 않고, 제목이 있으면 `[아이콘] 제목` 아래에 본문을, 제목이 없으면 아이콘 옆에 본문을 바로 놓는다.
 - `Collapsible` · `Tabs` · `Columns` · `Tooltip` · `Color`: `bh2980/bh2980_blog`의 정갈한 상자 없는 미니멀 스타일을 따른다(`Collapsible` 위아래 `1px` 구분선 `border-y`만, `Tabs` 글자 밑줄 탭 + 내용 상자 없음, `Columns` 상자 없는 반응형 그리드, `Tooltip` 점선 밑줄 + 반전 말풍선, `Color` 8색 라이트·다크 팔레트). 라이트·다크(`.dark`, `[data-theme="dark"]`, `@media (prefers-color-scheme: dark)`) 모두 자동 대응한다.
+- **어드민 편집기 UI (`@monti-cms/blocks/admin`)**: 외부 배포되는 `@monti-cms/ui` 디자인 시스템 부품(`<Textarea>`, `<Button>`, `<Tooltip>`, `<Icon>` 등)과 `--monti-*` 토큰을 직접 사용해 어드민의 `FloatingCard`(`rounded-around-2` 동심원 곡선 · 여백 · 색상 · 포커스 링 · 다크 모드)와 자동 일치시킨다. `TooltipEditor`는 `<Textarea rows={2}>` + `<Button variant="quiet" size="sm">` / `<Button variant="primary" size="sm">`를 쓰고, `ColorEditor`는 `@monti-cms/ui`의 `--monti-corner-control` · `--monti-ink-soft` · `--monti-line` · `--monti-focus` 토큰과 `28×28` 동심원 스와치·여백·`<Tooltip>`을 쓰며, 블록 인플레이스 도구 버튼(`callout` 톤 · `tabs` · `columns` · `collapsible`)도 `<Button variant="quiet" size="xs">` + `<Tooltip>` + `<Icon>`을 사용한다.
 
 ### 4.1 2줄 원스톱 연결 (`monti.blocks.tsx` · 블로그 `<MontiDoc />`)
 
 ```tsx
-// monti.blocks.tsx
+// monti.blocks.tsx (어드민 + 공유 컴포넌트)
 import "@monti-cms/blocks/styles.css";
-export * from "@monti-cms/blocks/react";
+export * from "@monti-cms/blocks/admin";
+
+// 블로그 페이지 (<MontiDoc /> 전용, @monti-cms/ui 의존 0)
+import "@monti-cms/blocks/styles.css";
+import { components } from "@monti-cms/blocks/react";
 ```
 
-`@monti-cms/blocks/react`는 아래를 모두 내보낸다:
-- **편의 re-export**: `blocks`, `marks`, `CALLOUT_TONES`, `COLOR_NAMES`, 개별 정의 12종(`callout`..`color`)
-- **블로그·공용 컴포넌트**: `components` (`RenderComponentsFor<typeof blocks, typeof marks>` 충족, 12키 완결) 및 개별 컴포넌트(`Callout`, `Tabs`, `Tab`, `Columns`, `Column`, `Collapsible`, `CodeExplorer`, `MathBlock`, `MermaidBlock`, `ChartBlock`, `TooltipMark`, `ColorMark`)
-- **에디터 전용 컴포넌트 · 마크 설정**: `editorComponents` (`EditorBlockComponentsFor<typeof blocks>` 충족: `callout`, `collapsible`, `tabs`, `tab`, `columns`, `column`), `editorMarks` (`EditorMarkConfigsFor<typeof marks>` 충족: `tooltip`, `color`)
-- **순수 헬퍼**: `parseColumnWidths`, `columnsGridTemplate`
+- `@monti-cms/blocks/react`는 블로그·공용 내보내기를 제공한다:
+  - **편의 re-export**: `blocks`, `marks`, `CALLOUT_TONES`, `COLOR_NAMES`, 개별 정의 12종(`callout`..`color`)
+  - **블로그·공용 컴포넌트**: `components` (`RenderComponentsFor<typeof blocks, typeof marks>` 충족, 12키 완결) 및 개별 컴포넌트(`Callout`, `Tabs`, `Tab`, `Columns`, `Column`, `Collapsible`, `CodeExplorer`, `MathBlock`, `MermaidBlock`, `ChartBlock`, `TooltipMark`, `ColorMark`)
+  - **순수 헬퍼**: `parseColumnWidths`, `columnsGridTemplate`
+- `@monti-cms/blocks/admin`은 위 공용 내보내기에 더해 `@monti-cms/ui` 기반 에디터 전용 구성을 함께 제공한다:
+  - **편의 re-export**: `blocks`, `marks`, `components` 및 `@monti-cms/blocks/react`의 공용 export 전체
+  - **에디터 전용 컴포넌트 · 마크 설정**: `editorComponents` (`EditorBlockComponentsFor<typeof blocks>` 충족: `callout`, `collapsible`, `tabs`, `tab`, `columns`, `column`), `editorMarks` (`EditorMarkConfigsFor<typeof marks>` 충족: `tooltip`, `color`)
 
 ### 4.2 2B-1 컴포넌트 명세 (확정 디자인 기준)
 

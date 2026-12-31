@@ -12,7 +12,7 @@
 	},
 	"overrides": [
 		{
-			"includes": ["src/**", "!src/react/**", "!**/*.test.{ts,mts,cts,tsx}", "!**/__test__/**"],
+			"includes": ["src/**", "!src/react/**", "!src/admin/**", "!**/*.test.{ts,mts,cts,tsx}", "!**/__test__/**"],
 			"linter": {
 				"rules": {
 					"style": {
@@ -72,7 +72,7 @@
 											"kysely",
 											"pg"
 										],
-										"message": "@monti-cms/blocks/react (2B-1) uses pure React + CSS + lucide-react only."
+										"message": "@monti-cms/blocks/react (blog renderers) uses pure React + CSS + lucide-react only."
 									}
 								]
 							}
@@ -91,7 +91,47 @@
 			}
 		},
 		{
-			"includes": ["src/**", "!src/react/**", "!**/*.test.{ts,mts,cts,tsx}", "!**/__test__/**"],
+			"includes": ["src/admin/**", "!**/*.test.{ts,mts,cts,tsx}", "!**/__test__/**"],
+			"linter": {
+				"rules": {
+					"style": {
+						"noRestrictedImports": {
+							"level": "error",
+							"options": {
+								"patterns": [
+									{
+										"group": [
+											"next",
+											"next/**",
+											"katex",
+											"katex/**",
+											"mermaid",
+											"mermaid/**",
+											"@base-ui/react",
+											"@base-ui/react/**",
+											"kysely",
+											"pg"
+										],
+										"message": "@monti-cms/blocks/admin uses @monti-cms/ui components rather than raw @base-ui/react or server packages."
+									}
+								]
+							}
+						}
+					},
+					"nursery": {
+						"noExcessiveLinesPerFile": {
+							"level": "error",
+							"options": {
+								"maxLines": 300,
+								"skipBlankLines": true
+							}
+						}
+					}
+				}
+			}
+		},
+		{
+			"includes": ["src/**", "!src/react/**", "!src/admin/**", "!**/*.test.{ts,mts,cts,tsx}", "!**/__test__/**"],
 			"plugins": [
 				"../../biome-plugins/no-inline-function-in-object.grit",
 				"../../biome-plugins/no-double-assertion.grit"

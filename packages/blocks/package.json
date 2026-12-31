@@ -8,6 +8,7 @@
 	"exports": {
 		".": "./src/index.ts",
 		"./react": "./src/react/index.ts",
+		"./admin": "./src/admin/index.ts",
 		"./styles.css": "./src/react/styles.css"
 	},
 	"sideEffects": [
@@ -26,6 +27,7 @@
 		"@monti-cms/admin": "workspace:*",
 		"@monti-cms/core": "workspace:*",
 		"@monti-cms/render": "workspace:*",
+		"@monti-cms/ui": "workspace:*",
 		"lucide-react": "^1.90.0",
 		"react": ">=19",
 		"react-dom": ">=19"
@@ -35,6 +37,9 @@
 			"optional": true
 		},
 		"@monti-cms/render": {
+			"optional": true
+		},
+		"@monti-cms/ui": {
 			"optional": true
 		},
 		"lucide-react": {

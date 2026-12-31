@@ -9,6 +9,7 @@ export default createStrykerConfig("blocks", {
 		"!src/**/types.ts",
 		"!src/react/index.ts",
 		"!src/react/ui/**",
+		"!src/admin/**",
 	],
 	vitest: { configFile: "vitest.unit.config.ts" },
 });

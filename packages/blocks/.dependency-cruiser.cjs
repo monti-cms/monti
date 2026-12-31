@@ -23,11 +23,18 @@ module.exports = {
 			},
 		},
 		{
-			name: "root-never-imports-react",
-			comment: "blocks.md 1절: 루트 순수 데이터 계약은 src/react/를 참조하지 않는다.",
+			name: "root-never-imports-react-or-admin",
+			comment: "blocks.md 1절: 루트 순수 데이터 계약은 src/react/와 src/admin/을 참조하지 않는다.",
 			severity: "error",
-			from: { path: "^src/", pathNot: "(?:^src/react/|\\.test\\.tsx?$|/__test__/)" },
-			to: { path: "^src/react/" },
+			from: { path: "^src/", pathNot: "(?:^src/(?:react|admin)/|\\.test\\.tsx?$|/__test__/)" },
+			to: { path: "^src/(?:react|admin)/" },
+		},
+		{
+			name: "react-never-imports-admin-or-ui",
+			comment: "blocks.md 3절: 블로그 렌더러 src/react/는 src/admin/과 @monti-cms/ui에 의존하지 않는다.",
+			severity: "error",
+			from: { path: "^src/react/", pathNot: "(?:\\.test\\.tsx?$|/__test__/)" },
+			to: { path: "(?:^src/admin/|(^|/)node_modules/@monti-cms/ui/)" },
 		},
 		{
 			name: "no-test-helpers-in-production",
