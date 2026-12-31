@@ -192,16 +192,20 @@ test("BLK-RCT-3 `<MontiDoc />`에 `components`와 `styles.css`를 연결하면 `
 	const findClipped = await openDoc(paragraph(text("왼끝", long)), paragraph(text("오른끝", long)));
 	const [start, end] = findClipped("p");
 	const box = start?.parentElement as HTMLElement;
-	box.style.cssText = "margin-left: 300px; width: 420px; overflow-x: hidden; padding-top: 120px";
 	if (end) end.style.textAlign = "end";
-	for (const each of findClipped(".monti-block-tooltip")) {
-		const tip = each.querySelector<HTMLElement>('[role="tooltip"]');
-		each.querySelector<HTMLElement>("[tabindex]")?.focus();
-		// BLK-RCT-3.4
-		await expect.poll(() => tip?.checkVisibility()).toBe(true);
-		const [inner, outer] = [tip?.getBoundingClientRect(), box.getBoundingClientRect()];
-		// BLK-RCT-3.4
-		expect([(inner?.left ?? 0) >= outer.left, (inner?.right ?? 0) <= outer.right]).toEqual([true, true]);
+	for (const width of [420, 240]) {
+		box.style.cssText = `margin-left: 300px; width: ${width}px; overflow-x: hidden; padding-top: 120px`;
+		for (const each of findClipped(".monti-block-tooltip")) {
+			const tip = each.querySelector<HTMLElement>('[role="tooltip"]');
+			const trigger = each.querySelector<HTMLElement>("[tabindex]");
+			trigger?.blur();
+			trigger?.focus();
+			// BLK-RCT-3.4
+			await expect.poll(() => tip?.checkVisibility()).toBe(true);
+			const [inner, outer] = [tip?.getBoundingClientRect(), box.getBoundingClientRect()];
+			// BLK-RCT-3.4
+			expect([(inner?.left ?? 0) >= outer.left, (inner?.right ?? 0) <= outer.right]).toEqual([true, true]);
+		}
 	}
 });
 
