@@ -103,8 +103,8 @@ function useIssueRow(translation: EditorTranslation) {
 	const fieldLabel = (key: string) => translation.fields[key]?.label ?? key;
 	return (issue: EditorIssue) => {
 		if (issue.kind === "diagnostic") {
-			const { label, detail, tone } = issue.diagnostic;
-			return { label, detail, tone: tone ?? "neutral" };
+			const { label, tag, detail, tone } = issue.diagnostic;
+			return { label, tag, detail, tone: tone ?? "neutral" };
 		}
 		const { target, state } = issue;
 		const status = { tag: t[state], tone: STATE_TONE[state] };

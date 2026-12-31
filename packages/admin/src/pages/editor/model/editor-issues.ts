@@ -10,7 +10,7 @@ export interface JumpTarget {
 }
 
 /** 플러그인이나 맞춤 마크의 진단 하나. */
-type Diagnostic = Omit<CollectedDiagnostic, "plugin">;
+type Diagnostic = Omit<CollectedDiagnostic, "plugin"> & { tag?: string };
 
 /** `확인할 일` 한 줄. */
 export type EditorIssue =

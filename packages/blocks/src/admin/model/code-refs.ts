@@ -140,10 +140,10 @@ export function brokenRefIssues({ doc, blockLinks, blockLinksLoaded }: BodyDiagn
 	return blocksWithin(doc.blocks).flatMap((block) =>
 		inlineGroups(block)
 			.flatMap((group) => brokenRuns(group, blocks))
-			.map((detail, index) => ({
+			.map((phrase, index) => ({
 				id: `${block.id}:${index}`,
-				label: "끊긴 코드 연결",
-				...(detail ? { detail } : {}),
+				label: phrase || "끊긴 코드 연결",
+				...(phrase ? { tag: "끊긴 코드 연결" } : {}),
 				tone: "warning" as const,
 				blockId: block.id,
 				warnOnPublish: true,

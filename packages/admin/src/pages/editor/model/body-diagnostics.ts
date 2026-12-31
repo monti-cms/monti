@@ -8,6 +8,8 @@ import type { MarkRegistry } from "./mark-registry.ts";
 
 /** 확인할 것 하나. `key`는 `mark:<마크 종류>:<진단 id>`다. */
 export interface MarkDiagnostic extends Omit<CollectedDiagnostic, "plugin"> {
+	/** 오른쪽 칸의 짧은 갈래 이름(`끊긴 코드 연결` 등). */
+	tag?: string;
 	/** 남은 채 발행하려 하면 한 번 더 묻는다. */
 	warnsOnPublish: boolean;
 }
@@ -16,7 +18,7 @@ const isText = (value: unknown): value is string => typeof value === "string" &&
 
 /** 받아 둘 수 있는 진단이면 화면에 쓸 모양으로 바꾼다. `id`나 `label`이 비면 버린다. */
 function checked(type: string, item: Partial<BodyDiagnostic> | null | undefined): MarkDiagnostic[] {
-	const { id, label, detail, tone, blockId, warnOnPublish } = item ?? {};
+	const { id, label, tag, detail, tone, blockId, warnOnPublish } = item ?? {};
 	if (!isText(id) || !isText(label)) return [];
 	return [
 		{
@@ -24,6 +26,7 @@ function checked(type: string, item: Partial<BodyDiagnostic> | null | undefined)
 			id,
 			label,
 			warnsOnPublish: warnOnPublish === true,
+			...(isText(tag) ? { tag } : {}),
 			...(isText(detail) ? { detail } : {}),
 			...(tone === "warning" || tone === "neutral" ? { tone } : {}),
 			...(isText(blockId) ? { target: { kind: "block", id: blockId } } : {}),

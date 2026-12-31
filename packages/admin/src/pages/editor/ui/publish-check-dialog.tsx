@@ -9,11 +9,12 @@ export interface PublishCheckDialogProps {
 	onBack: () => void;
 }
 
-/** 본문에 경고가 남은 채 발행하려 할 때의 확인 창. 같은 이름의 경고는 수로 묶는다. */
+/** 본문에 경고가 남은 채 발행하려 할 때의 확인 창. 같은 갈래(`tag`, 없으면 `label`)의 경고는 수로 묶는다. */
 export function PublishCheckDialog({ open, warnings, onConfirm, onBack }: PublishCheckDialogProps) {
 	const m = useMessages().editor.publishCheck;
-	const labels = [...new Set(warnings.map(({ label }) => label))];
-	const counts = labels.map((label) => m.count(label, warnings.filter((each) => each.label === label).length));
+	const kindOf = ({ tag, label }: MarkDiagnostic) => tag ?? label;
+	const kinds = [...new Set(warnings.map(kindOf))];
+	const counts = kinds.map((kind) => m.count(kind, warnings.filter((each) => kindOf(each) === kind).length));
 	return (
 		<ConfirmDialog
 			open={open}

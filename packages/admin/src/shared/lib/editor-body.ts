@@ -73,6 +73,8 @@ export interface BodyDiagnostic {
 	/** 같은 마크의 진단끼리 겹치지 않는 이름. */
 	id: string;
 	label: string;
+	/** 오른쪽 칸에 색으로 보일 짧은 갈래 이름(`끊긴 코드 연결` 등). 발행 확인 창의 묶음 이름으로도 쓴다. */
+	tag?: string;
 	detail?: string;
 	tone?: "neutral" | "warning";
 	/** 고르면 옮겨 갈 블록. */

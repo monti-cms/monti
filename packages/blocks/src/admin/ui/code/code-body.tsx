@@ -11,9 +11,7 @@ import {
 	CodeGround,
 	CodeNumber,
 	type CodeNumberProps,
-	Icon,
 } from "@monti-cms/ui";
-import { FileCode2 } from "lucide-react";
 import { type ReactNode, type RefObject, useEffect, useRef, useState } from "react";
 import { languageName } from "../../../code/highlight";
 import type { LineEffect, ResolvedCodeBlock } from "../../../code/types";
@@ -108,7 +106,7 @@ function HeadTitle({ value, onCommit }: { value: string; onCommit: (title: strin
 	);
 }
 
-/** 머리 줄: 파일 이름이 있으면 왼쪽에 아이콘+파일명, 오른쪽에 언어를 두고, 파일 이름이 없으면 왼쪽에 언어를 둔다. */
+/** 머리 줄: 파일 이름이 있으면 왼쪽에 두고, 언어는 파일명 유무와 관계없이 항상 오른쪽 끝에 고정한다. */
 export function CodeHead({
 	source,
 	parentType,
@@ -135,28 +133,15 @@ export function CodeHead({
 	) : (
 		<CodeBlockLanguage readOnly value={langLabel} />
 	);
-	if (showTitle && title) {
-		return (
-			<>
-				<CodeBlockTitle>
-					<Icon icon={FileCode2} size="sm" />
-					{onTitleCommit ? <HeadTitle value={title} onCommit={onTitleCommit} /> : title}
-				</CodeBlockTitle>
-				<CodeBlockActions>
-					{langNode}
-					{copies ? <CodeBlockCopyButton value={code} /> : null}
-				</CodeBlockActions>
-			</>
-		);
-	}
 	return (
 		<>
-			{langNode}
-			{copies ? (
-				<CodeBlockActions>
-					<CodeBlockCopyButton value={code} />
-				</CodeBlockActions>
+			{showTitle && title ? (
+				<CodeBlockTitle>{onTitleCommit ? <HeadTitle value={title} onCommit={onTitleCommit} /> : title}</CodeBlockTitle>
 			) : null}
+			<CodeBlockActions>
+				{langNode}
+				{copies ? <CodeBlockCopyButton value={code} /> : null}
+			</CodeBlockActions>
 		</>
 	);
 }
