@@ -15,7 +15,7 @@ const definitions: Record<string, MarkDefinition> = {
 const waysOf = (hasEditor: boolean) =>
 	Object.fromEntries(
 		Object.entries(definitions).map(([name, definition]) => {
-			const { auto, canAdd, canEdit } = markForm(definition, hasEditor);
+			const { auto, canAdd, canEdit } = markForm(definition, hasEditor ? { Editor: () => null } : {});
 			return [name, [auto, canAdd, canEdit]];
 		}),
 	);
@@ -42,7 +42,9 @@ describe("맞춤 마크를 고치는 방법", () => {
 
 	it("회귀: 카드는 전용 `Editor`나 고칠 칸이 있는지와 관계없이 속성 정의가 있는 마크에만 뜬다", () => {
 		const cardsOf = (hasEditor: boolean) =>
-			Object.values(definitions).map((definition) => markForm(definition, hasEditor).hasCard);
+			Object.values(definitions).map(
+				(definition) => markForm(definition, hasEditor ? { Editor: () => null } : {}).hasCard,
+			);
 		expect([cardsOf(false), cardsOf(true)]).toEqual([
 			[false, true, true, true, true, true],
 			[false, true, true, true, true, true],
@@ -51,7 +53,7 @@ describe("맞춤 마크를 고치는 방법", () => {
 
 	it("회귀: 카드에는 칸이 하나면 값만, 여럿이면 칸마다 이름과 값을 적고, 칸이 하나도 없으면 속성을 모두 적는다", () => {
 		const summary = (name: string, attrs: Record<string, unknown>) =>
-			markSummary(markForm(definitions[name] as MarkDefinition, false), attrs);
+			markSummary(markForm(definitions[name] as MarkDefinition), attrs);
 		expect([
 			summary("line", { text: "도움말", extra: "keep" }),
 			summary("pair", { color: "red", background: "yellow", extra: "keep" }),

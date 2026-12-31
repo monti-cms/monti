@@ -1,18 +1,10 @@
-import type { BlockDefinition, MarkDefinition } from "@monti-cms/core";
-import type { RenderComponents } from "@monti-cms/render";
 import { createContext, useContext } from "react";
-import type { EditorBlockComponents } from "./editor-block-view.ts";
-import type { EditorCodeBlockConfig } from "./editor-code-block.ts";
 import type { EditorMarkConfigs } from "./editor-marks.ts";
+import type { SiteParts } from "./site-parts.ts";
 
-/** 사이트가 `monti.config.ts`와 `<MontiDoc />`에 주는 것과 같은 맞춤 블록 · 마크 정의와 컴포넌트, 편집기에서만 쓰는 컴포넌트와 마크 단추의 모습. */
-export interface SiteBlocks {
-	blocks?: readonly BlockDefinition[];
-	marks?: readonly MarkDefinition[];
-	components?: RenderComponents;
-	editorComponents?: EditorBlockComponents;
+/** 사이트가 관리자에 준 맞춤 블록 · 마크 한 벌: 정의와 컴포넌트(`SiteParts`), 마크마다의 단추와 카드. */
+export interface SiteBlocks extends SiteParts {
 	editorMarks?: EditorMarkConfigs;
-	codeEditor?: EditorCodeBlockConfig;
 }
 
 export const SiteBlocksContext = createContext<SiteBlocks>({});

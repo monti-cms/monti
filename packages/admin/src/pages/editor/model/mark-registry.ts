@@ -45,6 +45,10 @@ export const codeMarkTypes = (marks: MarkRegistry): readonly string[] => [
 	...[...marks.values()].filter(isCodeMark).map(({ type }) => type),
 ];
 
+/** 코드 블록 밖의 글에 걸 수 있는 맞춤 마크의 `type`들. */
+export const proseMarkTypes = (marks: MarkRegistry): readonly string[] =>
+	[...marks.values()].filter(isProseMark).map(({ type }) => type);
+
 /** 코드 블록이 담을 수 있는 저장된 마크인지. 편집기가 모르는 마크는 원형 그대로 담고, 링크처럼 아는 마크는 걸 수 있는 것만 담는다. */
 export const fitsCode = (marks: MarkRegistry, type: string): boolean =>
 	codeMarkTypes(marks).includes(type) || !(BUILT_IN.has(type) || marks.has(type));
@@ -72,7 +76,7 @@ export function fitsDefinition(marks: MarkRegistry, { type, ...attrs }: { type: 
 
 /** 글 블록(문단 · 제목 · 표 칸 · 각주 · 글을 담는 맞춤 블록) 노드에 적는 마크 목록. */
 export const proseMarkNames = (marks: MarkRegistry): string =>
-	[...BUILT_IN, RAW_MARK, ...[...marks.values()].filter(isProseMark).map(({ type }) => customMarkName(type))].join(" ");
+	[...BUILT_IN, RAW_MARK, ...proseMarkTypes(marks).map(customMarkName)].join(" ");
 
 /** 코드 블록 노드에 적는 마크 목록. */
 export const codeMarkNames = (marks: MarkRegistry): string =>

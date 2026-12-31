@@ -1,5 +1,6 @@
 import type { ComponentType, ReactNode } from "react";
 import type { Block } from "../../data/types.ts";
+import type { EditorBodySession } from "./editor-body.ts";
 
 type Attrs = Readonly<Record<string, unknown>>;
 
@@ -28,6 +29,10 @@ export interface EditorCodeBlockProps {
 	activeMarks: Readonly<Record<string, Attrs | true>>;
 	/** 이 편집기에서 코드 블록 안에 걸 수 있는 마크의 `type`들. */
 	allowedCodeMarks: readonly string[];
+	/** 이 편집기에서 코드 블록 밖의 글에 걸 수 있는 맞춤 마크의 `type`들. */
+	allowedProseMarks: readonly string[];
+	/** 이 블록이 든 본문. 다른 블록이나 글자를 함께 고칠 때 쓴다. */
+	body: EditorBodySession;
 	/** 바꿀 속성만 넘긴다(`undefined`면 뺀다). 저장할 수 없는 값이거나 읽기 전용이면 아무것도 바꾸지 않고 `false`다. */
 	setAttrs: (patch: Attrs) => boolean;
 	/**

@@ -1,6 +1,6 @@
 import { Anchored, LinkTargetBadge, type Spot } from "@monti-cms/ui";
 import type { Editor } from "@tiptap/react";
-import { useEffect, useState } from "react";
+import { type MouseEvent, useEffect, useRef, useState } from "react";
 import { firstLineHeight } from "./use-unit-boxes.ts";
 
 // 클릭 연결 모드에서 누를 블록: 클릭한 자리의 가장 안쪽 말단 블록. 마우스를 올린 블록도 같은 규칙으로 찾아 왼쪽 여백에 연결 표시를 세운다.
@@ -13,7 +13,7 @@ function isContainerElement(element: Element): boolean {
 }
 
 /** 클릭한 자리에서 가장 안쪽 말단 블록을 찾는다. 목록 불릿 · 인용 여백 · 체크박스를 눌러도 안쪽 말단 블록으로 해석한다. */
-export function pickLeafBlock(target: EventTarget | null): HTMLElement | null {
+function pickLeafBlock(target: EventTarget | null): HTMLElement | null {
 	if (!(target instanceof Element)) return null;
 	let element: Element | null = target.closest("[data-block-id]");
 	if (!element) return null;
@@ -21,6 +21,36 @@ export function pickLeafBlock(target: EventTarget | null): HTMLElement | null {
 		element = [...element.querySelectorAll("[data-block-id]")].find((child) => !isContainerElement(child)) ?? null;
 	}
 	return element instanceof HTMLElement ? element : null;
+}
+
+/**
+ * 연결 모드에서 본문 칸이 받을 누름: 누른 말단 블록을 `onPick`에 알리고 본문에는 넘기지 않는다. 연결 모드가 아니면 `onPick`을 주지 않는다.
+ * 누른 블록의 단추(체크박스 · 각주 번호 · 파일)가 이어지는 click에 반응하지 않게, 손을 뗀 뒤 click까지 삼킨다.
+ */
+export function useLinkPress(onPick: ((blockId: string) => void) | undefined) {
+	const swallowsClick = useRef(false);
+	return {
+		onMouseDownCapture: (event: MouseEvent) => {
+			if (!onPick || event.button !== 0) return;
+			const blockId = pickLeafBlock(event.target)?.getAttribute("data-block-id");
+			if (!blockId) return;
+			event.preventDefault();
+			event.stopPropagation();
+			swallowsClick.current = true;
+			const release = () =>
+				setTimeout(() => {
+					swallowsClick.current = false;
+				}, 0);
+			window.addEventListener("mouseup", release, { once: true, capture: true });
+			onPick(blockId);
+		},
+		onClickCapture: (event: MouseEvent) => {
+			if (!swallowsClick.current) return;
+			swallowsClick.current = false;
+			event.preventDefault();
+			event.stopPropagation();
+		},
+	};
 }
 
 /**
@@ -37,7 +67,7 @@ export function useLinkTarget(
 	useEffect(() => {
 		setTarget(null);
 		if (!dom || !linking) return;
-		const over = (event: MouseEvent) => {
+		const over = (event: globalThis.MouseEvent) => {
 			const element = pickLeafBlock(event.target);
 			const id = element?.getAttribute("data-block-id");
 			setTarget(element && id && (!linkable || linkable.has(id)) ? element : null);

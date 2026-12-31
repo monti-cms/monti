@@ -11,13 +11,14 @@ import {
 import { useStatusBarState } from "../../../entities/plugin/ui/status-bar-store.tsx";
 import { useMessages } from "../../../shared/i18n/i18n.tsx";
 import { describeBodyBlock, placedBlocks } from "../model/body-block-label.ts";
+import type { MarkDiagnostic } from "../model/body-diagnostics.ts";
 import { buildEditorIssues, type EditorIssue, type EditorIssues, issueGroup } from "../model/editor-issues.ts";
 import { isDirty, isNewEntry } from "../model/editor-session.ts";
 import type { useEditorController } from "./use-editor-controller.ts";
 import type { EditorTranslation } from "./use-editor-translation.ts";
 import { usePluginEntry } from "./use-plugin-entry.ts";
 
-// 편집 화면이 앱 공통 상태 줄에 알리는 것: 지금 글의 맥락(고치는 초안 포함)과 `확인할 일`(번역 확인 + 플러그인 진단).
+// 편집 화면이 앱 공통 상태 줄에 알리는 것: 지금 글의 맥락(고치는 초안 포함)과 `확인할 일`(번역 확인 + 본문 · 플러그인 진단).
 
 interface UseEditorStatusBarInput {
 	ctrl: ReturnType<typeof useEditorController>;
@@ -25,6 +26,8 @@ interface UseEditorStatusBarInput {
 	collection: string;
 	id: string;
 	locale?: string;
+	/** 초안 본문에서 맞춤 마크가 찾은 것. */
+	bodyDiagnostics: readonly MarkDiagnostic[];
 }
 
 /** 지금 글의 맥락. 글을 읽는 동안이나 미번역 화면에서는 주소의 글 · 언어만 알린다. */
@@ -44,9 +47,9 @@ function editorContext({ ctrl, collection, id, locale }: UseEditorStatusBarInput
 	};
 }
 
-/** 맥락을 알리고, 초안을 고치는 동안 플러그인 진단과 번역 확인을 모아 `확인할 일` 단추를 세운다. 발행본 보기와 플러그인의 전체 화면 모드에서는 없다. */
+/** 맥락을 알리고, 초안을 고치는 동안 본문 · 플러그인 진단과 번역 확인을 모아 `확인할 일` 단추를 세운다. 발행본 보기와 플러그인의 전체 화면 모드에서는 없다. */
 export function useEditorStatusBar(input: UseEditorStatusBarInput): EditorIssues {
-	const { ctrl, translation, collection } = input;
+	const { ctrl, translation, collection, bodyDiagnostics } = input;
 	const plugins = usePlugins();
 	useStatusBarContext(editorContext(input));
 	const { state, data, session, isPublishedView } = ctrl;
@@ -74,8 +77,13 @@ export function useEditorStatusBar(input: UseEditorStatusBarInput): EditorIssues
 	);
 	const status = editing && translation.isTranslation ? translation.status : undefined;
 	const issues = useMemo(
-		() => buildEditorIssues({ status, titleKey: data.titleKey, diagnostics }),
-		[status, data.titleKey, diagnostics],
+		() =>
+			buildEditorIssues({
+				status,
+				titleKey: data.titleKey,
+				diagnostics: editing ? [...bodyDiagnostics, ...diagnostics] : [],
+			}),
+		[status, data.titleKey, editing, bodyDiagnostics, diagnostics],
 	);
 	useStatusBarIssues(
 		editing && issues.items.length > 0 ? { count: issues.items.length, warning: issues.hasWarning } : null,

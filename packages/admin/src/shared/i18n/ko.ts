@@ -173,6 +173,10 @@ export interface Messages {
 		back: string;
 		/** 저장한 지 얼마나 됐는지(`2분 전에 저장함`). */
 		savedAgo: (ms: number) => string;
+		/** 고르기를 기다리는 막대에서 고른 글자를 확정하는 단추. */
+		modeConfirm: string;
+		/** 본문에 경고가 남은 채 발행하려 할 때의 확인 창. */
+		publishCheck: { title: string; count: (label: string, count: number) => string; confirm: string; back: string };
 		/** 제안 카드의 말 시각(`방금`, `1분 전`). */
 		ago: (ms: number) => string;
 		save: string;
@@ -910,6 +914,13 @@ export const ko: Messages = {
 	},
 	editor: {
 		back: "글 목록",
+		modeConfirm: "선택",
+		publishCheck: {
+			title: "그대로 발행할까요?",
+			count: (label, count) => `${label} ${count}건`,
+			confirm: "그대로 발행",
+			back: "돌아가서 확인",
+		},
 		savedAgo: (ms) => (ms < MINUTE ? "방금 저장함" : `${agoKo(ms)}에 저장함`),
 		ago: agoKo,
 		save: "저장",

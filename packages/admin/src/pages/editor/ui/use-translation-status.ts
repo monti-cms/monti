@@ -91,6 +91,12 @@ export function useTranslationStatus({ translation, session, pushToast }: UseTra
 	}
 
 	return {
+		/** 지금까지 읽은 확인 상태. 화면이 다시 그려지기 전에도 맞다. */
+		readStatus: () => (enabled ? queryClient.getQueryData(statusOptions.queryKey) : undefined),
+		/** 확인 상태를 읽을 때까지 기다린다. 읽지 못해도 끝난다. */
+		waitForStatus: async () => {
+			if (enabled) await queryClient.ensureQueryData({ ...statusOptions, retry: false }).catch(() => undefined);
+		},
 		source: enabled ? sourceQuery.data : undefined,
 		status: enabled ? statusQuery.data : undefined,
 		failed: enabled && (sourceQuery.isLoadingError || statusQuery.isLoadingError),

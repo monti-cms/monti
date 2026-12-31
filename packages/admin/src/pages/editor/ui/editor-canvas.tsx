@@ -24,6 +24,7 @@ interface EditorCanvasProps
 		| "onKeepRemoved"
 		| "onDeleteRemoved"
 		| "placeholders"
+		| "blockLinks"
 	> {
 	title: string;
 	/** 제목 바로 위에 서는 조용한 메타 줄(발행 상태 · 발행 시각). */

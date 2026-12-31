@@ -184,6 +184,13 @@ export const en: Messages = {
 	},
 	editor: {
 		back: "Entries",
+		modeConfirm: "Select",
+		publishCheck: {
+			title: "Publish as is?",
+			count: (label, count) => `${label} (${count})`,
+			confirm: "Publish as is",
+			back: "Go back and check",
+		},
 		savedAgo: (ms) => (ms < MINUTE ? "Saved just now" : `Saved ${agoEn(ms)}`),
 		ago: agoEn,
 		save: "Save",

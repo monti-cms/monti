@@ -77,7 +77,7 @@ function LineMarkForm({ field, mark, session, onDone }: Omit<AutoFormProps, "def
 /** 정의에서 만든 마크의 폼. 고른 글자 조각마다 합친 속성이 모두 정의에 맞아야 건다. */
 function AutoMarkForm({ definition, mark, session, onDone }: AutoFormProps) {
 	const m = useMessages().editor.custom;
-	const { auto, fields, canAdd } = markForm(definition, false);
+	const { auto, fields, canAdd } = markForm(definition);
 	const [first] = fields;
 	const isUsable = auto !== "none" && (canAdd || mark.attrs !== null);
 	if (isUsable && auto === "line" && first)

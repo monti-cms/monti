@@ -16,14 +16,25 @@ import {
 } from "lucide-react";
 import { useState } from "react";
 import { useMessages } from "../../../shared/i18n/i18n.tsx";
+import { isMarkAvailable, markLook } from "../../../shared/lib/editor-marks.ts";
+import { runIsolated } from "../../../shared/lib/run-isolated.ts";
 import { useSiteBlocks } from "../../../shared/lib/site-blocks.ts";
 import { fitsCode, isProseMark, NO_CUSTOM_MARKS } from "../model/mark-registry.ts";
 import { markView } from "./custom-mark.ts";
 import { CustomMarkButtons } from "./custom-mark-buttons.tsx";
 import { editBody, useBodyHost } from "./engine/body-host.tsx";
+import { useBodySession } from "./engine/body-session.tsx";
 import { textAnchor } from "./engine/floating-position.ts";
 import { canInsertFootnote, insertFootnote } from "./engine/footnote-tree.ts";
-import { clearFormat, type FormatMark, hasFormat, linkSelected, selectedLink } from "./engine/mark-edits.ts";
+import {
+	clearFormat,
+	customMarkOn,
+	type FormatMark,
+	hasFormat,
+	linkSelected,
+	selectedLink,
+	selectedRanges,
+} from "./engine/mark-edits.ts";
 import { useFloatingEscape } from "./engine/use-dismiss.ts";
 import { LinkForm } from "./link-form.tsx";
 import { MarkEditCard } from "./mark-edit-card.tsx";
@@ -84,9 +95,14 @@ export function FormattingToolbar({ editor, onClose }: FormattingToolbarProps) {
 	/** 고치는 것: `LINK`나 맞춤 마크의 `type`. */
 	const [target, setTarget] = useState(LINK);
 	const { marks } = useBodyHost();
-	const { editorMarks } = useSiteBlocks();
-	// 자동으로 고칠 수 없는 필수 속성이 있고 전용 `Editor`도 없는 마크는 걸 수 없다. 이미 걸린 것은 본문에 그대로 남는다.
-	const custom = [...marks.values()].filter((each) => isProseMark(each) && markView(editorMarks, each).form.canAdd);
+	const site = useSiteBlocks();
+	const { editorMarks } = site;
+	const body = useBodySession();
+	// 자동으로 고칠 수 없는 필수 속성이 있고 전용 `Editor`도 `onAction`도 없는 마크는 걸 수 없다. 이미 걸린 것은 본문에 그대로 남는다.
+	const custom = [...marks.values()].filter(
+		(each) =>
+			isProseMark(each) && markView(editorMarks, each).form.canAdd && isMarkAvailable(editorMarks, each.type, site),
+	);
 	const active = useEditorState({
 		editor,
 		selector: ({ editor: now }) => ({
@@ -102,6 +118,15 @@ export function FormattingToolbar({ editor, onClose }: FormattingToolbarProps) {
 	const edit = (type: string) => {
 		setTarget(type);
 		open();
+	};
+	/** 사이트가 단추에 준 일이 있으면 그것을 하고, 없으면 속성 카드를 연다. */
+	const act = (type: string) => {
+		const { onAction } = markLook(editorMarks, type);
+		if (!onAction) return edit(type);
+		const { selection, doc } = editor.state;
+		const { attrs } = customMarkOn(doc, selectedRanges(selection), type);
+		editor.commands.focus();
+		runIsolated(() => onAction({ type, range: { from: selection.from, to: selection.to }, attrs, body, site }));
 	};
 	const finish = () => {
 		close();
@@ -167,7 +192,7 @@ export function FormattingToolbar({ editor, onClose }: FormattingToolbarProps) {
 										key={custom.map(({ type }) => type).join(" ")}
 										editor={editor}
 										definitions={custom}
-										onEdit={edit}
+										onEdit={act}
 									/>
 								</>
 							) : null}
