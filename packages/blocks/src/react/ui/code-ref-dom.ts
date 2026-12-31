@@ -1,3 +1,4 @@
+import { nameToken } from "../../code/links";
 import type { CodeRefTarget, CodeToken } from "../../code/types";
 import { REVEAL } from "./use-reveal";
 
@@ -18,7 +19,7 @@ export function findLines({ block, anchor }: CodeRefTarget, { blockLinks = {}, s
 	const figureOf = (id: string) => figures.find(({ dataset }) => dataset.codeBlock === id);
 	const linked = Object.hasOwn(blockLinks, block) ? figureOf(blockLinks[block]) : undefined;
 	const lines = (figureOf(block) ?? linked)?.querySelectorAll<HTMLElement>("[data-anchor]") ?? [];
-	return [...lines].filter(({ dataset }) => dataset.anchor?.split("\n").includes(anchor));
+	return [...lines].filter(({ dataset }) => dataset.anchor?.split(" ").includes(nameToken(anchor)));
 }
 
 /** 한 줄이라도 화면 안에 보이는지. 숨긴 패널이나 닫힌 접기 안의 줄은 보이지 않는다. */
@@ -39,7 +40,8 @@ export function focusLines(lines: readonly HTMLElement[]): () => void {
 	};
 }
 
-function ancestorsOf(element: HTMLElement): HTMLElement[] {
+/** 바깥에서부터의 조상들. */
+export function ancestorsOf(element: HTMLElement): HTMLElement[] {
 	const { parentElement } = element;
 	return parentElement ? [...ancestorsOf(parentElement), parentElement] : [];
 }

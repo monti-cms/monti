@@ -1,13 +1,26 @@
 "use client";
 
 import { type RefObject, useCallback, useEffect, useId, useSyncExternalStore } from "react";
-import { scrollBehavior } from "./code-ref-dom";
+import { ancestorsOf, scrollBehavior } from "./code-ref-dom";
 
-/** 코드로 옮겨 가기 전에 읽던 곳. `top`은 그때 누른 글자의 화면 안 높이다. */
+interface Offset {
+	top: number;
+	left: number;
+}
+
+/** 코드로 옮겨 가기 전에 읽던 곳. */
 interface ReturnSpot {
 	owner: string;
-	top: number;
+	/** 누른 글자의 화면 안 자리. 옮겨 가며 펼친 것 때문에 글이 밀려도 이 자리로 돌아온다. */
+	trigger: Offset;
+	/** 글자를 감싼 상자마다의 스크롤. */
+	boxes: { box: HTMLElement; offset: Offset }[];
 }
+
+const placeOf = (element: HTMLElement): Offset => element.getBoundingClientRect();
+
+/** `trigger`를 감싼 상자들. 화면 전체를 움직이는 것은 뺀다. */
+const boxesAround = (trigger: HTMLElement) => ancestorsOf(trigger).filter((box) => box !== document.scrollingElement);
 
 /** 마지막으로 옮겨 간 연결의 것 하나만 둔다. */
 let spot: ReturnSpot | null = null;
@@ -36,12 +49,23 @@ export function useReturnSpot(trigger: RefObject<HTMLElement | null>) {
 	}, [owner]);
 	useEffect(() => forget, [forget]);
 	const leave = () => {
-		if (trigger.current) setSpot({ owner, top: trigger.current.getBoundingClientRect().top });
+		const { current } = trigger;
+		if (!current) return;
+		const boxes = boxesAround(current).map((box) => ({ box, offset: { top: box.scrollTop, left: box.scrollLeft } }));
+		setSpot({ owner, trigger: placeOf(current), boxes });
 	};
 	const goBack = () => {
 		const { current } = trigger;
 		if (!current || !spot) return;
-		window.scrollBy({ top: current.getBoundingClientRect().top - spot.top, behavior: scrollBehavior() });
+		const behavior = scrollBehavior();
+		let { top, left } = placeOf(current);
+		for (const { box, offset } of spot.boxes) {
+			// 상자가 돌아가는 만큼 글자도 움직인다.
+			top += box.scrollTop - offset.top;
+			left += box.scrollLeft - offset.left;
+			box.scrollTo({ ...offset, behavior });
+		}
+		window.scrollBy({ top: top - spot.trigger.top, left: left - spot.trigger.left, behavior });
 		current.focus({ preventScroll: true });
 		forget();
 	};

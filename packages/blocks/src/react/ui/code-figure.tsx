@@ -1,5 +1,5 @@
 import { ChevronRight, Folder } from "lucide-react";
-import { codeLineId } from "../../code/links";
+import { codeLineId, nameToken } from "../../code/links";
 import type { CodeToken, ResolvedCodeBlock } from "../../code/types";
 import { type CodeLineView, type CodePart, type CodeView, codeViewOf } from "../model/code-view";
 import { CodeFold, CodeTip } from "./code-leaves";
@@ -36,7 +36,7 @@ function drawLine(line: CodeLineView, { view, place, isNumbered }: LineContext) 
 			className="monti-block-code-line"
 			data-line={isNumbered ? number : undefined}
 			data-effect={effects.join(" ") || undefined}
-			data-anchor={anchors.join("\n") || undefined}
+			data-anchor={anchors.map(nameToken).join(" ") || undefined}
 		>
 			{drawPieces(pieces, LEAVES)}
 			{number < view.lineCount ? "\n" : null}

@@ -1,7 +1,7 @@
 "use client";
 
 import type { MarkRenderProps } from "@monti-cms/render";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { type KeyboardEvent, useCallback, useEffect, useRef, useState } from "react";
 import type { z } from "zod";
 import type { codeRef } from "../../marks";
 import { PreviewPopover, PreviewSheet, ReturnButton } from "./code-preview";
@@ -26,6 +26,8 @@ const CLOSE_AFTER = 150;
 const FOCUS_FOR = 2500;
 
 const CLOSED: readonly PreviewLine[] = [];
+
+const isFocused = (element: Element | null) => element !== null && document.activeElement === element;
 
 /** 앞서 맡긴 일을 물리고 새로 맡기는 타이머. 화면에서 내려가면 맡긴 일을 버린다. */
 function useTimer() {
@@ -75,9 +77,11 @@ function useLineFocus() {
  */
 export function CodeRef({ attrs, children, blockLinks, scope }: CodeRefProps) {
 	const trigger = useRef<HTMLButtonElement>(null);
+	const jumpButton = useRef<HTMLButtonElement>(null);
 	const isTouch = useTouch();
 	const [isBroken, setBroken] = useState(false);
 	const [preview, setPreview] = useState(CLOSED);
+	const [wasInPreview, setWasInPreview] = useState(false);
 	const { focus, flash, blur } = useLineFocus();
 	const { after, cancel } = useTimer();
 	const { isAway, leave, goBack } = useReturnSpot(trigger);
@@ -86,10 +90,16 @@ export function CodeRef({ attrs, children, blockLinks, scope }: CodeRefProps) {
 	useEffect(() => setBroken(find().length === 0));
 	useEffect(() => {
 		if (preview.length === 0) return;
-		const close = ({ key }: KeyboardEvent) => key === "Escape" && setPreview(CLOSED);
+		const close = ({ key }: { key: string }) => {
+			if (key !== "Escape") return;
+			if (isFocused(jumpButton.current)) trigger.current?.focus();
+			// 글자가 초점을 받으면 미리보기를 다시 열려고 한다.
+			cancel();
+			setPreview(CLOSED);
+		};
 		document.addEventListener("keydown", close);
 		return () => document.removeEventListener("keydown", close);
-	}, [preview]);
+	}, [preview, cancel]);
 	if (isBroken) return children;
 
 	const close = () => {
@@ -103,10 +113,16 @@ export function CodeRef({ attrs, children, blockLinks, scope }: CodeRefProps) {
 	};
 	const lookAway = () => {
 		blur();
-		after(CLOSE_AFTER, close);
+		after(CLOSE_AFTER, () => !isFocused(jumpButton.current) && close());
+	};
+	const enterPreview = (event: KeyboardEvent) => {
+		if (event.key !== "Tab" || event.shiftKey || !jumpButton.current) return;
+		event.preventDefault();
+		jumpButton.current.focus();
 	};
 	const jump = () => {
 		const lines = find();
+		setWasInPreview(isFocused(jumpButton.current));
 		close();
 		leave();
 		revealLines(lines);
@@ -117,6 +133,11 @@ export function CodeRef({ attrs, children, blockLinks, scope }: CodeRefProps) {
 		if (isOnScreen(lines)) flash(lines);
 		else if (isTouch) setPreview(previewOf(lines));
 		else jump();
+	};
+	const comeBack = () => {
+		goBack();
+		// 돌아온 글자가 초점을 받아도 미리보기를 열지 않는다.
+		cancel();
 	};
 	const Preview = isTouch ? PreviewSheet : PreviewPopover;
 	return (
@@ -129,12 +150,20 @@ export function CodeRef({ attrs, children, blockLinks, scope }: CodeRefProps) {
 				onPointerLeave={isTouch ? undefined : lookAway}
 				onFocus={isTouch ? undefined : (event) => event.currentTarget.matches(":focus-visible") && look()}
 				onBlur={isTouch ? undefined : lookAway}
+				onKeyDown={enterPreview}
 				onClick={press}
 			>
 				{children}
 			</button>
-			<Preview lines={preview} anchor={trigger} onJump={jump} onClose={isTouch ? close : lookAway} onKeep={cancel} />
-			{isAway ? <ReturnButton anchor={trigger.current} onClick={goBack} /> : null}
+			<Preview
+				lines={preview}
+				anchor={trigger}
+				jumpButton={jumpButton}
+				onJump={jump}
+				onClose={isTouch ? close : lookAway}
+				onKeep={cancel}
+			/>
+			{isAway ? <ReturnButton anchor={trigger.current} takesFocus={wasInPreview} onClick={comeBack} /> : null}
 		</>
 	);
 }

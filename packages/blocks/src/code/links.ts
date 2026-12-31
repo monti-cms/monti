@@ -7,12 +7,12 @@ import { ANCHOR } from "./values";
 /** 글을 따라 들어가는 최대 깊이. 렌더러가 그리는 깊이와 같다. */
 const MAX_DEPTH = 32;
 
-/** `id`에 쓸 수 있는 글자만 남기고 나머지는 UTF-16 단위마다 `~`와 네 자리 십육진수로 바꾼다. */
-const escaped = (text: string) =>
+/** 이름을 `id`에 쓸 수 있는 글자로만 적는다. 나머지는 UTF-16 단위마다 `~`와 네 자리 십육진수로 바꿔, 이름이 다르면 결과도 다르다. */
+export const nameToken = (text: string) =>
 	text.replace(/[^A-Za-z0-9_]/g, (unit) => `~${unit.charCodeAt(0).toString(16).padStart(4, "0")}`);
 
 /** 코드 블록에서 이름 붙인 줄의 `id`. 블록과 이름의 짝이 다르면 `id`도 다르다. */
-export const codeLineId = (block: string, anchor: string): string => `code-${escaped(block)}--${escaped(anchor)}`;
+export const codeLineId = (block: string, anchor: string): string => `code-${nameToken(block)}--${nameToken(anchor)}`;
 
 /** `MAX_DEPTH`까지의 모든 블록. */
 function blocksWithin(blocks: readonly Block[], depth = 1): Block[] {

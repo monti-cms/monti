@@ -1,6 +1,6 @@
 "use client";
 
-import { type ReactNode, type RefObject, useEffect, useRef } from "react";
+import { type ComponentProps, type KeyboardEvent, type ReactNode, type RefObject, useEffect, useRef } from "react";
 import { createPortal } from "react-dom";
 import { CodeTokenText, digitsStyle } from "./code-pieces";
 import type { PreviewLine } from "./code-ref-dom";
@@ -42,16 +42,27 @@ interface PreviewProps {
 	onClose: () => void;
 }
 
-const JumpButton = ({ onClick }: { onClick: () => void }) => (
-	<button type="button" className="monti-block-code-action" onClick={onClick}>
+const JumpButton = (props: Pick<ComponentProps<"button">, "ref" | "onClick" | "onKeyDown">) => (
+	<button type="button" className="monti-block-code-action" {...props}>
 		코드 전체 보기
 	</button>
 );
 
-/** 글자 곁에 뜨는 미리보기. 마우스를 그 위로 옮기는 동안에는 열려 있다. */
-export function PreviewPopover({ lines, anchor, onJump, onClose, onKeep }: PreviewProps & { onKeep: () => void }) {
+interface PopoverProps extends PreviewProps {
+	jumpButton: RefObject<HTMLButtonElement | null>;
+	onKeep: () => void;
+}
+
+/** 글자 곁에 뜨는 미리보기. 마우스나 초점이 그 안에 있는 동안에는 열려 있다. */
+export function PreviewPopover({ lines, anchor, jumpButton, onJump, onClose, onKeep }: PopoverProps) {
 	const popover = usePopover<HTMLElement>(lines.length > 0, anchor);
 	if (lines.length === 0) return null;
+	/** 띄운 것은 문서 끝에 있다. `Tab`이 글자의 앞뒤로 이어지도록 초점을 먼저 글자로 옮긴다. */
+	const returnFocus = (event: KeyboardEvent) => {
+		if (event.key !== "Tab") return;
+		if (event.shiftKey) event.preventDefault();
+		anchor.current?.focus();
+	};
 	return createPortal(
 		<section
 			ref={popover}
@@ -60,12 +71,13 @@ export function PreviewPopover({ lines, anchor, onJump, onClose, onKeep }: Previ
 			className="monti-block-code-popover"
 			onPointerEnter={onKeep}
 			onPointerLeave={onClose}
+			onBlur={onClose}
 			// 안을 눌러도 글자의 초점이 남게 한다. 초점을 잃으면 누르는 사이에 닫힌다.
 			onMouseDown={(event) => event.preventDefault()}
 		>
 			<PreviewLines lines={lines} />
 			<div className="monti-block-code-actions">
-				<JumpButton onClick={onJump} />
+				<JumpButton ref={jumpButton} onClick={onJump} onKeyDown={returnFocus} />
 			</div>
 		</section>,
 		themeRoot(anchor.current),
@@ -100,11 +112,23 @@ export function PreviewSheet({ lines, anchor, onJump, onClose }: PreviewProps) {
 	);
 }
 
+interface ReturnButtonProps {
+	anchor: Element | null;
+	/** 초점이 있던 미리보기가 닫혔으면 이 단추가 초점을 이어받는다. */
+	takesFocus: boolean;
+	onClick: () => void;
+}
+
 /** 화면 아래에 떠 있는 "읽던 곳으로" 단추. */
-export const ReturnButton = ({ anchor, onClick }: { anchor: Element | null; onClick: () => void }): ReactNode =>
-	createPortal(
-		<button type="button" className="monti-block-code-action monti-block-code-return" onClick={onClick}>
+export function ReturnButton({ anchor, takesFocus, onClick }: ReturnButtonProps): ReactNode {
+	const button = useRef<HTMLButtonElement>(null);
+	useEffect(() => {
+		if (takesFocus) button.current?.focus({ preventScroll: true });
+	}, [takesFocus]);
+	return createPortal(
+		<button ref={button} type="button" className="monti-block-code-action monti-block-code-return" onClick={onClick}>
 			읽던 곳으로
 		</button>,
 		themeRoot(anchor),
 	);
+}

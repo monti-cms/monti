@@ -10,7 +10,8 @@ import { mountDoc, openDoc } from "./__test__/blog";
 
 const HTML = "<img src=x onerror=alert(1)>";
 const FIVE = ["one();", "two();", "three();", "four();", "five();"].join("\n");
-const ref = (block: string, anchor = "c1") => paragraph(text(`${block} 보기`, { type: "codeRef", block, anchor }));
+const ref = (block: string, anchor = "c1", label = block) =>
+	paragraph(text(`${label} 보기`, { type: "codeRef", block, anchor }));
 /** 셋째 줄에 앵커가 달린 다섯 줄짜리 코드. */
 const target = (id: string, attrs: object = {}, lines: object[] = []) =>
 	codeAs(id, { ...attrs, lines: [effect("anchor", 2, 3, { id: "c1" }), ...lines] }, text(FIVE));
@@ -20,6 +21,7 @@ const inPage = (selector: string) => document.querySelector<HTMLElement>(selecto
 const buttonIn = (root: ParentNode, name: string) =>
 	[...root.querySelectorAll("button")].find((each) => each.textContent === name) as HTMLElement;
 const preview = () => inPage(".monti-block-code-popover");
+const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 const leave = () => userEvent.hover(document.documentElement, { position: { x: 1270, y: 5 } });
 const isInView = (element: Element | undefined) => {
 	const { top = -1, bottom = Infinity } = element?.getBoundingClientRect() ?? {};
@@ -46,7 +48,7 @@ test("BLK-CRF-1 연결된 코드가 화면 안에 보이면 마우스를 올린 
 	await expect.poll(() => find("[data-code-focus], [data-focused]").length).toBe(0);
 });
 
-test("BLK-CRF-2 데스크톱에서 화면 밖 코드에 마우스를 올리면 미리보기가 열리고 전체 보기로 숨긴 탭·파일·접기를 펼쳐 이동한 뒤 읽던 곳으로 돌아온다", async () => {
+test("BLK-CRF-2 데스크톱에서 화면 밖 코드의 미리보기를 열고 키보드·클릭으로 전체 보기를 눌러 숨긴 패널을 펼친 뒤 읽던 곳으로 돌아온다", async () => {
 	const find = await openDoc(
 		ref("b1"),
 		ref("b2"),
@@ -64,28 +66,67 @@ test("BLK-CRF-2 데스크톱에서 화면 밖 코드에 마우스를 올리면 �
 		...spacer(),
 		holding("codeExplorer", undefined, codeAs("b0", { title: "a.ts" }, text("a")), target("b2", { title: "b.ts" })),
 		...spacer(),
+		holding("callout", undefined, ...spacer(), ref("b3"), ...spacer(), target("b3"), ...spacer()),
+		...spacer(),
 	);
+	const box = find(".monti-block-callout")[0];
+	Object.assign(box.style, { height: "400px", overflowY: "auto" });
+	const scrolls = () => [window.scrollY, box.scrollTop];
 	onTestFinished(() => window.scrollTo(0, 0));
-	for (const id of ["b1", "b2"]) {
-		const start = window.scrollY;
-		await userEvent.hover(buttonIn(document, `${id} 보기`));
+	const isOpen = () => [preview()?.checkVisibility(), preview()?.querySelector("code")?.textContent];
+	const opened = [true, "two();\nthree();\nfour();\n"];
+	const trigger = buttonIn(document, "b1 보기");
+	const inPreview = () => preview()?.contains(document.activeElement);
+	await userEvent.tab();
+	// BLK-CRF-2.1
+	await expect.poll(() => [document.activeElement === trigger, ...isOpen()]).toEqual([true, ...opened]);
+	for (const back of ["{Shift>}{Tab}{/Shift}", "{Escape}"]) {
+		await userEvent.tab();
 		// BLK-CRF-2.1
-		await expect
-			.poll(() => [preview()?.checkVisibility(), preview()?.querySelector("code")?.textContent])
-			.toEqual([true, "two();\nthree();\nfour();\n"]);
+		expect(document.activeElement?.textContent).toBe("코드 전체 보기");
+		await wait(400);
+		// BLK-CRF-2.1
+		expect([inPreview(), ...isOpen()]).toEqual([true, ...opened]);
+		await userEvent.keyboard(back);
+		await wait(400);
+		// BLK-CRF-2.1
+		expect([document.activeElement === trigger, preview() === undefined]).toEqual([true, back === "{Escape}"]);
+	}
+	await userEvent.tab();
+	await userEvent.tab({ shift: true });
+	await vi.waitUntil(() => preview());
+	await userEvent.tab();
+	await userEvent.tab();
+	// BLK-CRF-2.1
+	await expect.poll(() => [document.activeElement?.textContent, isOpen()]).toEqual(["b2 보기", opened]);
+	await userEvent.tab({ shift: true });
+	await wait(400);
+	for (const id of ["b1", "b2", "b3"]) {
+		const isKeyboard = id === "b1";
+		const from = buttonIn(document, `${id} 보기`);
+		if (id === "b3") from.scrollIntoView({ block: "center" });
+		if (!isKeyboard) await userEvent.hover(from);
+		const start = scrolls();
+		// BLK-CRF-2.1
+		await expect.poll(isOpen).toEqual(opened);
 		const line = find(`[data-code-block="${id}"] [data-anchor]`)[0];
 		// BLK-CRF-2.2
-		expect(line?.checkVisibility()).toBe(false);
-		await userEvent.click(buttonIn(preview() as HTMLElement, "코드 전체 보기"));
+		expect([line?.checkVisibility(), isInView(line)]).toEqual([id === "b3", false]);
+		if (isKeyboard) await userEvent.keyboard("{Tab}{Enter}");
+		else await userEvent.click(buttonIn(preview() as HTMLElement, "코드 전체 보기"));
 		// BLK-CRF-2.2
 		await expect.poll(() => [isInView(line), preview()], { timeout: 5000 }).toEqual([true, undefined]);
 		// BLK-CRF-2.2
 		expect(foldsAround(line).map(({ open }) => open)).toEqual(id === "b1" ? [true, true] : []);
-		await userEvent.click(buttonIn(document, "읽던 곳으로"));
+		if (isKeyboard) await userEvent.keyboard("{Enter}");
+		else await userEvent.click(buttonIn(document, "읽던 곳으로"));
+		const isBack = () => scrolls().every((each, index) => Math.abs(each - start[index]) <= 1);
 		// BLK-CRF-2.3
 		await expect
-			.poll(() => [Math.abs(window.scrollY - start) <= 1, buttonIn(document, "읽던 곳으로")], { timeout: 5000 })
+			.poll(() => [isBack(), buttonIn(document, "읽던 곳으로")], { timeout: 5000 })
 			.toEqual([true, undefined]);
+		// BLK-CRF-2.3
+		expect(id !== "b3" || start.every((each) => each > 0)).toBe(true);
 		await leave();
 	}
 });
@@ -100,7 +141,7 @@ test("BLK-CRF-3 터치 기기에서 화면 밖 코드를 누르면 페이지를 
 	const dialog = page.getByRole("dialog", { name: "연결된 코드" });
 	// BLK-CRF-3.1
 	await expect.poll(() => dialog.query()?.querySelector("code")?.textContent).toBe("two();\nthree();\nfour();\n");
-	await new Promise((resolve) => setTimeout(resolve, 300));
+	await wait(300);
 	// BLK-CRF-3.1
 	expect(window.scrollY).toBe(0);
 });
@@ -111,24 +152,26 @@ test("BLK-CRF-4 대상이 없는 끊긴 코드 연결은 마운트 뒤 버튼 �
 	await expect.poll(() => [find("button").length, find("p")[0]?.innerHTML]).toEqual([0, "없는 블록 보기"]);
 });
 
-test("BLK-CRF-5 같은 페이지의 다른 문서와 번역 매핑 대상 블록이 격리되고 특수문자 ID와 코드 안 HTML 문자열도 안전하게 처리한다", async () => {
+test("BLK-CRF-5 같은 페이지의 다른 문서와 번역 매핑 대상 블록이 격리되고 특수문자·줄바꿈 ID와 코드 안 HTML 문자열도 안전하게 처리한다", async () => {
 	await page.viewport(1280, 900);
-	const code = (id: string, anchor: string, value: string) =>
-		codeAs(id, { lines: [effect("anchor", 0, 1, { id: anchor })] }, text(value));
+	const code = (id: string, value: string, ...anchors: string[]) =>
+		codeAs(id, { lines: anchors.map((anchor) => effect("anchor", 0, 1, { id: anchor })) }, text(value));
 	const blockLinks = { b_src: "b2", b2: "b_other" };
 	await mountDoc(
 		[
 			ref("b2", "c2"),
 			ref("b_src", "c2"),
-			ref('b"1]', 'c"1]'),
-			code("b2", "c2", "mine"),
-			code("b_other", "c2", "other"),
+			ref('b"1]', 'c"1]', "특수문자"),
+			ref('b"1]', "line\n2", "줄바꿈"),
+			ref('b"1]', "2", "조각"),
+			code("b2", "mine", "c2"),
+			code("b_other", "other", "c2"),
 			...spacer(),
-			code('b"1]', 'c"1]', HTML),
+			code('b"1]', HTML, 'c"1]', "line\n2"),
 		],
 		createComponents({ scope: "doc-a", blockLinks }),
 	);
-	await mountDoc([code("b2", "c2", "theirs")], createComponents({ scope: "doc-b" }));
+	await mountDoc([code("b2", "theirs", "c2")], createComponents({ scope: "doc-b" }));
 	for (const id of ["b2", "b_src"]) {
 		await userEvent.hover(buttonIn(document, `${id} 보기`));
 		// BLK-CRF-5.1
@@ -136,9 +179,18 @@ test("BLK-CRF-5 같은 페이지의 다른 문서와 번역 매핑 대상 블록
 		await leave();
 		await vi.waitUntil(() => focused().length === 0);
 	}
-	await userEvent.hover(buttonIn(document, 'b"1] 보기'));
+	for (const label of ["특수문자", "줄바꿈"]) {
+		await userEvent.hover(buttonIn(document, `${label} 보기`));
+		// BLK-CRF-5.2
+		await expect.poll(() => preview()?.querySelector("code")?.textContent).toBe(`${HTML}\n`);
+		await leave();
+		await vi.waitUntil(() => !preview());
+	}
+	const fragment = page.getByText("조각 보기");
 	// BLK-CRF-5.2
-	await expect.poll(() => preview()?.querySelector("code")?.textContent).toBe(`${HTML}\n`);
+	expect([fragment.query()?.tagName, buttonIn(document, "조각 보기")]).toEqual(["P", undefined]);
+	await userEvent.hover(buttonIn(document, "특수문자 보기"));
+	await vi.waitUntil(() => preview());
 	// BLK-CRF-5.2
 	expect(document.querySelectorAll("img").length).toBe(0);
 });

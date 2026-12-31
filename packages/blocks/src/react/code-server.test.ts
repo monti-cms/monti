@@ -63,7 +63,7 @@ describe("서버에서 그린 코드 블록", () => {
 			"<summary>",
 			'<span class="monti-block-code-line" data-line="2">',
 			"</summary>",
-			'<span id="code-b1--c1" class="monti-block-code-line" data-line="3" data-effect="plus highlight" data-anchor="c1\nc2">',
+			'<span id="code-b1--c1" class="monti-block-code-line" data-line="3" data-effect="plus highlight" data-anchor="c1 c2">',
 			"</details>",
 			'<span class="monti-block-code-line" data-line="4" data-anchor="c1">',
 		]);
