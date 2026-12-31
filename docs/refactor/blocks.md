@@ -196,7 +196,7 @@ import { components } from "@monti-cms/blocks/react";
        - `@char <name> {<from>-<to>} [attrs]`: 다음 코드 줄의 0-based UTF-16 오프셋 `[from, to)`(빈·역전 범위 무시).
        - `@char <name> {re:/<pattern>/<flags>} [attrs]`(`scope: "line"`) · `@document <name> {re:/<pattern>/<flags>} [attrs]`(`scope: "document"`).
        - 별칭: `strong`→`bold`, `em`→`italic`, `del`→`strike`, `u`→`underline`, `fold`→`codeFold`, `Tooltip`/`tooltip`→`codeTip`, `content=`→`text=`.
-     - **왕복 범위 (`writeFence` → `readFence`)**: 코드 본문에 원시 지시자 문법(`[!code ...]`, `@line`/`@char`/`@document`)이 들어 있지 않고 `line` 규칙이 줄 번호 비감소 순서이며 정규식 패턴에 불필요한 중복 `\/` 이스케이프가 없는 일반 코드 블록에 대해, `writeFence`는 Shiki에 대응하는 무속성 줄 효과를 Shiki 표기로, 나머지 효과를 Monti 주석으로 직렬화하고(`document` 규칙은 선행 `line` 규칙 뒤의 상대 위치에 배치해 `rules` 순서를 보존), `readFence`는 `{re:/…/}` 내부의 `\/`만 토큰 단위로 `/`로 복원해(`\\/`의 리터럴 역슬래시를 훼손하지 않음) 다시 읽었을 때 `language`·`title`·`lineNumbers`·`meta`·`lines`·`rules`·`content`가 일치한다.
+     - **왕복 범위 (`writeFence` → `readFence`)**: 코드 본문에 원시 지시자 문법(`[!code ...]`, `@line`/`@char`/`@document`)이 들어 있지 않고 `line` 규칙이 줄 번호 비감소 순서이며 정규식 패턴에 불필요한 중복 `\/` 이스케이프나 원시 개행 문자(LF)가 없는 일반 코드 블록에 대해(한 줄 주석 특성상 원시 LF는 동일 의미의 `\n` 이스케이프로 직렬화됨), `writeFence`는 Shiki에 대응하는 무속성 줄 효과를 Shiki 표기로, 나머지 효과를 Monti 주석으로 직렬화하고(`document` 규칙은 선행 `line` 규칙 바로 뒤에 배치해 `[line 0, document, line 0]`까지 `rules` 순서를 보존), `readFence`는 `{re:/…/}` 내부의 `\/`만 토큰 단위로 `/`로 복원해(`\\/`의 리터럴 역슬래시를 훼손하지 않음) 다시 읽었을 때 `language`·`title`·`lineNumbers`·`meta`·`lines`·`rules`·`content`가 일치한다.
      - **`resolveCodeBlock(block)` 판별 규칙**:
        - `attrs.lines !== undefined || attrs.rules !== undefined`이거나 `content`에 `CODE_TEXT_EFFECTS` 마크가 하나라도 있으면 **이미 구조화된 블록**으로 보고 코드 텍스트를 `readFence`로 다시 파싱하지 않는다(따라서 코드 본문 안의 리터럴 `// [!code ++]` 등도 원문 그대로 보존된다).
        - 그 외(`attrs.title`·`attrs.lineNumbers`만 있거나 `attrs.meta`만 있는 일반 코드 블록 포함)에는 `readFence`로 주석 지시자와 `meta`를 해석한다.
@@ -206,7 +206,7 @@ import { components } from "@monti-cms/blocks/react";
    - `MAX_HIGHLIGHT_CHARS = 100_000`, `MAX_HIGHLIGHT_LINE_CHARS = 1_000`.
    - `codeHighlighter(config?, { lazy?: boolean })`: `shiki/core` + `createJavaScriptRegexEngine({ forgiving: true })`로 라이트/다크 듀얼 테마(`config.themes`, 알 수 없는 테마는 기본값 폴백) 하이라이터를 생성한다. `lazy: false`(기본, 서버/RSC)는 `settings.languages`를 미리 불러오고, `lazy: true`(클라이언트/편집기)는 언어를 미리 불러오지 않고 `load(lang)` 호출 시 동적 import로 1개씩 불러온다.
    - **동시 중복 로드 방어**: `colorsOf`는 언어별 진행 중인 `load` 프로미스를 공유해 같은 언어에 동시 `load(lang)`가 여러 번 들어와도 `highlighter.loadLanguage`를 1회만 호출하며, 실패(`reject`)한 로드는 캐시에서 제거해 이후 재시도가 가능하게 유지한다.
-   - `colorsOf`, `loadLanguage`, `languageName`, `knownLanguage`: `lines(code, language)`는 동기이며 미로드 언어·알 수 없는 언어·`MAX_HIGHLIGHT_CHARS` 초과 코드는 예외 없이 평문 토큰으로 폴백한다. 또한 Shiki에 `tokenizeMaxLineLength: MAX_HIGHLIGHT_LINE_CHARS`를 전달해 한 줄이 `MAX_HIGHLIGHT_LINE_CHARS`를 초과하는 초대형 단일 줄도 블로킹 없이 즉시 평문 토큰으로 폴백하고 같은 블록의 나머지 정상 줄은 문법 색을 유지한다.
+   - `colorsOf`, `loadLanguage`, `languageName`, `knownLanguage`: `lines(code, language)`는 동기이며 미로드 언어·알 수 없는 언어·`MAX_HIGHLIGHT_CHARS` 초과 코드는 예외 없이 평문 토큰으로 폴백한다. 또한 Shiki에 `tokenizeMaxLineLength: MAX_HIGHLIGHT_LINE_CHARS + 1`을 전달해 정확히 `MAX_HIGHLIGHT_LINE_CHARS` 길이의 줄은 색칠하고 이를 초과하는 초대형 단일 줄은 블로킹 없이 즉시 평문 토큰으로 폴백하며 같은 블록의 나머지 정상 줄은 문법 색을 유지한다.
 
 5. **코드 링크 해석 (`links`)**
    - `codeLineId(block, anchor)`: `[A-Za-z0-9_]` 외 모든 UTF-16 코드 단위(`~`, `-`, 고립 서로게이트 포함)를 `~<4자리소문자16진수>`로 이스케이프한 뒤 `--`로 이어 `` `code-${enc(block)}--${enc(anchor)}` ``를 반환한다(고립 서로게이트에서도 예외를 던지지 않으며 서로 다른 `(block, anchor)` 쌍 간 충돌 없는 단사 매핑).
