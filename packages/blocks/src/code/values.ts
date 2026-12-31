@@ -27,3 +27,5 @@ export const MAX_RULE_PATTERN_CHARS = 256;
 export const MAX_RULE_CODE_CHARS = 100_000;
 /** 색칠하는 코드의 최대 길이. */
 export const MAX_HIGHLIGHT_CHARS = 100_000;
+/** 색칠하는 한 줄의 최대 길이. 줄이 길수록 색칠하는 시간이 제곱으로 는다. */
+export const MAX_HIGHLIGHT_LINE_CHARS = 1_000;

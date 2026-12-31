@@ -4,7 +4,7 @@ import { type BundledLanguage, bundledLanguages, bundledLanguagesInfo } from "sh
 import { type BundledTheme, bundledThemes } from "shiki/themes";
 import { codeBlockSettings, DEFAULT_CODE_THEMES } from "./settings";
 import type { CodeBlockConfig, CodeColors, CodeThemes, CodeToken } from "./types";
-import { MAX_HIGHLIGHT_CHARS } from "./values";
+import { MAX_HIGHLIGHT_CHARS, MAX_HIGHLIGHT_LINE_CHARS } from "./values";
 
 /** Shiki가 아는 언어의 이름이나 별칭인지. */
 export const knownLanguage = (language: string): language is BundledLanguage =>
@@ -51,7 +51,12 @@ export function colorsOf(highlighter: HighlighterCore, themes: CodeThemes): Code
 	const lines = (code: string, language: string | undefined) => {
 		if (language === undefined || !has(language) || code.length > MAX_HIGHLIGHT_CHARS) return plainLines(code);
 		return highlighter
-			.codeToTokensWithThemes(code, { lang: language, themes: { ...themes } })
+			.codeToTokensWithThemes(code, {
+				lang: language,
+				themes: { ...themes },
+				// Shiki는 이 길이인 줄부터 색칠하지 않는다.
+				tokenizeMaxLineLength: MAX_HIGHLIGHT_LINE_CHARS + 1,
+			})
 			.map((line) => line.map(tokenOf));
 	};
 	const load = (language: string) => {

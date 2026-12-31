@@ -9,6 +9,7 @@ import {
 	languageName,
 	loadLanguage,
 	MAX_HIGHLIGHT_CHARS,
+	MAX_HIGHLIGHT_LINE_CHARS,
 } from "./index";
 
 const CODE = "const a = 1;\n\nb;";
@@ -50,7 +51,7 @@ describe("하이라이터", () => {
 		expect([await colors.load("py"), colors.has("py"), loading.mock.calls.length]).toEqual([true, true, 3]);
 	});
 
-	it("BLK-CSH-5 알 수 없는 테마는 기본 테마로, 미로드·미지원 언어와 길이 상한을 넘긴 코드는 평문으로 폴백한다", async () => {
+	it("BLK-CSH-5 알 수 없는 테마는 기본 테마로, 미로드·미지원 언어와 전체·한 줄 길이 상한을 넘긴 코드는 평문으로 폴백한다", async () => {
 		const colors = await codeHighlighter(
 			{ themes: { light: "no-such-theme", dark: "vitesse-dark" }, languages: ["ts"] },
 			{ lazy: true },
@@ -81,6 +82,20 @@ describe("하이라이터", () => {
 		]);
 		// BLK-CSH-5.2
 		expect(colors.lines(CODE, "ts")[0][0]).toEqual({ text: "const", light: "#D73A49", dark: "#CB7676" });
+		const long = "a".repeat(99_000);
+		const [before, middle, , after] = colors.lines(`${CODE.split("\n")[0]}\n${long}\n\nconst b = 2;`, "ts");
+		// BLK-CSH-5.2
+		expect([before[0], middle, after[0]]).toEqual([
+			{ text: "const", light: "#D73A49", dark: "#CB7676" },
+			[{ text: long }],
+			{ text: "const", light: "#D73A49", dark: "#CB7676" },
+		]);
+		const [fits, over] = [0, 1].map((extra) => "const a = 1;".padEnd(MAX_HIGHLIGHT_LINE_CHARS + extra, "a"));
+		// BLK-CSH-5.2
+		expect(colors.lines(`${fits}\n${over}`, "ts").map(([first]) => first)).toEqual([
+			{ text: "const", light: "#D73A49", dark: "#CB7676" },
+			{ text: over },
+		]);
 		const eager = await codeHighlighter({ languages: ["md", "not-a-lang", "toString"] });
 		// BLK-CSH-5.2
 		expect([eager.has("md"), eager.lines("**a** *b*\n~c~", "md").flat()]).toEqual([
