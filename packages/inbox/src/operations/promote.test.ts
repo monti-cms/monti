@@ -103,7 +103,11 @@ it("INB-PRM-1 선택한 조각들을 전달 순서대로 합쳐 새 초안을 �
 		{ status: "archived", later: true },
 	]);
 	// INB-PRM-1.5
-	expect({ items, warnings }).toEqual({
+	expect({
+		items,
+		warnings,
+		later: [items[0].updated_at > second.updated_at, items[1].updated_at > first.updated_at],
+	}).toEqual({
 		items: [second, first].map(({ body, ...summary }) => ({
 			...summary,
 			status: "archived",
@@ -111,6 +115,7 @@ it("INB-PRM-1 선택한 조각들을 전달 순서대로 합쳐 새 초안을 �
 			updated_at: expect.any(Date),
 		})),
 		warnings: [],
+		later: [true, true],
 	});
 });
 
@@ -271,9 +276,11 @@ it("INB-PRM-8 승격할 조각에 휴지통 이동이나 영구 삭제된 미디
 	);
 	// INB-PRM-8.3
 	expect({
+		hadInboxUses: usesBefore.length > 0,
 		added: uses.filter((use) => use.source_kind === "entry"),
 		rest: uses.filter((use) => use.source_kind !== "entry"),
 	}).toEqual({
+		hadInboxUses: true,
 		added: [{ media_id: kept, source_kind: "entry", source_id: entry.id, field_path: "body" }],
 		rest: usesBefore,
 	});
@@ -471,7 +478,7 @@ it("INB-PRM-16 승격과 대상 폴더의 휴지통 이동이 겹쳐 글 생성�
 	);
 	const afterRefusal = await leftovers();
 	// 승격이 글을 만들고 커밋하기 전에 휴지통 이동이 겹친다.
-	const [promoted] = await overlap(
+	const [promoted, moved] = await overlap(
 		site,
 		ENTRY_INSERTED,
 		(inbox) => inbox.promote({ ...toArticles(id), folder_id: filled.id }),
@@ -486,8 +493,9 @@ it("INB-PRM-16 승격과 대상 폴더의 휴지통 이동이 겹쳐 글 생성�
 		afterRefusal: { entries: [], links: [], statuses: ["inbox"] },
 	});
 	// INB-PRM-16.2
-	expect({ promoted, visible, links: await linkRows(site.db) }).toEqual({
+	expect({ promoted, moved, visible, links: await linkRows(site.db) }).toEqual({
 		promoted: null,
+		moved: null,
 		visible: "NOT_FOUND",
 		links: [{ item_id: id, collection: "articles", entry_id }],
 	});

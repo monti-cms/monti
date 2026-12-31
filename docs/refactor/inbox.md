@@ -351,13 +351,15 @@ packages/inbox/src/
 │   └── queries.ts                  조회·잠금·삽입·수정·삭제·태그 집계·연결·고아 정리 쿼리
 ├── link/                           층 1b: SSRF·DNS 고정 HTTP 조회·HTML 메타 파서 (`types.ts`만)
 │   ├── guard.ts                    URL·IP 대역·고정 연결·리다이렉트 방어
+│   ├── fetch.ts                    IP 고정 HTTP/TLS 요청·리다이렉트·5초·바이트 상한 스트림
 │   └── parse.ts                    HTML `<head>` OG/Twitter/meta 파싱
 ├── events/                         층 2: `onEvent` 직렬 큐·오류 격리 (`trash.delete`, `schema.update`)
 │   └── handler.ts
 ├── operations/                     층 3: Operation 8종 및 요약·본문 병합
 │   ├── inputs.ts                   Zod 입력 스키마 (`z.toJSONSchema` 호환)
 │   ├── content.ts                  컬럼 정규화·빈 조각 검증·`media_uses` 동기화
-│   ├── doc.ts                      `excerpt`·`preview_media_id` 추출, `promote` 조각별 병합·각주 재매핑·미디어 보정
+│   ├── doc.ts                      `excerpt`·`preview_media_id` 추출
+│   ├── merge.ts                    `promote` 조각별 병합·각주 재매핑·미디어 보정
 │   ├── links.ts                    글 연결 중복 제거·활성 잠금 검증·차분 반영
 │   ├── targets.ts                  단건·다건 조각 행 `FOR UPDATE` 잠금·조회
 │   ├── list.ts                     `inbox.list`
@@ -400,14 +402,16 @@ packages/inbox/src/
 
 - **사이드바 `인박스` 페이지 (`pages`)**:
   - `id: "inbox"`, `label: "인박스"`. 배지(`useBadge`)는 `status: "inbox"` 항목의 `total`을 표시한다(`0` 이하는 숨김).
-  - **상단 퀵 캡처**: URL 붙여넣기 시 `inbox.fetchLink`로 제목·설명을 채워 미리 보여 주고(실패해도 저장 가능), 한 줄 메모 입력이나 이미지·파일 드롭으로 즉시 조각을 만든다.
+  - **상단 통합 검색·캡처 옴니바**: 검색과 빠른 캡처를 하나의 입력창에 묶는다. `http://`·`https://` 붙여넣기 시 `inbox.fetchLink`로 제목·설명을 채워 미리 보여 주고(실패해도 저장 가능), 한 줄 메모 입력이나 이미지·파일 드롭/선택으로 즉시 조각을 만든다.
   - **미디어 전용 폴더 자동 정리**: 인박스에서 파일을 올릴 때는 `folders.list({ scope: "media" })`에서 루트 `mediaFolder`(기본 `"inbox"`) 폴더를 찾아(없으면 `folders.create`로 생성, 동시 생성 `CONFLICT` 시 재조회) `media.startUpload → 호스트 업로드 → media.create({ folder_id }) → inbox.create/update` 순으로 저장한다. `storage`가 설정되지 않은 사이트에서는 파일 드롭을 안내와 함께 비활성화한다.
-  - **리스트 ↔ 그리드(무드보드) 전환**: 보기 방식은 브라우저 `localStorage`에 저장한다. 그리드 카드는 `preview_media_id` → `link.image` → 텍스트 발췌 순으로 대표 미리보기를 보여 준다.
-  - **필터·편집·일괄 작업·승격**: `인박스` / `보관됨` 상태 전환, `inbox.tags` 기반 태그 필터, 검색, 유형(`링크` · `미디어`) 필터를 제공한다. 조각을 열면 제목·링크·태그·`Doc` 본문을 편집하고(미저장 이탈 가드 적용), 다중 선택으로 일괄 보관(`inbox.update`)·삭제(`inbox.delete`)하거나 대상 컬렉션·언어를 골라 `inbox.promote`로 초안을 만든 뒤 `api.navigate`로 새 글 편집기로 이동한다. (`AdminPluginApi.resource`에서는 `update` 반환 타입을 `Array.isArray()`로 좁혀 사용한다.)
-- **편집기 하단 상태 줄 `자료` 팝업 (`statusBar`)**:
+  - **메이슨리(무드보드) ↔ 리스트 전환**: 보기 방식은 브라우저 `localStorage`에 저장한다. 기본 메이슨리 카드는 `preview_media_id`(풀블리드 이미지) → `link`(도메인 바·OG 요약·`원문 ↗`) → 메모(`bg-fill + border-line`) 성격을 살려 보여 주며, 평소에는 체크박스 없이 호버 시에만 우상단 `선택` 버튼을 드러낸다. 상단 보조 바에서 `inbox.tags` 태그 필터와 `인박스` / `보관됨` 상태 전환을 제공한다.
+  - **단일 컬럼 상세·편집 모달**: 평소 상태에서 카드를 클릭하면 우측 사이드바가 없는 단일 컬럼 중앙 모달(좁은 화면에서는 전체 높이 시트)이 열린다. 이미지(풀블리드)나 링크 OG 카드(`원문 ↗`) 아래에서 제목과 코어 `BodyEditor` 본문을 바로 편집하고, 태그 칩과 연결된 글(있을 때만 표시)을 거쳐 하단 1줄 액션 바(`보관` · `삭제` · `초안으로 만들기`)로 마무리한다. `Esc`·바깥 클릭으로 목록 스크롤 위치를 잃지 않고 닫으며 미저장 변경 시 이탈 가드를 적용한다.
+  - **다중 선택 & 우측 `FloatingPanel`**: 카드 호버 `선택` 버튼이나 `Cmd/Ctrl+클릭`으로 선택 모드에 들어가면, 이후 카드 어디를 클릭해도 `1 → 2 → 3` 순번으로 계속 추가·해제된다. 1개 이상 선택됐을 때만 우측 `FloatingPanel`이 열려 드래그 앤 드롭(및 키보드 `↑`/`↓`)으로 병합 순서를 조정하고, 대상 컬렉션·언어를 골라 `inbox.promote`로 초안을 만든 뒤 `api.navigate`로 새 글 편집기로 이동하거나 일괄 보관(`inbox.update`)·일괄 삭제(`inbox.delete`)한다. (`AdminPluginApi.resource`에서는 `update` 반환 타입을 `Array.isArray()`로 좁혀 사용한다.)
+  - **AI 제안 흐름**: `inbox.*` 작업은 `@monti-cms/ai`에 자동 노출되므로 AI가 인박스 쓰기·승격을 제안할 때 기존 Monti 빨간 배지·제안 승인 카드(`ProposalCard`) 흐름을 그대로 탄다.
+- **편집기 하단 상태 줄 `자료` 패널 (`statusBar`)**:
   - `when(ctx)`는 저장된 글 편집 화면(`ctx.screen === "editor"`, `ctx.entryId`가 있고 `"new"`가 아니며 `ctx.collection`이 있음)에서만 참이다.
   - 배지(`useBadge`)는 현재 글에 연결된 조각 수(`inbox.list({ collection, entry_id })`의 `total`)를 표시한다.
-  - 팝업에서 현재 글에 연결된 조각을 바로 읽어 참고하고, 인박스를 검색해 현재 글에 연결·해제할 수 있다.
+  - `연결됨` 탭에서 현재 글에 연결된 조각을 바로 읽어 참고하고, `찾기` 탭에서 인박스 전체를 검색해 현재 글에 연결·해제할 수 있다.
 
 ## 8. 작업 단계
 

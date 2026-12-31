@@ -1,0 +1,84 @@
+# `@monti-cms/inbox`
+
+Monti의 개인 스크랩·아카이빙 플러그인 패키지입니다.
+
+전용 PostgreSQL `inbox` 스키마 마이그레이션(`0001-initial`), `onEvent` 기반 글 연결 자동 정리, 그리고 표준 Monti Operation 8종(`inbox.list`, `inbox.get`, `inbox.tags`, `inbox.create`, `inbox.update`, `inbox.delete`, `inbox.promote`, `inbox.fetchLink`)을 등록합니다. 플러그인을 등록하면 별도 배선 없이 `@monti-cms/cli`, `@monti-cms/http`, `@monti-cms/ai`, `monti.transaction`, `monti.dryRun`, `monti.spec()`에서 같은 작업이 자동으로 동작합니다.
+
+## 사용법
+
+### 1. 플러그인 등록
+
+```ts
+import { migrateMonti, startMonti } from "@monti-cms/core";
+import { inbox } from "@monti-cms/inbox";
+
+const config = {
+	name: "내 블로그",
+	plugins: [
+		inbox({
+			onError(error, event) {
+				console.error("인박스 글 연결 정리 실패", event.operation, error);
+			},
+		}),
+	],
+};
+
+await migrateMonti({ db, schema, config });
+const monti = startMonti({ db, schema, config, schemaFile, configFile });
+```
+
+### 2. 조각 수집·조회·수정·초안 승격
+
+```ts
+import { inboxOf } from "@monti-cms/inbox";
+
+const items = inboxOf(monti);
+
+// SSRF 방어를 거쳐 외부 URL의 <head> 메타데이터 미리보기 조회
+const link = await items.fetchLink({ url: "https://example.com/article" });
+
+// 조각 저장 (제목·링크·Doc 본문 중 하나 이상 필요)
+const saved = await items.create({
+	title: link.title ?? "읽기 메모",
+	link,
+	tags: ["리서치", "설계"],
+});
+
+// 목록·상세·태그 집계 조회
+const { items: openItems, total } = await items.list({ status: "inbox", tag: "리서치" });
+const detail = await items.get({ id: saved.id });
+const tagCounts = await items.tags({ status: "inbox" });
+
+// 단건 수정(낙관적 잠금 지원) 및 다건 보관 전환
+await items.update({
+	id: saved.id,
+	tags: ["리서치"],
+	expected_updated_at: detail.updated_at.toISOString(),
+});
+await items.update({ ids: [saved.id], status: "archived" });
+
+// 1~50개 조각을 새 초안으로 승격 (dryRun 미리보기 지원)
+const preview = await monti.dryRun((tx) =>
+	inboxOf(tx).promote({ ids: [saved.id], collection: "posts", locale: "ko" }),
+);
+const { entry, warnings } = await items.promote({
+	ids: [saved.id],
+	collection: "posts",
+	locale: "ko",
+});
+
+// 단건 또는 다건 영구 삭제
+await items.delete({ ids: [saved.id] });
+```
+
+## 동작 규칙
+
+- **발행 전제가 없는 가벼운 조각 (`inbox.items`, `inbox.item_entries`)**: `slug`, `locale`, 발행 상태 없이 링크·메모·이미지를 자유롭게 수집합니다. 본문은 코어 `Doc` 규격을 사용하며 미디어 참조는 `media_uses`(`source_kind: "inbox"`)로 동기화됩니다.
+- **자동 연결 정리**: 글·폴더 영구 삭제(`trash.delete`)나 컬렉션 제거(`schema.update`) 시 `onEvent`로 사라진 글의 `inbox.item_entries` 연결만 정리하고 조각 자체는 유지합니다. 휴지통 이동(`trash.move`) 중에는 연결을 유지합니다.
+- **안전한 초안 승격 (`inbox.promote`)**: 1~50개 조각을 전달 순서대로 합쳐 `ctx.core.entries.create`로 새 초안을 만듭니다. 블록 ID를 새로 발급하고 조각별 각주 ID 충돌을 재매핑하며, 비활성 미디어 참조는 제거(`dropped_reference`)하고 현재 스키마와 맞지 않는 블록을 가진 조각은 해당 조각만 건너뛰고(`incompatible_body`) 원래 상태를 유지합니다.
+- **SSRF 방어 링크 미리보기 (`inbox.fetchLink`)**: 매 홉(최대 3회 리다이렉트)마다 DNS 응답을 검사해 검증된 공개 IP로 직접 연결하면서 원래 `Host`와 TLS SNI·인증서 검증을 유지합니다. 전체 체인 누적 시간 제한과 압축 해제 크기 상한을 적용하며 `<head>` 메타데이터만 파싱합니다.
+
+## 공개 API
+
+- `inbox(options?)`: 코어 서버 플러그인(`name: "@monti-cms/inbox"`).
+- `inboxOf(monti | tx)`: `Monti`에서는 8종 전체, `monti.transaction`에서는 `fetchLink`를 뺀 7종, `monti.dryRun`에서는 쓰기 4종(`create`, `update`, `delete`, `promote`)만 타입 안전하게 노출하는 보조 함수.

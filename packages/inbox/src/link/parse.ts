@@ -20,27 +20,48 @@ interface Metadata {
  */
 const MAX_DEPTH = 256;
 
+/** HTML 규격상 `<head>` 안에서 나올 수 있는 태그. 이외 태그가 열리면 `</head>`·`<body>`가 생략됐더라도 본문이 시작된 것으로 본다. */
+const HEAD_ELEMENTS = new Set([
+	"html",
+	"head",
+	"base",
+	"basefont",
+	"bgsound",
+	"link",
+	"meta",
+	"title",
+	"noscript",
+	"noframes",
+	"style",
+	"script",
+	"template",
+]);
+
 /**
- * 문서의 `<head>`를 읽는다. `</head>`나 `<body>`가 나오면 멈춰, 본문에 든 `<title>`·`<meta>`는 보지 않는다. `xmlMode`는
- * XHTML처럼 스스로 닫는 태그가 있는 XML 문법으로 읽는다.
+ * 문서의 `<head>`를 읽는다. `</head>`나 `<body>`, 또는 `<head>`에 속하지 않는 본문 태그가 나오면 멈춰, 본문에 든 `<title>`·`<meta>`는
+ * 보지 않는다. `xmlMode`는 XHTML처럼 스스로 닫는 태그가 있는 XML 문법으로 읽는다.
  */
 function readHead(markup: string, xmlMode: boolean): Head {
 	const metas = new Map<string, string>();
 	const titles: string[] = [];
 	const open: string[] = [];
 	function onopentag(name: string, { property, name: named, content }: Record<string, string>): void {
-		open.push(name);
-		if (name === "body" || open.length > MAX_DEPTH) parser.pause();
-		if (name === "title") titles.push("");
+		const tag = name.toLowerCase();
+		open.push(tag);
+		if (!HEAD_ELEMENTS.has(tag) || open.length > MAX_DEPTH) {
+			parser.pause();
+			return;
+		}
+		if (tag === "title") titles.push("");
 		const key = (property ?? named)?.toLowerCase();
-		if (name === "meta" && key !== undefined && content && !metas.has(key)) metas.set(key, content.trim());
+		if (tag === "meta" && key !== undefined && content && !metas.has(key)) metas.set(key, content.trim());
 	}
 	function ontext(text: string): void {
 		if (open.at(-1) === "title") titles.push(`${titles.pop()}${text}`);
 	}
 	function onclosetag(name: string): void {
 		open.pop();
-		if (name === "head") parser.pause();
+		if (name.toLowerCase() === "head") parser.pause();
 	}
 	const parser = new Parser({ onopentag, ontext, onclosetag }, { xmlMode });
 	parser.end(markup);

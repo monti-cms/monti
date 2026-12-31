@@ -86,9 +86,9 @@ async function follow(start: string, network: Network, signal: AbortSignal) {
 	for (let redirects = 0; redirects <= MAX_REDIRECTS; redirects += 1) {
 		const response = await requestHop(url, network, signal);
 		const { statusCode = 500, headers } = response;
-		if (statusCode < 300) return { url, response };
+		if (statusCode >= 200 && statusCode < 300) return { url, response };
 		response.destroy();
-		if (statusCode >= 400 || headers.location === undefined) throw new Error("실패한 응답이다");
+		if (statusCode < 300 || statusCode >= 400 || headers.location === undefined) throw new Error("실패한 응답이다");
 		url = targetOf(headers.location, url);
 	}
 	throw new Error("리다이렉트가 너무 많다");
@@ -98,7 +98,10 @@ async function follow(start: string, network: Network, signal: AbortSignal) {
 async function readBody(response: IncomingMessage, signal: AbortSignal): Promise<string> {
 	const encoding = response.headers["content-encoding"] ?? "identity";
 	const createDecoder = DECODERS.get(encoding.toLowerCase());
-	if (createDecoder === undefined) throw new Error("모르는 압축 방식이다");
+	if (createDecoder === undefined) {
+		response.destroy();
+		throw new Error("모르는 압축 방식이다");
+	}
 	const chunks: Buffer[] = [];
 	let size = 0;
 	async function collect(source: AsyncIterable<Buffer>): Promise<void> {
