@@ -121,6 +121,21 @@ test("BLK-EDT-3 편집기에서 탭을 전환하면 선택이 보이는 패널�
 		["tab", { label: "바뀐 탭" }, [["paragraph", {}, "첫 글"]]],
 		["tab", { label: "새 탭 3" }, [["paragraph", {}, "셋째 글"]]],
 	]);
+
+	const long = "긴이름".repeat(50);
+	await page.viewport(900, 800);
+	await typeOver(field("탭 이름"), `${long}{Enter}`);
+	const bar = inBody(".monti-block-tabs-bar");
+	// BLK-EDT-3.2
+	await expect.poll(() => bar.querySelector<HTMLElement>("[data-value]")?.dataset.value).toBe(long);
+	const input = field("탭 이름").element();
+	// BLK-EDT-3.2
+	expect([
+		holdsWidth(bar),
+		holdsWidth(input),
+		input.getBoundingClientRect().right <= bar.getBoundingClientRect().right,
+	]).toEqual([true, false, true]);
+	await page.viewport(1440, 900);
 });
 
 test("BLK-EDT-4 편집기에서 다단 블록의 열들이 나란히 서고 비율 변경과 열 추가가 저장된다", async () => {
