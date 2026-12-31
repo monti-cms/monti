@@ -29,14 +29,18 @@ function isClipping(box: HTMLElement): boolean {
 	return !isPage && (overflowX !== "visible" || overflowY !== "visible");
 }
 
+/** 상자가 안의 것을 보여 주는 자리. 테두리와 스크롤 막대는 뺀다. */
+function innerRect(box: HTMLElement): DOMRect {
+	const { left, top } = box.getBoundingClientRect();
+	return new DOMRect(left + box.clientLeft, top + box.clientTop, box.clientWidth, box.clientHeight);
+}
+
 /** 한 줄이라도 화면 안에 보이는지. 숨긴 패널이나 닫힌 접기 안의 줄, 스크롤 상자 밖으로 잘린 줄은 보이지 않는다. */
 export const isOnScreen = (lines: readonly HTMLElement[]): boolean =>
 	lines.some((line) => {
 		if (!line.checkVisibility()) return false;
 		const { clientWidth, clientHeight } = document.documentElement;
-		const boxes = ancestorsOf(line)
-			.filter(isClipping)
-			.map((box) => box.getBoundingClientRect());
+		const boxes = ancestorsOf(line).filter(isClipping).map(innerRect);
 		const rects = [line.getBoundingClientRect(), new DOMRect(0, 0, clientWidth, clientHeight), ...boxes];
 		const isTall = Math.max(...rects.map(({ top }) => top)) < Math.min(...rects.map(({ bottom }) => bottom));
 		return isTall && Math.max(...rects.map(({ left }) => left)) < Math.min(...rects.map(({ right }) => right));

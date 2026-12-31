@@ -123,7 +123,7 @@ export function CodeRef({ attrs, children, blockLinks, scope }: CodeRefProps) {
 	const jump = ({ detail }: MouseEvent) => {
 		const lines = find();
 		// 키보드로 누른 것은 누른 횟수가 0이다.
-		setLastJump({ isKeyboard: detail === 0 || isFocused(jumpButton.current) });
+		setLastJump({ isKeyboard: detail === 0 });
 		close();
 		leave(lines);
 		revealLines(lines);

@@ -74,7 +74,9 @@ test("BLK-CRF-2 데스크톱에서 화면 밖 코드의 미리보기를 열고 �
 	);
 	const [box, clipped] = find(".monti-block-callout");
 	Object.assign(box.style, { height: "400px", overflowY: "auto" });
-	Object.assign(clipped.style, { height: "120px", overflowY: "auto" });
+	// 코드가 상자의 두꺼운 아래 테두리 뒤에 온다.
+	Object.assign(clipped.style, { boxSizing: "content-box", height: "120px", overflowY: "auto" });
+	clipped.style.borderBottom = "400px solid";
 	clipped.scrollTop = 20;
 	const scrolls = () => [window.scrollY, box.scrollTop, clipped.scrollTop];
 	onTestFinished(() => window.scrollTo(0, 0));
@@ -121,6 +123,12 @@ test("BLK-CRF-2 데스크톱에서 화면 밖 코드의 미리보기를 열고 �
 		const line = find(`[data-code-block="${id}"] [data-anchor]`)[0];
 		// BLK-CRF-2.2
 		expect([line?.checkVisibility(), isInView(line)]).toEqual([!isKeyboard, id === "b4"]);
+		if (id === "b3") {
+			from.focus({ preventScroll: true });
+			await userEvent.tab();
+			// BLK-CRF-2.1
+			expect(inPreview()).toBe(true);
+		}
 		if (isKeyboard) await userEvent.keyboard(keys[id]);
 		else await userEvent.click(buttonIn(preview() as HTMLElement, "코드 전체 보기"));
 		// BLK-CRF-2.2
