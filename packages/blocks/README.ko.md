@@ -1,6 +1,6 @@
 # `@monti-cms/blocks`
 
-Monti 문서에 더해 쓰는 확장 블록과 마크입니다. 블록 정의 10종과 마크 정의 2종, 코드용 마크 3종, 코드 블록 엔진, 그리고 바로 쓸 수 있는 React 컴포넌트와 편집 UI를 내보냅니다.
+Monti 문서에 더해 쓰는 확장 블록과 마크입니다. 블록 정의 10종과 마크 정의 5종, 코드 블록 엔진, 그리고 바로 쓸 수 있는 React 컴포넌트와 편집 UI를 내보냅니다.
 
 | 진입점 | 담긴 것 |
 |---|---|
@@ -172,38 +172,21 @@ month | visits | signups
 |---|---|
 | `tooltip` | `text`(빈 문자열 불가) |
 | `color` | `color?`, `background?`(`COLOR_NAMES`), 둘 중 하나는 필수 |
-
-`codeMarks`는 `marks`와 따로 담은 코드용 마크입니다. `codeTip`과 `codeFold`는 관리자의 코드 편집기에서 걸고, `codeRef`는 관리자가 속성으로 만든 폼에서 글에 겁니다. 쓰려면 두 파일에 둘 다 등록합니다:
-
-```ts
-// monti.config.ts
-import { blocks, codeMarks, marks } from "@monti-cms/blocks";
-
-export default { name: "내 블로그", blocks, marks: [...marks, ...codeMarks] };
-```
-
-```tsx
-// monti.blocks.tsx
-import "@monti-cms/blocks/styles.css";
-import { codeMarks, marks as base } from "@monti-cms/blocks/admin";
-
-export * from "@monti-cms/blocks/admin";
-export const marks = [...base, ...codeMarks];
-```
-
-등록하지 않으면 코드 편집기에 두 마크가 나오지 않고, `@char` 툴팁이나 접기가 적힌 펜스는 처음 고칠 때 그 둘이 빠집니다.
-
-| export | `attrs` |
-|---|---|
 | `codeRef` | `block`, `anchor`: 코드 블록의 `id`와 그 블록의 `anchor` 줄 효과에 적은 `id` |
 | `codeTip` | `text`(빈 문자열 불가) |
 | `codeFold` | `open?`(`true`만) |
 
+`marks`에는 다섯 가지가 모두 들어 있습니다. `codeTip`과 `codeFold`는 관리자의 코드 편집기에서 코드에 걸고, `codeRef`는 글에 겁니다. `codeMarks`는 뒤의 세 가지만 담은 것입니다.
+
+마크를 일부만 등록하면 코드 편집기는 빠진 마크를 내놓지 않습니다. `codeTip`이나 `codeFold`가 빠졌으면 `@char` 툴팁이나 접기가 적힌 펜스는 처음 고칠 때 그것이 빠집니다.
+
 `codeRef`는 글을 코드 줄에 잇습니다. 마우스를 올리면 그 줄이 화면에 보일 때는 강조하고, 보이지 않을 때는 미리보기를 띄웁니다. 미리보기에서 코드로 옮겨 갔다가 읽던 곳으로 돌아올 수 있습니다. 가리키는 줄이 없으면 일반 글자입니다.
+
+관리자에서는 글자를 고르고 **코드 연결**을 눌러 줄 번호를 고르거나, 줄 메뉴의 **본문 글자와 연결**을 누르고 글자를 고릅니다. 줄의 이름은 저절로 붙고, 되돌리기 한 번으로 연결 전체가 취소됩니다. 연결 위에 뜨는 카드에서 코드로 이동하거나, 다시 연결하거나, 연결을 해제합니다. 가리키는 줄이 없는 연결은 빨간 점선 밑줄로 보이고 **확인할 일**에 나오며, 발행하기 전에 한 번 더 묻습니다. `createCodeEditor({ tools: { links: false } })`로 연결을 만드는 단추를 모두 숨깁니다.
 
 ## 그 밖의 export
 
-- `blocks` / `marks` / `codeMarks`: 위 순서대로 담은 블록 정의 전체와 마크 정의 전체, 코드용 마크 정의 전체.
+- `blocks` / `marks` / `codeMarks`: 위 순서대로 담은 블록 정의 전체와 마크 정의 전체, 그리고 `marks` 가운데 코드 블록과 함께 쓰는 세 가지.
 - `CALLOUT_TONES` / `CalloutTone`: `note`, `tip`, `info`, `warning`, `danger`.
 - `COLOR_NAMES` / `ColorName`: `gray`, `red`, `orange`, `yellow`, `green`, `blue`, `purple`, `pink`.
 
@@ -221,12 +204,13 @@ export const marks = [...base, ...codeMarks];
 - `CodeBlockAttrsShape`와 `codeProblems(block)`: 코드 블록을 검사합니다. 문제는 한국어 문장입니다.
 - `ruleRegex(rule)`와 `ruleRanges(rule, code)`: 규칙의 패턴과 그것이 찾은 자리. 너무 오래 걸릴 수 있는 패턴은 거절합니다.
 - `moveLineEffects`와 `moveLineRules`: 코드를 고쳐도 효과와 규칙이 제 줄에 남게 합니다.
+- `ensureAnchor(effects, range, reserved?)`, `nextAnchorId(effects, reserved?)`, `removeAnchor(effects, id)`: 코드 연결이 가리킬 줄에 이름(`c1`, `c2`, …)을 붙이고 뗍니다.
 - `codeBlocksByRef`, `resolveCodeRef`, `brokenCodeRefs`, `codeLineId`: 코드 연결이 가리키는 줄과, 가리키는 줄이 없는 연결을 찾습니다.
 - `codeBlockSettings(config)`: 사이트의 테마와 언어, 도구, 줄 효과에 기본값을 채웁니다.
 
 `@monti-cms/blocks/react`와 `@monti-cms/blocks/admin`에 있는 것:
 
-- `components`: 블록 10종과 마크 2종, 코드용 마크 3종, 그리고 `codeBlock`의 컴포넌트. 하나씩도 내보냅니다: `Callout`, `Tabs`, `Tab`, `Columns`, `Column`, `Collapsible`, `CodeExplorer`, `MathBlock`, `MermaidBlock`, `ChartBlock`, `TooltipMark`, `ColorMark`, `CodeBlock`, `CodeRef`.
+- `components`: 블록 10종과 마크 5종, 그리고 `codeBlock`의 컴포넌트. 하나씩도 내보냅니다: `Callout`, `Tabs`, `Tab`, `Columns`, `Column`, `Collapsible`, `CodeExplorer`, `MathBlock`, `MermaidBlock`, `ChartBlock`, `TooltipMark`, `ColorMark`, `CodeBlock`, `CodeRef`.
 - `createComponents({ code?, blockLinks?, scope? })` / `createCodeBlock(code?, scope?)`: 하이라이터를 넣은 같은 컴포넌트들, 또는 코드 블록만.
 - `parseColumnWidths(value, count)`: `columns`의 `widths`에 적힌 비율(`"60,40"` → `[60, 40]`). 0보다 큰 수가 `count`개가 아니면 `null`입니다.
 - `columnsGridTemplate(widths, count)`: 그 비율의 `grid-template-columns` 값. 비율을 쓸 수 없으면 같은 너비의 `count`열입니다.
@@ -235,7 +219,7 @@ export const marks = [...base, ...codeMarks];
 `@monti-cms/blocks/admin`에만 있는 것:
 
 - `editorComponents`: 블록 10종을 본문에서 바로 고치는 컴포넌트. `chart`, `math`, `mermaid`는 실시간 미리보기 아래에서 소스를 고칩니다.
-- `editorMarks`: `tooltip`과 `color`의 아이콘, 이름, 편집 UI, 그리고 `codeTip`과 `codeFold`의 아이콘과 이름.
+- `editorMarks`: `tooltip`과 `color`의 아이콘, 이름, 편집 UI, `codeRef`의 연결 단추 · 카드 · 발행 전 검사, 그리고 `codeTip`과 `codeFold`의 아이콘과 이름.
 - `codeEditor`: 기본 설정의 코드 블록 편집기.
 - `createCodeEditor(config?)`: 사이트의 `languages`, `themes`, `tools`, 줄 효과를 넣은 같은 편집기. 만든 것을 `monti.blocks.tsx`에서 `codeEditor`로 내보냅니다.
 

@@ -13,6 +13,8 @@ import { LineMenu } from "./line-menu";
 import { ToolPanel } from "./tool-panel";
 import { useCodePaint } from "./use-code-paint";
 import { useFolds } from "./use-folds";
+import { useLineFlash } from "./use-line-flash";
+import { useLineLinks } from "./use-line-links";
 import { NUMBER, useLinePicks } from "./use-line-picks";
 import { useShownTools } from "./use-shown-tools";
 import { useToolKeys } from "./use-tool-keys";
@@ -44,9 +46,18 @@ export function CodeWriter({ host, settings, open }: CodeWriterProps) {
 	const lineCount = draft.lines.length;
 	const caret = selection && linesOf(code, selection);
 	const folds = useFolds(foldsIn(effects), caret);
+	const flash = useLineFlash(frame, draft, folds);
 	const { isShown, hover, tools } = useShownTools(frame, selection !== null);
+	const focusBody = () =>
+		frame.current?.closest<HTMLElement>('[contenteditable="true"]')?.focus({ preventScroll: true });
 
-	const picks = useLinePicks(frame, () => {
+	const { mode } = host.body;
+	const links = useLineLinks({ host, draft, settings });
+	const picks = useLinePicks(frame, (lines) => {
+		if (mode) {
+			if (links.take(lines)) focusBody();
+			return;
+		}
 		returnsToButton.current = false;
 		setOpened("lines");
 	});
@@ -60,8 +71,6 @@ export function CodeWriter({ host, settings, open }: CodeWriterProps) {
 		}
 		setOpened((current) => (isOpen ? name : current === name ? null : current));
 	};
-	const focusBody = () =>
-		frame.current?.closest<HTMLElement>('[contenteditable="true"]')?.focus({ preventScroll: true });
 	const keys = useToolKeys({ frame, hasCaret: selection !== null, hasPanel: opened !== null, onLeave: focusBody });
 
 	const changeLines = (lines: LineEffect[]) => {
@@ -90,12 +99,14 @@ export function CodeWriter({ host, settings, open }: CodeWriterProps) {
 					readOnly={false}
 					picked={picked}
 					picking={picking}
+					pickable={links.isWaiting}
+					flash={flash}
 					numberProps={numberProps}
 				>
 					{children}
 				</CodeBody>
 			</CodeEditorFrame>
-			{isShown || opened !== null ? (
+			{mode === null && (isShown || opened !== null) ? (
 				<Anchored anchor={frame.current} place="selection-above">
 					<div {...tools} {...keys}>
 						<CodeTools {...{ host, draft, settings, opened, languageButton, linesButton }} onOpen={openTool} />
@@ -122,7 +133,7 @@ export function CodeWriter({ host, settings, open }: CodeWriterProps) {
 					/>
 				</ToolPanel>
 			) : null}
-			{opened === "lines" && picked ? (
+			{mode === null && opened === "lines" && picked ? (
 				<ToolPanel
 					anchor={{
 						// 줄 번호를 덮지 않아야 Shift로 줄을 더 고를 수 있다.
@@ -149,6 +160,14 @@ export function CodeWriter({ host, settings, open }: CodeWriterProps) {
 						effects={draft.source.lines}
 						settings={settings}
 						onChange={changeLines}
+						onLink={
+							links.askProse &&
+							(() => {
+								setOpened(null);
+								links.askProse?.(picked);
+								focusBody();
+							})
+						}
 					/>
 				</ToolPanel>
 			) : null}

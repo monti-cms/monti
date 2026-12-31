@@ -55,29 +55,42 @@ function useDrag(frame: RefObject<HTMLElement | null>, onMove: (lines: CodeLines
 	return { picking, drag };
 }
 
-/** 줄 번호를 눌러 · 끌어 · Shift로 이어 · 오른쪽 버튼으로 줄을 고른다. 다 고르면 `onPick`을 부른다. */
-export function useLinePicks(frame: RefObject<HTMLElement | null>, onPick: () => void) {
+/** 줄 번호를 눌러 · 끌어 · Shift로 이어 · 오른쪽 버튼이나 글쇠로 줄을 고른다. 다 고르면 고른 줄로 `onPick`을 부른다. */
+export function useLinePicks(frame: RefObject<HTMLElement | null>, onPick: (lines: CodeLines) => void) {
 	const [picked, setPicked] = useState<CodeLines | null>(null);
+	/** 다시 그려지기 전에도 맞는, 마지막으로 고른 줄. */
+	const last = useRef<CodeLines>({ start: 0, end: 1 });
+	const choose = (lines: CodeLines) => {
+		last.current = lines;
+		setPicked(lines);
+	};
 	/** Shift로 이을 때 시작하는 줄. */
 	const from = useRef<number | null>(null);
-	const { picking, drag } = useDrag(frame, setPicked, onPick);
+	const { picking, drag } = useDrag(frame, choose, () => onPick(last.current));
+	/** 누른 줄까지 고르기 시작한다. Shift면 앞서 고른 줄부터다. */
+	const begin = (line: number, isShift: boolean) => {
+		const start = isShift ? (from.current ?? line) : line;
+		from.current = start;
+		choose(between(start, line));
+		return start;
+	};
 	const numberProps = (line: number) => ({
 		// 누를 때 본문의 커서와 초점을 옮기지 않는다.
 		onMouseDown: (event: MouseEvent) => event.preventDefault(),
 		onPointerDown: (event: ReactPointerEvent) => {
-			if (event.button !== 0) return;
-			const start = event.shiftKey ? (from.current ?? line) : line;
-			from.current = start;
-			setPicked(between(start, line));
-			drag(start);
+			if (event.button === 0) drag(begin(line, event.shiftKey));
+		},
+		// 마우스는 뗄 때 이미 골랐다. 글쇠로 누른 것은 누른 횟수가 0이다.
+		onClick: (event: MouseEvent) => {
+			if (event.detail !== 0) return;
+			begin(line, event.shiftKey);
+			onPick(last.current);
 		},
 		onContextMenu: (event: MouseEvent) => {
 			event.preventDefault();
-			if (!picked || line < picked.start || line >= picked.end) {
-				from.current = line;
-				setPicked(between(line, line));
-			}
-			onPick();
+			if (!picked || line < picked.start || line >= picked.end) begin(line, false);
+			else last.current = picked;
+			onPick(last.current);
 		},
 	});
 	return { picked, setPicked, picking, numberProps };

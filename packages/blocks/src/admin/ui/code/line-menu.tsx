@@ -23,10 +23,12 @@ export interface LineMenuProps {
 	effects: readonly LineEffect[];
 	settings: CodeBlockSettings;
 	onChange: (effects: LineEffect[]) => void;
+	/** 고른 줄을 본문 글자와 잇는다. 이을 수 없으면 항목을 두지 않는다. */
+	onLink?: () => void;
 }
 
 /** 고른 줄들에 줄 효과와 접기를 걸고 푸는 판. */
-export function LineMenu({ picked, lines, effects, settings, onChange }: LineMenuProps) {
+export function LineMenu({ picked, lines, effects, settings, onChange, onLink }: LineMenuProps) {
 	const total = lines.end - lines.start;
 	const numbers = picked.end - picked.start > 1 ? `${picked.start + 1}–${picked.end}` : `${picked.start + 1}`;
 	const title = `${numbers}번째 줄 효과`;
@@ -78,6 +80,12 @@ export function LineMenu({ picked, lines, effects, settings, onChange }: LineMen
 							이 줄들 접기
 						</PopoverItem>
 						{clashes ? <p className="monti-block-code-note">다른 접기와 겹침</p> : null}
+					</>
+				) : null}
+				{onLink ? (
+					<>
+						<Divider />
+						<PopoverItem onClick={onLink}>본문 글자와 연결</PopoverItem>
 					</>
 				) : null}
 			</div>

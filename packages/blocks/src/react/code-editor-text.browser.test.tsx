@@ -4,7 +4,7 @@ import { expect, test } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { z } from "zod";
 import { codeAs, paragraph, text } from "../__test__/docs";
-import { CODE_SITE, openPost, openPublished, type Site, selectText, typeOver } from "./__test__/admin";
+import { openPost, openPublished, SITE, type Site, selectText, typeOver } from "./__test__/admin";
 import { styleOf } from "./__test__/blog";
 import { allIn, field, headOf, undo, useTool } from "./__test__/code-editor";
 
@@ -25,7 +25,7 @@ test("BLK-CMR-1 코드 안에서 허용 서식과 툴팁·글자 접기를 걸�
 	const { save } = await openPost(
 		[paragraph(text("문단")), codeAs("code", {}, text("run(options);\nqueue.push();\nend();"))],
 		undefined,
-		CODE_SITE,
+		SITE,
 	);
 	const formats = page.getByRole("toolbar", { name: "글자 서식" });
 	selectText("문단");
@@ -77,13 +77,13 @@ const SOURCE = "// [!code ++]\nconst a = className;\nconst b = className;";
 /** 사이트가 더한, 글에도 코드에도 거는 마크. */
 const badge = { type: "badge", attrs: z.object({ tone: z.string() }) };
 const BADGE_SITE = {
-	...CODE_SITE,
-	marks: [...(CODE_SITE.marks ?? []), badge],
+	...SITE,
+	marks: [...(SITE.marks ?? []), badge],
 	components: {
-		...CODE_SITE.components,
+		...SITE.components,
 		badge: ({ attrs, children }: RenderComponentProps) => <b data-badge={attrs.tone}>{children}</b>,
 	},
-	editorMarks: { ...CODE_SITE.editorMarks, badge: { label: "배지", scope: "both" } },
+	editorMarks: { ...SITE.editorMarks, badge: { label: "배지", scope: "both" } },
 } satisfies Site;
 
 test("BLK-CMR-2 정규식 규칙 카드에서 선택한 글자로 기본 효과 글자 접기 새 규칙을 추가하고 기존 사이트 마크와 리터럴 주석을 보존한 채 저장한다", async () => {
@@ -124,11 +124,7 @@ test("BLK-CMR-2 정규식 규칙 카드에서 선택한 글자로 기본 효과 
 
 test("BLK-CMR-3 정규식 규칙 카드에서 기존 규칙의 효과·한 줄 범위·플래그를 수정해 저장한다", async () => {
 	const rules = [{ scope: "document", name: "codeFold", pattern: "foo", flags: "" }];
-	const { save } = await openPost(
-		[codeAs("code", { rules }, text("const a = foo;\nconst b = FOO;"))],
-		undefined,
-		CODE_SITE,
-	);
+	const { save } = await openPost([codeAs("code", { rules }, text("const a = foo;\nconst b = FOO;"))], undefined, SITE);
 	await useTool("code", "정규식 규칙");
 	await press(/\/foo\/.*글자 접기 · 1곳/);
 	await pickEffect("툴팁");
@@ -147,7 +143,7 @@ test("BLK-CMR-3 정규식 규칙 카드에서 기존 규칙의 효과·한 줄 �
 
 test("BLK-CMR-4 정규식 규칙 카드에서 규칙을 지워 저장하고 1회 되돌리기로 복구한다", async () => {
 	const rules = [{ scope: "document", name: "codeTip", pattern: "foo", flags: "", attrs: { text: "설명" } }];
-	const { save } = await openPost([codeAs("code", { rules }, text("foo();"))], undefined, CODE_SITE);
+	const { save } = await openPost([codeAs("code", { rules }, text("foo();"))], undefined, SITE);
 	await useTool("code", "정규식 규칙");
 	await press(/\/foo\//);
 	await press("규칙 지우기");
@@ -161,11 +157,7 @@ test("BLK-CMR-4 정규식 규칙 카드에서 규칙을 지워 저장하고 1회
 });
 
 test("BLK-CMR-5 정규식 규칙 카드가 빈 패턴·문법 오류·ReDoS 위험 패턴·빈 툴팁을 오류 안내와 함께 차단한다", async () => {
-	const { save } = await openPost(
-		[codeAs("code", {}, text("const a = 1;")), paragraph(text("문단"))],
-		undefined,
-		CODE_SITE,
-	);
+	const { save } = await openPost([codeAs("code", {}, text("const a = 1;")), paragraph(text("문단"))], undefined, SITE);
 	await useTool("code", "정규식 규칙");
 	await press("규칙 추가");
 	await pickEffect("툴팁");
@@ -194,7 +186,7 @@ test("BLK-CMR-5 정규식 규칙 카드가 빈 패턴·문법 오류·ReDoS 위�
 });
 
 test("BLK-CMR-6 파일명과 코드 툴팁에 HTML 문자열이 들어 있어도 태그가 실행되지 않고 평문으로만 표시된다", async () => {
-	const { save } = await openPost([codeAs("code", {}, text("run();"))], undefined, CODE_SITE);
+	const { save } = await openPost([codeAs("code", {}, text("run();"))], undefined, SITE);
 	await useTool("code", "파일 이름");
 	await typeOver(field("파일 이름"), HTML);
 	await userEvent.keyboard("{Enter}");

@@ -3,9 +3,10 @@
 import type { EditorBlockViewProps } from "@monti-cms/admin";
 import { Button } from "@monti-cms/ui";
 import { ChevronRight } from "lucide-react";
-import { useId, useState } from "react";
+import { useId, useRef, useState } from "react";
 import { Collapsible, type CollapsibleAttrs, NO_TITLE } from "../../react/ui/collapsible";
 import { InlineText } from "./inline-text";
+import { useRevealed } from "./use-revealed";
 
 /** 본문에서 고치는 접는 글. 접힌 동안에도 커서가 안으로 들어가면 펼친다. */
 export function CollapsibleEditor(props: EditorBlockViewProps<CollapsibleAttrs>) {
@@ -13,13 +14,15 @@ export function CollapsibleEditor(props: EditorBlockViewProps<CollapsibleAttrs>)
 	const [open, setOpen] = useState(Boolean(attrs.defaultOpen) || childAt !== null);
 	const [before, setBefore] = useState(childAt);
 	const bodyId = useId();
+	const box = useRef<HTMLDivElement>(null);
+	useRevealed(box, () => setOpen(true));
 	if (before !== childAt) {
 		setBefore(childAt);
 		if (childAt !== null) setOpen(true);
 	}
 	if (readOnly) return <Collapsible {...props} />;
 	return (
-		<div className="monti-block monti-block-collapsible" data-open={open || undefined}>
+		<div ref={box} className="monti-block monti-block-collapsible" data-open={open || undefined}>
 			<div className="monti-block-collapsible-head">
 				<button
 					type="button"

@@ -74,14 +74,18 @@ export function ancestorsOf(element: HTMLElement): HTMLElement[] {
 export const scrollBehavior = (): ScrollBehavior =>
 	window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth";
 
-/** 줄을 감춘 탭과 파일, 접기를 바깥부터 열고 그 줄로 옮겨 간다. */
+const askToReveal = (element: HTMLElement) => element.dispatchEvent(new CustomEvent(REVEAL, { bubbles: true }));
+
+/** 줄을 감춘 탭과 파일, 접기를 바깥부터 열고, 다 펼쳐진 다음 프레임에 그 줄로 옮겨 간다. 관리자의 접기는 줄에서 보낸 이벤트를 듣는다. */
 export function revealLines(lines: readonly HTMLElement[]): void {
-	for (const line of lines)
+	for (const line of lines) {
 		for (const box of ancestorsOf(line)) {
-			if (box.hidden) box.dispatchEvent(new CustomEvent(REVEAL, { bubbles: true }));
+			if (box.hidden) askToReveal(box);
 			if (box instanceof HTMLDetailsElement) box.open = true;
 		}
-	lines[0]?.scrollIntoView({ block: "center", behavior: scrollBehavior() });
+		askToReveal(line);
+	}
+	requestAnimationFrame(() => lines[0]?.scrollIntoView({ block: "center", behavior: scrollBehavior() }));
 }
 
 export interface PreviewLine {
@@ -98,9 +102,12 @@ const tokensIn = (line: HTMLElement): CodeToken[] =>
 		dark: style.getPropertyValue("--shiki-dark"),
 	}));
 
+/** 코드 한 줄: 블로그의 것과, 관리자의 읽기 전용 본문의 것. */
+const LINE = ".monti-block-code-line, .monti-block-code-row";
+
 /** 연결된 줄과 그 앞뒤 한 줄. */
 export function previewOf(lines: readonly HTMLElement[]): PreviewLine[] {
-	const all = [...(lines[0]?.closest("pre")?.querySelectorAll<HTMLElement>(".monti-block-code-line") ?? [])];
+	const all = [...(lines[0]?.closest("pre")?.querySelectorAll<HTMLElement>(LINE) ?? [])];
 	const linked = new Set(lines);
 	const isNear = (index: number) => [index - 1, index, index + 1].some((each) => linked.has(all[each]));
 	return all.flatMap((line, index) =>

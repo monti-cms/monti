@@ -7,6 +7,7 @@ import { codeBlockSettings } from "../../../code/settings";
 import { CodeRuleShape, LineEffectShape } from "../../../code/shape";
 import type { CodeBlockConfig, CodeColors } from "../../../code/types";
 import { settleFirstMark } from "../../model/code-draft";
+import { rememberSettings } from "../../model/editor-settings";
 import { CodeReader } from "./code-reader";
 import { CodeWriter } from "./code-writer";
 
@@ -41,7 +42,7 @@ export function createCodeEditor(config: CodeBlockConfig = {}): EditorCodeBlockC
 		) : (
 			<CodeWriter host={props} settings={settings} open={open} />
 		);
-	return { Editor, onTextEdit: followText, onFirstMark: settleFirstMark };
+	return rememberSettings({ Editor, onTextEdit: followText, onFirstMark: settleFirstMark }, settings);
 }
 
 /** 기본 설정의 코드 편집기. */

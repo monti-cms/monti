@@ -1,6 +1,6 @@
 # `@monti-cms/blocks`
 
-Extra blocks and marks for Monti documents: 10 block definitions, 2 mark definitions, 3 marks for code, a code block engine, and ready-made React components and editor UI for them.
+Extra blocks and marks for Monti documents: 10 block definitions, 5 mark definitions, a code block engine, and ready-made React components and editor UI for them.
 
 | Entry | What it holds |
 |---|---|
@@ -172,38 +172,21 @@ A mistake is reported with its line number.
 |---|---|
 | `tooltip` | `text` (not empty) |
 | `color` | `color?`, `background?` (`COLOR_NAMES`), at least one of the two |
-
-`codeMarks` holds the marks for code, apart from `marks`. `codeTip` and `codeFold` are put on code in the admin's code editor, and `codeRef` on text, through the form the admin makes for its attributes. To use them, register both lists in the two files:
-
-```ts
-// monti.config.ts
-import { blocks, codeMarks, marks } from "@monti-cms/blocks";
-
-export default { name: "My Blog", blocks, marks: [...marks, ...codeMarks] };
-```
-
-```tsx
-// monti.blocks.tsx
-import "@monti-cms/blocks/styles.css";
-import { codeMarks, marks as base } from "@monti-cms/blocks/admin";
-
-export * from "@monti-cms/blocks/admin";
-export const marks = [...base, ...codeMarks];
-```
-
-Without them the code editor offers neither, and the first edit of a fence that has `@char` tooltips or folds drops those.
-
-| Export | `attrs` |
-|---|---|
 | `codeRef` | `block`, `anchor`: the code block's `id` and the `id` of its `anchor` line effect |
 | `codeTip` | `text` (not empty) |
 | `codeFold` | `open?` (only `true`) |
 
+`marks` holds all five. `codeTip` and `codeFold` are put on code in the admin's code editor, and `codeRef` on text. `codeMarks` is the last three alone.
+
+If you register only some of the marks, the code editor does not offer the ones left out, and the first edit of a fence drops its `@char` tooltips or folds when `codeTip` or `codeFold` is not registered.
+
 `codeRef` links text to lines of code. Pointing at it highlights the lines when they are on screen, and shows a preview when they are not. From the preview the reader can go to the code and come back. A link whose lines are gone is plain text.
+
+In the admin, select text, press **코드 연결** and pick the line numbers, or pick **본문 글자와 연결** in a line's menu and select the text. The names of the lines are made for you, and one undo takes back the whole link. A card on the link goes to the code, links it again or removes it. A link whose lines are gone has a red dotted underline, is listed in **확인할 일**, and is asked about before publishing. `createCodeEditor({ tools: { links: false } })` hides the ways to make links.
 
 ## Other exports
 
-- `blocks` / `marks` / `codeMarks`: every block definition, mark definition and code mark definition, in the order above.
+- `blocks` / `marks` / `codeMarks`: every block definition, every mark definition, and the three of `marks` that go with code blocks, in the order above.
 - `CALLOUT_TONES` / `CalloutTone`: `note`, `tip`, `info`, `warning`, `danger`.
 - `COLOR_NAMES` / `ColorName`: `gray`, `red`, `orange`, `yellow`, `green`, `blue`, `purple`, `pink`.
 
@@ -221,12 +204,13 @@ In `@monti-cms/blocks/code`:
 - `CodeBlockAttrsShape` and `codeProblems(block)`: check a code block; the problems are Korean sentences.
 - `ruleRegex(rule)` and `ruleRanges(rule, code)`: a rule's pattern and what it matches. Patterns that could take too long are refused.
 - `moveLineEffects` and `moveLineRules`: keep effects and rules on their lines through an edit.
+- `ensureAnchor(effects, range, reserved?)`, `nextAnchorId(effects, reserved?)` and `removeAnchor(effects, id)`: name lines for a code link (`c1`, `c2`, …) and take a name away.
 - `codeBlocksByRef`, `resolveCodeRef`, `brokenCodeRefs`, `codeLineId`: find what a code link points at, and the links that point at nothing.
 - `codeBlockSettings(config)`: the site's themes, languages, tools and line effects with the defaults filled in.
 
 In `@monti-cms/blocks/react` and `@monti-cms/blocks/admin`:
 
-- `components`: a component for each of the 10 blocks, 2 marks and 3 code marks, and for `codeBlock`. Also one by one: `Callout`, `Tabs`, `Tab`, `Columns`, `Column`, `Collapsible`, `CodeExplorer`, `MathBlock`, `MermaidBlock`, `ChartBlock`, `TooltipMark`, `ColorMark`, `CodeBlock`, `CodeRef`.
+- `components`: a component for each of the 10 blocks, 5 marks, and for `codeBlock`. Also one by one: `Callout`, `Tabs`, `Tab`, `Columns`, `Column`, `Collapsible`, `CodeExplorer`, `MathBlock`, `MermaidBlock`, `ChartBlock`, `TooltipMark`, `ColorMark`, `CodeBlock`, `CodeRef`.
 - `createComponents({ code?, blockLinks?, scope? })` / `createCodeBlock(code?, scope?)`: the same components with a highlighter, or only the code block.
 - `parseColumnWidths(value, count)`: the ratios in `columns`' `widths` (`"60,40"` → `[60, 40]`), or `null` unless it has `count` positive numbers.
 - `columnsGridTemplate(widths, count)`: the `grid-template-columns` value of those ratios, or `count` equal columns when they cannot be used.
@@ -235,7 +219,7 @@ In `@monti-cms/blocks/react` and `@monti-cms/blocks/admin`:
 Only in `@monti-cms/blocks/admin`:
 
 - `editorComponents`: in-place editors for all 10 blocks. `chart`, `math` and `mermaid` open their source below a live preview.
-- `editorMarks`: the icon, name and editor of `tooltip` and `color`, and the icon and name of `codeTip` and `codeFold`.
+- `editorMarks`: the icon, name and editor of `tooltip` and `color`, the link button, card and check before publishing of `codeRef`, and the icon and name of `codeTip` and `codeFold`.
 - `codeEditor`: the code block editor with the default settings.
 - `createCodeEditor(config?)`: the same editor with the site's `languages`, `themes`, `tools` and line effects. Export the result as `codeEditor` from `monti.blocks.tsx`.
 

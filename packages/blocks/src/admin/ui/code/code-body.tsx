@@ -14,6 +14,7 @@ import {
 import type { ReactNode } from "react";
 import { languageName } from "../../../code/highlight";
 import type { LineEffect, ResolvedCodeBlock } from "../../../code/types";
+import { ANCHOR } from "../../../code/values";
 import { type CodeLines, foldsIn } from "../../model/code-lines";
 import { groundOf, lookOf } from "../../model/code-look";
 import type { Folds } from "./use-folds";
@@ -61,17 +62,24 @@ export interface CodeBodyProps {
 	/** 줄 번호로 고른 줄들. */
 	picked?: CodeLines | null;
 	picking?: boolean;
+	/** 본문의 글과 이을 줄을 고르기를 기다리는 중. */
+	pickable?: boolean;
+	/** 옮겨 와서 잠깐 강조하는 줄들. */
+	flash?: CodeLines | null;
 	/** 줄 번호 한 칸에 거는 것들. */
-	numberProps?: (line: number) => Pick<CodeNumberProps, "onPointerDown" | "onMouseDown" | "onContextMenu">;
+	numberProps?: (line: number) => Pick<CodeNumberProps, "onPointerDown" | "onMouseDown" | "onContextMenu" | "onClick">;
 	children: ReactNode;
 }
 
 /** 줄 번호 · 줄마다의 바탕 · 접힌 줄의 요약과 코드. 줄은 화면의 줄이다. */
 export function CodeBody(props: CodeBodyProps) {
-	const { lineCount, effects, folds, numbers, readOnly, picked = null, picking, numberProps, children } = props;
+	const { lineCount, effects, folds, numbers, readOnly, picked = null, picking, pickable, flash = null } = props;
+	const { numberProps, children } = props;
 	const all = foldsIn(effects).filter(({ start, end }) => end - start > 1);
 	const rows = Array.from({ length: lineCount }, (_, line) => line).filter((line) => !folds.isHidden(line));
-	const ground = (line: number) => groundOf(effects, picked, line);
+	const ground = (line: number) => groundOf(effects, picked ?? flash, line);
+	const isLinked = (line: number) =>
+		effects.some(({ name, start, end }) => name === ANCHOR && start <= line && line < end);
 	return (
 		<CodeEditorArea
 			picking={picking}
@@ -95,6 +103,9 @@ export function CodeBody(props: CodeBodyProps) {
 						edge={edgeOf(all, line)}
 						numbersOff={!numbers}
 						readOnly={readOnly}
+						linked={isLinked(line)}
+						pickable={pickable}
+						data-reveal={flash?.start === line ? "" : undefined}
 						{...numberProps?.(line)}
 					/>
 				);

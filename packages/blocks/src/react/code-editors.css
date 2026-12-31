@@ -152,3 +152,15 @@
 	clip-path: inset(50%);
 	white-space: nowrap;
 }
+
+/* 읽기 전용 본문의 코드 한 줄. 글의 코드 연결이 이 줄을 찾아 강조한다. */
+.monti-block-code-row:not([data-code-hidden]) {
+	display: inline-block;
+	min-width: 100%;
+	min-height: 1.5rem;
+	vertical-align: top;
+}
+
+.monti-block-code-row[data-focused] {
+	background: var(--monti-fill-hover);
+}

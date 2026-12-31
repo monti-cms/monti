@@ -51,13 +51,15 @@ export function sourceLines({ lines }: CodeDraft, { start, end }: CodeLines): Co
 	return { start: next, end: next + 1 };
 }
 
+/** 푼 코드의 줄들을 화면의 줄로 옮긴다. */
+export const screenLines = ({ lines }: CodeDraft, { start, end }: CodeLines): CodeLines => ({
+	start: lines.indexOf(start),
+	end: lines.indexOf(end - 1) + 1,
+});
+
 /** 푼 코드의 줄 효과를 화면의 줄로 옮긴다. */
-export const screenEffects = ({ source, lines }: CodeDraft): LineEffect[] =>
-	source.lines.map((effect) => ({
-		...effect,
-		start: lines.indexOf(effect.start),
-		end: lines.indexOf(effect.end - 1) + 1,
-	}));
+export const screenEffects = (draft: CodeDraft): LineEffect[] =>
+	draft.source.lines.map((effect) => ({ ...effect, ...screenLines(draft, effect) }));
 
 export const screenRules = ({ source, lines }: CodeDraft): CodeRule[] =>
 	source.rules.map((rule) => (rule.line === undefined ? rule : { ...rule, line: lines.indexOf(rule.line) }));
@@ -127,11 +129,19 @@ function settled({ source }: CodeDraft, allowed: readonly string[], change: Code
 	};
 }
 
+/** 속성을 고친 블록. 표기가 남은 블록이면 표기를 푼 글(`content`)도 함께 적어야 한다. */
+export const changedBlock = (
+	draft: CodeDraft,
+	allowed: readonly string[],
+	change: CodeChange,
+): { attrs: Readonly<Record<string, unknown>>; content?: Inline[] } =>
+	draft.isRaw ? settled(draft, allowed, change) : { attrs: { ...settledAttrs(draft.source), ...change } };
+
 /** 속성을 고친다. 표기가 남은 블록이면 표기를 푼 글과 함께 한 번에 적는다. */
-export const writeAttrs = (host: Host, draft: CodeDraft, change: CodeChange): boolean =>
-	draft.isRaw
-		? host.materialize(settled(draft, host.allowedCodeMarks, change))
-		: host.setAttrs({ ...settledAttrs(draft.source), ...change });
+export function writeAttrs(host: Host, draft: CodeDraft, change: CodeChange): boolean {
+	const { attrs, content } = changedBlock(draft, host.allowedCodeMarks, change);
+	return content ? host.materialize({ attrs, content }) : host.setAttrs(attrs);
+}
 
 /** 표기가 남은 블록에 처음 마크를 걸면, 표기를 푼 글의 같은 글자에 그 마크를 옮겨 건다. */
 export function settleFirstMark({ block, allowedCodeMarks }: FirstMark) {
