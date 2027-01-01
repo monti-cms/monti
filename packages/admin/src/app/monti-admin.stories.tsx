@@ -259,6 +259,8 @@ export const RegressionSidePanelEscapeReturnsToRow: Story = {
 		const byMenu = async () => {
 			await userEvent.click(canvas.getByRole("button", { name: "소식 더보기" }));
 			await userEvent.click(await screen.findByRole("menuitem", { name: "열기" }));
+			// 소프트웨어로 그리는 시험용 브라우저에서는 메뉴가 늦게 닫혀, 이어지는 Escape나 다음 누름이 닫히는 메뉴에 닿는다.
+			await waitFor(() => expect(document.querySelector('[role="menu"]')).toBeNull(), { timeout: 5000 });
 		};
 		const gone = () => waitFor(() => expect(canvas.queryByRole("textbox", { name: "이름" })).toBeNull());
 		for (const press of [byKeyboard, bySlugCell, byMenu]) {
