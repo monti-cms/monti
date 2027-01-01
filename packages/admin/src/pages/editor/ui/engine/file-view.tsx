@@ -74,9 +74,10 @@ export function FileView({ editor, node, getPos, selected }: ReactNodeViewProps)
 	const rawUrl = block.item?.url ?? (typeof node.attrs.url === "string" ? node.attrs.url : "");
 	// 읽기 전용 본문에서는 카드를 눌러 파일을 받는다.
 	const download = block.readOnly && isSafeUrl(rawUrl);
+	const active = selected && block.touched;
 	return (
 		<NodeViewWrapper data-monti-file="" data-block-id={node.attrs.blockId ?? undefined}>
-			<BlockBox corner="control" pointable selected={selected} onPointerDown={block.select}>
+			<BlockBox corner="control" pointable selected={active} onPointerDown={block.select}>
 				<FileBlockCard
 					name={label.trim() || block.item?.filename || block.url || m.editor.file.label}
 					meta={block.problem ?? (block.loading ? m.list.loading : meta)}
@@ -84,7 +85,7 @@ export function FileView({ editor, node, getPos, selected }: ReactNodeViewProps)
 					href={download ? rawUrl : undefined}
 					downloadName={download ? block.item?.filename : undefined}
 				/>
-				{selected && !block.readOnly ? (
+				{active && !block.readOnly ? (
 					<BlockBarPlace placement="above">
 						<FileBar
 							label={label}

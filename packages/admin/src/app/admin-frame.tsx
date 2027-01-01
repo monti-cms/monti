@@ -17,7 +17,7 @@ import { configQueries, schemaQueries } from "../entities/schema/api/queries.ts"
 import { collectionIconOf } from "../entities/schema/ui/collection-icon.ts";
 import { trashQueries } from "../entities/trash/api/queries.ts";
 import { useAdminClient } from "../shared/api/provider.tsx";
-import { useMessages } from "../shared/i18n/i18n.tsx";
+import { useLanguage, useMessages } from "../shared/i18n/i18n.tsx";
 import { AppNoticeProvider, useAppNoticeValue, useOptionalAppNotice } from "../shared/lib/app-notice.tsx";
 import { usePref } from "../shared/settings/prefs.ts";
 import { SessionGuard } from "./session-guard.tsx";
@@ -112,11 +112,12 @@ function AdminSidebar({ collapsed, onToggle }: { collapsed: boolean; onToggle: (
 	const client = useAdminClient();
 	const config = useQuery(configQueries.get(client));
 	const schema = useQuery(schemaQueries.get(client));
+	const language = useLanguage();
 	const m = useMessages();
 	const navigate = useNavigate();
 	const active = useActive();
 	const plugins = usePlugins();
-	const pluginPages = useMemo(() => resolvePluginPages(plugins), [plugins]);
+	const pluginPages = useMemo(() => resolvePluginPages(plugins, language), [plugins, language]);
 	const collections = Object.entries(schema.data?.collections ?? {});
 	const counts = useMenuCounts(
 		collections.map(([name]) => name),

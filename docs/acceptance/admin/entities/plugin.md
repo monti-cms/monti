@@ -280,6 +280,27 @@
 
 </details>
 
+<details>
+<summary><strong><code>ADM-PLG-38</code></strong> <code>[unit]</code> 플러그인 API의 <code>uploadMedia</code>는 호스트 업로드 경로로 파일을 등록하고 미디어 하위 쿼리 캐시를 모두 무효화한다</summary>
+
+- **전제**: `["media", "list"]`, `["media", "batches"]`, `["session", "current"]` 쿼리가 캐시에 채워진 `QueryClient`, 호출 인자와 진행률 콜백을 기록하는 업로드 핸들러로 만든 `AdminPluginApi`, `File`과 `AbortController`가 있다
+- **행동**: `api.uploadMedia(file, { folderId: "folder-inbox", onProgress, signal })`를 호출한다
+- **결과**:
+  - `ADM-PLG-38.1` 하위 업로드 핸들러가 `file`과 `{ folderId: "folder-inbox", onProgress, signal }`로 1회 호출되고 등록된 미디어 항목을 돌려준다
+  - `ADM-PLG-38.2` `["media", "list"]`와 `["media", "batches"]` 쿼리가 모두 무효화되고 `["session", "current"]` 쿼리는 무효화되지 않는다
+
+</details>
+
+<details>
+<summary><strong><code>ADM-PLG-39</code></strong> <code>[unit]</code> 등록된 플러그인의 미디어 사용처 렌더러를 추리고 예약 종류·빈 문자열·중복 종류·중복 플러그인을 제외한다</summary>
+
+- **전제**: `"entry"`, `"template"`, `""`, `"  "`, 유효한 `"inbox"`(두 번 등록), 유효한 `"notes"` `mediaUses` 항목을 가진 플러그인들과, 선행 플러그인과 이름이 겹치면서 고유한 `"duplicate-plugin-kind"`를 가진 두 번째 플러그인이 등록되어 있다
+- **행동**: `resolvePluginMediaUses(plugins)`를 호출한다
+- **결과**:
+  - `ADM-PLG-39.1` `"entry"`·`"template"`·빈 문자열·공백과 중복 `kind` 및 중복 이름 플러그인의 `"duplicate-plugin-kind"`는 제외되고 먼저 등록된 `"inbox"`와 `"notes"` 2개만 반환된다
+
+</details>
+
 ### 경계 · 방어 검증
 
 <details>
@@ -428,5 +449,69 @@
   - `ADM-PLG-35.1` 라우터가 연결된 API에서 `api.href`는 쿼리를 보존한 현재 라우터 주소(`"/admin/tools/keys"`, `"/admin/c/posts/1?locale=ko&a=1"`)를 돌려주고, `api.navigate`는 정확한 경로와 `{ replace: true }`로 이동 스파이를 호출한다
   - `ADM-PLG-35.2` 안전하지 않은 주소(외부·스킴·프래그먼트·원문/퍼센트 인코딩 점 세그먼트·제어 문자)에 대해 라우터가 연결된 `api.href`는 루트 주소(`"/admin"`)를 돌려주고 `api.navigate`는 이동 스파이를 호출하지 않는다
   - `ADM-PLG-35.3` 라우터 옵션 없이 만든 기본 API에서는 안전한 `api.href("/tools/keys")`가 `"/tools/keys"`, 안전하지 않은 주소가 `"/"`를 돌려주고, `api.navigate`는 예외 없이 무시된다
+
+</details>
+
+<details>
+<summary><strong><code>ADM-PLG-40</code></strong> <code>[unit]</code> <code>uploadMedia</code>는 업로드 핸들러가 없으면 거절하고 일반 오류는 정규화한다</summary>
+
+- **전제**: ① 업로드 핸들러 없이 만든 기본 `AdminPluginApi`, ② 알 수 없는 일반 `Error`를 던지는 업로드 핸들러 API, ③ `AdminClientError("BAD_REQUEST", ...)`를 던지는 업로드 핸들러 API가 준비되어 있다
+- **행동**: 세 API에서 각각 `api.uploadMedia(file)`를 호출한다
+- **결과**:
+  - `ADM-PLG-40.1` 기본 API는 `NOT_FOUND` `AdminClientError`로 거절된다
+  - `ADM-PLG-40.2` 일반 `Error`는 `INTERNAL_ERROR` `AdminClientError`로 정규화된다
+  - `ADM-PLG-40.3` `BAD_REQUEST` `AdminClientError`는 같은 코드로 유지된다
+
+</details>
+
+<details>
+<summary><strong><code>ADM-PLG-41</code></strong> <code>[unit]</code> <code>uploadMedia</code>가 취소되면 취소 원인을 원형 그대로 전파하고 취소 뒤 늦게 완료된 등록도 미디어 캐시에 반영한다</summary>
+
+- **전제**: `["media", "batches"]` 쿼리가 캐시에 채워진 `QueryClient`와, `signal` 취소 시 `signal.reason`으로 거절하되 진행 중이던 서버 등록 완료 콜백(`onRegistered`)을 뒤늦게 호출할 수 있는 업로드 핸들러로 만든 `AdminPluginApi`, 사용자 정의 취소 원인(`new Error("user-stop")`)을 가진 `AbortController`가 있다
+- **행동**: `api.uploadMedia(file, { signal })` 호출 중 `controller.abort(reason)`으로 취소한 뒤, 지연된 `onRegistered` 완료를 이어서 실행한다
+- **결과**:
+  - `ADM-PLG-41.1` 호출이 래핑 없이 동일한 `reason` 객체 그대로 거절된다
+  - `ADM-PLG-41.2` 뒤늦은 등록 완료 뒤 `["media", "batches"]` 쿼리가 무효화된다
+
+</details>
+
+<details>
+<summary><strong><code>ADM-PLG-42</code></strong> <code>[unit]</code> <code>AdminPluginApi</code>의 <code>insertBodyBlocks</code>와 <code>openStatusBar</code>는 연결된 핸들러로 위임하고 미연결 시 안전하게 기본 동작한다</summary>
+
+- **전제**: ① `insertBodyBlocks` 스파이와 `openStatusBar` 스파이가 연결된 `AdminPluginApi`와, ② 기본 옵션만으로 만든 `AdminPluginApi`가 있다
+- **행동**: 블록 배열로 `api.insertBodyBlocks(blocks)`를 호출하고 `"inbox:references"`로 `api.openStatusBar("inbox:references")`를 호출한다
+- **결과**:
+  - `ADM-PLG-42.1` 연결된 API에서는 두 스파이가 정확한 인자로 호출되고 `insertBodyBlocks`의 반환값이 그대로 전달된다
+  - `ADM-PLG-42.2` 기본 API에서는 `insertBodyBlocks`가 예외 없이 `false`를 반환하고 `openStatusBar`는 예외 없이 무시된다
+
+</details>
+
+<details>
+<summary><strong><code>ADM-PLG-43</code></strong> <code>[unit]</code> 등록된 플러그인의 편집기 슬래시 항목은 <code>when</code> 조건과 중복·예외를 걸러 추린다</summary>
+
+- **전제**: `when`이 참인 항목, `when`이 거짓인 항목, `when`에서 오류를 던지는 항목, 같은 `id`로 중복 등록된 항목을 가진 플러그인 목록과 편집 맥락이 있다
+- **행동**: `resolveEditorSlashItems(plugins, context)`를 호출한다
+- **결과**:
+  - `ADM-PLG-43.1` 예외를 던지지 않고 조건이 참인 첫 번째 정상 항목 1개만 반환한다
+
+</details>
+
+<details>
+<summary><strong><code>ADM-PLG-44</code></strong> <code>[unit]</code> 새 글이 만들어지면 등록한 플러그인마다 한 번 알리고 한 플러그인의 오류가 나머지를 막지 않는다</summary>
+
+- **전제**: `onEntryCreated`에서 오류를 던지는 플러그인, 정상 플러그인, 이름이 같은 중복 플러그인, `onEntryCreated`가 없는 플러그인이 등록되어 있다
+- **행동**: `notifyEntryCreated(plugins, api, event)`를 호출한다
+- **결과**:
+  - `ADM-PLG-44.1` 예외를 던지지 않고, 이름마다 먼저 등록한 플러그인만 등록 차례대로 같은 `api`와 `event`로 한 번씩 호출된다
+
+</details>
+
+<details>
+<summary><strong><code>ADM-PLG-45</code></strong> <code>[unit]</code> 편집 화면이 끝나면 등록한 플러그인마다 한 번 알리고 한 플러그인의 오류가 나머지를 막지 않는다</summary>
+
+- **전제**: `onEditorSessionEnd`에서 오류를 던지는 플러그인과 정상 플러그인, `onEditorSessionEnd`가 없는 플러그인이 등록되어 있다
+- **행동**: `notifyEditorSessionEnd(plugins, api, event)`를 호출한다
+- **결과**:
+  - `ADM-PLG-45.1` 예외를 던지지 않고 정상 플러그인이 같은 `api`와 `event`로 한 번 호출된다
 
 </details>

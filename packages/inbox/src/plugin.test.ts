@@ -33,7 +33,7 @@ it("INB-HLP-1 헬퍼와 작업 명세는 인박스 작업과 단건·다건 분�
 		required,
 		additionalProperties: false,
 	});
-	const optional = ["title", "link", "body", "tags", "status", "entries", "expected_updated_at"];
+	const optional = ["title", "link", "body", "tags", "status", "pinned", "entries", "expected_updated_at"];
 	// INB-HLP-1.1
 	expect(operations).toEqual({
 		monti: [...inTransaction, "fetchLink"].sort(),

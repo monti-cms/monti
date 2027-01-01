@@ -4,7 +4,7 @@
 	"license": "MIT",
 	"scripts": {
 		"test": "pnpm --filter @monti-cms/core --filter @monti-cms/cli --filter @monti-cms/http --filter @monti-cms/storage-s3 --filter @monti-cms/ai --filter @monti-cms/render --filter @monti-cms/transfer --filter @monti-cms/revisions --filter @monti-cms/inbox --filter @monti-cms/seo --filter @monti-cms/mdx --filter @monti-cms/blocks --filter @monti-cms/admin --fail-if-no-match test",
-		"test:stories": "pnpm --filter @monti-cms/ui --filter @monti-cms/admin --filter @monti-cms/revisions --filter @monti-cms/seo --filter @monti-cms/mdx --filter @monti-cms/blocks --filter @monti-cms/ai --fail-if-no-match test:stories",
+		"test:stories": "pnpm --filter @monti-cms/ui --filter @monti-cms/admin --filter @monti-cms/revisions --filter @monti-cms/inbox --filter @monti-cms/seo --filter @monti-cms/mdx --filter @monti-cms/blocks --filter @monti-cms/ai --fail-if-no-match test:stories",
 		"typecheck": "pnpm --filter @monti-cms/core --filter @monti-cms/cli --filter @monti-cms/http --filter @monti-cms/storage-s3 --filter @monti-cms/ai --filter @monti-cms/render --filter @monti-cms/transfer --filter @monti-cms/revisions --filter @monti-cms/inbox --filter @monti-cms/seo --filter @monti-cms/mdx --filter @monti-cms/blocks --filter @monti-cms/ui --filter @monti-cms/admin --fail-if-no-match exec tsc --noEmit",
 		"lint": "pnpm exec biome check . && pnpm lint:secrets && pnpm lint:deps && pnpm lint:unused && pnpm lint:dup && pnpm --filter @monti-cms/ui lint:colors",
 		"lint:secrets": "secretlint \"packages/**\" \"scripts/**\"",

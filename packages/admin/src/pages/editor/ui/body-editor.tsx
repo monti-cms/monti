@@ -1,6 +1,6 @@
 import "./editor.css";
 import { type Editor, EditorContent, useEditor } from "@tiptap/react";
-import { type RefObject, useId, useMemo, useRef, useState } from "react";
+import { type RefObject, useEffect, useId, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import type { Block, Doc } from "../../../data/types.ts";
 import { usePickMedia } from "../../../entities/media/ui/media-workspace.tsx";
@@ -16,7 +16,7 @@ import { BodyLinkCard } from "./body-link-card.tsx";
 import { BodyMarkCard } from "./body-mark-card.tsx";
 import { markView } from "./custom-mark.ts";
 import { BlockTools } from "./engine/block-tools.tsx";
-import { type AttrRequest, type BodyHost, BodyHostProvider } from "./engine/body-host.tsx";
+import { type AttrRequest, type BodyHost, BodyHostProvider, type PluginSlashRequest } from "./engine/body-host.tsx";
 import { BodySessionProvider, docOf, useOpenSession } from "./engine/body-session.tsx";
 import { CustomTools } from "./engine/custom-tools.tsx";
 import { createEditorExtensions } from "./engine/extensions.ts";
@@ -29,7 +29,7 @@ import { TableTools } from "./engine/table-tools.tsx";
 import { UploadCard } from "./engine/upload-card.tsx";
 import { type BodyEditorHandle, type BodyHistory, useBodyHandle, useHistoryReport } from "./engine/use-body-handle.ts";
 import { useBodyMode } from "./engine/use-body-mode.ts";
-import { type UploadTracker, useBodyUploads } from "./engine/use-body-uploads.ts";
+import { type UploadFolder, type UploadTracker, useBodyUploads } from "./engine/use-body-uploads.ts";
 import { type CursorBlock, useCursorBlock } from "./engine/use-cursor-block.ts";
 import { escapeFromBody, useOutsidePress } from "./engine/use-dismiss.ts";
 import { useFloatingTools } from "./engine/use-floating-tools.ts";
@@ -40,6 +40,7 @@ import { FormattingToolbar } from "./formatting-toolbar.tsx";
 import { LinkTargetMark, useLinkPress, useLinkTarget } from "./link-target.tsx";
 import { DockedModeBar } from "./mode-dock.tsx";
 import { OrphanTools } from "./orphan-tools.tsx";
+import { PluginSlashPopover, usePluginSlashItems } from "./plugin-slash-popover.tsx";
 import { SlashMenu } from "./slash-menu.tsx";
 
 export interface BodyEditorProps {
@@ -50,6 +51,8 @@ export interface BodyEditorProps {
 	 */
 	doc: Doc;
 	readOnly?: boolean;
+	/** 모달 · 카드 안의 컴팩트 모드: 왼쪽 블록 손잡이(`+ · ⋮⋮`) 여백을 없애고 최소 높이를 줄인다. */
+	compact?: boolean;
 	handleRef?: RefObject<BodyEditorHandle | null>;
 	onChange?: (next: Doc) => void;
 	onHistoryChange?: (next: BodyHistory) => void;
@@ -57,6 +60,8 @@ export interface BodyEditorProps {
 	onCursorChange?: (next: CursorBlock | null) => void;
 	/** 본문에 올리는 파일이 생기고 끝날 때마다 알린다. 편집기가 사라지면 남은 올리기도 그만둔다. */
 	uploadTracker?: UploadTracker;
+	/** 본문에 바로 올리는 파일을 둘 미디어 폴더. 없으면 최상위다. */
+	uploadFolder?: UploadFolder;
 	/** 클릭 연결 모드가 켜졌는지. 켜지면 본문 블록을 클릭해 연결 대상으로 고른다. */
 	linking?: boolean;
 	onPickBlock?: (blockId: string) => void;
@@ -98,11 +103,13 @@ export function BodyEditor(props: BodyEditorProps) {
 function BodySurface({
 	doc,
 	readOnly = false,
+	compact = false,
 	handleRef,
 	onChange,
 	onHistoryChange,
 	onCursorChange,
 	uploadTracker,
+	uploadFolder,
 	linking = false,
 	onPickBlock,
 	linkable,
@@ -120,23 +127,29 @@ function BodySurface({
 	const m = useMessages();
 	const pick = usePickMedia();
 	const [asked, setAsked] = useState<AttrRequest | null>(null);
+	const [pluginSlash, setPluginSlash] = useState<PluginSlashRequest | null>(null);
 	const { blocks: registry, marks } = site;
 	const host: BodyHost = {
 		readOnly,
 		registry,
 		marks,
 		askAttrs: setAsked,
+		openPluginSlash: setPluginSlash,
 		pickMedia: ({ kind, ...request }) => pick({ imageOnly: kind === "image", ...request }),
 	};
-	const { uploads, start, retry, dismiss } = useBodyUploads(uploadTracker);
-	const slashItems = useMemo(() => buildSlashItems(m.editor.slash.items, registry), [m.editor.slash.items, registry]);
+	const { uploads, start, retry, dismiss } = useBodyUploads(uploadTracker, uploadFolder);
+	const pluginSlashItems = usePluginSlashItems();
+	const slashItems = useMemo(
+		() => buildSlashItems(m.editor.slash.items, registry, pluginSlashItems),
+		[m.editor.slash.items, registry, pluginSlashItems],
+	);
 	const slash = useSlashMenu(slashItems, host);
 
 	const opened = useRef(site);
 	const { blocks, editorMarks, codeEditor } = useSiteBlocks();
 	/** 붙여넣는 때의 정의. 속성 스키마만 바뀌면 편집기를 새로 열지 않는다. */
-	const live = useRef({ definitions: blocks, site, codeEditor });
-	live.current = { definitions: blocks, site, codeEditor };
+	const live = useRef({ definitions: blocks, site, codeEditor, readOnly });
+	live.current = { definitions: blocks, site, codeEditor, readOnly };
 	const extensions = useMemo(
 		() =>
 			createEditorExtensions(
@@ -144,9 +157,9 @@ function BodySurface({
 				opened.current.blocks,
 				opened.current.marks,
 				() => live.current.site.marks,
-				() => (readOnly ? undefined : live.current.codeEditor),
+				() => (live.current.readOnly ? undefined : live.current.codeEditor),
 			),
-		[m, readOnly],
+		[m],
 	);
 	const pasting = useMemo(
 		() => pasteRules(start, () => ({ ...live.current.site, definitions: blockDefinitions(live.current.definitions) })),
@@ -175,6 +188,16 @@ function BodySurface({
 			if (!readOnly) slash.track(instance, transaction);
 		},
 	});
+
+	useEffect(() => {
+		if (!editor || editor.isDestroyed) return;
+		if (editor.isEditable !== !readOnly) editor.setEditable(!readOnly, false);
+		if (readOnly) {
+			slash.close();
+			setAsked(null);
+			setPluginSlash(null);
+		}
+	}, [editor, readOnly, slash.close]);
 
 	useHistoryReport(editor, onHistoryChange);
 	useCursorBlock(editor, onCursorChange);
@@ -205,7 +228,11 @@ function BodySurface({
 		<BodyHostProvider value={host}>
 			<BodySessionProvider value={body}>
 				<div
-					className="ma-editor-canvas relative"
+					className={
+						compact
+							? "ma-editor-canvas relative [[data-slot=dialog-body]_&:not([data-readonly])_.ProseMirror]:min-h-14"
+							: "ma-editor-canvas relative [[data-slot=dialog-body]_&:not([data-readonly])_.ProseMirror]:min-h-32"
+					}
 					data-code-scope={body.scope}
 					data-readonly={readOnly || undefined}
 					data-linking={linking || undefined}
@@ -215,7 +242,7 @@ function BodySurface({
 					<EditorContent editor={editor} />
 					{editor && !readOnly && !linking && !isPicking ? (
 						<>
-							<BlockTools editor={editor} onAdded={() => slash.openLine(editor)} />
+							{compact ? null : <BlockTools editor={editor} onAdded={() => slash.openLine(editor)} />}
 							<TableTools editor={editor} />
 							<CustomTools editor={editor} />
 						</>
@@ -234,7 +261,7 @@ function BodySurface({
 							onDelete={onDeleteRemoved}
 						/>
 					) : null}
-					{editor && slash.command ? (
+					{editor && !readOnly && slash.command ? (
 						<SlashMenu
 							editor={editor}
 							command={slash.command}
@@ -244,7 +271,17 @@ function BodySurface({
 							onSelect={(item) => slash.choose(editor, item)}
 						/>
 					) : null}
-					{editor && asked ? <AttrRequestCard editor={editor} request={asked} onClose={() => setAsked(null)} /> : null}
+					{editor && !readOnly && asked ? (
+						<AttrRequestCard editor={editor} request={asked} onClose={() => setAsked(null)} />
+					) : null}
+					{editor && !readOnly && pluginSlash ? (
+						<PluginSlashPopover
+							editor={editor}
+							site={site}
+							request={pluginSlash}
+							onClose={() => setPluginSlash(null)}
+						/>
+					) : null}
 					{editor && picking.mode ? (
 						<DockedModeBar editor={editor} mode={picking.mode} onConfirm={picking.confirm} onLeave={picking.leave} />
 					) : null}

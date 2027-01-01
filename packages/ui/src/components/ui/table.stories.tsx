@@ -13,6 +13,7 @@ import {
 	TableCaption,
 	TableCell,
 	TableFooter,
+	TableGroupRow,
 	TableHead,
 	TableHeader,
 	TableRow,
@@ -281,6 +282,32 @@ export const ResizeDivider: Story = {
 		const { width, height, backgroundColor } = getComputedStyle(line);
 		await expect([width, height, dividers(canvasElement)]).toEqual(["1px", "14px", [0, 0]]);
 		await expect(backgroundColor).not.toBe("rgba(0, 0, 0, 0)");
+	},
+};
+
+export const GroupRows: Story = {
+	name: "줄을 묶은 몸마다 이름 줄이 서고, 가리켜도 칠해지지 않는다",
+	render: () => (
+		<Table>
+			{["고정됨", "기타"].map((group, index) => (
+				<TableBody key={group}>
+					<TableGroupRow colSpan={2}>{group}</TableGroupRow>
+					{POSTS.slice(index, index + 1).map((post) => (
+						<TableRow key={post.title}>
+							<TableCell grow>{post.title}</TableCell>
+							<TableCell>{post.author}</TableCell>
+						</TableRow>
+					))}
+				</TableBody>
+			))}
+		</Table>
+	),
+	play: async ({ canvas, userEvent }) => {
+		const label = canvas.getByText("고정됨");
+		await userEvent.hover(label);
+		await expect(label).toHaveAttribute("scope", "rowgroup");
+		await expect(getComputedStyle(label).backgroundColor).toBe("rgba(0, 0, 0, 0)");
+		await expect(canvas.getAllByRole("rowgroup")).toHaveLength(2);
 	},
 };
 

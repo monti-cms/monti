@@ -55,8 +55,8 @@
 	background: transparent;
 }
 
-/* 쓰는 본문만 빈 자리를 넉넉히 둔다. 읽기 전용(원문 칸 · 발행본)은 글만큼만 선다. */
-.ma-editor-canvas:not([data-readonly]) .ProseMirror {
+/* 쓰는 본문만 빈 자리를 넉넉히 둔다. 대화상자 안의 본문은 `body-editor.tsx`에서 컴팩트한 높이를 주고, 읽기 전용은 글만큼만 선다. */
+.ma-editor-canvas:not([data-readonly]):not([data-slot="dialog-body"] *) .ProseMirror {
 	min-height: 24rem;
 }
 
@@ -78,11 +78,9 @@
 	&[data-align="left"] {
 		text-align: start;
 	}
-
 	&[data-align="center"] {
 		text-align: center;
 	}
-
 	&[data-align="right"] {
 		text-align: right;
 	}

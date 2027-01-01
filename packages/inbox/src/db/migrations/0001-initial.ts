@@ -25,6 +25,7 @@ async function createItems(db: MigrationDb): Promise<void> {
 		.addColumn("status", "text", (column) =>
 			column.notNull().defaultTo("inbox").check(sql`status in ('inbox', 'archived')`),
 		)
+		.addColumn("pinned_at", MS_TIMESTAMP)
 		.addColumn("created_at", MS_TIMESTAMP, stampedNow)
 		.addColumn("updated_at", MS_TIMESTAMP, stampedNow)
 		.addCheckConstraint("items_not_empty", sql`title is not null or link_url is not null or body is not null`)
@@ -36,13 +37,13 @@ async function createItems(db: MigrationDb): Promise<void> {
 		.execute();
 }
 
-/** 목록 정렬(만든 순·고친 순)과 태그 필터의 색인. */
+/** 목록 정렬(고정한 조각 먼저, 그다음 만든 순·고친 순)과 태그 필터의 색인. */
 async function createItemIndexes(db: MigrationDb): Promise<void> {
 	for (const column of ["created_at", "updated_at"]) {
 		await db.schema
 			.createIndex(`items_status_${column}_idx`)
 			.on("inbox.items")
-			.columns(["status", `${column} desc`, "id desc"])
+			.columns(["status", sql`pinned_at desc nulls last`, `${column} desc`, "id desc"])
 			.execute();
 	}
 	await db.schema.createIndex("items_tags_idx").on("inbox.items").using("gin").column("tags").execute();
@@ -55,6 +56,7 @@ async function createItemEntries(db: MigrationDb): Promise<void> {
 		.addColumn("item_id", "uuid", (column) => column.notNull().references("inbox.items.id").onDelete("cascade"))
 		.addColumn("collection", "text", (column) => column.notNull())
 		.addColumn("entry_id", "uuid", (column) => column.notNull())
+		.addColumn("used_at", MS_TIMESTAMP)
 		.addColumn("created_at", MS_TIMESTAMP, stampedNow)
 		.addPrimaryKeyConstraint("item_entries_pkey", ["item_id", "collection", "entry_id"])
 		.execute();

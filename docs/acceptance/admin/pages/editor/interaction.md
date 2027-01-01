@@ -218,6 +218,18 @@
 </details>
 
 <details>
+<summary><strong><code>ADM-INT-26</code></strong> <code>[story]</code> 이미 적혀 있거나 붙여넣은 주소 끝의 <code>/</code>는 슬래시 메뉴를 열지 않고 글자로 남는다</summary>
+
+- **전제**: `https://www.inkandswitch.com/essay/local-first/`로 끝나는 문단이 있는 `posts` 글이 편집 화면에 열려 있다
+- **행동**: ① 문단 끝에서 `Space`, `Backspace`, `Enter`를 차례로 누르고, ② 새 줄에 같은 주소를 붙여넣고 `Enter`를 누른 뒤, ③ 새 줄에 `/`를 친다
+- **결과**:
+  - `ADM-INT-26.1` ① 슬래시 메뉴가 열리지 않고 주소 끝의 `/`가 남은 채 새 줄이 생긴다
+  - `ADM-INT-26.2` ② 슬래시 메뉴가 열리지 않고 붙여넣은 주소 끝의 `/`가 남는다
+  - `ADM-INT-26.3` ③ 직접 친 `/`에는 슬래시 메뉴가 열린다
+
+</details>
+
+<details>
 <summary><strong><code>ADM-INT-19</code></strong> <code>[story]</code> 발행본 읽기 전용 보기에서는 쓰기 컨트롤을 숨기되 링크 열기·복사와 코드 복사는 유지한다</summary>
 
 - **전제**: **발행본**에 링크가 든 문단과 `codeBlock`이 담긴 `바뀜` 상태의 `posts` 글이 열려 있다

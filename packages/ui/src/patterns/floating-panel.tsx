@@ -8,6 +8,8 @@ import { type Surface, SurfaceProvider } from "../lib/surface.tsx";
 const WIDTH = { sm: "w-72", md: "w-85" } as const;
 
 export interface FloatingPanelProps {
+	/** 머리 줄 왼쪽(제목 앞)에 서는 단추(뒤로 가기 등). */
+	leadingAction?: ReactNode;
 	title?: ReactNode;
 	/** 머리 줄 오른쪽(닫기 앞)에 서는 버튼들. */
 	headerActions?: ReactNode;
@@ -33,6 +35,11 @@ export interface FloatingPanelProps {
 	 * `auto`는 내용 높이로 서고 감싼 칸 높이를 넘으면 본문이 제 안에서 스크롤한다(상태 줄 단추의 팝업).
 	 */
 	height?: "fill" | "auto";
+	/**
+	 * 본문의 바탕. `ground`(기본)는 판과 같은 바탕이다. `paper`는 본문만 흰 종이(`block`)로 세우고 바닥 칸에도 구분선을 그어,
+	 * 읽는 글을 머리 · 바닥의 단추와 나눈다.
+	 */
+	body?: "ground" | "paper";
 	/** 서면 초점을 받고, 안에서 Escape를 누르면 `onClose`를 부른다. 목록에서 연 상세 패널처럼 키보드로 드나드는 패널에 쓴다. */
 	takesFocus?: boolean;
 	children: ReactNode;
@@ -42,6 +49,7 @@ export interface FloatingPanelProps {
  * 편집·미디어 화면 옆에 서는 둥근 패널: 속성 패널(흰 판)과 Monti 창(틀 바탕 · 떠 있는 그림자)이 쓴다.
  */
 export function FloatingPanel({
+	leadingAction,
 	title,
 	headerActions,
 	onClose,
@@ -51,6 +59,7 @@ export function FloatingPanel({
 	scroll = "auto",
 	surface = "inset",
 	height = "fill",
+	body = "ground",
 	takesFocus = false,
 	children,
 }: FloatingPanelProps) {
@@ -59,9 +68,36 @@ export function FloatingPanel({
 	useEffect(() => {
 		if (takesFocus && !ref.current?.contains(document.activeElement)) ref.current?.focus({ preventScroll: true });
 	}, [takesFocus]);
-	const hasHeader = title !== undefined || headerActions !== undefined || onClose !== undefined;
+	const hasHeader =
+		leadingAction !== undefined || title !== undefined || headerActions !== undefined || onClose !== undefined;
+	const hasBody = children !== null && children !== undefined && children !== false;
 	// floating(Monti 창)은 틀 바탕이고, 안쪽 보내기 칸(ChatInput, 바닥 여백 p-3)을 감싸 모서리를 그 칸 + 여백으로 계산한다.
 	const ground: Surface = surface === "floating" ? "frame" : "block";
+	const paper = body === "paper";
+	const content =
+		scroll === "none" ? (
+			<div
+				data-slot="floating-panel-body"
+				data-scroll="none"
+				data-monti-surface={paper ? "block" : undefined}
+				className={`flex min-h-0 flex-1 flex-col overflow-hidden ${paper ? "bg-block" : ""}`}
+			>
+				{children}
+			</div>
+		) : (
+			<ScrollArea corner={paper ? "none" : "block"}>
+				<div
+					data-slot="floating-panel-body"
+					data-scroll="auto"
+					data-monti-surface={paper ? "block" : undefined}
+					className={`px-5 py-4 ${paper ? "flex-auto bg-block" : ""}`}
+				>
+					{children}
+				</div>
+			</ScrollArea>
+		);
+	const footerSpace =
+		surface === "inset" ? "border-line-soft border-t p-3" : paper ? "border-line border-t p-3" : "px-3 pt-1 pb-3";
 	const frame = surface === "floating" ? "rounded-around-5.5 bg-frame shadow-float" : "rounded-block bg-block";
 	return (
 		<section
@@ -79,8 +115,9 @@ export function FloatingPanel({
 				{hasHeader ? (
 					<div
 						data-slot="floating-panel-header"
-						className="flex h-13 flex-none items-center gap-1 border-line border-b ps-5 pe-3"
+						className={`flex h-13 flex-none items-center gap-1 ${leadingAction ? "ps-3" : "ps-5"} pe-3 ${hasBody ? "border-line border-b" : ""}`}
 					>
+						{leadingAction}
 						{title === undefined ? (
 							<span className="flex-1" />
 						) : (
@@ -96,26 +133,9 @@ export function FloatingPanel({
 						) : null}
 					</div>
 				) : null}
-				{scroll === "none" ? (
-					<div
-						data-slot="floating-panel-body"
-						data-scroll="none"
-						className="flex min-h-0 flex-1 flex-col overflow-hidden"
-					>
-						{children}
-					</div>
-				) : (
-					<ScrollArea>
-						<div data-slot="floating-panel-body" data-scroll="auto" className="px-5 py-4">
-							{children}
-						</div>
-					</ScrollArea>
-				)}
+				{hasBody ? paper ? <SurfaceProvider value="block">{content}</SurfaceProvider> : content : null}
 				{footer ? (
-					<div
-						data-slot="floating-panel-footer"
-						className={surface === "floating" ? "flex-none px-3 pt-1 pb-3" : "flex-none border-line-soft border-t p-3"}
-					>
+					<div data-slot="floating-panel-footer" className={`flex-none ${footerSpace}`}>
 						{footer}
 					</div>
 				) : null}

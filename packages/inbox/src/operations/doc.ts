@@ -9,6 +9,13 @@ export function flatten(blocks: readonly Block[]): Block[] {
 	return blocks.flatMap((block) => [block, ...flatten(block.children ?? [])]);
 }
 
+/** 본문 어딘가(표 칸 포함)에 `href`로 가는 링크 마크가 있는지. */
+export function hasLinkTo(blocks: readonly Block[], href: string): boolean {
+	const inlines = flatten(blocks).flatMap(({ content, attrs }) => [content, attrs?.rows].flat(4));
+	const marks = inlines.flatMap((inline) => Object(inline).marks ?? []);
+	return marks.some((mark) => mark?.type === "link" && mark.href === href);
+}
+
 /** 블록이 직접 담은 글자. 줄바꿈은 빈칸 하나로 바꾼다. */
 function textOf(block: Block): string {
 	return (block.content ?? [])
@@ -19,9 +26,18 @@ function textOf(block: Block): string {
 		.join("");
 }
 
-/** 블록들의 글자를 빈칸으로 이어 붙인 본문 텍스트의 앞부분. 글자가 없으면 `null`. */
-function excerptOf(blocks: Block[]): string | null {
-	const text = blocks.map(textOf).filter(Boolean).join(" ");
+/** 글에서 조각의 링크 주소를 뺀다. 주소가 따로 적혀 있지 않으면 글을 그대로 돌려준다. */
+function withoutUrl(text: string, url: string | null): string {
+	const words = text.split(/\s+/);
+	return url !== null && words.includes(url) ? words.filter((word) => word !== url).join(" ") : text;
+}
+
+/**
+ * 블록들의 글자를 빈칸으로 이어 붙인 본문 텍스트의 앞부분. 글자가 없으면 `null`. 링크 주소는 `link`에 이미 있으므로 자르기 전에 빼,
+ * 긴 주소가 그 뒤의 메모를 밀어내지 않게 한다.
+ */
+function excerptOf(blocks: Block[], url: string | null): string | null {
+	const text = withoutUrl(blocks.map(textOf).filter(Boolean).join(" "), url);
 	return Array.from(text).slice(0, EXCERPT_LENGTH).join("") || null;
 }
 
@@ -50,11 +66,12 @@ export function summaryOf(row: StoredItem): InboxItemSummary {
 		id: row.id,
 		title: row.title,
 		link: linkOf(row),
-		excerpt: excerptOf(blocks),
+		excerpt: excerptOf(blocks, row.link_url),
 		preview_media_id: previewOf(blocks),
 		has_body: row.body !== null,
 		tags: row.tags,
 		status: row.status,
+		pinned_at: row.pinned_at,
 		entries: row.entries,
 		created_at: row.created_at,
 		updated_at: row.updated_at,

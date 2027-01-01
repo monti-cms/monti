@@ -73,7 +73,7 @@ export {
 	StackSection,
 	type StackSectionProps,
 } from "./patterns/detail-list.tsx";
-export { ConfirmDialog, type ConfirmDialogProps, Dialog, type DialogProps } from "./patterns/dialog.tsx";
+export * from "./patterns/dialog.tsx";
 export { DocumentCanvas, type DocumentCanvasProps } from "./patterns/document-canvas.tsx";
 export {
 	DragPreview,
@@ -101,6 +101,7 @@ export {
 	type EditorTopbarProps,
 } from "./patterns/editor-topbar.tsx";
 export { EmptyState, type EmptyStateProps } from "./patterns/empty-state.tsx";
+export * from "./patterns/excerpt-row.tsx";
 export {
 	type DropEdge,
 	FieldBranch,

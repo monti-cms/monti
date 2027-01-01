@@ -709,6 +709,28 @@
 </details>
 
 <details>
+<summary><strong><code>ADM-NXT-79</code></strong> <code>[unit]</code> 기본 재검증 모드에서는 인박스 작업 5종 이벤트가 와도 캐시를 재검증하지 않는다</summary>
+
+- **전제**: `attachNextRevalidation(monti)`를 연결했다
+- **행동**: `inbox.create`, `inbox.update`, `inbox.delete`, `inbox.promote`, `inbox.fetchLink` 다섯 이벤트를 각각 발행한다
+- **결과**:
+  - `ADM-NXT-79.1` 다섯 이벤트 모두 `revalidatePath`가 호출되지 않는다
+  - `ADM-NXT-79.2` 다섯 이벤트 모두 `after`가 호출되지 않는다
+
+</details>
+
+<details>
+<summary><strong><code>ADM-NXT-80</code></strong> <code>[unit]</code> 커스텀 재검증 함수에는 기본 제외 목록에 있는 인박스 작업 5종 이벤트도 필터 없이 전달된다</summary>
+
+- **전제**: `attachNextRevalidation(monti, { refresh })`를 연결했다
+- **행동**: `inbox.create`, `inbox.update`, `inbox.delete`, `inbox.promote`, `inbox.fetchLink` 다섯 이벤트를 각각 발행하고 예약된 `after` 콜백을 실행한다
+- **결과**:
+  - `ADM-NXT-80.1` `revalidatePath`가 호출되지 않는다
+  - `ADM-NXT-80.2` 다섯 이벤트가 모두 순서대로 `refresh`에 전달된다
+
+</details>
+
+<details>
 <summary><strong><code>ADM-NXT-53</code></strong> <code>[unit]</code> 정착 지연을 0으로 주면 추가 예약을 건너뛰고 즉시 재검증만 실행한다</summary>
 
 - **전제**: `revalidatePath` 스파이와 `after` 스파이가 준비되어 있다

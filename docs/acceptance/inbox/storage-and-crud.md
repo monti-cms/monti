@@ -6,8 +6,8 @@
 |---|---|---|
 | 초기 스키마 (`0001-initial`) | `search_path`를 바꾸지 않고 전용 `inbox` 스키마에 `inbox.items`·`inbox.item_entries` 테이블과 기본 키·외래 키·체크 제약·색인을 만든다 | 빈 조각(`23514`), `link_url` 없는 링크 메타(`23514`), 잘못된 상태(`23514`) 저장 금지 |
 | 생성 (`inbox.create`) | 제목·링크·본문 중 하나 이상이 있는 조각을 저장(`storage` 미설정 포함)하고 태그·공백·빈 본문 정규화, `media_uses` 색인, 활성 글 연결(중복 제거)을 한 트랜잭션으로 처리한다 | 빈 조각·허용되지 않은 URL·태그/본문 위반·비활성 미디어/글 연결 `BAD_REQUEST` |
-| 조회 · 목록 · 태그 (`inbox.get` · `list` · `tags`) | 단건 상세(`body` 포함/생략), `REPEATABLE READ` 경량 요약 목록(`excerpt`·`preview_media_id`·필터·검색·정렬·페이지네이션), 상태별 태그 집계를 조회한다 | 잘못된 입력·`collection`/`entry_id` 단독 지정 `BAD_REQUEST`, 없는 조각 `NOT_FOUND` |
-| 수정 (`inbox.update`) | 단건 부분 수정(낙관적 잠금·링크/본문/글 연결 교체·`media_uses` 동기화·실제 변경 시만 `updated_at` 전진)과 다건 상태 일괄 변경(중복 제거·원자적 잠금)을 처리한다 | 빈 조각·단/다건 혼합·잘못된 입력·삭제된 미디어 본문 재저장 `BAD_REQUEST`, 없는 조각 `NOT_FOUND`, `expected_updated_at` 불일치 `CONFLICT` |
+| 조회 · 목록 · 태그 (`inbox.get` · `list` · `tags`) | 단건 상세(`body` 포함/생략), `REPEATABLE READ` 경량 요약 목록(`excerpt`·`preview_media_id`·필터·검색·고정 먼저 정렬·페이지네이션), 상태별 태그 집계를 조회한다 | 잘못된 입력·`collection`/`entry_id` 단독 지정 `BAD_REQUEST`, 없는 조각 `NOT_FOUND` |
+| 수정 (`inbox.update`) | 단건 부분 수정(낙관적 잠금·링크/본문/글 연결 교체·글마다 사용함 표시·고정과 해제·`media_uses` 동기화·실제 변경 시만 `updated_at` 전진)과 다건 상태 일괄 변경(중복 제거·원자적 잠금)을 처리한다. 보관하면 고정이 풀린다 | 빈 조각·보관한 조각 고정·단/다건 혼합·잘못된 입력·삭제된 미디어 본문 재저장 `BAD_REQUEST`, 없는 조각 `NOT_FOUND`, `expected_updated_at` 불일치 `CONFLICT` |
 | 삭제 (`inbox.delete`) | 단건 또는 다건 조각(중복 제거)과 연결 행·`media_uses`를 원자적으로 삭제하고 `undefined`를 돌려준다(미디어 행과 스토리지 파일은 유지) | 잘못된 입력 `BAD_REQUEST`, 없는 조각 포함 시 전체 `NOT_FOUND` |
 | 이벤트 정리 · 헬퍼 (`onEvent` · `inboxOf`) | 글·폴더 영구 삭제(`trash.delete`)와 컬렉션 제거(`schema.update`) 시 고아 연결만 정리(재생 성된 같은 이름 컬렉션의 새 연결 보존)하고 `updated_at`을 갱신한다. `inboxOf`는 실행 문맥별 1단계 작업을 노출한다 | `inbox()` 미등록 엔진 `BAD_REQUEST`, 정리 오류는 `onError`로 격리하고 후속 이벤트 계속 처리 |
 
@@ -24,9 +24,9 @@
 - **행동**: `migrateMonti({ db, schema, config: { name, plugins: [inbox()] } })`를 실행한다
 - **결과**:
   - `INB-SCH-1.1` `inbox` 스키마의 테이블 목록이 `item_entries`, `items` 두 개이다
-  - `INB-SCH-1.2` `inbox.items` 테이블에 `id`(`uuid` 기본 키), `title`(`text`), `link_url`(`text`), `link_title`(`text`), `link_description`(`text`), `link_image`(`text`), `link_site_name`(`text`), `body`(`jsonb`), `tags`(`text[]`, `NOT NULL`, 기본값 `'{}'`), `status`(`text`, `NOT NULL`, 기본값 `'inbox'`), `created_at`(`timestamp(3) with time zone`, `NOT NULL`), `updated_at`(`timestamp(3) with time zone`, `NOT NULL`) 열이 있다
-  - `INB-SCH-1.3` `inbox.items`에 `(status, created_at DESC, id DESC)`, `(status, updated_at DESC, id DESC)`, `GIN (tags)` 색인이 있다
-  - `INB-SCH-1.4` `inbox.item_entries`에 `item_id`(`uuid`), `collection`(`text`), `entry_id`(`uuid`), `created_at`(`timestamp(3) with time zone`) 열과 `(item_id, collection, entry_id)` 기본 키가 있다
+  - `INB-SCH-1.2` `inbox.items` 테이블에 `id`(`uuid` 기본 키), `title`(`text`), `link_url`(`text`), `link_title`(`text`), `link_description`(`text`), `link_image`(`text`), `link_site_name`(`text`), `body`(`jsonb`), `tags`(`text[]`, `NOT NULL`, 기본값 `'{}'`), `status`(`text`, `NOT NULL`, 기본값 `'inbox'`), `pinned_at`(`timestamp(3) with time zone`), `created_at`(`timestamp(3) with time zone`, `NOT NULL`), `updated_at`(`timestamp(3) with time zone`, `NOT NULL`) 열이 있다
+  - `INB-SCH-1.3` `inbox.items`에 `(status, pinned_at DESC NULLS LAST, created_at DESC, id DESC)`, `(status, pinned_at DESC NULLS LAST, updated_at DESC, id DESC)`, `GIN (tags)` 색인이 있다
+  - `INB-SCH-1.4` `inbox.item_entries`에 `item_id`(`uuid`), `collection`(`text`), `entry_id`(`uuid`), `used_at`(`timestamp(3) with time zone`), `created_at`(`timestamp(3) with time zone`) 열과 `(item_id, collection, entry_id)` 기본 키가 있다
   - `INB-SCH-1.5` `inbox.item_entries.item_id`에 `inbox.items(id)`를 가리키는 `ON DELETE CASCADE` 외래 키가 있다
   - `INB-SCH-1.6` `inbox.item_entries`에 `(collection, entry_id)` 색인이 있다
   - `INB-SCH-1.7` 실행 전후 DB의 `search_path`가 그대로 유지된다
@@ -219,12 +219,13 @@
 <details>
 <summary><strong><code>INB-LST-1</code></strong> 목록 조회는 본문 대신 앞부분 200자 발췌문과 첫 첨부 이미지 ID만 담은 요약을 돌려준다</summary>
 
-- **전제**: 250자 텍스트와 외부 `src` 이미지 뒤에 중첩 블록 안 `attrs.mediaId` 이미지가 들어 있는 조각 하나가 있다
+- **전제**: 250자 텍스트와 외부 `src` 이미지 뒤에 중첩 블록 안 `attrs.mediaId` 이미지가 들어 있는 조각과, 200자가 넘는 `link.url` 문단 뒤에 메모 문단이 있는 조각이 있다
 - **행동**: 인자 없이 `inbox.list()`를 실행한다
 - **결과**:
   - `INB-LST-1.1` 반환 항목에 `body` 키가 없고 `has_body`가 `true`이다
-  - `INB-LST-1.2` `excerpt`가 본문 텍스트의 정확한 앞부분 200자이다
+  - `INB-LST-1.2` 첫 조각의 `excerpt`가 본문 텍스트의 정확한 앞부분 200자이다
   - `INB-LST-1.3` `preview_media_id`가 외부 이미지를 건너뛴 중첩 블록의 `attrs.mediaId`이다
+  - `INB-LST-1.4` 둘째 조각의 `excerpt`는 `link.url`을 뺀 메모이다
 
 </details>
 
@@ -333,6 +334,33 @@
   - `INB-UPD-3.1` 반환 배열의 길이가 `3`이고 중복 없이 세 조각이 모두 `status: "archived"`이며 `body` 키가 없다
   - `INB-UPD-3.2` 원래 `"inbox"`였던 두 조각은 `updated_at`이 이전보다 뒤 시각으로 갱신된다
   - `INB-UPD-3.3` 이미 `"archived"`였던 조각은 `updated_at`이 원래 그대로이다
+
+</details>
+
+<details>
+<summary><strong><code>INB-UPD-10</code></strong> 고정한 조각은 목록 맨 앞에 오고 보관하면 고정이 풀린다</summary>
+
+- **전제**: 첫째부터 넷째까지 차례로 만든 `"inbox"` 조각 넷이 있다
+- **행동**: ① `inbox.update({ id, pinned: true })`로 첫째, 둘째, 셋째를 차례로 고정하고, ② 이미 고정한 첫째를 다시 고정하고 둘째를 `pinned: false`로 푼 뒤 다시 고정하고, ③ 첫째는 단건 `inbox.update`, 둘째는 다건 `inbox.update`, 셋째는 `inbox.promote`로 보관하고, ④ 보관한 첫째에 `pinned: true`를 보낸다
+- **결과**:
+  - `INB-UPD-10.1` ① 뒤 `inbox.list`는 `order`가 `"desc"`든 `"asc"`든 셋째, 둘째, 첫째, 넷째 차례이다
+  - `INB-UPD-10.2` ②에서 첫째의 `pinned_at`은 처음 고정한 시각 그대로이고, 푼 둘째의 `pinned_at`은 `null`이다
+  - `INB-UPD-10.3` ③ 뒤 세 조각 모두 `status`가 `"archived"`이고 `pinned_at`이 `null`이다
+  - `INB-UPD-10.4` ④ 호출은 `BAD_REQUEST` 오류를 던진다
+
+</details>
+
+<details>
+<summary><strong><code>INB-UPD-11</code></strong> 글에 썼다는 표시는 글마다 따로 남고 생략하면 그대로이다</summary>
+
+- **전제**: 글 셋이 있다
+- **행동**: ① `entries: [{ ...첫 글, used: true }, 둘째 글]`로 조각을 만들고, ② 같은 두 글을 `used` 없이 보낸 뒤 저장된 값과 같은 `used`로 다시 보내고, ③ 첫 글을 `used: false`로 보내고, ④ 둘째 글을 `used: true`로 바꾸며 셋째 글을 `used: true`로 새로 잇는다
+- **결과**:
+  - `INB-UPD-11.1` ① 뒤 첫 글 연결의 `used_at`에 시각이 있고 둘째 글 연결의 `used_at`은 `null`이다
+  - `INB-UPD-11.2` ② 두 호출 뒤 첫 글의 `used_at`과 조각의 `updated_at`이 ①과 같다
+  - `INB-UPD-11.3` ③ 뒤 첫 글의 `used_at`이 `null`이고 `updated_at`이 이전보다 뒤 시각이다
+  - `INB-UPD-11.4` ④ 뒤 첫 글의 `used_at`은 `null` 그대로이고 둘째와 셋째 글의 `used_at`에 시각이 있으며 `updated_at`이 이전보다 뒤 시각이다
+  - `INB-UPD-11.5` `inbox.list`도 같은 `used_at`을 돌려준다
 
 </details>
 

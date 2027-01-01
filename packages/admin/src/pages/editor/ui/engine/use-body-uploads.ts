@@ -1,5 +1,6 @@
 import type { EditorView } from "@tiptap/pm/view";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { orAbort } from "../../../../entities/media/api/upload.ts";
 import { useMediaLibrary } from "../../../../entities/media/ui/media-library.tsx";
 import { insertBlockAt } from "./block-edits.ts";
 import { markUpload, uploadPos } from "./upload-plugin.ts";
@@ -37,6 +38,17 @@ export interface UploadTracker {
 	ended: (id: string) => void;
 }
 
+/** 본문에 바로 올리는 파일을 둘 미디어 폴더의 id, 또는 올릴 때마다 그 id를 찾아 주는 함수. */
+export type UploadFolder = string | (() => string | Promise<string>);
+
+/** 올릴 폴더. 정해 주지 않았으면 최상위(`null`)다. 찾지 못하거나 빈 값이면 최상위로 대신하지 않고 거절한다. */
+async function folderIdOf(folder: UploadFolder | undefined): Promise<string | null> {
+	if (folder === undefined) return null;
+	const id = typeof folder === "function" ? await folder() : folder;
+	if (typeof id !== "string" || id.trim() === "") throw new Error("올바르지 않은 업로드 폴더다");
+	return id;
+}
+
 /** 편집기가 사라지면 남은 올리기를 그만두고 끝난 것으로 알린 뒤 미리보기를 놓아준다. */
 function useCleanup(uploads: readonly BodyUpload[], tracker: { current: UploadTracker | undefined }) {
 	const live = useRef(uploads);
@@ -56,15 +68,17 @@ function useCleanup(uploads: readonly BodyUpload[], tracker: { current: UploadTr
 }
 
 /**
- * 붙여넣거나 끌어 놓은 파일을 맨 위 폴더로 올리고, 다 올라가면 그 자리에 이미지 · 파일 블록을 넣는다. 놓은 차례대로 하나씩 올린다.
+ * 붙여넣거나 끌어 놓은 파일을 `uploadFolder`(없으면 맨 위 폴더)로 올리고, 다 올라가면 그 자리에 이미지 · 파일 블록을 넣는다. 놓은 차례대로 하나씩 올린다.
  * `uploadTracker`는 나가거나 발행해도 되는지 화면이 알 수 있게 한다.
  */
-export function useBodyUploads(uploadTracker?: UploadTracker) {
+export function useBodyUploads(uploadTracker?: UploadTracker, uploadFolder?: UploadFolder) {
 	const { upload: send } = useMediaLibrary();
 	const [uploads, setUploads] = useState<readonly BodyUpload[]>([]);
 	const queue = useRef(Promise.resolve());
 	const tracker = useRef(uploadTracker);
 	tracker.current = uploadTracker;
+	const folder = useRef(uploadFolder);
+	folder.current = uploadFolder;
 	const previews = useCleanup(uploads, tracker);
 	const patch = useCallback((id: string, change: Partial<BodyUpload>) => {
 		setUploads((was) => was.map((each) => (each.id === id ? { ...each, ...change } : each)));
@@ -75,7 +89,9 @@ export function useBodyUploads(uploadTracker?: UploadTracker) {
 			if (signal.aborted) return;
 			try {
 				const onProgress = (percent: number) => patch(id, { percent });
-				const item = await send(file, { folderId: null, onProgress, signal });
+				// 폴더를 찾는 동안 그만두면 찾기를 기다리지 않는다. 끝나지 않는 찾기가 뒤의 파일까지 붙잡지 않는다.
+				const folderId = await orAbort(folderIdOf(folder.current), signal);
+				const item = await send(file, { folderId, onProgress, signal });
 				const pos = view.isDestroyed ? null : uploadPos(view.state, id);
 				if (pos === null) return;
 				const node = view.state.schema.nodes[isImage(file) ? "image" : "file"]?.create({ mediaId: item.id });

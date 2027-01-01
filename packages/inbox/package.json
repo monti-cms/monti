@@ -2,22 +2,55 @@
 	"name": "@monti-cms/inbox",
 	"version": "0.2.0-next.16",
 	"private": true,
-	"description": "Monti's personal inbox and scrapbooking plugin (`inbox.*`) for capturing links, notes, and media before drafting.",
+	"description": "Monti's personal inbox and scrapbooking plugin (`inbox.*`) and admin UI (`./admin`).",
 	"license": "MIT",
 	"type": "module",
 	"exports": {
-		".": "./src/index.ts"
+		".": "./src/index.ts",
+		"./admin": "./src/admin/index.ts",
+		"./admin.css": "./src/admin/styles.css"
 	},
+	"sideEffects": [
+		"./src/admin/*.css"
+	],
 	"scripts": {
+		"dev": "vite --config dev/vite.config.ts",
 		"lint:deps": "depcruise --config .dependency-cruiser.cjs src",
 		"lint:dup": "jscpd src",
 		"lint:unused": "knip --no-config-hints",
 		"typecheck": "tsc --noEmit -p .",
-		"test": "vitest run",
+		"test": "vitest run --project unit",
+		"test:stories": "vitest run --project browser",
 		"test:mutation": "stryker run"
 	},
 	"peerDependencies": {
-		"@monti-cms/core": "workspace:*"
+		"@monti-cms/admin": "workspace:*",
+		"@monti-cms/core": "workspace:*",
+		"@monti-cms/ui": "workspace:*",
+		"@tanstack/react-query": "^5.108.7",
+		"lucide-react": "^1.90.0",
+		"react": ">=19",
+		"react-dom": ">=19"
+	},
+	"peerDependenciesMeta": {
+		"@monti-cms/admin": {
+			"optional": true
+		},
+		"@monti-cms/ui": {
+			"optional": true
+		},
+		"@tanstack/react-query": {
+			"optional": true
+		},
+		"lucide-react": {
+			"optional": true
+		},
+		"react": {
+			"optional": true
+		},
+		"react-dom": {
+			"optional": true
+		}
 	},
 	"dependencies": {
 		"htmlparser2": "^12.0.0",
@@ -25,13 +58,26 @@
 		"zod": "^4.6.7"
 	},
 	"devDependencies": {
+		"@monti-cms/admin": "workspace:*",
 		"@monti-cms/core": "workspace:*",
+		"@monti-cms/ui": "workspace:*",
 		"@stryker-mutator/core": "^10.1.1",
 		"@stryker-mutator/vitest-runner": "^10.1.1",
+		"@tailwindcss/vite": "^4.3.3",
+		"@tanstack/react-query": "^5.108.7",
 		"@types/node": "^24.19.2",
 		"@types/pg": "^8.23.1",
+		"@types/react": "^19.3.0",
+		"@types/react-dom": "^19.3.0",
+		"@vitest/browser-playwright": "^5.1.0",
+		"agentation": "^3.1.2",
+		"lucide-react": "^1.90.0",
 		"pg": "^8.23.1",
+		"playwright": "^1.66.0",
+		"react": "19.2.3",
+		"react-dom": "19.2.3",
+		"tailwindcss": "^4.3.3",
+		"vite": "^8.3.0",
 		"vitest": "^5.1.0"
-	},
-	"sideEffects": false
+	}
 }

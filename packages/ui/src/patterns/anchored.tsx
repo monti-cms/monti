@@ -152,6 +152,8 @@ export interface AnchoredProps {
 	place: AnchoredPlace;
 	/** 옆으로 벗어나지 않을 글 칸. 없으면 창이 끝이다. 가장자리에 선 것(손잡이 · 표 손잡이 · 겹친 것)에는 걸리지 않는다. */
 	within?: Element | null;
+	/** 열어서 고르거나 적고 나면 닫히는 판(슬래시 메뉴 등). 오른쪽 아래에 뜬 창(Monti 창 · 상태 줄 팝업)과 겹쳐도 메뉴처럼 그 위에 선다. */
+	overPanels?: boolean;
 	children: ReactNode;
 }
 
@@ -160,15 +162,15 @@ export interface AnchoredProps {
  * `over-box`의 빈 곳은 누름을 아래 글로 흘려보내고, 담긴 버튼만 눌린다.
  * 글의 한 자리에 붙는 것(손잡이 · 표 도구 · 겹친 것)은 ScrollArea 안에서 쓴다. 밖에서는 잘리지 않고 창 위에 선다.
  */
-export function Anchored({ anchor, place, within, children }: AnchoredProps) {
+export function Anchored({ anchor, place, within, overPanels = false, children }: AnchoredProps) {
 	const host = useOverlayHost();
 	const column = useColumn(within);
 	const { exact, ...where } = PLACES[place];
 	const cover = place === "over-box";
 	const target = useTarget(anchor);
 	if (!target) return null;
-	// 층이 아직 `null`이면 Portal이 기다린다. 층이 없는 곳(`undefined`)에서만 다른 자리로 간다.
-	const layer = exact ? host.scrollLayer : host.workspaceLayer;
+	// 층이 아직 `null`이면 Portal이 기다린다. 층이 없는 곳(`undefined`)에서만 메뉴와 같은 자리로 간다.
+	const layer = exact ? host.scrollLayer : overPanels ? undefined : host.workspaceLayer;
 	const scrolls = exact && layer !== undefined;
 	return (
 		<PopoverPrimitive.Root

@@ -6,6 +6,7 @@ import {
 	Outlet,
 	type RouterHistory,
 	useLocation,
+	useRouter,
 } from "@tanstack/react-router";
 import { useContext, useEffect } from "react";
 import { schemaQueries } from "../entities/schema/api/queries.ts";
@@ -246,7 +247,13 @@ const toolsRoutes = createToolsRoutes(frame);
 
 function PluginPageRoute() {
 	const { plugin, page } = pluginPageRoute.useParams();
-	return <PluginPageView plugin={plugin} page={page} />;
+	// 라우터의 지금 주소는 다른 화면으로 옮기는 동안 먼저 바뀐다. 이 화면의 쿼리를 다시 적어야 떠나는 페이지에 남의 쿼리가 가지 않는다.
+	const query = pluginPageRoute.useSearch();
+	const { stringifySearch } = useRouter().options;
+	const navGuard = useUnsavedRouteGuard((current, next) => next.pathname !== current.pathname);
+	return (
+		<PluginPageView plugin={plugin} page={page} search={stringifySearch?.(query) ?? ""} leaveGuard={navGuard.guard} />
+	);
 }
 
 const pluginPageRoute = createRoute({

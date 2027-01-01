@@ -367,7 +367,7 @@ export interface Messages {
 		slash: {
 			label: string;
 			empty: string;
-			groups: { basic: string; media: string; advanced: string; custom: string };
+			groups: { basic: string; media: string; advanced: string; custom: string; plugin: string };
 			items: {
 				paragraph: string;
 				h1: string;
@@ -1143,7 +1143,7 @@ export const ko: Messages = {
 		slash: {
 			label: "블록 넣기",
 			empty: "맞는 블록이 없어요",
-			groups: { basic: "기본", media: "미디어", advanced: "고급", custom: "맞춤 블록" },
+			groups: { basic: "기본", media: "미디어", advanced: "고급", custom: "맞춤 블록", plugin: "플러그인" },
 			items: {
 				paragraph: "문단",
 				h1: "제목 1",

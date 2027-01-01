@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { setTimeout as sleep } from "node:timers/promises";
 import type { Doc } from "@monti-cms/core";
 import { afterEach, beforeEach, expect, it } from "vitest";
 import { codeOf, codesOf } from "../__test__/database";
@@ -18,7 +19,7 @@ import {
 	trashedMedia,
 	useRows,
 } from "../__test__/site";
-import type { InboxUpdateInput } from "../types";
+import type { InboxItem, InboxUpdateInput } from "../types";
 
 let site: Site;
 
@@ -125,6 +126,49 @@ it("INB-UPD-3 다건 수정으로 여러 조각의 상태를 한 번에 바꾸�
 	expect(isLater([items[0], items[2]], [second, first])).toEqual([true, true]);
 	// INB-UPD-3.3
 	expect(items[1].updated_at).toEqual(archived.updated_at);
+});
+
+it("INB-UPD-11 글에 썼다는 표시는 글마다 따로 남고 생략하면 그대로이다", async () => {
+	const first = await newEntry(site.monti);
+	const second = await newEntry(site.monti);
+	const third = await newEntry(site.monti);
+	/** 세 글의 `used_at`, 첫째 · 둘째 · 셋째 글 차례로. 연결이 없으면 `undefined`다. */
+	const usedAt = ({ entries }: InboxItem) =>
+		[first, second, third].map(({ entry_id }) => entries.find((link) => link.entry_id === entry_id)?.used_at);
+
+	const created = await site.inbox.create({ title: "조각", entries: [{ ...first, used: true }, second] });
+	const { id } = created;
+	const omitted = await site.inbox.update({ id, entries: [first, second] });
+	const repeated = await site.inbox.update({
+		id,
+		entries: [
+			{ ...first, used: true },
+			{ ...second, used: false },
+		],
+	});
+	const cleared = await site.inbox.update({ id, entries: [{ ...first, used: false }, second] });
+	const marked = await site.inbox.update({
+		id,
+		entries: [first, { ...second, used: true }, { ...third, used: true }],
+	});
+	const listed = await site.inbox.list();
+
+	// INB-UPD-11.1
+	expect(usedAt(created)).toEqual([expect.any(Date), null, undefined]);
+	// INB-UPD-11.2
+	expect([omitted, repeated]).toEqual([created, created]);
+	// INB-UPD-11.3
+	expect({ used: usedAt(cleared), later: isLater([cleared], [created]) }).toEqual({
+		used: [null, null, undefined],
+		later: [true],
+	});
+	// INB-UPD-11.4
+	expect({ used: usedAt(marked), later: isLater([marked], [cleared]) }).toEqual({
+		used: [null, expect.any(Date), expect.any(Date)],
+		later: [true],
+	});
+	// INB-UPD-11.5
+	expect(listed.items[0].entries).toEqual(marked.entries);
 });
 
 it("INB-UPD-4 단건 수정에서 기대한 수정 시각이 다르거나 같은 시각으로 동시에 두 번 수정하면 하나만 성공한다", async () => {
@@ -250,4 +294,46 @@ it("INB-UPD-9 여러 조각을 서로 반대 순서로 동시에 수정하고 �
 	expect([null, "NOT_FOUND"]).toContain(updated);
 	// INB-UPD-9.3
 	expect(await itemRows(site.db)).toEqual([]);
+});
+
+it("INB-UPD-10 고정한 조각은 목록 맨 앞에 오고 보관하면 고정이 풀린다", async () => {
+	const ids: string[] = [];
+	for (const title of ["첫째", "둘째", "셋째", "넷째"]) {
+		ids.push((await site.inbox.create({ title })).id);
+		await sleep(2);
+	}
+	const [first, second, third] = ids;
+	const pin = async (id: string, pinned = true) => {
+		const { pinned_at } = await site.inbox.update({ id, pinned });
+		await sleep(2);
+		return pinned_at;
+	};
+	const listed = async (order: "asc" | "desc") => (await site.inbox.list({ order })).items.map(({ title }) => title);
+
+	const firstPinned = await pin(first);
+	await pin(second);
+	await pin(third);
+	// INB-UPD-10.1
+	expect([await listed("desc"), await listed("asc")]).toEqual([
+		["셋째", "둘째", "첫째", "넷째"],
+		["셋째", "둘째", "첫째", "넷째"],
+	]);
+	// INB-UPD-10.2
+	expect([firstPinned, await pin(first), await pin(second, false)]).toEqual([expect.any(Date), firstPinned, null]);
+
+	await pin(second);
+	await site.inbox.update({ id: first, status: "archived" });
+	await site.inbox.update({ ids: [second], status: "archived" });
+	await site.inbox.promote({ ids: [third], collection: "articles", locale: "ko" });
+	const { items } = await site.inbox.list({ status: "archived" });
+	// INB-UPD-10.3
+	expect(new Map(items.map((item) => [item.id, item.pinned_at]))).toEqual(
+		new Map([
+			[first, null],
+			[second, null],
+			[third, null],
+		]),
+	);
+	// INB-UPD-10.4
+	expect(await codeOf(site.inbox.update({ id: first, pinned: true }))).toBe("BAD_REQUEST");
 });

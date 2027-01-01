@@ -12,6 +12,8 @@ export interface BlockBoxProps extends Omit<ComponentProps<"div">, "className" |
 	pointable?: boolean;
 	/** 담긴 것의 모서리. 이미지 · 코드는 `block`, 한 줄짜리 카드는 `control`. */
 	corner?: "block" | "control";
+	/** 바탕 면과 기본 테두리. 카드처럼 제 바탕과 1px 테두리가 필요할 때 준다. 생략하면 투명하고 선도 없다. */
+	surface?: "fill" | "block";
 	/** 너비가 따로 있는 블록(이미지). 없으면 글 칸을 채운다. 왼쪽 · 가운데 · 오른쪽 정렬은 감싼 줄(`flex justify-*`)이 맡는다. */
 	width?: BlockWidth;
 	/** 크기를 바꾸는 동안 보일 지금 크기(`420 × 280`, `65%`). 주는 동안만 아래 가운데에 뜬다. */
@@ -27,17 +29,21 @@ export function BlockBox({
 	selected = false,
 	pointable = false,
 	corner = "block",
+	surface,
 	width,
 	measure,
 	children,
 	...props
 }: BlockBoxProps) {
+	const radius = corner === "block" ? "rounded-block" : "rounded-control";
+	const surfaceClass = surface === "fill" ? "bg-fill" : surface === "block" ? "bg-block" : undefined;
 	return (
 		<div
 			data-slot="block-box"
 			data-selected={selected || undefined}
 			data-pointable={pointable || undefined}
-			className="relative w-full max-w-full outline-none"
+			data-surface={surface}
+			className={`relative w-full max-w-full outline-none ${surfaceClass ? `overflow-hidden ${surfaceClass} ${radius} data-[popup-open]:not-data-[selected]:ring-2 data-[popup-open]:not-data-[selected]:ring-primary/20` : ""}`}
 			style={width ? { width } : undefined}
 			{...props}
 		>
@@ -45,7 +51,7 @@ export function BlockBox({
 			<div
 				data-slot="block-box-line"
 				aria-hidden="true"
-				className={`pointer-events-none absolute inset-0 [:focus-visible>&]:ring-2 [:focus-visible>&]:ring-focus [[data-pointable]:not([data-selected]):hover>&]:ring-1 [[data-pointable]:not([data-selected]):hover>&]:ring-line-strong [[data-selected]>&]:ring-2 [[data-selected]>&]:ring-primary ${corner === "block" ? "rounded-block" : "rounded-control"}`}
+				className={`pointer-events-none absolute inset-0 [:focus-visible>&]:ring-2 [:focus-visible>&]:ring-focus [[data-pointable]:not([data-selected]):not([data-surface]):hover>&]:ring-1 [[data-pointable]:not([data-selected]):not([data-surface]):hover>&]:ring-line-strong [[data-selected]:not([data-surface])>&]:ring-2 [[data-selected]:not([data-surface])>&]:ring-primary [[data-surface]:not([data-selected])>&]:inset-ring-1 [[data-surface]:not([data-selected])>&]:inset-ring-line [[data-surface][data-pointable]:not([data-selected]):hover>&]:inset-ring-1 [[data-surface][data-pointable]:not([data-selected]):hover>&]:inset-ring-line-strong [[data-surface][data-popup-open]:not([data-selected])>&]:inset-ring-1 [[data-surface][data-popup-open]:not([data-selected])>&]:inset-ring-primary [[data-surface][data-selected]>&]:inset-ring-2 [[data-surface][data-selected]>&]:inset-ring-primary ${radius}`}
 			/>
 			{measure ? (
 				// 크기는 끄는 손잡이가 화면 읽기 프로그램에 알리므로 여기서는 숨긴다.

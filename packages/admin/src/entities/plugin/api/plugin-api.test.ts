@@ -1,5 +1,6 @@
 import { QueryClient } from "@tanstack/react-query";
 import { describe, expect, it, vi } from "vitest";
+import type { MediaItem } from "../../../data/types.ts";
 import type { AdminCall } from "../../../shared/api/call.ts";
 import { AdminClientError } from "../../../shared/api/client.ts";
 import { createMemoryClient } from "../../../shared/api/memory-client.ts";
@@ -26,6 +27,15 @@ function caughtError(fn: () => unknown): unknown {
 	}
 	return undefined;
 }
+
+type UploadHandler = NonNullable<NonNullable<Parameters<typeof createPluginApi>[2]>["upload"]>;
+
+const uploadedItem = { id: "m-1", filename: "a.png" } as MediaItem;
+const pngFile = () => new File(["bytes"], "a.png", { type: "image/png" });
+
+/** 업로드 핸들러 하나로 만든 API. 서버 작업은 부르지 않는다. */
+const uploadApi = (upload?: UploadHandler, queryClient = new QueryClient()) =>
+	createPluginApi(vi.fn<AdminCall>(), queryClient, { upload });
 
 describe("플러그인 데이터 API", () => {
 	it("ADM-PLG-18 플러그인이 서버 작업을 호출할 때 입력과 시험 실행·취소 옵션이 그대로 전달된다", async () => {
@@ -244,5 +254,84 @@ describe("플러그인 데이터 API", () => {
 		expect(() => {
 			for (const to of [...safe, ...unsafe]) bare.navigate(to, { replace: true });
 		}).not.toThrow();
+	});
+
+	it("ADM-PLG-38 플러그인 API의 uploadMedia는 호스트 업로드 경로로 파일을 등록하고 미디어 하위 쿼리 캐시를 모두 무효화한다", async () => {
+		const queryClient = new QueryClient();
+		const keys = [
+			["media", "list"],
+			["media", "batches"],
+			["session", "current"],
+		];
+		for (const key of keys) queryClient.setQueryData(key, {});
+		const upload = vi.fn<UploadHandler>(async (_file, _options, onRegistered) => {
+			onRegistered();
+			return uploadedItem;
+		});
+		const file = pngFile();
+		const options = { folderId: "folder-inbox", onProgress: vi.fn(), signal: new AbortController().signal };
+		const item = await uploadApi(upload, queryClient).uploadMedia(file, options);
+		// ADM-PLG-38.1
+		expect([item, upload.mock.calls]).toEqual([uploadedItem, [[file, options, expect.any(Function)]]]);
+		// ADM-PLG-38.2
+		expect(keys.map((key) => queryClient.getQueryState(key)?.isInvalidated)).toEqual([true, true, false]);
+	});
+
+	it("ADM-PLG-40 uploadMedia는 업로드 핸들러가 없으면 거절하고 일반 오류는 정규화한다", async () => {
+		const codeOf = async (upload?: UploadHandler) => {
+			const error = await uploadApi(upload)
+				.uploadMedia(pngFile())
+				.catch((caught: unknown) => caught);
+			return error instanceof AdminClientError ? error.code : null;
+		};
+		// ADM-PLG-40.1
+		expect(await codeOf()).toBe("NOT_FOUND");
+		// ADM-PLG-40.2
+		expect(await codeOf(() => Promise.reject(new Error("연결이 끊겼다")))).toBe("INTERNAL_ERROR");
+		// ADM-PLG-40.3
+		expect(await codeOf(() => Promise.reject(new AdminClientError("BAD_REQUEST", "받지 않는 형식이다")))).toBe(
+			"BAD_REQUEST",
+		);
+	});
+
+	it("ADM-PLG-41 uploadMedia가 취소되면 취소 원인을 원형 그대로 전파하고 취소 뒤 늦게 완료된 등록도 미디어 캐시에 반영한다", async () => {
+		const queryClient = new QueryClient();
+		queryClient.setQueryData(["media", "batches"], {});
+		let register = () => {};
+		const upload: UploadHandler = (_file, { signal }, onRegistered) =>
+			new Promise((_resolve, reject) => {
+				register = onRegistered;
+				signal?.addEventListener("abort", () => reject(signal.reason));
+			});
+		const controller = new AbortController();
+		const reason = new Error("user-stop");
+		const caught = uploadApi(upload, queryClient)
+			.uploadMedia(pngFile(), { signal: controller.signal })
+			.catch((error: unknown) => error);
+		controller.abort(reason);
+		// ADM-PLG-41.1
+		expect(await caught).toBe(reason);
+		register();
+		// ADM-PLG-41.2
+		expect(queryClient.getQueryState(["media", "batches"])?.isInvalidated).toBe(true);
+	});
+
+	it("ADM-PLG-42 AdminPluginApi의 insertBodyBlocks와 openStatusBar는 연결된 핸들러로 위임하고 미연결 시 안전하게 기본 동작한다", () => {
+		const blocks = [{ id: "b1", type: "paragraph", content: [{ type: "text" as const, text: "안녕" }] }];
+		const insertBodyBlocks = vi.fn(() => true);
+		const openStatusBar = vi.fn();
+		const connected = createPluginApi(vi.fn<AdminCall>(), new QueryClient(), { insertBodyBlocks, openStatusBar });
+		const inserted = connected.insertBodyBlocks(blocks);
+		connected.openStatusBar("inbox:references");
+		// ADM-PLG-42.1
+		expect([inserted, insertBodyBlocks.mock.calls, openStatusBar.mock.calls]).toEqual([
+			true,
+			[[blocks]],
+			[["inbox:references"]],
+		]);
+
+		const fallback = createPluginApi(vi.fn<AdminCall>(), new QueryClient());
+		// ADM-PLG-42.2
+		expect([fallback.insertBodyBlocks(blocks), fallback.openStatusBar("inbox:references")]).toEqual([false, undefined]);
 	});
 });

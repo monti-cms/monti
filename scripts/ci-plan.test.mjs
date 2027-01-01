@@ -69,22 +69,22 @@ describe("scripts/ci-plan", () => {
 		assert.deepEqual(plan.storyPackages, ["seo"]);
 	});
 
-	it("inbox만 바뀌면 inbox DB 테스트만 실행하고 단위 테스트와 스토리는 건너뛴다", () => {
+	it("inbox만 바뀌면 inbox DB 테스트와 inbox 브라우저 테스트만 실행하고 단위 테스트는 건너뛴다", () => {
 		const plan = computeCiPlan({ packages, changedFiles: ["packages/inbox/src/index.ts"] });
 		assert.deepEqual(plan.dbTests, ["inbox"]);
 		assert.equal(plan.hasUnitTests, false);
-		assert.equal(plan.hasStories, false);
+		assert.deepEqual(plan.storiesMatrix, [{ id: "inbox", name: "inbox", package: "inbox", shard: "" }]);
 	});
 
 	it("admin만 바뀌면 ui 스토리와 무관한 core·http DB 테스트는 건너뛰고 admin(4샤드)과 의존 플러그인만 실행한다", () => {
 		const plan = computeCiPlan({ packages, changedFiles: ["packages/admin/src/pages/settings/ui/form-actions.tsx"] });
 		assert.equal(plan.dbTests.includes("core"), false);
 		assert.equal(plan.dbTests.includes("http"), false);
-		assert.deepEqual(plan.dbTests, ["ai", "cli", "mdx", "revisions"]);
+		assert.deepEqual(plan.dbTests, ["ai", "cli", "inbox", "mdx", "revisions"]);
 		assert.deepEqual(plan.unitTests, ["admin", "blocks", "seo"]);
 		assert.equal(plan.unitNeedsPlaywright, true);
 		assert.equal(plan.storyPackages.includes("ui"), false);
-		assert.deepEqual(plan.storyPackages, ["admin", "ai", "blocks", "mdx", "revisions", "seo"]);
+		assert.deepEqual(plan.storyPackages, ["admin", "ai", "blocks", "inbox", "mdx", "revisions", "seo"]);
 		assert.equal(plan.storiesMatrix.filter((e) => e.package === "admin").length, 4);
 	});
 

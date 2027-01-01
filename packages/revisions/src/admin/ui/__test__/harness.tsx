@@ -123,6 +123,9 @@ export function openHistory(
 		replaceEntry,
 		href: (to) => to,
 		navigate: () => {},
+		uploadMedia: vi.fn<AdminPluginApi["uploadMedia"]>(),
+		insertBodyBlocks: () => false,
+		openStatusBar: () => {},
 		resource: (() => operations) as unknown as AdminPluginApi["resource"],
 		invalidate: async (...scopes) => {
 			await Promise.all(scopes.map((scope) => queryClient.invalidateQueries({ queryKey: [scope].flat() })));

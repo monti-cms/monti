@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { type Block, type Doc, type ValidateDocOptions, validateDoc } from "@monti-cms/core";
 import type { PromoteWarning, StoredItem } from "../types";
-import { flatten } from "./doc";
+import { flatten, hasLinkTo } from "./doc";
 
 /** 블록이 `attrs.mediaId`·`attrs.mediaIds`로 참조하는 미디어 ID들. 저장할 때 코어가 UUID인지 검사했다. */
 function blockMediaIds({ attrs = {} }: Block): string[] {
@@ -43,19 +43,19 @@ function copyBlock(block: Block, newIds: Map<string, string>, activeMedia: Set<s
 	return copy;
 }
 
-/** 조각 하나를 글의 블록들로 옮긴다: 제목은 소제목, 링크는 링크를 건 문단, 그 뒤에 본문이다. */
+/** 조각 하나를 글의 블록들로 옮긴다: 제목은 소제목, 링크는 링크를 건 문단, 그 뒤에 본문이다. 본문에 이미 있는 링크는 더하지 않는다. */
 function blocksOf(item: StoredItem, activeMedia: Set<string>): Block[] {
 	const { title, link_url: href, link_title, body } = item;
+	const blocks = body?.blocks ?? [];
 	const lead: Block[] = [];
 	if (title !== null) {
 		const content: Block["content"] = [{ type: "text", text: title }];
 		lead.push({ id: randomUUID(), type: "heading", attrs: { level: 2 }, content });
 	}
-	if (href !== null) {
+	if (href !== null && !hasLinkTo(blocks, href)) {
 		const content: Block["content"] = [{ type: "text", text: link_title ?? href, marks: [{ type: "link", href }] }];
 		lead.push({ id: randomUUID(), type: "paragraph", content });
 	}
-	const blocks = body?.blocks ?? [];
 	// 각주 참조가 각주보다 앞에 있을 수 있어, 새 ID를 모두 정한 뒤에 옮긴다.
 	const newIds = new Map(flatten(blocks).map((block) => [block.id, randomUUID()]));
 	return [...lead, ...blocks.map((block) => copyBlock(block, newIds, activeMedia))];

@@ -3,9 +3,10 @@ import type { Meta, StoryObj } from "@storybook/react-vite";
 import type { QueryClient } from "@tanstack/react-query";
 import { createMemoryHistory, type RouterHistory } from "@tanstack/react-router";
 import { BarChart3, Inbox, Puzzle } from "lucide-react";
-import { useState } from "react";
+import { type ReactNode, useState } from "react";
 import { configure, expect, screen, userEvent, waitFor, within } from "storybook/test";
 import { type AdminPlugin, type AdminPluginPageProps, defineAdminPlugin } from "../entities/plugin/plugin.ts";
+import { useUnsavedGuard } from "../entities/plugin/ui/unsaved-guard.tsx";
 import { configQueries } from "../entities/schema/api/queries.ts";
 import { sessionQueries } from "../entities/session/api/queries.ts";
 import { idOf } from "../fixtures/builders.ts";
@@ -13,8 +14,9 @@ import { mdxPlugin } from "../fixtures/plugins.tsx";
 import { headerActions, pickLanguage, saveAll } from "../fixtures/story-actions.ts";
 import { createPendingGate, ignoreCaughtError } from "../fixtures/story-helpers.ts";
 import { AdminClientError } from "../shared/api/client.ts";
-import { createMemoryClient, type MemoryClient } from "../shared/api/memory-client.ts";
+import { createMemoryClient, type MemoryClient, memoryTransport } from "../shared/api/memory-client.ts";
 import { createAdminQueryClient } from "../shared/api/provider.tsx";
+import type { UploadTransport } from "../shared/api/upload-transport.ts";
 import { MontiAdminApp } from "./monti-admin.tsx";
 
 // `app/` 플러그인 페이지 · 도구 탭 · 템플릿 편집기 라우팅 스토리 (`ADM-APP-11`~`23`).
@@ -27,11 +29,19 @@ interface HostProps {
 	initialEntries: string[];
 	plugins: readonly AdminPlugin[];
 	client?: MemoryClient;
+	transport?: UploadTransport;
 	onHistory?: (history: RouterHistory) => void;
 	onQueryClient?: (queryClient: QueryClient) => void;
 }
 
-function PluginAppHost({ initialEntries, plugins, client: providedClient, onHistory, onQueryClient }: HostProps) {
+function PluginAppHost({
+	initialEntries,
+	plugins,
+	client: providedClient,
+	transport,
+	onHistory,
+	onQueryClient,
+}: HostProps) {
 	const [state] = useState(() => {
 		const history = createMemoryHistory({ initialEntries });
 		const queryClient = createAdminQueryClient();
@@ -44,7 +54,13 @@ function PluginAppHost({ initialEntries, plugins, client: providedClient, onHist
 		};
 	});
 	return (
-		<MontiAdminApp client={state.client} queryClient={state.queryClient} history={state.history} plugins={plugins} />
+		<MontiAdminApp
+			client={state.client}
+			queryClient={state.queryClient}
+			transport={transport}
+			history={state.history}
+			plugins={plugins}
+		/>
 	);
 }
 
@@ -1255,5 +1271,256 @@ export const RegressionSiteSaveBackToNotFoundShowsToast: Story = {
 		regNotFoundSaveRelease?.();
 		expect(await canvas.findByText("설정을 저장했어요")).toBeVisible();
 		await waitFor(() => expect(sidebar().getByText("Monti 프레스")).toBeVisible());
+	},
+};
+
+/** `useUnsavedGuard`를 쓰는 페이지. 단추로 변경을 켜고, `confirmDiscard()`가 돌려준 답을 차례대로 적는다. */
+function GuardedBoardPage({ startsDirty, api, search }: { startsDirty: boolean } & AdminPluginPageProps) {
+	const [dirty, setDirty] = useState(startsDirty);
+	const [answers, setAnswers] = useState<boolean[]>([]);
+	const { confirmDiscard } = useUnsavedGuard(dirty);
+	const ask = () => void confirmDiscard().then((answer) => setAnswers((was) => [...was, answer]));
+	const saveAndMove = () => {
+		setDirty(false);
+		api.navigate("/media");
+	};
+	const discardAndMove = async () => {
+		if (await confirmDiscard()) api.navigate("/media");
+	};
+	return (
+		<PageShell flushBottom header={<PageHeader title="보드" />}>
+			<div className="flex flex-wrap gap-2 pt-4">
+				<Button onClick={() => setDirty(true)}>고치기</Button>
+				<Button onClick={ask}>버리기 묻기</Button>
+				<Button
+					onClick={() => {
+						ask();
+						ask();
+					}}
+				>
+					두 번 묻기
+				</Button>
+				<Button onClick={() => api.navigate("/p/demo/board?item=b")}>다른 항목</Button>
+				<Button onClick={saveAndMove}>저장 후 이동</Button>
+				<Button onClick={() => setTimeout(() => setDirty(false), 500)}>늦게 저장</Button>
+				<Button onClick={() => void discardAndMove()}>확인 후 이동</Button>
+			</div>
+			<output className="pt-4">답: {answers.join(", ")}</output>
+			{search ? <p className="pt-2">{search}</p> : null}
+		</PageShell>
+	);
+}
+
+const boardPlugin = (Component: (props: AdminPluginPageProps) => ReactNode) =>
+	defineAdminPlugin({ name: "demo", pages: [{ id: "board", label: "보드", Component }] });
+const dirtyBoardPlugin = boardPlugin((props) => <GuardedBoardPage {...props} startsDirty />);
+const cleanBoardPlugin = boardPlugin((props) => <GuardedBoardPage {...props} startsDirty={false} />);
+
+const leaveDialog = () => screen.findByRole("alertdialog", { name: "저장하지 않고 나갈까요?" });
+const answerLeave = async (name: "취소" | "나가기") => {
+	await userEvent.click(within(await leaveDialog()).getByRole("button", { name }));
+	await waitFor(() => {
+		if (screen.queryByRole("alertdialog")) throw new Error("확인 창이 아직 닫히지 않았다");
+	});
+};
+const answersShown = () => document.querySelector("output")?.textContent;
+
+let app70History: RouterHistory | null = null;
+export const GuardsUnsavedPluginPage: Story = {
+	name: "ADM-APP-70 useUnsavedGuard가 켜진 플러그인 페이지에서 다른 화면으로 이동하려 하면 호스트 이탈 확인 창으로 보호한다",
+	render: () => (
+		<PluginAppHost
+			initialEntries={["/p/demo/board"]}
+			plugins={[dirtyBoardPlugin]}
+			onHistory={(history) => {
+				app70History = history;
+			}}
+		/>
+	),
+	play: async () => {
+		await screen.findByRole("button", { name: "버리기 묻기" });
+		await userEvent.click(sidebar().getByRole("button", { name: /^미디어/ }));
+		await answerLeave("취소");
+		// ADM-APP-70.1
+		expect([app70History?.location.pathname, answersShown()]).toEqual(["/p/demo/board", "답: "]);
+		await userEvent.click(sidebar().getByRole("button", { name: /^미디어/ }));
+		await answerLeave("나가기");
+		// ADM-APP-70.2
+		await waitFor(() => expect(app70History?.location.pathname).toBe("/media"));
+	},
+};
+
+const searchBoardPlugin = boardPlugin(({ api, search }) => (
+	<PageShell flushBottom header={<PageHeader title="보드" />}>
+		<div className="flex flex-col items-start gap-4 pt-4">
+			<Button onClick={() => api.navigate("/p/demo/board?item=xyz")}>다른 항목</Button>
+			<output>{search}</output>
+		</div>
+	</PageShell>
+));
+
+export const PassesSearchToPluginPage: Story = {
+	name: "ADM-APP-71 쿼리 문자열이 붙은 플러그인 페이지로 이동하면 현재 쿼리가 페이지 컴포넌트에 전달된다",
+	render: () => <PluginAppHost initialEntries={["/p/demo/board?item=abc&tab=open"]} plugins={[searchBoardPlugin]} />,
+	play: async () => {
+		const move = await screen.findByRole("button", { name: "다른 항목" });
+		// ADM-APP-71.1
+		expect(answersShown()).toBe("?item=abc&tab=open");
+		await userEvent.click(move);
+		// ADM-APP-71.2
+		await waitFor(() => expect(answersShown()).toBe("?item=xyz"));
+	},
+};
+
+export const ConfirmsDiscardInPluginPage: Story = {
+	name: "ADM-APP-72 useUnsavedGuard의 confirmDiscard는 변경이 없으면 바로 통과하고 변경이 있으면 공통 확인 창을 공유해 결과를 돌려준다",
+	render: () => <PluginAppHost initialEntries={["/p/demo/board"]} plugins={[cleanBoardPlugin]} />,
+	play: async () => {
+		await userEvent.click(await screen.findByRole("button", { name: "버리기 묻기" }));
+		await waitFor(() => {
+			// ADM-APP-72.1
+			expect([answersShown(), screen.queryByRole("alertdialog")]).toEqual(["답: true", null]);
+		});
+		await userEvent.click(screen.getByRole("button", { name: "고치기" }));
+		await userEvent.click(screen.getByRole("button", { name: "버리기 묻기" }));
+		await answerLeave("취소");
+		// ADM-APP-72.2
+		await waitFor(() => expect(answersShown()).toBe("답: true, false"));
+		await userEvent.click(screen.getByRole("button", { name: "두 번 묻기" }));
+		await leaveDialog();
+		const dialogs = screen.getAllByRole("alertdialog").length;
+		await answerLeave("나가기");
+		await waitFor(() => {
+			// ADM-APP-72.3
+			expect([dialogs, answersShown()]).toEqual([1, "답: true, false, true, true"]);
+		});
+	},
+};
+
+export const RegressionQueryMoveKeepsPluginEdits: Story = {
+	name: "회귀: 저장하지 않은 플러그인 페이지에서 쿼리만 바꾸는 이동은 묻지 않고 페이지를 그대로 둔다",
+	render: () => <PluginAppHost initialEntries={["/p/demo/board?item=a"]} plugins={[dirtyBoardPlugin]} />,
+	play: async () => {
+		await userEvent.click(await screen.findByRole("button", { name: "버리기 묻기" }));
+		await answerLeave("취소");
+		await userEvent.click(screen.getByRole("button", { name: "다른 항목" }));
+		await waitFor(() => expect(screen.getByText("?item=b")).toBeVisible());
+		expect([screen.queryByRole("alertdialog"), answersShown()]).toEqual([null, "답: false"]);
+	},
+};
+
+export const RegressionSaveOrDiscardMoveNoDoublePrompt: Story = {
+	name: "회귀: 저장 직후 이동과 confirmDiscard 승인 직후 이동은 이탈 확인 창을 다시 띄우지 않는다",
+	render: () => (
+		<PluginAppHost
+			initialEntries={["/p/demo/board"]}
+			plugins={[dirtyBoardPlugin]}
+			onHistory={(history) => {
+				app70History = history;
+			}}
+		/>
+	),
+	play: async () => {
+		await userEvent.click(await screen.findByRole("button", { name: "저장 후 이동" }));
+		await waitFor(() => expect(app70History?.location.pathname).toBe("/media"));
+		expect(screen.queryByRole("alertdialog")).toBeNull();
+		app70History?.push("/p/demo/board");
+		await userEvent.click(await screen.findByRole("button", { name: "확인 후 이동" }));
+		await answerLeave("나가기");
+		await waitFor(() => expect(app70History?.location.pathname).toBe("/media"));
+		expect(screen.queryByRole("alertdialog")).toBeNull();
+	},
+};
+
+export const RegressionLateSaveAnswersLeaveDialog: Story = {
+	name: "회귀: 이탈 확인 창이 열린 사이 저장이 끝나 남은 변경이 없으면 창이 저절로 닫히고 하려던 이동을 한다",
+	render: () => (
+		<PluginAppHost
+			initialEntries={["/p/demo/board"]}
+			plugins={[cleanBoardPlugin]}
+			onHistory={(history) => {
+				app70History = history;
+			}}
+		/>
+	),
+	play: async () => {
+		await userEvent.click(await screen.findByRole("button", { name: "고치기" }));
+		await userEvent.click(screen.getByRole("button", { name: "늦게 저장" }));
+		await userEvent.click(screen.getByRole("button", { name: "버리기 묻기" }));
+		await leaveDialog();
+		await waitFor(() => expect([screen.queryByRole("alertdialog"), answersShown()]).toEqual([null, "답: true"]));
+		await userEvent.click(screen.getByRole("button", { name: "고치기" }));
+		await userEvent.click(screen.getByRole("button", { name: "늦게 저장" }));
+		await userEvent.click(sidebar().getByRole("button", { name: /^미디어/ }));
+		await leaveDialog();
+		await waitFor(() => expect(app70History?.location.pathname).toBe("/media"));
+		expect(screen.queryByRole("alertdialog")).toBeNull();
+	},
+};
+
+const standaloneTabPlugin = defineAdminPlugin({
+	name: "demo",
+	toolsTabs: [{ id: "board", label: "보드", Component: (props) => <GuardedBoardPage {...props} startsDirty /> }],
+});
+
+export const RegressionDiscardWithoutPageHost: Story = {
+	name: "회귀: 확인 창을 그려 줄 페이지가 없는 도구 탭에서도 confirmDiscard가 창을 열고, 탭을 떠나면 창도 닫힌다",
+	render: () => (
+		<PluginAppHost
+			initialEntries={["/tools/demo/board"]}
+			plugins={[standaloneTabPlugin]}
+			onHistory={(history) => {
+				app70History = history;
+			}}
+		/>
+	),
+	play: async () => {
+		await userEvent.click(await screen.findByRole("button", { name: "두 번 묻기" }));
+		await answerLeave("나가기");
+		await waitFor(() => expect(answersShown()).toBe("답: true, true"));
+		await userEvent.click(screen.getByRole("button", { name: "버리기 묻기" }));
+		await leaveDialog();
+		app70History?.push("/media");
+		await waitFor(() => expect([screen.queryByRole("alertdialog"), answersShown()]).toEqual([null, undefined]));
+	},
+};
+
+function UploadPage({ api }: AdminPluginPageProps) {
+	const [result, setResult] = useState("");
+	const upload = async () => {
+		const percents: number[] = [];
+		const file = new File(["memo"], "memo.txt", { type: "text/plain" });
+		const item = await api.uploadMedia(file, { onProgress: (percent) => percents.push(percent) });
+		setResult(`${item.filename} ${percents.at(-1)}%`);
+	};
+	return (
+		<PageShell flushBottom header={<PageHeader title="보드" />}>
+			<div className="flex flex-col items-start gap-4 pt-4">
+				<Button onClick={() => void upload()}>올리기</Button>
+				<output>{result}</output>
+			</div>
+		</PageShell>
+	);
+}
+
+const uploadClient = createMemoryClient();
+export const RegressionPluginUploadsThroughHost: Story = {
+	name: "회귀: 플러그인 페이지의 uploadMedia가 앱의 클라이언트와 전송기로 파일을 등록하고 사이드바의 미디어 수를 늘린다",
+	render: () => (
+		<PluginAppHost
+			initialEntries={["/p/demo/board"]}
+			plugins={[boardPlugin(UploadPage)]}
+			client={uploadClient}
+			transport={memoryTransport}
+		/>
+	),
+	play: async () => {
+		const mediaItem = () => sidebar().getByRole("button", { name: /^미디어/ }).textContent;
+		const before = uploadClient.getSnapshot().media.length;
+		const upload = await screen.findByRole("button", { name: "올리기" });
+		await waitFor(() => expect(mediaItem()).toBe(`미디어${before}`));
+		await userEvent.click(upload);
+		await waitFor(() => expect([answersShown(), mediaItem()]).toEqual(["memo.txt 100%", `미디어${before + 1}`]));
+		expect(uploadClient.getSnapshot().media[0]).toMatchObject({ filename: "memo.txt", folder_id: null });
 	},
 };

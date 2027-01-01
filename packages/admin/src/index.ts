@@ -3,11 +3,17 @@ export { MontiAdmin, type MontiAdminProps } from "./app/monti-admin.tsx";
 export {
 	type AdminDiagnoseContext,
 	type AdminDiagnostic,
+	type AdminEditorSessionEndEvent,
+	type AdminEditorSlashItem,
+	type AdminEditorSlashPickerProps,
+	type AdminEntryCreatedEvent,
 	type AdminPlugin,
 	type AdminPluginApi,
 	type AdminPluginContext,
 	type AdminPluginEditorView,
 	type AdminPluginEditorViewProps,
+	type AdminPluginMediaUse,
+	type AdminPluginMediaUseResolved,
 	type AdminPluginPage,
 	type AdminPluginPageProps,
 	type AdminPluginPopupProps,
@@ -17,9 +23,15 @@ export {
 	defineAdminPlugin,
 	type PluginCallOptions,
 	type PluginEntryWrite,
+	type PluginInsertOptions,
 	type PluginInvalidateScope,
 	type PluginResource,
+	type PluginUploadOptions,
 } from "./entities/plugin/plugin.ts";
+// 플러그인 페이지의 저장하지 않은 변경을 관리자의 이탈 확인으로 지키는 훅.
+export { useUnsavedGuard } from "./entities/plugin/ui/unsaved-guard.tsx";
+// 플러그인 화면이 관리자의 본문 편집기를 그대로 쓰는 부품.
+export { DocEditor, type DocEditorProps } from "./pages/editor/index.ts";
 // 서버에 직접 붙거나 파일 전송기를 바꿔 끼우는 데 쓰는 것. `<MontiAdmin />`은 이것들을 기본으로 쓴다.
 export {
 	createHttpAdminClient,
@@ -63,6 +75,7 @@ export type {
 } from "./shared/lib/editor-marks.ts";
 // 플러그인 화면이 관리자와 같은 제목 · 본문 모양으로 글을 읽고 두 글을 견주는 부품.
 export { representativeTextFieldKey } from "./shared/lib/entry-title.ts";
+export { isComposingKey } from "./shared/lib/keyboard.ts";
 export type { SiteParts } from "./shared/lib/site-parts.ts";
 export { diffWords } from "./shared/lib/text-diff.ts";
 export { ReadingDoc, type ReadingDocProps } from "./shared/ui/reading-doc.tsx";

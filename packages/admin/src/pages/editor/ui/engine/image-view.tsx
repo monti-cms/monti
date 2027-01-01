@@ -89,6 +89,7 @@ export function ImageView({ editor, node, getPos, selected }: ReactNodeViewProps
 	const decorative = node.attrs.decorative === true;
 	const percent = dragged ?? percentOf(node.attrs.widthPercent);
 	const drawn = block.url !== undefined;
+	const active = selected && block.touched;
 	const width: BlockWidth | undefined = drawn && percent < 100 ? `${percent}%` : undefined;
 	const bar = (
 		<ImageBar
@@ -110,7 +111,7 @@ export function ImageView({ editor, node, getPos, selected }: ReactNodeViewProps
 					corner={drawn ? "block" : "control"}
 					measure={dragged === null ? undefined : `${dragged}%`}
 					pointable
-					selected={selected}
+					selected={active}
 					onPointerDown={block.select}
 				>
 					{block.url !== undefined ? (
@@ -127,7 +128,7 @@ export function ImageView({ editor, node, getPos, selected }: ReactNodeViewProps
 							icon={<Icon icon={ImageOff} />}
 						/>
 					)}
-					{selected && dragged === null ? (
+					{active && dragged === null ? (
 						<BlockBarPlace
 							placement={drawn && (percent / 100) * column >= BAR_ROOM ? "inset-top-right" : "above"}
 							align={drawn ? align : "right"}
@@ -135,7 +136,7 @@ export function ImageView({ editor, node, getPos, selected }: ReactNodeViewProps
 							{bar}
 						</BlockBarPlace>
 					) : null}
-					{selected && drawn && !block.readOnly && column > 0 ? (
+					{active && drawn && !block.readOnly && column > 0 ? (
 						<ImageCorners
 							align={align}
 							percent={percent}

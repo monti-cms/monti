@@ -31,7 +31,11 @@ const tagsInput = z
 
 const statusInput = z.enum(["inbox", "archived"]);
 
-const entryLinkInput = z.object({ collection: z.string(), entry_id: uuidInput });
+const entryLinkInput = z.object({
+	collection: z.string(),
+	entry_id: uuidInput,
+	used: z.boolean().optional().describe("이 글에 쓴 조각인지. 생략하면 저장된 표시를 그대로 둔다"),
+});
 
 /** 조각의 내용: 만들 때와 하나를 고칠 때 함께 받는다. */
 const contentShape = {
@@ -40,6 +44,7 @@ const contentShape = {
 	body: z.unknown().optional().describe("리치 텍스트 본문(Doc)"),
 	tags: tagsInput.optional(),
 	status: statusInput.optional(),
+	pinned: z.boolean().optional().describe("인박스 맨 위에 고정할지. 보관한 조각은 고정할 수 없다"),
 	entries: z.array(entryLinkInput).optional(),
 };
 
@@ -48,11 +53,18 @@ function isWholeLink(input: { collection?: string; entry_id?: string }): boolean
 	return (input.collection === undefined) === (input.entry_id === undefined);
 }
 
+/** 목록 필터용 태그들(1~50자, 중복 제거, 최대 100개). */
+const filterTagsInput = z
+	.array(z.string().trim().min(1).max(50))
+	.overwrite((tags) => [...new Set(tags)])
+	.max(100);
+
 /** `inbox.list` 입력 스키마. */
 export const listInput = z
 	.object({
 		status: statusInput.optional(),
 		tag: z.string().optional(),
+		tags: filterTagsInput.optional().describe("하나 이상 겹치는 태그 목록(최대 100개)"),
 		search: z.string().min(1).max(200).optional(),
 		has_link: z.boolean().optional(),
 		has_media: z.boolean().optional(),
@@ -92,6 +104,7 @@ const updateOneInput = z
 		body: contentShape.body.describe("단건(id) 수정에서만: 통째로 바꿀 본문(Doc). null이면 비운다"),
 		tags: contentShape.tags.describe("단건(id) 수정에서만: 통째로 바꿀 태그 목록"),
 		status: contentShape.status.describe(STATUS_RULE),
+		pinned: contentShape.pinned.describe("단건(id) 수정에서만: 인박스 맨 위에 고정할지. 보관한 조각은 고정할 수 없다"),
 		entries: contentShape.entries.describe("단건(id) 수정에서만: 통째로 바꿀 글 연결 목록"),
 		expected_updated_at: z.iso
 			.datetime({ offset: true })

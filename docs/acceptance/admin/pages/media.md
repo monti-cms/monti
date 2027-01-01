@@ -279,6 +279,17 @@
 
 </details>
 
+<details>
+<summary><strong><code>ADM-MED-42</code></strong> <code>[story]</code> 미디어 상세 패널의 쓰는 곳은 등록된 플러그인 출처를 제목과 안전한 링크로 표시하고 항목을 찾지 못하면 대체 이름을 보여 준다</summary>
+
+- **전제**: `PluginsProvider`와 라우터 주소 컨텍스트 안에서, 미디어 파일 하나의 `uses`에 서로 다른 `source_id`를 가진 `"inbox"` 출처 둘(① `source_id: "i1"` — `useResolve`가 `{ label: "영감 메모", to: "/p/inbox/inbox?item=i1" }` 반환, ② `source_id: "i2"` — `useResolve`가 `null` 반환, `fallbackLabel: "인박스 조각"`)이 들어 있다
+- **행동**: 해당 미디어의 상세 패널을 열어 `쓰는 곳` 건수와 각 항목을 확인하고 `"영감 메모"` 링크를 클릭한다
+- **결과**:
+  - `ADM-MED-42.1` `쓰는 곳` 건수가 `2`이고 `"영감 메모"` 링크(`href`가 `"/p/inbox/inbox?item=i1"`의 호스트 주소와 일치)와 `"인박스 조각"` 일반 텍스트 행이 함께 표시된다
+  - `ADM-MED-42.2` `"영감 메모"` 링크 클릭 시 `api.navigate`가 `"/p/inbox/inbox?item=i1"`로 호출된다
+
+</details>
+
 ### 경계 · 방어 검증
 
 <details>
@@ -422,6 +433,18 @@
   - `ADM-MED-41.1` `config.get` 실패 시 파일 저장소 미설정 안내가 표시되지 않는다
   - `ADM-MED-41.2` 오류 배너와 `다시 시도` 버튼이 표시된다
   - `ADM-MED-41.3` `다시 시도` 클릭 시 `config.get`과 `media.list`를 다시 불러 정상 미디어 목록이 표시된다
+
+</details>
+
+<details>
+<summary><strong><code>ADM-MED-43</code></strong> <code>[story]</code> 미디어 상세 패널의 쓰는 곳은 위험 주소·훅 예외·미등록 출처 종류가 섞여 있어도 패널을 깨뜨리지 않고 건수와 일치하게 격리 표시한다</summary>
+
+- **전제**: `PluginsProvider`와 이동 스파이가 연결된 미디어 상세 패널에, 서로 다른 `source_id`를 가진 출처 셋(① `source_kind: "inbox"`, `source_id: "bad-url"` — `useResolve`가 `{ label: "외부 링크", to: "https://evil.example" }` 반환, ② `source_kind: "broken"`, `source_id: "b1"` — `useResolve`에서 예외를 던지며 `fallbackLabel: "깨진 출처"`, ③ 어떤 플러그인도 등록하지 않은 `source_kind: "legacy"`, `source_id: "l1"`)이 들어 있다
+- **행동**: 해당 미디어의 상세 패널을 열어 `쓰는 곳` 구역을 확인한다
+- **결과**:
+  - `ADM-MED-43.1` `쓰는 곳` 건수가 `3`이고 3개 행이 모두 표시된다
+  - `ADM-MED-43.2` 안전하지 않은 외부 주소를 돌려준 `"외부 링크"`는 링크 요소 없이 일반 텍스트로 표시된다
+  - `ADM-MED-43.3` 예외를 던진 `"broken"` 출처는 패널 전체를 깨뜨리지 않고 `"깨진 출처"`로, 미등록 `"legacy"` 출처는 `"legacy"`로 표시된다
 
 </details>
 

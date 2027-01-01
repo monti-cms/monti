@@ -1,8 +1,9 @@
 import type { Database, ListResult } from "@monti-cms/core";
-import { type Kysely, type RawBuilder, sql, type Transaction } from "kysely";
+import { expressionBuilder, type Kysely, type RawBuilder, sql, type Transaction } from "kysely";
 import type {
 	InboxDatabase,
 	InboxEntryLink,
+	InboxEntryLinkInput,
 	InboxStatus,
 	InboxTagCount,
 	ItemColumns,
@@ -11,10 +12,13 @@ import type {
 } from "../types";
 import { conditionsOf } from "./list-filters";
 
+/** JSON으로 모은 글 연결: 시각이 글자로 온다. */
+type LinkJson = Omit<InboxEntryLink, "used_at"> & { used_at: string | null };
+
 /** 조각 `i`의 글 연결 목록. 연결한 순서대로, 함께 연결했으면 이름 순이다. */
-const LINKS = sql<InboxEntryLink[]>`coalesce((
+const LINKS = sql<LinkJson[]>`coalesce((
 	select json_agg(
-		json_build_object('collection', l.collection, 'entry_id', l.entry_id)
+		json_build_object('collection', l.collection, 'entry_id', l.entry_id, 'used_at', l.used_at)
 		order by l.created_at, l.collection, l.entry_id
 	)
 	from inbox.item_entries as l
@@ -44,9 +48,15 @@ function storedItems(db: Kysely<Database>) {
 	return inboxOn(db).selectFrom("inbox.items as i").selectAll("i").select(LINKS.as("entries"));
 }
 
+/** 조회한 행의 글 연결에서 시각을 `Date`로 되돌린다. */
+function storedOf({ entries, ...row }: Omit<StoredItem, "entries"> & { entries: LinkJson[] }): StoredItem {
+	const links = entries.map((link) => ({ ...link, used_at: link.used_at === null ? null : new Date(link.used_at) }));
+	return { ...row, entries: links };
+}
+
 /** `ids`의 조각들. 없는 `id`는 빠지고 순서는 정해져 있지 않다. */
-export function findItems(db: Kysely<Database>, ids: string[]): Promise<StoredItem[]> {
-	return storedItems(db).where("i.id", "in", ids).execute();
+export async function findItems(db: Kysely<Database>, ids: string[]): Promise<StoredItem[]> {
+	return (await storedItems(db).where("i.id", "in", ids).execute()).map(storedOf);
 }
 
 /** 저장할 열: 본문은 `jsonb`에 넣을 JSON 텍스트로 바꾼다. */
@@ -62,11 +72,23 @@ export async function insertItem(trx: Transaction<Database>, id: string, columns
 		.execute();
 }
 
+/** 이 문장이 실행되는 시각(밀리초). */
+const NOW = sql<Date>`date_trunc('milliseconds', statement_timestamp())`;
+
 /** 조각 `itemId`에 글 연결을 더한다. */
-export async function insertLinks(trx: Transaction<Database>, itemId: string, links: InboxEntryLink[]): Promise<void> {
+export async function insertLinks(
+	trx: Transaction<Database>,
+	itemId: string,
+	links: InboxEntryLinkInput[],
+): Promise<void> {
 	// 빈 `values`는 SQL이 아니다: 더할 연결이 없으면 넣을 행도 없다.
 	if (links.length === 0) return;
-	const rows = links.map((link) => ({ item_id: itemId, ...link }));
+	const rows = links.map(({ collection, entry_id, used }) => ({
+		item_id: itemId,
+		collection,
+		entry_id,
+		used_at: used ? NOW : null,
+	}));
 	await inboxOn(trx).insertInto("inbox.item_entries").values(rows).execute();
 }
 
@@ -95,7 +117,7 @@ function inReadSnapshot<T>(db: Kysely<Database>, run: (conn: Kysely<Database>) =
 	return db.transaction().setIsolationLevel("repeatable read").setAccessMode("read only").execute(run);
 }
 
-/** 같은 스냅샷에서 조건에 맞는 조각 한 페이지와 전체 개수를 읽는다. 정렬 값이 같으면 `id`가 같은 방향으로 가른다. */
+/** 같은 스냅샷에서 조건에 맞는 조각 한 페이지와 전체 개수를 읽는다. 고정한 조각이 최근에 고정한 차례로 먼저 서고, 정렬 값이 같으면 `id`가 같은 방향으로 가른다. */
 export function listItems(db: Kysely<Database>, query: ListQuery): Promise<ListResult<StoredItem>> {
 	const conditions = conditionsOf(query);
 	return inReadSnapshot(db, async (conn) => {
@@ -106,12 +128,13 @@ export function listItems(db: Kysely<Database>, query: ListQuery): Promise<ListR
 			.executeTakeFirstOrThrow();
 		const items = await storedItems(conn)
 			.where((eb) => eb.and(conditions))
+			.orderBy("i.pinned_at", (order) => order.desc().nullsLast())
 			.orderBy(`i.${query.sort}`, query.order)
 			.orderBy("i.id", query.order)
 			.limit(query.limit)
 			.offset(query.offset)
 			.execute();
-		return { items, total: Number(total) };
+		return { items: items.map(storedOf), total: Number(total) };
 	});
 }
 
@@ -142,7 +165,7 @@ export async function lockItems(trx: Transaction<Database>, ids: string[]): Prom
 
 /** 고친 조각에 넣을 `updated_at`: 이 문장이 실행되는 시각(밀리초)이되 이전 값보다 적어도 1ms 뒤다. */
 const NEXT_UPDATED_AT = sql<Date>`greatest(
-	date_trunc('milliseconds', statement_timestamp()),
+	${NOW},
 	updated_at + interval '1 millisecond'
 )`;
 
@@ -168,11 +191,11 @@ export async function updateItem(
 		.execute();
 }
 
-/** 잠근 조각들 가운데 상태가 `status`가 아닌 것만 바꾼다. */
+/** 잠근 조각들 가운데 상태가 `status`가 아닌 것만 바꾼다. 보관하면 고정이 풀리고, 되돌리는 조각은 고정되어 있지 않다. */
 export async function updateStatus(trx: Transaction<Database>, ids: string[], status: InboxStatus): Promise<void> {
 	await inboxOn(trx)
 		.updateTable("inbox.items")
-		.set({ status, updated_at: NEXT_UPDATED_AT })
+		.set({ status, pinned_at: null, updated_at: NEXT_UPDATED_AT })
 		.where("id", "in", ids)
 		.where("status", "!=", status)
 		.execute();
@@ -183,12 +206,33 @@ export async function deleteItems(trx: Transaction<Database>, ids: string[]): Pr
 	await inboxOn(trx).deleteFrom("inbox.items").where("id", "in", ids).execute();
 }
 
+/** 글 연결이 `links` 가운데 하나인지. `links`가 비어 있으면 아무것도 맞지 않는다. */
+function isOneOf(links: InboxEntryLinkInput[]) {
+	const { eb, or } = expressionBuilder<InboxDatabase, "inbox.item_entries">();
+	return or(links.map(({ collection, entry_id }) => eb.and({ collection, entry_id })));
+}
+
 /** 조각 `itemId`의 글 연결 가운데 `links`를 지운다. */
-export async function deleteLinks(trx: Transaction<Database>, itemId: string, links: InboxEntryLink[]): Promise<void> {
+export async function deleteLinks(
+	trx: Transaction<Database>,
+	itemId: string,
+	links: InboxEntryLinkInput[],
+): Promise<void> {
+	await inboxOn(trx).deleteFrom("inbox.item_entries").where("item_id", "=", itemId).where(isOneOf(links)).execute();
+}
+
+/** 조각 `itemId`의 글 연결 가운데 `links`를 그 글에 쓴 것(`used`)으로 표시하거나 표시를 지운다. */
+export async function markLinks(
+	trx: Transaction<Database>,
+	itemId: string,
+	links: InboxEntryLinkInput[],
+	used: boolean,
+): Promise<void> {
 	await inboxOn(trx)
-		.deleteFrom("inbox.item_entries")
+		.updateTable("inbox.item_entries")
+		.set({ used_at: used ? NOW : null })
 		.where("item_id", "=", itemId)
-		.where((eb) => eb.or(links.map(({ collection, entry_id }) => eb.and({ collection, entry_id }))))
+		.where(isOneOf(links))
 		.execute();
 }
 

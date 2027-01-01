@@ -31,7 +31,7 @@ export function SlashMenu({ editor, command, items, selectedIndex, onHover, onSe
 		};
 	}, [dom, id, active]);
 	return (
-		<Anchored anchor={textAnchor(editor.view, command.from)} place="below-start">
+		<Anchored anchor={textAnchor(editor.view, command.from)} place="below-start" overPanels>
 			<CommandList label={m.label} id={id}>
 				{items.length === 0 ? <CommandListEmpty>{m.empty}</CommandListEmpty> : null}
 				{SLASH_GROUPS.map((group) => {

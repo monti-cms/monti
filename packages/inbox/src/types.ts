@@ -23,6 +23,16 @@ export interface InboxLink {
 export interface InboxEntryLink {
 	collection: string;
 	entry_id: string;
+	/** 이 글에 썼다고 표시한 시각. 아직 쓰지 않았으면 `null`. 글마다 따로 남는다. */
+	used_at: Date | null;
+}
+
+/** 조각에 저장할 글 연결 하나. */
+export interface InboxEntryLinkInput {
+	collection: string;
+	entry_id: string;
+	/** 이 글에 썼는지. 생략하면 저장된 표시를 그대로 둔다(새 연결이면 쓰지 않은 것이다). */
+	used?: boolean;
 }
 
 /** 태그 하나와 그 태그를 쓰는 조각 수. */
@@ -36,13 +46,15 @@ export interface InboxItemSummary {
 	id: string;
 	title: string | null;
 	link: InboxLink | null;
-	/** 본문(`body`) 텍스트 앞부분 발췌(최대 200자). 본문 텍스트가 없으면 `null`. */
+	/** 본문(`body`) 텍스트 앞부분 발췌(최대 200자). 본문에 적힌 `link.url`은 뺀다. 남는 텍스트가 없으면 `null`. */
 	excerpt: string | null;
 	/** 본문(`body`) 블록 트리에서 `attrs.mediaId`를 가진 첫 `image` 블록의 미디어 ID. 없으면 `null`. */
 	preview_media_id: string | null;
 	has_body: boolean;
 	tags: string[];
 	status: InboxStatus;
+	/** 인박스 맨 위에 고정한 시각. 고정하지 않았으면 `null`. 보관한 조각은 늘 `null`이다. */
+	pinned_at: Date | null;
 	entries: InboxEntryLink[];
 	created_at: Date;
 	updated_at: Date;
@@ -58,6 +70,8 @@ export interface InboxItem extends InboxItemSummary {
 export interface InboxListInput {
 	status?: InboxStatus;
 	tag?: string;
+	/** 여러 태그 가운데 하나라도 일치하는 조각을 조회한다. */
+	tags?: string[];
 	search?: string;
 	has_link?: boolean;
 	has_media?: boolean;
@@ -88,7 +102,9 @@ export interface InboxCreateInput {
 	body?: Doc | null;
 	tags?: string[];
 	status?: InboxStatus;
-	entries?: InboxEntryLink[];
+	/** 인박스 맨 위에 고정할지. 보관한 조각은 고정할 수 없고, 고정한 조각을 보관하면 고정이 풀린다. */
+	pinned?: boolean;
+	entries?: InboxEntryLinkInput[];
 }
 
 /** `inbox.update` 입력: 조각 하나(`id`)를 고치거나, 여러 조각(`ids`)의 상태를 한 번에 바꾼다. */
@@ -185,6 +201,7 @@ interface ItemsTable {
 	body: JSONColumnType<Doc | null, string | null | undefined, string | null>;
 	tags: ColumnType<string[], string[] | undefined, string[]>;
 	status: ColumnType<InboxStatus, InboxStatus | undefined, InboxStatus>;
+	pinned_at: ColumnType<Date | null, Date | null | undefined, Date | null>;
 	created_at: TimestampColumn;
 	updated_at: TimestampColumn;
 }
@@ -194,6 +211,7 @@ interface ItemEntriesTable {
 	item_id: string;
 	collection: string;
 	entry_id: string;
+	used_at: ColumnType<Date | null, Date | null | undefined, Date | null>;
 	created_at: TimestampColumn;
 }
 
@@ -214,6 +232,7 @@ export interface ItemColumns {
 	body?: Doc | null;
 	tags?: string[];
 	status?: InboxStatus;
+	pinned_at?: Date | null;
 }
 
 /** 글 연결까지 함께 읽은 조각 한 행. */

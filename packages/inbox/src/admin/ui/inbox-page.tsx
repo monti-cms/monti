@@ -1,0 +1,205 @@
+import type { AdminPluginPageProps } from "@monti-cms/admin";
+import { Button, Chip, FileDropOverlay, PageShell, Toast } from "@monti-cms/ui";
+import { Tag } from "lucide-react";
+import { type DragEvent, useEffect, useRef, useState } from "react";
+import type { InboxStatus } from "../../types.ts";
+import { ComposerCard } from "./composer-card.tsx";
+import { DetailDialog } from "./detail-dialog.tsx";
+import { DraftTrayPanel } from "./draft-tray.tsx";
+import { useInboxUi } from "./inbox-context.tsx";
+import { InboxHeader } from "./inbox-header.tsx";
+import { InboxItems } from "./inbox-items.tsx";
+import { useItemContextActions } from "./item-menu.tsx";
+import { useHasStorage, useInboxList } from "./queries.ts";
+import { SelectionPanel } from "./selection-panel.tsx";
+import { useCapture } from "./use-capture.ts";
+import { useDraftTray } from "./use-draft-tray.ts";
+import { useFilters, useViewMode } from "./use-filters.ts";
+import { useOpenItem } from "./use-open-item.ts";
+import { usePicks } from "./use-picks.ts";
+
+/** 화면 어디에든 파일을 끌어 놓는다. 저장소가 없는 사이트에서는 브라우저가 파일을 열어 화면을 떠나는 것만 막는다. */
+function useFileDrop(enabled: boolean, onUpload: (files: readonly File[]) => void) {
+	const [over, setOver] = useState(false);
+	const carriesFiles = (event: DragEvent) => event.dataTransfer.types.includes("Files");
+	return {
+		over,
+		handlers: {
+			onDragOver: (event: DragEvent) => {
+				if (!carriesFiles(event)) return;
+				event.preventDefault();
+				setOver(enabled);
+			},
+			onDragLeave: (event: DragEvent) => {
+				if (!(event.relatedTarget instanceof Node && event.currentTarget.contains(event.relatedTarget))) setOver(false);
+			},
+			onDrop: (event: DragEvent) => {
+				if (!carriesFiles(event)) return;
+				event.preventDefault();
+				setOver(false);
+				if (enabled) onUpload([...event.dataTransfer.files]);
+			},
+		},
+	};
+}
+
+/** 본문 아래에 3초 동안 뜨는 알림. */
+function useNotice() {
+	const [notice, setNotice] = useState<string>();
+	const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+	useEffect(() => () => clearTimeout(timer.current), []);
+	const show = (message: string) => {
+		setNotice(message);
+		clearTimeout(timer.current);
+		timer.current = setTimeout(() => setNotice(undefined), 3000);
+	};
+	return { notice, show, hide: () => setNotice(undefined) };
+}
+
+/** `인박스` 페이지: 머리(제목 메뉴 · 검색 · 태그 필터 · 보기 전환 · 초안 바구니), 캡처 카드, 카드/행 우클릭 메뉴, 하단 일괄 막대, 오른쪽 초안 바구니. */
+export function InboxPage({ search = "" }: Pick<AdminPluginPageProps, "search">) {
+	const { api, m } = useInboxUi();
+	const [view, setView] = useViewMode();
+	const { text, setText, tags, filters, filtered, toggleTag, clearTags, setStatus, clear } = useFilters();
+	const list = useInboxList(api, filters);
+	const capture = useCapture();
+	const hasStorage = useHasStorage(api);
+	const { notice, show: showNotice, hide: hideNotice } = useNotice();
+	const notifyArchivedCapture = () => {
+		if (filters.status === "archived") showNotice(m.savedToInbox);
+	};
+	const drop = useFileDrop(hasStorage === true, (files) => capture.upload(files, notifyArchivedCapture));
+	const tray = useDraftTray();
+	const [trayOpen, setTrayOpen] = useState(false);
+	const [bulkBusy, setBulkBusy] = useState(false);
+	// 고른 것이 바뀌면 앞선 실패는 지난 일이므로, 실패한 때의 선택을 함께 쥐었다가 달라지면 지운다.
+	const [failed, setFailed] = useState<{ message: string; ids: readonly string[] }>();
+	const setActionError = (message: string | undefined) => setFailed(message ? { message, ids: picks.ids } : undefined);
+	const switching = list.query.isPlaceholderData;
+	const item = useOpenItem(search);
+	const contextMenu = useItemContextActions({
+		onOpen: (id) => {
+			if (!switching) item.open(id);
+		},
+		onToggleTray: (target) => {
+			if (!tray.toggle(target)) showNotice(m.trayLimit);
+		},
+		onMutated: (id) => picks.drop(id),
+		onSaved: (updated) => picks.refresh(updated),
+		onError: setActionError,
+	});
+	const busy = bulkBusy || contextMenu.busy;
+	const picks = usePicks(busy || switching);
+	const selectStatus = (next: InboxStatus) => {
+		if (busy || next === filters.status) return;
+		setStatus(next);
+		picks.reset();
+		hideNotice();
+	};
+	/** 고른 것을 담고 체크를 푼다. 자리가 없어 담지 못한 것은 고른 채로 남긴다. */
+	const addPicksToTray = () => {
+		const leftOut = new Set(tray.add(picks.items).map((each) => each.id));
+		for (const id of picks.ids) if (!leftOut.has(id)) picks.drop(id);
+		if (leftOut.size > 0) showNotice(m.trayLimit);
+	};
+	if (failed && failed.ids !== picks.ids) setFailed(undefined);
+	const toastMessage = notice ?? failed?.message ?? (picks.ids.length > 100 ? m.bulkLimit : undefined);
+	const toastIsError = notice === undefined && failed !== undefined;
+	return (
+		<>
+			<section aria-label={m.title} className="relative flex h-full min-h-0 min-w-0 flex-1" {...drop.handlers}>
+				<PageShell
+					flushBottom
+					header={
+						<InboxHeader
+							total={list.total}
+							status={filters.status}
+							onSelectStatus={selectStatus}
+							search={text}
+							onSearch={setText}
+							selectedTags={tags}
+							onToggleTag={toggleTag}
+							onClearTags={clearTags}
+							view={view}
+							onSelectView={setView}
+							trayOpen={trayOpen}
+							onToggleTray={() => setTrayOpen((was) => !was)}
+						/>
+					}
+					sidePanel={trayOpen ? <DraftTrayPanel onOpen={item.open} onClose={() => setTrayOpen(false)} /> : undefined}
+					floatingBar={
+						picks.picking ? (
+							<SelectionPanel
+								picks={picks}
+								status={filters.status}
+								externalBusy={contextMenu.busy}
+								onAddToTray={addPicksToTray}
+								onBusyChange={setBulkBusy}
+								onError={setActionError}
+							/>
+						) : undefined
+					}
+					toast={
+						toastMessage ? (
+							<Toast>
+								<span role={toastIsError ? "alert" : "status"}>{toastMessage}</span>
+							</Toast>
+						) : undefined
+					}
+				>
+					<div className="flex flex-1 flex-col gap-4 contain-inline-size">
+						<ComposerCard capture={capture} hasStorage={hasStorage} onCreated={notifyArchivedCapture} />
+						{tags.length > 0 ? (
+							<div className="flex max-h-20 flex-wrap items-center gap-1.5 overflow-y-auto">
+								{tags.map((activeTag) => (
+									<Chip
+										key={activeTag}
+										icon={Tag}
+										onRemove={() => toggleTag(activeTag)}
+										removeLabel={m.removeTag(activeTag)}
+									>
+										{activeTag}
+									</Chip>
+								))}
+								{tags.length > 1 ? (
+									<Button variant="quiet" size="xs" onClick={clearTags}>
+										{m.clearTags}
+									</Button>
+								) : null}
+							</div>
+						) : null}
+						<InboxItems
+							list={list}
+							emptyTitle={filters.status === "inbox" ? m.empty : m.emptyArchive}
+							onClear={filtered ? clear : undefined}
+							view={view}
+							picks={picks}
+							status={filters.status}
+							selectedTags={tags}
+							onToggleTag={toggleTag}
+							onClearTags={clearTags}
+							menuActions={contextMenu.actions}
+							menuDisabled={switching || busy}
+							onOpen={(id) => {
+								if (!switching) item.open(id);
+							}}
+						/>
+					</div>
+				</PageShell>
+				{drop.over ? <FileDropOverlay label={m.dropHere} /> : null}
+				{contextMenu.dialog}
+			</section>
+			{item.openId !== null ? (
+				<DetailDialog
+					id={item.openId}
+					ids={list.items.map((each) => each.id)}
+					onClosed={item.close}
+					onMoved={item.move}
+					onMutated={picks.drop}
+					onSaved={picks.refresh}
+					leave={item.leave}
+				/>
+			) : null}
+		</>
+	);
+}

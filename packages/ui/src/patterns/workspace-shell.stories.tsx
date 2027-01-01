@@ -12,7 +12,8 @@ import {
 	Select,
 } from "../foundation.ts";
 import { AiChatPanel } from "./ai-chat-panel.tsx";
-import { Anchored } from "./anchored.tsx";
+import { Anchored, type AnchoredProps } from "./anchored.tsx";
+import { CommandList, CommandListGroup, CommandListItem } from "./command-list.tsx";
 import { Dialog } from "./dialog.tsx";
 import { EditorShell } from "./editor-shell.tsx";
 import { FloatingPanel } from "./floating-panel.tsx";
@@ -309,6 +310,80 @@ export const FloatingOverSidePanel: Story = {
 		await expect(box("workspace-main").width).toBe(768);
 		await expect(box("workspace-main").right - box("workspace-floating").right).toBe(20);
 		await expect(box("workspace-floating").left).toBeGreaterThanOrEqual(box("sidebar").right);
+	},
+};
+
+/** 오른쪽 아래 창 밑에 놓인 글자와 그 글자에 붙는 판. */
+function MenuAtEnd({ onSelect, ...props }: Pick<AnchoredProps, "overPanels"> & { onSelect?: () => void }) {
+	const [word, setWord] = useState<HTMLElement | null>(null);
+	return (
+		<PageShell>
+			<div className="flex justify-end pe-20 pt-60">
+				<span ref={setWord}>글자</span>
+			</div>
+			<Anchored anchor={word} place="below-start" {...props}>
+				<CommandList label="블록 넣기">
+					<CommandListGroup heading="기본">
+						<CommandListItem label="문단" active onSelect={() => onSelect?.()} onHover={fn()} />
+					</CommandListGroup>
+				</CommandList>
+			</Anchored>
+		</PageShell>
+	);
+}
+
+/** 고르면 대화상자를 여는 슬래시 메뉴. */
+function MenuWithDialog() {
+	const [open, setOpen] = useState(false);
+	return (
+		<>
+			<MenuAtEnd overPanels onSelect={() => setOpen(true)} />
+			<Dialog open={open} onOpenChange={setOpen} title="미디어 고르기">
+				{null}
+			</Dialog>
+		</>
+	);
+}
+
+const overlapped = {
+	floatingPanel: (
+		<FloatingPanel surface="floating" title="자료" onClose={fn()}>
+			{null}
+		</FloatingPanel>
+	),
+};
+
+/** 뜬 창과 겹친 자리에 선 항목. 겹치지 않으면 쌓임을 시험하지 못한다. */
+async function findOverlapped(canvasElement: HTMLElement) {
+	const option = await screen.findByRole("option", { name: "문단" });
+	const panel = canvasElement.querySelector('[data-slot="workspace-floating"]') as HTMLElement;
+	await waitFor(() => expect(option).toBeVisible());
+	const [at, over] = [option.getBoundingClientRect(), panel.getBoundingClientRect()];
+	const [x, y] = [at.left + at.width / 2, at.top + at.height / 2];
+	await expect([x > over.left, x < over.right, y > over.top, y < over.bottom]).toEqual([true, true, true, true]);
+	return { option, panel };
+}
+
+export const CommandMenuOverPanel: Story = {
+	name: "회귀: 슬래시 메뉴는 오른쪽 아래에 뜬 창과 겹쳐도 그 위에 서서 눌리고, 대화상자보다는 아래다",
+	args: {
+		...overlapped,
+		children: <MenuWithDialog />,
+	},
+	play: async ({ canvasElement }) => {
+		const { option } = await findOverlapped(canvasElement);
+		await pressAt(option);
+		await screen.findByRole("dialog");
+		await expect(option.contains(hitAt(option))).toBe(false);
+	},
+};
+
+export const ToolUnderPanel: Story = {
+	name: "회귀: 글에 머무는 도구(서식 막대 · 링크 카드)는 오른쪽 아래에 뜬 창 아래에 선다",
+	args: { ...overlapped, children: <MenuAtEnd /> },
+	play: async ({ canvasElement }) => {
+		const { option, panel } = await findOverlapped(canvasElement);
+		await expect(panel.contains(hitAt(option))).toBe(true);
 	},
 };
 

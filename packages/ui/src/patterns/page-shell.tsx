@@ -53,7 +53,7 @@ export function WorkspaceShell({ sidebar, children, floatingPanel, offsetFloatin
 				{sidebar}
 				<div data-slot="workspace-main" className="@container relative flex min-h-0 min-w-0 flex-1 flex-col">
 					<WorkspaceSidebarContext value={Boolean(sidebar)}>{children}</WorkspaceSidebarContext>
-					{/* 편집기의 서식 막대 · 슬래시 메뉴 · 링크 카드가 서는 층. 화면 위, Monti 창 아래다. */}
+					{/* 편집기의 서식 막대 · 링크 카드가 서는 층. 화면 위, Monti 창 아래다. 슬래시 메뉴는 이 층이 아니라 메뉴처럼 창 위에 선다. */}
 					<div ref={setOverlays} data-slot="workspace-overlays" className="pointer-events-none absolute inset-0 z-20" />
 					<FloatingDock offsetFloatingBar={offsetFloatingBar}>{floatingPanel}</FloatingDock>
 				</div>
@@ -263,7 +263,7 @@ export function HeaderCrumbButton({
 			data-slot="header-crumb-button"
 			data-variant={variant}
 			className={cn(
-				"inline-flex h-7 min-w-0 max-w-full cursor-pointer items-center rounded-control in-data-[slot=dialog-title]:text-type-heading text-type-title outline-none",
+				"inline-flex h-7 min-w-0 max-w-full cursor-pointer items-center rounded-control in-data-[size=lg]:in-data-[slot=dialog-title]:text-type-heading-lg in-data-[slot=dialog-title]:text-type-heading text-type-title outline-none",
 				variant === "title"
 					? "gap-1 px-0 font-bold text-ink transition-colors hover:text-ink-soft"
 					: cn(

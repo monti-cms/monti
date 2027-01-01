@@ -323,7 +323,18 @@ export const Admin = () => <MontiAdmin baseUrl="/admin/api" basePath="/admin" pl
 <AdminPage><Admin /></AdminPage>
 ```
 
-플러그인 화면은 `api`를 받는다. 관리자의 다른 화면으로 가는 링크는 `api.href("/tools/keys")`로 만들고, 바로 옮길 때는 `api.navigate("/tools/keys", { replace? })`를 부른다. 둘 다 `basePath`를 뺀 화면 경로를 받는다. 관리자 밖의 주소를 주면 `href`는 관리자의 첫 화면을 돌려주고 `navigate`는 아무것도 하지 않는다.
+플러그인 화면은 `api`(사이드바 페이지에서는 현재 주소의 쿼리 문자열 `search` 포함)를 받는다. 관리자의 다른 화면으로 가는 링크는 `api.href("/tools/keys")`로 만들고, 바로 옮길 때는 `api.navigate("/tools/keys", { replace? })`를 부른다. 둘 다 `basePath`를 뺀 화면 경로를 받는다. 관리자 밖의 주소를 주면 `href`는 관리자의 첫 화면을 돌려주고 `navigate`는 아무것도 하지 않는다.
+
+플러그인은 호스트의 본문 편집기, 파일 업로드 전송기, 이탈 보호, 미디어 사용처 표시도 그대로 재사용할 수 있다.
+
+- `ReadingDoc`(`{ doc, media?, compact?, … }`): 관리자의 읽기 타이포를 입힌 읽기 전용 본문이다. `compact`는 좁은 패널(288~340px)에 맞춰 글자를 14px로 줄이고 한글 낱말을 중간에서 끊지 않는다.
+- `DocEditor`(`{ doc, readOnly?, onChange?, uploadFolderId? }`): `MediaWorkspace`와 미디어 피커가 포함된 본문 리치 텍스트 편집기다. `uploadFolderId`에 폴더 ID나 비동기 조회 함수를 주면 붙여넣기·드롭 파일을 해당 폴더로 올린다.
+- `api.uploadMedia(file, { folderId?, onProgress?, signal? })`: 호스트의 `UploadTransport`로 파일을 올리고 미디어를 등록한 뒤 `["media"]` 쿼리 캐시를 무효화한다.
+- `useUnsavedGuard(dirty)`: `dirty`가 참인 동안 라우트 이동과 창 닫기를 호스트 이탈 확인 창으로 막고, 페이지 내부 확인용 `confirmDiscard()`를 함께 제공한다. 확인 창이 열린 사이 저장이 끝나 남은 변경이 없으면 창이 닫히고 하려던 이동을 이어 간다.
+- `AdminPlugin.mediaUses`: 미디어 라이브러리 상세 패널의 `쓰는 곳`에서 `"entry"`·`"template"` 외 플러그인 `source_kind` 항목의 제목과 안전한 이동 링크를 표시한다.
+- `AdminPlugin.onEntryCreated(api, { collection, entryId, editorSessionId })`: 편집 화면의 첫 저장으로 글이 생기면 한 번 부른다. 이미 화면을 떠났어도 부른다. 저장하지 않은 새 글(`context.entryId === "new"`)에 딸린 것은 `context.editorSessionId`로 담아 두었다가 여기서 새 글에 적는다. 이 이름은 첫 저장을 지나도 같고 다시 쓰이지 않아, 저장하지 않고 떠난 새 글의 것이 다음 새 글에 섞이지 않는다.
+- `AdminPlugin.onEditorSessionEnd(api, { editorSessionId })`: 편집 화면을 떠나고 그 화면이 보내던 저장까지 끝나면 한 번 부른다. 이 뒤로 그 이름의 `onEntryCreated`는 오지 않으므로, 그 이름으로 담아 둔 것을 여기서 버린다.
+- `api.insertBodyBlocks(blocks, { editorSessionId? })`: 열린 초안의 커서 자리에 블록들을 넣는다. 서버 답을 기다린 뒤에 넣는다면 기다리기 전의 `context.editorSessionId`를 함께 넘긴다. 그사이 다른 글을 열었으면 넣지 않고 `false`를 돌려준다.
 
 ## 구성
 

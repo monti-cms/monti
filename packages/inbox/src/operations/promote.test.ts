@@ -40,7 +40,9 @@ const sortedLinks = async () => (await linkRows(site.db)).toSorted((a, b) => a.i
 
 /** 글 `entry_id`와 연결된 조각들의 `item_entries` 행, 조각 ID 순서대로. */
 const linksOf = (entry_id: string, ids: string[]) =>
-	ids.toSorted((a, b) => a.localeCompare(b)).map((item_id) => ({ item_id, collection: "articles", entry_id }));
+	ids
+		.toSorted((a, b) => a.localeCompare(b))
+		.map((item_id) => ({ item_id, collection: "articles", entry_id, used_at: null }));
 
 /** 조각마다 저장된 상태와, 수정 시각이 `before`보다 뒤로 갔는지. `before` 순서대로다. */
 async function changesOf(before: { id: string; updated_at: Date }[]) {
@@ -111,7 +113,7 @@ it("INB-PRM-1 선택한 조각들을 전달 순서대로 합쳐 새 초안을 �
 		items: [second, first].map(({ body, ...summary }) => ({
 			...summary,
 			status: "archived",
-			entries: [{ collection: "articles", entry_id: entry.id }],
+			entries: [{ collection: "articles", entry_id: entry.id, used_at: null }],
 			updated_at: expect.any(Date),
 		})),
 		warnings: [],
@@ -136,7 +138,7 @@ it("INB-PRM-2 직접 작성한 본문과 필드·슬러그·폴더를 넘겨 승
 	// INB-PRM-2.2
 	expect((await itemRows(site.db)).map((row) => row.status)).toEqual(["inbox"]);
 	// INB-PRM-2.3
-	expect(await linkRows(site.db)).toEqual([{ item_id: id, collection: "articles", entry_id: entry.id }]);
+	expect(await linkRows(site.db)).toEqual([{ item_id: id, collection: "articles", entry_id: entry.id, used_at: null }]);
 });
 
 it("INB-PRM-3 보관을 끄거나 이미 보관된 조각을 승격해도 연결이 추가된 조각의 수정 시각이 갱신된다", async () => {
@@ -208,6 +210,33 @@ it("INB-PRM-5 승격 시험 실행은 결과를 미리 계산해 돌려주고 DB
 	expect(items).toEqual({ links: [], statuses: ["inbox"] });
 });
 
+it("INB-PRM-17 본문에 이미 같은 주소의 링크가 있는 조각은 초안에 그 링크를 한 번만 넣는다", async () => {
+	const linkText = (href: string) => ({ ...text(href), marks: [{ type: "link", href }] });
+	const link = { url: "https://example.com/a", title: "링크 제목" };
+	const bodies: Block[] = [
+		{ id: randomUUID(), type: "paragraph", content: [linkText(link.url)] },
+		{ id: randomUUID(), type: "table", attrs: { rows: [[[linkText(link.url)]]] } },
+		{ id: randomUUID(), type: "paragraph", content: [linkText("https://example.com/b")] },
+	];
+	const ids: string[] = [];
+	for (const body of bodies) ids.push((await site.inbox.create({ link, body: { blocks: [body] } })).id);
+
+	const { entry } = await site.inbox.promote(toArticles(...ids));
+
+	const [paragraphLink, tableLink, otherLink] = bodies.map((body) => ({ ...body, id: expect.stringMatching(UUID) }));
+	// INB-PRM-17.1
+	expect(entry.body?.blocks).toEqual([
+		paragraphLink,
+		tableLink,
+		{
+			id: expect.stringMatching(UUID),
+			type: "paragraph",
+			content: [{ ...text("링크 제목"), marks: [{ type: "link", href: link.url }] }],
+		},
+		otherLink,
+	]);
+});
+
 it("INB-PRM-6 본문이 꺼진 컬렉션으로 승격하면 본문과 제목·링크 본문화를 건너뛰고 경고를 돌려준다", async () => {
 	const { id } = await site.inbox.create({ title: "조각", link: { url: "https://example.com" } });
 
@@ -220,7 +249,7 @@ it("INB-PRM-6 본문이 꺼진 컬렉션으로 승격하면 본문과 제목·�
 	// INB-PRM-6.3
 	expect(await leftovers()).toEqual({
 		entries: [entry.id],
-		links: [{ item_id: id, collection: "posts", entry_id: entry.id }],
+		links: [{ item_id: id, collection: "posts", entry_id: entry.id, used_at: null }],
 		statuses: ["archived"],
 	});
 });
@@ -497,6 +526,6 @@ it("INB-PRM-16 승격과 대상 폴더의 휴지통 이동이 겹쳐 글 생성�
 		promoted: null,
 		moved: null,
 		visible: "NOT_FOUND",
-		links: [{ item_id: id, collection: "articles", entry_id }],
+		links: [{ item_id: id, collection: "articles", entry_id, used_at: null }],
 	});
 });

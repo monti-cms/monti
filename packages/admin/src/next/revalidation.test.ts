@@ -17,6 +17,13 @@ afterEach(() => {
 /** `after`에 하나 예약된 콜백을, 응답을 보낸 뒤의 Next처럼 실행한다. */
 const runAfter = async (): Promise<void> => next.after.mock.calls[0]?.[0]();
 
+/** 인박스가 내는 쓰기 이벤트 다섯. */
+const INBOX_EVENTS = ["create", "update", "delete", "promote", "fetchLink"].map((action) => ({
+	operation: `inbox.${action}`,
+	input: { id: "i-1" },
+	output: { id: "i-1" },
+}));
+
 /** 요청 컨텍스트 밖에서 부른 `after`. */
 function outsideRequest(): never {
 	throw new Error("`after` was called outside a request scope.");
@@ -140,6 +147,28 @@ describe("캐시 재검증 경계 · 방어 검증", () => {
 		expect(next.revalidatePath).not.toHaveBeenCalled();
 		// ADM-NXT-52.2
 		expect(next.after).not.toHaveBeenCalled();
+	});
+
+	it("ADM-NXT-79 기본 재검증 모드에서는 인박스 작업 5종 이벤트가 와도 캐시를 재검증하지 않는다", async () => {
+		const { monti, emit } = fakeMonti();
+		attachNextRevalidation(monti);
+		for (const event of INBOX_EVENTS) await emit(event);
+		// ADM-NXT-79.1
+		expect(next.revalidatePath).not.toHaveBeenCalled();
+		// ADM-NXT-79.2
+		expect(next.after).not.toHaveBeenCalled();
+	});
+
+	it("ADM-NXT-80 커스텀 재검증 함수에는 기본 제외 목록에 있는 인박스 작업 5종 이벤트도 필터 없이 전달된다", async () => {
+		const { monti, emit } = fakeMonti();
+		const refresh = vi.fn();
+		attachNextRevalidation(monti, { refresh });
+		for (const event of INBOX_EVENTS) await emit(event);
+		for (const [scheduled] of next.after.mock.calls) await scheduled();
+		// ADM-NXT-80.1
+		expect(next.revalidatePath).not.toHaveBeenCalled();
+		// ADM-NXT-80.2
+		expect(refresh.mock.calls).toEqual(INBOX_EVENTS.map((event) => [event]));
 	});
 
 	it("ADM-NXT-53 정착 지연을 0으로 주면 추가 예약을 건너뛰고 즉시 재검증만 실행한다", () => {

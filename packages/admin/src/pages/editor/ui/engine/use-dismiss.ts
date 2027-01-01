@@ -1,3 +1,4 @@
+import { markDialogEscapeHandled } from "@monti-cms/ui";
 import type { Editor } from "@tiptap/react";
 import { useEffect, useRef } from "react";
 import { isComposingKey } from "../../../../shared/lib/keyboard.ts";
@@ -38,8 +39,10 @@ const floating = new WeakMap<Editor, () => void>();
 export function escapeFromBody(editor: Editor | null, event: KeyboardEvent): boolean {
 	if (!editor || event.key !== "Escape" || isComposingKey(event)) return false;
 	const close = floating.get(editor);
-	close?.();
-	return close !== undefined;
+	if (!close) return false;
+	markDialogEscapeHandled(event);
+	close();
+	return true;
 }
 
 /**

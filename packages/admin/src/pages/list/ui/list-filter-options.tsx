@@ -1,4 +1,4 @@
-import { Button, Checkbox, Divider, Icon, PopoverItem, PopoverRow, SearchInput, StatusDot } from "@monti-cms/ui";
+import { Checkbox, Divider, Icon, PopoverItem, PopoverRow, SearchInput, StatusDot } from "@monti-cms/ui";
 import { Check } from "lucide-react";
 import { type ReactNode, useState } from "react";
 import { usePublishCopy } from "../../../entities/schema/ui/publish-copy.tsx";
@@ -26,11 +26,7 @@ function ResetRow({ onReset }: { onReset: () => void }) {
 	return (
 		<div className="mt-1 flex shrink-0 flex-col gap-1.5">
 			<Divider />
-			<div className="flex justify-end">
-				<Button variant="quiet" size="xs" onClick={onReset}>
-					{m.list.resetColumns}
-				</Button>
-			</div>
+			<PopoverItem onClick={onReset}>{m.list.resetColumns}</PopoverItem>
 		</div>
 	);
 }

@@ -223,6 +223,26 @@ describe("정적 디자인 린트 (packages/admin/src)", () => {
 		assert.ok(problems.some((p) => p.includes("-me-2")));
 	});
 
+	it("음수 위치 오프셋 유틸리티(-start-*, -top-*, -inset-* 등)를 차단한다", () => {
+		const root = createFixture({
+			"packages/inbox/src/admin/ui/neg-inset.tsx": `
+				export function NegInset() {
+					return (
+						<div className="-start-2 hover:-top-2 -inset-x-1 start-2 top-2 -top-0">
+							<span className="-end-1 -bottom-2 -left-1 -right-1 -inset-2" />
+						</div>
+					);
+				}
+			`,
+		});
+		const problems = checkDesignLint(root);
+		assert.equal(problems.length, 8, problems.join("\n"));
+		assert.ok(problems.some((p) => p.includes("-start-2")));
+		assert.ok(problems.some((p) => p.includes("hover:-top-2")));
+		assert.ok(problems.some((p) => p.includes("-inset-x-1")));
+		assert.ok(problems.some((p) => p.includes("-inset-2")));
+	});
+
 	it("지운 토큰 이름은 admin · ui 어디에 있어도(상수 · 스토리 · CSS 포함) 차단한다", () => {
 		const root = createFixture({
 			"packages/admin/src/pages/list/old.tsx": `

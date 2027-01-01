@@ -12,7 +12,7 @@
 	},
 	"overrides": [
 		{
-			"includes": ["src/**"],
+			"includes": ["src/**", "!src/admin/**"],
 			"linter": {
 				"rules": {
 					"style": {
@@ -43,7 +43,27 @@
 			}
 		},
 		{
-			"includes": ["src/**", "!**/*.test.{ts,mts,cts}", "!**/__test__/**"],
+			"includes": ["src/admin/**"],
+			"linter": {
+				"rules": {
+					"style": {
+						"noRestrictedImports": {
+							"level": "error",
+							"options": {
+								"patterns": [
+									{
+										"group": ["next", "next/**", "@base-ui/react", "@base-ui/react/**", "kysely", "pg"],
+										"message": "@monti-cms/inbox/admin composes @monti-cms/ui and @monti-cms/admin only; no server DB or raw headless UI imports."
+									}
+								]
+							}
+						}
+					}
+				}
+			}
+		},
+		{
+			"includes": ["src/**", "!src/admin/**", "!**/*.test.{ts,mts,cts,tsx}", "!**/__test__/**"],
 			"plugins": [
 				"../../biome-plugins/no-inline-function-in-object.grit",
 				"../../biome-plugins/no-double-assertion.grit",
@@ -64,7 +84,40 @@
 			}
 		},
 		{
-			"includes": ["src/**/*.test.{ts,mts,cts}", "src/**/__test__/**", "tests/**/*.test.{ts,mts,cts}"],
+			"includes": ["src/admin/model/**", "!**/*.test.{ts,mts,cts,tsx}"],
+			"plugins": ["../../biome-plugins/no-double-assertion.grit"],
+			"linter": {
+				"rules": {
+					"complexity": {
+						"noExcessiveLinesPerFunction": {
+							"level": "error",
+							"options": {
+								"maxLines": 30,
+								"skipBlankLines": true
+							}
+						}
+					}
+				}
+			}
+		},
+		{
+			"includes": ["src/admin/**", "!**/*.test.{ts,mts,cts,tsx}", "!src/admin/messages.ts"],
+			"linter": {
+				"rules": {
+					"nursery": {
+						"noExcessiveLinesPerFile": {
+							"level": "error",
+							"options": {
+								"maxLines": 300,
+								"skipBlankLines": true
+							}
+						}
+					}
+				}
+			}
+		},
+		{
+			"includes": ["src/**/*.test.{ts,mts,cts,tsx}", "src/**/__test__/**", "tests/**/*.test.{ts,mts,cts,tsx}"],
 			"linter": {
 				"rules": {
 					"suspicious": {
@@ -75,7 +128,7 @@
 			}
 		},
 		{
-			"includes": ["src/**/types.{ts,mts,cts}"],
+			"includes": ["src/**/types.{ts,mts,cts,tsx}"],
 			"plugins": ["../../biome-plugins/types-only.grit"]
 		}
 	]

@@ -1,10 +1,15 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { ChevronRight, Folder, FolderUp, Upload } from "lucide-react";
+import { Archive, BookmarkPlus, ChevronLeft, ChevronRight, Folder, FolderUp, Trash2, Upload } from "lucide-react";
 import { useState } from "react";
 import { expect, fn, screen, waitFor } from "storybook/test";
-import { Button, Icon, Input, Radio, RadioGroup } from "../foundation.ts";
+import { Button, Chip, Icon, Input, Radio, RadioGroup, Textarea } from "../foundation.ts";
+import { OverlayHostProvider } from "../lib/overlay-host.tsx";
 import { focusRing } from "../lib/utils.ts";
-import { Dialog } from "./dialog.tsx";
+import { Anchored } from "./anchored.tsx";
+import { Banner } from "./banner.tsx";
+import { ToggleButton } from "./controls.tsx";
+import { DetailItem, DetailList, SectionStack, StackSection } from "./detail-list.tsx";
+import { Dialog, type DialogProps, markDialogEscapeHandled } from "./dialog.tsx";
 import { EmptyState } from "./empty-state.tsx";
 import { LoadMore } from "./load-more.tsx";
 import { HeaderCrumbButton } from "./page-shell.tsx";
@@ -26,7 +31,7 @@ const meta = {
 			</>
 		),
 	},
-} satisfies Meta<typeof Dialog>;
+} satisfies Meta<DialogProps>;
 export default meta;
 
 type Story = StoryObj<typeof meta>;
@@ -208,5 +213,247 @@ export const CrumbInTitle: Story = {
 		const crumb = await screen.findByRole("button", { name: "이미지 고르기" });
 		const title = crumb.closest('[data-slot="dialog-title"]') as HTMLElement;
 		await expect(getComputedStyle(crumb).fontSize).toBe(getComputedStyle(title).fontSize);
+	},
+};
+
+/** 앱 화면의 층을 물려주는 화면에서 연 대화상자. 그 안의 편집기가 글 아래에 메뉴를 띄운다. */
+function DialogOverWorkspace() {
+	const [layer, setLayer] = useState<HTMLElement | null>(null);
+	const [line, setLine] = useState<HTMLElement | null>(null);
+	return (
+		<OverlayHostProvider workspaceLayer={layer} scrollLayer={layer} viewport={layer}>
+			<div ref={setLayer} />
+			<Dialog defaultOpen title="조각">
+				<p ref={setLine} className="m-0 text-type-menu">
+					본문 한 줄
+				</p>
+				<Anchored anchor={line} place="below-start">
+					<Button>블록 넣기</Button>
+				</Anchored>
+			</Dialog>
+		</OverlayHostProvider>
+	);
+}
+
+export const AnchoredInside: Story = {
+	name: "안에서 띄운 편집기 메뉴는 창 위에 선다",
+	render: () => <DialogOverWorkspace />,
+	play: async () => {
+		const item = await screen.findByRole("button", { name: "블록 넣기" });
+		await waitFor(() => {
+			const { left, top, width, height } = item.getBoundingClientRect();
+			expect(item.contains(document.elementFromPoint(left + width / 2, top + height / 2))).toBe(true);
+		});
+	},
+};
+
+/** 안에 편집기를 둔 대화상자. 메뉴를 닫은 Escape만 표시해 창을 남기고, 아무것도 닫지 않은 `preventDefault()` Escape는 창을 닫는다. */
+function DialogWithEditor({ onOpenChange }: { onOpenChange?: (open: boolean) => void }) {
+	const [line, setLine] = useState<HTMLElement | null>(null);
+	const [menuOpen, setMenuOpen] = useState(true);
+	return (
+		<Dialog defaultOpen title="조각" onOpenChange={onOpenChange}>
+			<div ref={setLine}>
+				<Input
+					aria-label="본문"
+					onKeyDown={(event) => {
+						if (event.key !== "Escape") return;
+						event.preventDefault();
+						if (menuOpen) {
+							markDialogEscapeHandled(event.nativeEvent);
+							setMenuOpen(false);
+						}
+					}}
+				/>
+			</div>
+			<Anchored anchor={line} place="below-start">
+				<Input aria-label="링크" />
+			</Anchored>
+		</Dialog>
+	);
+}
+
+export const HandledEscape: Story = {
+	name: "안의 편집기가 쓴 Escape로는 닫히지 않는다",
+	args: { onOpenChange: fn() },
+	render: ({ onOpenChange }) => <DialogWithEditor onOpenChange={onOpenChange} />,
+	play: async ({ args, userEvent }) => {
+		const body = await screen.findByRole("textbox", { name: "본문" });
+		await userEvent.click(body);
+		// 첫 Escape는 열린 메뉴를 닫고 창을 남긴다.
+		await userEvent.keyboard("{Escape}");
+		await userEvent.click(screen.getByRole("textbox", { name: "링크" }));
+		await userEvent.keyboard("{Escape}");
+		await expect(args.onOpenChange).not.toHaveBeenCalled();
+		// 열린 메뉴가 없으면 ProseMirror가 `preventDefault()`만 부른 Escape라도 창이 닫힌다.
+		await userEvent.click(body);
+		await userEvent.keyboard("{Escape}");
+		await expect(args.onOpenChange).toHaveBeenCalledWith(false);
+	},
+};
+
+const PIECES = [
+	{ id: "short", title: "인박스와 초안의 경계", lines: 2, tags: 2 },
+	{ id: "long", title: "긴 본문", lines: 40, tags: 30 },
+] as const;
+
+/** 조각을 읽으며 정리하는 창. 바닥 줄의 단추로 창을 연 채 다른 조각으로 넘긴다. */
+function SplitDialogDemo({ notice }: { notice?: string }) {
+	const [index, setIndex] = useState(0);
+	const piece = PIECES[index] ?? PIECES[0];
+	return (
+		<Dialog
+			defaultOpen
+			title={piece.title}
+			contentKey={piece.id}
+			notice={notice ? <Banner tone="error">{notice}</Banner> : undefined}
+			side={{
+				label: "조각 정리",
+				start: (
+					<ToggleButton size="sm" pressed={false}>
+						<span className="flex items-center gap-1.5">
+							<Icon icon={BookmarkPlus} size="sm" />
+							초안에 담기
+						</span>
+					</ToggleButton>
+				),
+				tools: (
+					<>
+						<Button variant="quiet" size="sm" iconOnly aria-label="보관">
+							<Icon icon={Archive} size="sm" />
+						</Button>
+						<Button variant="quiet" size="sm" iconOnly aria-label="삭제">
+							<Icon icon={Trash2} size="sm" />
+						</Button>
+					</>
+				),
+				footer: (
+					<div className="flex items-center gap-1">
+						<span className="flex-1 text-ink-soft text-type-label tabular-nums">
+							{index + 1} / {PIECES.length}
+						</span>
+						<Button
+							variant="quiet"
+							size="sm"
+							iconOnly
+							focusableWhenDisabled
+							aria-label="이전 조각"
+							disabled={index === 0}
+							onClick={() => setIndex(0)}
+						>
+							<Icon icon={ChevronLeft} size="sm" />
+						</Button>
+						<Button
+							variant="quiet"
+							size="sm"
+							iconOnly
+							focusableWhenDisabled
+							aria-label="다음 조각"
+							disabled={index === 1}
+							onClick={() => setIndex(1)}
+						>
+							<Icon icon={ChevronRight} size="sm" />
+						</Button>
+					</div>
+				),
+				children: (
+					<SectionStack>
+						<StackSection title="정보" size="sm">
+							<DetailList>
+								<DetailItem label="모은 날">2027. 1. 1.</DetailItem>
+							</DetailList>
+						</StackSection>
+						<StackSection title="태그" size="sm">
+							<div className="flex flex-wrap gap-1.5">
+								{Array.from({ length: piece.tags }, (_, order) => `조금 긴 태그 ${order + 1}`).map((tag) => (
+									<Chip key={tag} onRemove={fn()} removeLabel={`${tag} 지우기`}>
+										{tag}
+									</Chip>
+								))}
+							</div>
+						</StackSection>
+					</SectionStack>
+				),
+			}}
+		>
+			<div className="flex flex-col gap-3">
+				<Textarea variant="page-title" rows={1} aria-label="제목" defaultValue={piece.title} />
+				{Array.from({ length: piece.lines }, (_, order) => `${order + 1}번째 문단이다.`).map((line) => (
+					<p key={line} className="m-0 text-type-body">
+						{line}
+					</p>
+				))}
+			</div>
+		</Dialog>
+	);
+}
+
+const scrollers = (dialog: HTMLElement) =>
+	(["dialog-body", "dialog-side"] as const).map(
+		(slot) => dialog.querySelector(`[data-slot="${slot}"] [data-slot="scroll-area-viewport"]`) as HTMLElement,
+	) as [HTMLElement, HTMLElement];
+
+export const Split: Story = {
+	name: "두 구역 · 담긴 것이 바뀌어도 높이와 넘기는 단추가 제자리에 있고 따로 스크롤된다",
+	parameters: { docs: { story: { inline: false, iframeHeight: 720 } } },
+	render: () => <SplitDialogDemo />,
+	play: async ({ userEvent }) => {
+		const dialog = await screen.findByRole("dialog", { name: "인박스와 초안의 경계" });
+		await waitFor(() => expect(dialog).toBeVisible());
+		// 읽는 창이라 창 자체가 초점을 받는다.
+		await waitFor(() => expect(dialog).toHaveFocus());
+		const room = window.innerHeight - 32;
+		const wide = window.innerWidth >= 792;
+		const side = screen.getByRole("region", { name: "조각 정리" });
+		const stacked = window.innerWidth < 640;
+		const height = (content: number) => Math.min(stacked ? content : 600, room);
+		await expect(dialog.offsetHeight).toBe(height(400));
+		if (wide) {
+			await expect(dialog.offsetWidth).toBe(760);
+			await expect(side.offsetWidth).toBe(248);
+			await expect(side.offsetHeight).toBe(dialog.offsetHeight);
+			// 구역 선은 곁 구역의 끝에서 끝까지 선다.
+			await expect(side.querySelector<HTMLElement>('[data-slot="stack-section"]')?.offsetWidth).toBe(side.clientWidth);
+		}
+
+		const next = screen.getByRole("button", { name: "다음 조각" });
+		// 창이 커지며 열리는 동안에는 자리를 잴 수 없다.
+		await Promise.all(dialog.getAnimations().map((animation) => animation.finished));
+		const before = next.getBoundingClientRect().top;
+		await userEvent.click(next);
+		// 창은 그대로 두고 담긴 것만 바뀐다. 끝에 닿은 단추도 초점을 지킨다.
+		await expect(screen.getByRole("dialog", { name: "긴 본문" })).toBe(dialog);
+		await expect(next).toHaveFocus();
+		await expect(next).toHaveAttribute("aria-disabled", "true");
+		await expect(dialog.offsetHeight).toBe(height(672));
+		if (!stacked) await expect(next.getBoundingClientRect().top).toBe(before);
+		const [main, aside] = scrollers(dialog);
+		await expect(main.scrollHeight).toBeGreaterThan(main.clientHeight);
+		if (wide) await expect(main.clientHeight).toBe(dialog.offsetHeight);
+		// 태그가 아무리 많아도 머리 줄과 바닥 줄은 창 안에 남는다.
+		await expect(aside.scrollHeight).toBeGreaterThan(aside.clientHeight);
+		await expect(next.getBoundingClientRect().bottom).toBeLessThan(dialog.getBoundingClientRect().bottom);
+		main.scrollTop = 200;
+		await expect(aside.scrollTop).toBe(0);
+
+		await userEvent.click(screen.getByRole("button", { name: "이전 조각" }));
+		await userEvent.click(next);
+		await expect(scrollers(dialog)[0].scrollTop).toBe(0);
+	},
+};
+
+export const SplitNotice: Story = {
+	name: "두 구역 · 알림은 본문을 내려도 남는다",
+	parameters: { docs: { story: { inline: false, iframeHeight: 720 } } },
+	render: () => <SplitDialogDemo notice="저장하지 못했어요" />,
+	play: async ({ userEvent }) => {
+		const dialog = await screen.findByRole("dialog");
+		await userEvent.click(screen.getByRole("button", { name: "다음 조각" }));
+		const alert = screen.getByRole("alert");
+		const before = alert.getBoundingClientRect().top;
+		const [main] = scrollers(dialog);
+		main.scrollTop = main.scrollHeight;
+		await waitFor(() => expect(main.scrollTop).toBeGreaterThan(0));
+		await expect(alert.getBoundingClientRect().top).toBe(before);
 	},
 };

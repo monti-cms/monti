@@ -89,9 +89,9 @@ export function useAdminClient(): AdminClient {
 	return useAdminContext().client;
 }
 
-/** 공급자 밖(단독 상태 줄 스토리 등)에서는 `null`을 돌려주는 선택적 호출 계층 조회. */
-export function useOptionalAdminCall(): AdminCall | null {
-	return useContext(AdminClientContext)?.call ?? null;
+/** 앱이 건넨 클라이언트 · 호출 계층 · 전송기 한 벌. 공급자 밖(단독 상태 줄 스토리 등)에서는 `null`이다. */
+export function useOptionalAdminConnection(): AdminClientContextValue | null {
+	return useContext(AdminClientContext);
 }
 
 /** 클라이언트와 함께 건넨 파일 전송기. `AdminClientProvider` 안에서만 쓴다. */

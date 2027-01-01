@@ -375,6 +375,17 @@
 </details>
 
 <details>
+<summary><strong><code>ADM-EDT-52</code></strong> <code>[story]</code> 공개 <code>DocEditor</code>는 별도 미디어 래퍼 없이 본문 편집과 지정 폴더 이미지 업로드를 수행한다</summary>
+
+- **전제**: 메모리 클라이언트에 실제 미디어 폴더 `"folder-inbox"`가 미리 존재하고, `MediaWorkspace`로 감싸지 않은 공개 `DocEditor`가 `uploadFolderId: async () => "folder-inbox"`와 `onChange` 스파이를 연결해 마운트되어 있다
+- **행동**: 문단에 글자를 입력해 `onChange`를 확인한 뒤 PNG 이미지 파일을 본문에 드롭한다
+- **결과**:
+  - `ADM-EDT-52.1` 별도 `MediaWorkspace` 없이도 입력한 글자가 `onChange`의 `Doc`에 반영된다
+  - `ADM-EDT-52.2` 이미지 드롭 시 `media.startUpload` → 전송 뒤 `media.create`가 `folder_id: "folder-inbox"`로 호출되고 본문에 새 `image` 블록이 추가된다
+
+</details>
+
+<details>
 <summary><strong><code>ADM-EDT-41</code></strong> <code>[unit]</code> 제목을 주소로 바꾸는 함수가 한글 로마자 변환과 영문·숫자·하이픈 정규화를 수행한다</summary>
 
 - **전제**: 한글 제목(`"제주 여행"`), 영문·기호 혼합 제목(`"Hello, Monti CMS 2026!"`), 기호·공백뿐인 제목(`"   ---   "`)이 있다
@@ -527,6 +538,85 @@
 - **결과**:
   - `ADM-EDT-30.1` `발행하기` 버튼과 분할 메뉴 열기 버튼이 비활성화된다
   - `ADM-EDT-30.2` 응답이 끝나면 분할 메뉴 버튼이 다시 활성화되고 상태 배지가 `발행됨`으로 바뀐다
+
+</details>
+
+<details>
+<summary><strong><code>ADM-EDT-53</code></strong> <code>[story]</code> 공개 <code>DocEditor</code>에 <code>readOnly</code>를 주면 편집 영역이 잠겨 수정할 수 없다</summary>
+
+- **전제**: `MediaWorkspace`로 감싸지 않은 공개 `DocEditor`가 `readOnly: true`로 마운트되어 있다
+- **행동**: 편집 영역의 상태를 확인한다
+- **결과**:
+  - `ADM-EDT-53.1` 편집 영역이 `contenteditable="false"`로 유지된다
+
+</details>
+
+<details>
+<summary><strong><code>ADM-EDT-54</code></strong> <code>[story]</code> <code>DocEditor</code>의 비동기 업로드 폴더 해석이 실패하거나 취소되면 최상위 폴더로 잘못 올리지 않고 안전하게 중단한다</summary>
+
+- **전제**: 메모리 클라이언트에 실제 미디어 폴더 `"folder-inbox"`가 있고, 공개 `DocEditor`의 `uploadFolderId`가 ① 첫 호출에서는 실패하고 재시도 호출에서는 `"folder-inbox"`를 돌려주는 상태와, ② 지연된 Promise로 대기 중인 상태가 준비되어 있다
+- **행동**: ① 첫 실패 상태에서 PNG 이미지 파일을 드롭해 실패 카드와 `media.startUpload` 미호출을 확인한 뒤 `다시 시도`를 클릭하고, ② 지연 대기 상태에서 두 번째 PNG 파일을 드롭한 뒤 해석 완료 전에 업로드 카드의 취소(`닫기`)를 누르고 지연된 폴더 Promise를 완료한다
+- **결과**:
+  - `ADM-EDT-54.1` 폴더 해석 실패 시 최상위(`folder_id: null`)로 `media.startUpload`·`media.create`가 호출되지 않고 실패·재시도 카드가 표시된다
+  - `ADM-EDT-54.2` `다시 시도` 클릭 시 `"folder-inbox"`로 정상 업로드되어 `image` 블록이 삽입된다
+  - `ADM-EDT-54.3` 폴더 해석 중 취소하면 뒤늦게 폴더 Promise가 완료되어도 `media.startUpload`가 호출되지 않는다
+
+</details>
+
+<details>
+<summary><strong><code>ADM-EDT-55</code></strong> <code>[story]</code> 편집기 슬래시 메뉴에서 플러그인 항목을 고르면 커서 아래 선택 창에서 본문에 블록을 삽입하고 <code>api.openStatusBar</code>는 전환된 화면에서 팝업을 연다</summary>
+
+- **전제**: `editorSlash` 항목과 `statusBar` 팝업을 등록한 플러그인이 연결된 편집기가 열려 있다
+- **행동**: ① 상태 줄 맥락 전환과 함께 `api.openStatusBar`로 등록된 팝업을 열고, ② 본문에서 `/`를 쳐 플러그인 슬래시 항목을 고른 뒤 커서 아래 열린 선택 창에서 블록을 삽입한다
+- **결과**:
+  - `ADM-EDT-55.1` 입력한 `/…` 텍스트가 지워지고 선택 창이 넘긴 블록이 본문에 삽입된다
+  - `ADM-EDT-55.2` `api.openStatusBar` 호출로 대상 상태 줄 팝업이 열린다
+
+</details>
+
+<details>
+<summary><strong><code>ADM-EDT-56</code></strong> <code>[story]</code> 새 글을 처음 저장하면 플러그인이 생긴 글을 알게 되고, 편집 화면의 이름은 첫 저장을 지나도 그대로다</summary>
+
+- **전제**: `onEntryCreated`와 상태 줄 맥락의 `editorSessionId`를 기록하는 플러그인이 등록된 저장하지 않은 새 `posts` 글이 열려 있다
+- **행동**: 제목을 적어 저장하고, 제목을 고쳐 한 번 더 저장한 뒤, `글 복제`로 다른 글을 연다
+- **결과**:
+  - `ADM-EDT-56.1` `onEntryCreated`가 생긴 글의 `collection` · `entryId`와 저장 전 맥락의 `editorSessionId`로 한 번만 호출된다
+  - `ADM-EDT-56.2` 저장 뒤 맥락의 `entryId`는 생긴 글이고 `editorSessionId`는 저장 전과 같다
+  - `ADM-EDT-56.3` 복제한 글을 열면 `editorSessionId`가 바뀌고 `onEntryCreated`는 다시 호출되지 않는다
+
+</details>
+
+<details>
+<summary><strong><code>ADM-EDT-57</code></strong> <code>[story]</code> 플러그인이 기다렸다 넣는 본문은 넣으려던 글에만 들어간다</summary>
+
+- **전제**: 저장하지 않은 새 `posts` 글에서, 누를 때의 `editorSessionId`로 `api.insertBodyBlocks`를 늦게 부르는 플러그인이 등록되어 있다
+- **행동**: ① 넣기를 시작하고 첫 저장이 끝난 뒤 블록을 넣고, ② 넣기를 다시 시작하고 `글 복제`로 다른 글을 연 뒤 블록을 넣는다
+- **결과**:
+  - `ADM-EDT-57.1` ① 첫 저장을 지나도 같은 글이라 본문에 들어가고 `true`를 돌려준다
+  - `ADM-EDT-57.2` ② `false`를 돌려주고 복제한 글의 본문은 그대로이며 저장할 변경이 생기지 않는다
+
+</details>
+
+<details>
+<summary><strong><code>ADM-EDT-58</code></strong> <code>[story]</code> 플러그인이 넣은 글이 <code>/</code>로 끝나도 슬래시 메뉴가 열리지 않는다</summary>
+
+- **전제**: `api.insertBodyBlocks`로 `"https://example.com/post/"` 문단을 넣는 플러그인이 등록되어 있다
+- **행동**: ① 블록을 넣고 `Enter`를 누르고, ② 한 번 더 넣고 글자를 이어 친 뒤, ③ 한 번 더 넣고 `/`를 친다
+- **결과**:
+  - `ADM-EDT-58.1` ① 메뉴가 열리지 않고 `Enter` 뒤에도 주소 끝의 `/`가 남는다
+  - `ADM-EDT-58.2` ② 이어 친 글자로도 메뉴가 열리지 않는다
+  - `ADM-EDT-58.3` ③ 직접 친 `/`에는 메뉴가 열린다
+
+</details>
+
+<details>
+<summary><strong><code>ADM-EDT-59</code></strong> <code>[story]</code> 편집 화면을 떠나면 보내던 첫 저장까지 끝난 뒤 플러그인에 한 번 알린다</summary>
+
+- **전제**: `onEntryCreated`와 `onEditorSessionEnd`를 기록하는 플러그인이 등록된 저장하지 않은 새 `posts` 글이 열려 있고 `entries.create`의 답이 늦게 온다
+- **행동**: 제목을 적어 저장을 누르고, 답이 오기 전에 편집 화면을 떠난 뒤 답을 받는다
+- **결과**:
+  - `ADM-EDT-59.1` 답이 오기 전에는 `onEditorSessionEnd`가 호출되지 않는다
+  - `ADM-EDT-59.2` 답이 오면 `onEntryCreated`, `onEditorSessionEnd` 차례로 같은 `editorSessionId`로 한 번씩 호출된다
 
 </details>
 
