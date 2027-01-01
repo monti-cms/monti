@@ -1,6 +1,6 @@
 import type { LucideIcon } from "lucide-react";
 import { ChevronDown } from "lucide-react";
-import { type KeyboardEvent, type RefObject, useId, useRef, useState } from "react";
+import { type KeyboardEvent, type RefObject, type UIEvent, useId, useRef, useState } from "react";
 import { Button, Icon, Popover, PopoverItem, Tooltip } from "../foundation.ts";
 import { isComposingKey } from "../lib/keyboard.ts";
 import { ToggleButton } from "./controls.tsx";
@@ -60,6 +60,14 @@ function neighborOf(tiles: readonly HTMLElement[], from: HTMLElement, key: Direc
 
 const isDirection = (key: string): key is Direction => /^Arrow(?:Left|Right|Up|Down)$/.test(key);
 
+/** 초점이 닿은 아이콘이 격자 안에 다 보이는지. 배율에 따라 1px까지 어긋날 수 있다. */
+function isShownIn(grid: HTMLElement, tile: Element | null): boolean {
+	if (!tile || !grid.contains(tile)) return false;
+	const { top, bottom } = tile.getBoundingClientRect();
+	const frame = grid.getBoundingClientRect();
+	return top >= frame.top - 1 && bottom <= frame.bottom + 1;
+}
+
 const tilesIn = (body: RefObject<HTMLElement | null>) => [
 	...(body.current?.querySelectorAll<HTMLElement>('[data-slot="icon-picker-tile"]') ?? []),
 ];
@@ -84,6 +92,7 @@ export function IconPicker({
 	const chosen = value ?? fallback;
 	const items = groups.flatMap((group) => group.items);
 	const [focused, setFocused] = useState<string>();
+	const [tip, setTip] = useState<string>();
 	// Tab이 멈출 하나: 마지막에 닿은 것, 고른 것, 첫 것 순서로 지금 보이는 것을 쓴다.
 	const tabStop = [focused, value?.value].find((name) => items.some((item) => item.value === name)) ?? items[0]?.value;
 
@@ -91,6 +100,7 @@ export function IconPicker({
 		if (next) {
 			onQueryChange("");
 			setFocused(undefined);
+			setTip(undefined);
 		}
 		setOpen(next);
 	};
@@ -117,6 +127,11 @@ export function IconPicker({
 		neighborOf(tilesIn(body), event.currentTarget, event.key)?.focus();
 	};
 
+	// 말풍선은 격자 밖에 떠서, 아이콘이 밀려나면 검색칸 위에 혼자 남는다. 키보드로 옮겨 온 아이콘만 다 보이는 동안 이름을 남긴다.
+	const handleGridScroll = ({ currentTarget }: UIEvent<HTMLDivElement>) => {
+		if (tip !== focused || !isShownIn(currentTarget, document.activeElement)) setTip(undefined);
+	};
+
 	return (
 		<div data-slot="icon-picker" className="flex w-full min-w-0 flex-col items-start gap-1.5">
 			<span id={`${id}-label`} className="font-semibold text-ink text-type-label">
@@ -134,9 +149,8 @@ export function IconPicker({
 					</Button>
 				}
 			>
-				<div ref={body} className="flex w-71 flex-col gap-3">
-					{/* 판 하나만 스크롤하고 검색칸은 그 위에 붙어 있다. */}
-					<div className="sticky -top-3 z-10 -mx-3 -mt-3 bg-popover px-3 pt-3 pb-1">
+				<div className="-mb-3 flex min-h-0 w-71 flex-col">
+					<div className="-mx-3 flex-none border-line-soft border-b px-3 pb-3">
 						<SearchInput
 							value={query}
 							onValueChange={onQueryChange}
@@ -145,48 +159,63 @@ export function IconPicker({
 							onKeyDown={handleSearchKeys}
 						/>
 					</div>
-					{query.trim() === "" ? (
-						<PopoverItem
-							selected={value === undefined}
-							aria-pressed={value === undefined}
-							onClick={() => pick(undefined)}
-						>
-							<Icon icon={fallback.icon} />
-							{fallback.label}
-						</PopoverItem>
-					) : null}
-					{groups.map((group, index) => (
-						<fieldset
-							key={group.label}
-							aria-labelledby={`${id}-group-${index}`}
-							className="m-0 flex min-w-0 flex-col gap-1.5 border-0 p-0"
-						>
-							<span id={`${id}-group-${index}`} className="px-1 text-ink-soft text-type-caption">
-								{group.label}
-							</span>
-							<div className="grid grid-cols-8 gap-1">
-								{group.items.map((item) => (
-									<Tooltip key={item.value} label={item.label}>
-										<ToggleButton
-											iconOnly
-											data-slot="icon-picker-tile"
-											pressed={item.value === value?.value}
-											aria-label={item.label}
-											tabIndex={item.value === tabStop ? 0 : -1}
-											onFocus={() => setFocused(item.value)}
-											onKeyDown={handleTileKeys}
-											onClick={() => pick(item.value)}
+					{/* 판에서 여기만 스크롤한다. 높이가 늘 같아서, 찾는 동안 판이 줄어 다른 쪽으로 넘어가지 않는다. */}
+					<div
+						ref={body}
+						data-slot="icon-picker-grid"
+						onScroll={handleGridScroll}
+						className="-mx-3 flex h-64 min-h-0 flex-col gap-3 overflow-y-auto overscroll-contain p-3"
+					>
+						{query.trim() === "" ? (
+							<PopoverItem
+								selected={value === undefined}
+								aria-pressed={value === undefined}
+								onClick={() => pick(undefined)}
+							>
+								<Icon icon={fallback.icon} />
+								{fallback.label}
+							</PopoverItem>
+						) : null}
+						{groups.map((group, index) => (
+							<fieldset
+								key={group.label}
+								aria-labelledby={`${id}-group-${index}`}
+								className="m-0 flex min-w-0 flex-col gap-1.5 border-0 p-0"
+							>
+								<span id={`${id}-group-${index}`} className="px-1 text-ink-soft text-type-caption">
+									{group.label}
+								</span>
+								<div className="grid grid-cols-8 gap-1">
+									{group.items.map((item) => (
+										<Tooltip
+											key={item.value}
+											label={item.label}
+											open={item.value === tip}
+											onOpenChange={(next) =>
+												setTip((current) => (next ? item.value : current === item.value ? undefined : current))
+											}
 										>
-											<Icon icon={item.icon} />
-										</ToggleButton>
-									</Tooltip>
-								))}
-							</div>
-						</fieldset>
-					))}
-					{items.length === 0 ? (
-						<output className="block px-1 py-4 text-center text-ink-soft text-type-label">{emptyLabel}</output>
-					) : null}
+											<ToggleButton
+												iconOnly
+												data-slot="icon-picker-tile"
+												pressed={item.value === value?.value}
+												aria-label={item.label}
+												tabIndex={item.value === tabStop ? 0 : -1}
+												onFocus={() => setFocused(item.value)}
+												onKeyDown={handleTileKeys}
+												onClick={() => pick(item.value)}
+											>
+												<Icon icon={item.icon} />
+											</ToggleButton>
+										</Tooltip>
+									))}
+								</div>
+							</fieldset>
+						))}
+						{items.length === 0 ? (
+							<output className="block px-1 py-4 text-center text-ink-soft text-type-label">{emptyLabel}</output>
+						) : null}
+					</div>
 				</div>
 			</Popover>
 		</div>

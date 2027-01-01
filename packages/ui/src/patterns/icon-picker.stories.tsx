@@ -41,12 +41,21 @@ const GROUPS: readonly IconPickerGroup[] = [
 	},
 ];
 const ITEMS = GROUPS.flatMap((group) => group.items);
+/** 격자를 넘쳐 스크롤해야 하는 묶음들. */
+const MANY: readonly IconPickerGroup[] = Array.from({ length: 6 }, (_, index) => ({
+	label: `묶음 ${index + 1}`,
+	items: ITEMS.map(({ value, label, icon }) => ({
+		value: `${value}-${index + 1}`,
+		label: `${label} ${index + 1}`,
+		icon,
+	})),
+}));
 
 /** 고른 값과 검색어를 들고 있는 칸. 이야기의 args는 처음 값만 준다. */
-function StatefulIconPicker({ value: initial, onValueChange, ...props }: IconPickerProps) {
+function StatefulIconPicker({ value: initial, groups: all, onValueChange, ...props }: IconPickerProps) {
 	const [value, setValue] = useState(initial);
 	const [query, setQuery] = useState("");
-	const groups = GROUPS.map((group) => ({ ...group, items: group.items.filter(({ label }) => label.includes(query)) }));
+	const groups = all.map((group) => ({ ...group, items: group.items.filter(({ label }) => label.includes(query)) }));
 	return (
 		<IconPicker
 			{...props}
@@ -55,7 +64,7 @@ function StatefulIconPicker({ value: initial, onValueChange, ...props }: IconPic
 			onQueryChange={setQuery}
 			groups={groups.filter((group) => group.items.length > 0)}
 			onValueChange={(next) => {
-				setValue(ITEMS.find((item) => item.value === next));
+				setValue(all.flatMap((group) => group.items).find((item) => item.value === next));
 				onValueChange(next);
 			}}
 		/>
@@ -160,6 +169,57 @@ export const Empty: Story = {
 		const { popup } = await openPicker({ canvas, userEvent });
 		await userEvent.keyboard("zzz");
 		await waitFor(() => expect(popup.getByText("맞는 아이콘이 없어요")).toBeVisible());
+	},
+};
+
+const gridIn = (dialog: HTMLElement) => dialog.querySelector('[data-slot="icon-picker-grid"]') as HTMLElement;
+const openTips = () => [...document.querySelectorAll('[data-slot="tooltip-content"]')].map((tip) => tip.textContent);
+
+export const ScrollHidesTooltip: Story = {
+	name: "회귀: 격자를 스크롤하면 떠 있던 말풍선이 닫히고, 화살표로 옮겨 간 아이콘의 말풍선은 남는다",
+	args: { groups: MANY },
+	play: async ({ canvas, userEvent }) => {
+		const { dialog, popup } = await openPicker({ canvas, userEvent });
+		const grid = gridIn(dialog);
+		await userEvent.hover(popup.getByRole("button", { name: "신문 1" }));
+		await waitFor(() => expect(openTips()).toEqual(["신문 1"]));
+		grid.scrollTop = 20;
+		await waitFor(() => expect(openTips()).toEqual([]));
+
+		grid.scrollTop = 0;
+		await userEvent.click(popup.getByRole("searchbox"));
+		await userEvent.keyboard("{ArrowDown}{ArrowDown}{ArrowDown}{ArrowDown}{ArrowDown}{ArrowDown}{ArrowDown}");
+		await waitFor(() => expect(grid.scrollTop).toBeGreaterThan(0));
+		const focused = document.activeElement?.getAttribute("aria-label");
+		await waitFor(() => expect(openTips()).toEqual([focused]));
+		grid.scrollTop = grid.scrollHeight;
+		await waitFor(() => expect(openTips()).toEqual([]));
+	},
+};
+
+export const StableWhileFiltering: Story = {
+	name: "회귀: 결과가 줄어도 판의 높이와 검색칸의 자리가 그대로이고 격자만 스크롤한다",
+	args: { groups: MANY },
+	globals: { viewport: { value: "sized" } },
+	parameters: {
+		viewport: { options: { sized: { name: "1152×720", styles: { width: "1152px", height: "720px" } } } },
+	},
+	// 아래 자리가 판 전체보다 좁고 줄어든 판보다는 넓은 곳이라, 높이가 줄면 판이 위에서 아래로 넘어간다.
+	decorators: [(Story) => <div className="pt-90">{Story()}</div>],
+	play: async ({ canvas, userEvent }) => {
+		const { dialog, popup } = await openPicker({ canvas, userEvent });
+		const search = popup.getByRole("searchbox");
+		await waitFor(() => expect(dialog.getAnimations()).toEqual([]));
+		const placeOf = () => [search.getBoundingClientRect().top, dialog.getBoundingClientRect().height];
+		const before = placeOf();
+		const grid = gridIn(dialog);
+		await expect(dialog.scrollHeight).toBe(dialog.clientHeight);
+		await expect(grid.scrollHeight).toBeGreaterThan(grid.clientHeight);
+		for (const query of ["신문", " 3", "zzz"]) {
+			await userEvent.keyboard(query);
+			await new Promise((resolve) => setTimeout(resolve, 100));
+			await expect(placeOf()).toEqual(before);
+		}
 	},
 };
 

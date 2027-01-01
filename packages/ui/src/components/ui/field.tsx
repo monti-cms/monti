@@ -17,13 +17,25 @@ export interface FieldProps {
 	proposal?: Proposal;
 	/** 라벨 줄의 오른쪽 끝에 서는 것: 글자 수(`7 / 80`)나 `추가` 버튼. 라벨 밖이라 칸의 이름은 라벨 그대로 남는다. */
 	trail?: ReactNode;
+	/** `trail`의 색. 글자 수가 한도를 넘으면 `danger`를 준다. 안 주면 옅은 글자다. */
+	trailTone?: "danger";
 	/** 번역 칸의 원문 상태 단추(FieldSource). 라벨(과 고리) 바로 뒤에 라벨 밖으로 서서, 눌러도 칸에 초점이 가지 않는다. */
 	source?: ReactNode;
 	children: ReactNode;
 }
 
 /** 라벨, 칸, 도움말 문구를 묶는다. 칸은 안에 Input, Textarea, Select를 넣는다. */
-export function Field({ label, htmlLabel = true, help, error, proposal, trail, source, children }: FieldProps) {
+export function Field({
+	label,
+	htmlLabel = true,
+	help,
+	error,
+	proposal,
+	trail,
+	trailTone,
+	source,
+	children,
+}: FieldProps) {
 	const markId = useId();
 	return (
 		<FieldPrimitive.Root
@@ -69,7 +81,8 @@ export function Field({ label, htmlLabel = true, help, error, proposal, trail, s
 						// 버튼(20px)이 서도 라벨 줄의 높이(16px)는 다른 칸과 같다.
 						<div
 							data-slot="field-trail"
-							className="-my-0.5 flex flex-none grow items-center justify-end text-ink-soft text-type-caption"
+							data-tone={trailTone}
+							className="-my-0.5 flex flex-none grow items-center justify-end text-ink-soft text-type-caption tabular-nums data-[tone=danger]:text-danger"
 						>
 							{trail}
 						</div>
