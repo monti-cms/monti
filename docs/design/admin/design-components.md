@@ -365,7 +365,7 @@ Lucide 아이콘을 한 굵기(1.75)와 세 크기(`sm` 14 · `md` 16 · `lg` 20
 - 머리 줄은 높이 52px에 `line` 밑줄이 있고, 안쪽 여백은 앞 20 · 뒤 12px다. 제목은 `heading`이고, 그 뒤에 `headerActions`와 닫기 버튼(28px 투명 아이콘 버튼)이 선다. `takesFocus`를 주면 패널이 열릴 때 안으로 초점을 옮기고 닫힐 때 호출 측이 원래 트리거로 되돌릴 수 있다.
 - 본문은 `scroll="auto"`면 좌우 20 · 위아래 16px 안쪽 여백을 두고 제 안에서 스크롤한다. `scroll="none"`이면 여백 없이, 대화 칸처럼 스스로 스크롤하는 내용이 본문을 채운다.
 - `footer`는 `inset`에서 `line-soft` 윗선과 12px 안쪽 여백을 두고, `floating`에서는 선 없이 좌우 · 아래 12px를 둔다.
-- `body="paper"`는 `floating`의 본문만 흰 종이(`block`)로 세우고, 바닥 칸에도 `line` 윗선과 12px 안쪽 여백을 둔다. 읽는 글을 머리 · 바닥의 단추와 나눌 때 쓴다(`자료` 패널의 읽기). 기본 `ground`는 본문을 판과 같은 바탕에 둔다.
+- `body="paper"`는 `floating`의 본문만 흰 종이(`block`)로 세우고, 바닥 칸에도 `line` 윗선과 12px 안쪽 여백을 둔다. 읽는 글이나 글감 목록을 머리 · 바닥의 단추와 나눌 때 쓴다(`자료` 패널). 기본 `ground`는 본문을 판과 같은 바탕에 둔다.
 
 #### PopupList · PopupListItem · PopupListSeparator
 
@@ -376,6 +376,15 @@ Lucide 아이콘을 한 굵기(1.75)와 세 크기(`sm` 14 · `md` 16 · `lg` 20
 - 갈래 이름의 결(`tone`)은 `neutral` 흐린 글자(`미확인`), `warning` `status-changed`(`원문 바뀜`), `danger` 빨강(`원문 삭제`)이다.
 - `selected`는 옆에 내용을 펼쳐 둔 지금 줄이다. `selected` 바탕으로 서고 `aria-current`로 알린다.
 - `PopupListSeparator`는 갈래가 다른 줄 묶음 사이의 1px `line` 가로 선(위아래 6 · 좌우 10px)이다. 창이 틀 바탕이라 `line-soft`는 보이지 않는다.
+
+#### ExcerptList · ExcerptRow
+
+흰 종이(`FloatingPanel body="paper"`) 위에서 훑어 읽는 글감 목록이다. 카드 틀도 줄 사이 선도 없다. 편집기 `자료` 패널의 목록과 찾기가 쓴다. 스토리: `excerpt-row.stories.tsx`.
+
+- 줄은 `control` 모서리에 안쪽 여백 8px, 줄 사이 2px이고, 가리키면 `fill` 바탕이 된다. 이름 링크가 줄 전체를 덮어 어디를 눌러도 열린다.
+- 제목(`menu` 600, 한 줄) 아래 흐린 발췌(`menu`, 두 줄까지)와 출처(`caption`, 한 줄)가 선다. `media`는 앞의 56px 그림이다. `untitled`는 제목 대신 본문이 설 때이고, 굵기를 빼고 두 줄까지 보인다.
+- `actions`는 가리키거나 키보드로 들어왔을 때만 제목 줄 오른쪽에 겹쳐 뜨는 24px 단추들이다. 줄 높이와 글의 줄바꿈은 바뀌지 않고, 메뉴가 열려 있거나 일하는 동안과 터치 화면에서는 계속 보인다. `trailing`은 늘 서 있는 단추 하나(`연결`)다.
+- `done`은 다 쓴 글감이다. 체크와 흐린 취소선 제목, 오른쪽의 흐린 출처만 한 줄로 남는다.
 
 ### 입력과 표시
 

@@ -130,6 +130,7 @@ export {
 	type EditorTopbarProps,
 } from "./patterns/editor-topbar.tsx";
 export { EmptyState, type EmptyStateProps } from "./patterns/empty-state.tsx";
+export * from "./patterns/excerpt-row.tsx";
 export {
 	type DropEdge,
 	FieldBranch,
