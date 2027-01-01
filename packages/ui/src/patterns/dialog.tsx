@@ -30,11 +30,12 @@ const DANGER_FOOTER = "pt-0";
 /** 넓은 대화상자: 높이를 592px(미디어 격자 두 줄 반)로 고정해 찾은 개수가 달라져도 창이 출렁이지 않는다. 내용은 버튼 줄 위 선까지 스크롤된다. */
 const WIDE_CONTENT = "h-148 max-h-[calc(100%-2rem)] sm:max-w-[min(54rem,calc(100%-2rem))]";
 /**
- * 두 구역 대화상자: 폭 760px(본문 512 + 곁 248), 높이는 더 긴 구역을 따라 400~672px. 두 구역이 판 끝까지 닿아 저마다 제 바탕을 칠한다.
- * 좁은 창(640px 미만)에서는 곁 구역이 본문 아래로 내려가고, 창의 45%까지만 차지해 본문을 밀어내지 않는다.
+ * 두 구역 대화상자: 폭 760px(본문 512 + 곁 248), 높이 600px. 담긴 것을 바꿔도 앞뒤로 넘기는 바닥 줄의 단추가 제자리에 있도록 높이를
+ * 고정한다. 두 구역이 판 끝까지 닿아 저마다 제 바탕을 칠한다.
+ * 좁은 창(640px 미만)에서는 높이가 내용을 따라 400~672px이고, 곁 구역이 본문 아래로 내려가 창의 45%까지만 차지해 본문을 밀어내지 않는다.
  */
 const SPLIT_CONTENT =
-	"min-h-[min(25rem,calc(100dvh-2rem))] max-h-[min(42rem,calc(100dvh-2rem))] gap-0 bg-block p-0 sm:max-w-[min(47.5rem,calc(100%-2rem))] sm:flex-row";
+	"min-h-[min(25rem,calc(100dvh-2rem))] max-h-[min(42rem,calc(100dvh-2rem))] gap-0 bg-block p-0 sm:h-[min(37.5rem,calc(100dvh-2rem))] sm:max-w-[min(47.5rem,calc(100%-2rem))] sm:flex-row";
 const SPLIT_MAIN = "flex min-h-0 min-w-0 flex-1 flex-col";
 const SPLIT_SIDE =
 	"flex max-h-[45dvh] min-h-0 flex-none flex-col border-line border-t bg-frame sm:max-h-none sm:w-62 sm:border-s sm:border-t-0";
@@ -66,7 +67,7 @@ export interface DialogProps extends DialogBaseProps {
 export interface DialogSide {
 	/** 구역의 접근성 이름. */
 	label: string;
-	/** 머리 줄 왼쪽. */
+	/** 머리 줄(선 위) 왼쪽. */
 	start?: ReactNode;
 	/** 머리 줄 오른쪽, 닫기 버튼 앞에 서는 아이콘 버튼들. */
 	tools?: ReactNode;
@@ -225,7 +226,10 @@ function SplitZones({ title, closeLabel = "닫기", side, notice, contentKey, ch
 			<section data-slot="dialog-side" data-monti-surface="frame" aria-label={side.label} className={SPLIT_SIDE}>
 				<SurfaceProvider value="frame">
 					{/* 왼쪽 글자 버튼의 글이 아래 내용과 같은 20px 선에 서도록 버튼 안쪽 여백(10px)만큼 당긴다. */}
-					<div data-slot="dialog-side-header" className="flex h-13 flex-none items-center gap-1 ps-2.5 pe-3">
+					<div
+						data-slot="dialog-side-header"
+						className="flex h-13 flex-none items-center gap-1 border-line border-b ps-2.5 pe-3"
+					>
 						<div className="flex min-w-0 flex-1 items-center">{side.start}</div>
 						{side.tools}
 						<Tooltip label={closeLabel}>
@@ -233,7 +237,8 @@ function SplitZones({ title, closeLabel = "닫기", side, notice, contentKey, ch
 						</Tooltip>
 					</div>
 					<ScrollArea key={contentKey} corner="none">
-						<div data-slot="dialog-side-body" className="px-5 pt-1 pb-5">
+						{/* `FloatingPanel` 본문과 같은 여백이라 `SectionStack`의 선이 구역 끝에서 끝까지 선다. */}
+						<div data-slot="dialog-side-body" className="px-5 py-4">
 							{side.children}
 						</div>
 					</ScrollArea>

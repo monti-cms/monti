@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { Archive, ChevronLeft, ChevronRight, FilePlus2, Folder, FolderUp, Trash2, Upload } from "lucide-react";
+import { Archive, BookmarkPlus, ChevronLeft, ChevronRight, Folder, FolderUp, Trash2, Upload } from "lucide-react";
 import { useState } from "react";
 import { expect, fn, screen, waitFor } from "storybook/test";
 import { Button, Chip, Icon, Input, Radio, RadioGroup, Textarea } from "../foundation.ts";
@@ -8,7 +8,7 @@ import { focusRing } from "../lib/utils.ts";
 import { Anchored } from "./anchored.tsx";
 import { Banner } from "./banner.tsx";
 import { ToggleButton } from "./controls.tsx";
-import { StackSection } from "./detail-list.tsx";
+import { DetailItem, DetailList, SectionStack, StackSection } from "./detail-list.tsx";
 import { Dialog, type DialogProps, markDialogEscapeHandled } from "./dialog.tsx";
 import { EmptyState } from "./empty-state.tsx";
 import { LoadMore } from "./load-more.tsx";
@@ -312,7 +312,7 @@ function SplitDialogDemo({ notice }: { notice?: string }) {
 				start: (
 					<ToggleButton size="sm" pressed={false}>
 						<span className="flex items-center gap-1.5">
-							<Icon icon={FilePlus2} size="sm" />
+							<Icon icon={BookmarkPlus} size="sm" />
 							초안에 담기
 						</span>
 					</ToggleButton>
@@ -357,15 +357,22 @@ function SplitDialogDemo({ notice }: { notice?: string }) {
 					</div>
 				),
 				children: (
-					<StackSection title="태그">
-						<div className="flex flex-wrap gap-1.5">
-							{Array.from({ length: piece.tags }, (_, order) => `조금 긴 태그 ${order + 1}`).map((tag) => (
-								<Chip key={tag} onRemove={fn()} removeLabel={`${tag} 지우기`}>
-									{tag}
-								</Chip>
-							))}
-						</div>
-					</StackSection>
+					<SectionStack>
+						<StackSection title="정보" size="sm">
+							<DetailList>
+								<DetailItem label="모은 날">2027. 1. 1.</DetailItem>
+							</DetailList>
+						</StackSection>
+						<StackSection title="태그" size="sm">
+							<div className="flex flex-wrap gap-1.5">
+								{Array.from({ length: piece.tags }, (_, order) => `조금 긴 태그 ${order + 1}`).map((tag) => (
+									<Chip key={tag} onRemove={fn()} removeLabel={`${tag} 지우기`}>
+										{tag}
+									</Chip>
+								))}
+							</div>
+						</StackSection>
+					</SectionStack>
 				),
 			}}
 		>
@@ -387,7 +394,7 @@ const scrollers = (dialog: HTMLElement) =>
 	) as [HTMLElement, HTMLElement];
 
 export const Split: Story = {
-	name: "두 구역 · 내용 높이에 맞고 따로 스크롤된다",
+	name: "두 구역 · 담긴 것이 바뀌어도 높이와 넘기는 단추가 제자리에 있고 따로 스크롤된다",
 	parameters: { docs: { story: { inline: false, iframeHeight: 720 } } },
 	render: () => <SplitDialogDemo />,
 	play: async ({ userEvent }) => {
@@ -398,20 +405,28 @@ export const Split: Story = {
 		const room = window.innerHeight - 32;
 		const wide = window.innerWidth >= 792;
 		const side = screen.getByRole("region", { name: "조각 정리" });
-		await expect(dialog.offsetHeight).toBe(Math.min(400, room));
+		const stacked = window.innerWidth < 640;
+		const height = (content: number) => Math.min(stacked ? content : 600, room);
+		await expect(dialog.offsetHeight).toBe(height(400));
 		if (wide) {
 			await expect(dialog.offsetWidth).toBe(760);
 			await expect(side.offsetWidth).toBe(248);
 			await expect(side.offsetHeight).toBe(dialog.offsetHeight);
+			// 구역 선은 곁 구역의 끝에서 끝까지 선다.
+			await expect(side.querySelector<HTMLElement>('[data-slot="stack-section"]')?.offsetWidth).toBe(side.clientWidth);
 		}
 
 		const next = screen.getByRole("button", { name: "다음 조각" });
+		// 창이 커지며 열리는 동안에는 자리를 잴 수 없다.
+		await Promise.all(dialog.getAnimations().map((animation) => animation.finished));
+		const before = next.getBoundingClientRect().top;
 		await userEvent.click(next);
 		// 창은 그대로 두고 담긴 것만 바뀐다. 끝에 닿은 단추도 초점을 지킨다.
 		await expect(screen.getByRole("dialog", { name: "긴 본문" })).toBe(dialog);
 		await expect(next).toHaveFocus();
 		await expect(next).toHaveAttribute("aria-disabled", "true");
-		await expect(dialog.offsetHeight).toBe(Math.min(672, room));
+		await expect(dialog.offsetHeight).toBe(height(672));
+		if (!stacked) await expect(next.getBoundingClientRect().top).toBe(before);
 		const [main, aside] = scrollers(dialog);
 		await expect(main.scrollHeight).toBeGreaterThan(main.clientHeight);
 		if (wide) await expect(main.clientHeight).toBe(dialog.offsetHeight);

@@ -1,4 +1,12 @@
-import { type ComponentProps, type KeyboardEvent, type PointerEvent, useEffect, useRef, useState } from "react";
+import {
+	type ComponentProps,
+	type KeyboardEvent,
+	type PointerEvent,
+	type ReactNode,
+	useEffect,
+	useRef,
+	useState,
+} from "react";
 import { cn, focusRing } from "../../lib/utils.ts";
 import { useScrollViewport } from "./scroll-area.tsx";
 
@@ -149,6 +157,24 @@ export function TableSpacerRow({ height, colSpan }: TableSpacerRowProps) {
 			}}
 		>
 			<td colSpan={colSpan} style={{ height, padding: 0, border: 0 }} />
+		</tr>
+	);
+}
+
+export interface TableGroupRowProps {
+	/** 표의 열 수. */
+	colSpan: number;
+	/** 묶음 이름(`고정됨`). */
+	children: ReactNode;
+}
+
+/** `TableBody`를 여럿 두어 줄을 묶을 때 묶음마다 맨 위에 서는 이름 줄. 누르거나 고르는 줄이 아니라 가리켜도 칠해지지 않는다. */
+export function TableGroupRow({ colSpan, children }: TableGroupRowProps) {
+	return (
+		<tr data-slot="table-group">
+			<th scope="rowgroup" colSpan={colSpan} className="h-9 px-2.5 pt-2 text-start text-ink-soft text-type-label">
+				{children}
+			</th>
 		</tr>
 	);
 }

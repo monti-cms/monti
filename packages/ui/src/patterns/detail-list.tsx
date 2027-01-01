@@ -76,17 +76,39 @@ export interface StackSectionProps {
 	title?: ReactNode;
 	/** `row`는 제목을 왼쪽, 내용을 오른쪽 끝에 둔 한 줄이다. */
 	layout?: "column" | "row";
+	/** `sm`은 좁은 곁 구역(`Dialog`의 `side`)용이다: 제목이 흐린 `label` 글자가 되고 안의 것은 8px 사이로 쌓인다. 기본은 `md`. */
+	size?: "sm" | "md";
+	/** 제목 줄 오른쪽 끝에 서는 것(`size="xs"` 버튼 · 상태 글). 나타나고 사라져도 줄 높이는 그대로다. */
+	action?: ReactNode;
 	children: ReactNode;
 }
 
 /** `SectionStack`의 구역 하나. 안의 것은 16px 사이로 쌓인다. */
-export function StackSection({ title, layout = "column", children }: StackSectionProps) {
+export function StackSection({ title, layout = "column", size = "md", action, children }: StackSectionProps) {
+	const small = size === "sm";
+	const heading =
+		title === undefined ? null : (
+			<h3 className={cn("m-0 flex-none", small ? "text-ink-soft text-type-label" : "text-ink text-type-heading")}>
+				{title}
+			</h3>
+		);
 	return (
 		<section
 			data-slot="stack-section"
-			className={cn("flex", layout === "row" ? "min-h-8 items-center justify-between gap-3" : "flex-col gap-4")}
+			data-size={size}
+			className={cn(
+				"flex",
+				layout === "row" ? "min-h-8 items-center justify-between gap-3" : small ? "flex-col gap-2" : "flex-col gap-4",
+			)}
 		>
-			{title === undefined ? null : <h3 className="m-0 flex-none text-ink text-type-heading">{title}</h3>}
+			{action === undefined ? (
+				heading
+			) : (
+				<div data-slot="stack-section-header" className="flex min-h-6 items-center justify-between gap-2">
+					{heading}
+					{action}
+				</div>
+			)}
 			{children}
 		</section>
 	);

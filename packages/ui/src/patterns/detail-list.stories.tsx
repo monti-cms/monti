@@ -43,6 +43,29 @@ export const InPanel: Story = {
 	},
 };
 
+export const Compact: Story = {
+	name: "좁은 곁 구역 · 제목이 흐린 작은 글자이고 오른쪽 단추가 나타나도 높이가 같다",
+	args: { children: null },
+	render: () => (
+		<div data-monti-surface="frame" className="w-62 bg-frame px-5 py-4">
+			<SectionStack>
+				<StackSection title="정보" size="sm" action={<Button size="xs">저장</Button>}>
+					{details}
+				</StackSection>
+				<StackSection title="태그" size="sm" action={null}>
+					{details}
+				</StackSection>
+			</SectionStack>
+		</div>
+	),
+	play: async ({ canvas, canvasElement }) => {
+		const title = canvas.getByRole("heading", { name: "정보" });
+		await expect(getComputedStyle(title).fontSize).toBe("12px");
+		const [first, second] = [...canvasElement.querySelectorAll<HTMLElement>('[data-slot="stack-section-header"]')];
+		await expect([first?.offsetHeight, second?.offsetHeight]).toEqual([24, 24]);
+	},
+};
+
 export const PageRows: Story = {
 	name: "화면 본문 · 가는 선으로 나눈 줄",
 	args: { children: null },

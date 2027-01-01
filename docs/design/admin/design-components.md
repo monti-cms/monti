@@ -172,6 +172,7 @@ Monti가 고치자고 한 값을 칸 안에서 지금 값과 견주어 보이고
 - `layout="fixed"`면 `TableHead`의 `widthPercent`로 폭을 나눈다. `onResize`를 주면 머리 오른쪽에 24px 폭의 열 너비 핸들이 서서 끌거나 ← →(16px씩)로 옆 열과 폭을 나누고, Home이나 두 번 누르기로 기본값으로 돌린다. 쉴 때는 셀 사이에 14px × 1px `line` 세로선이 서고, 가리키면 `line-strong`, 초점이 닿거나 끌면 `primary`로 굵어진다. `onResize`가 없는 셀 사이에도 같은 선이 서지만, `compact` 셀 옆에는 서지 않는다. `interactive`는 필터 · 정렬 버튼이 든 머리 셀이다. 좁으면 버튼이 셀 폭까지 줄며 글자만 말줄임되고, 초점 고리는 잘리지 않는다.
 - 키보드 초점은 붙어 있는 머리에 가리지 않는다. 줄 안의 링크 · 버튼 · 체크 상자는 위로 44px을 남기고 스크롤된다.
 - `TableSpacerRow`(`height` · `colSpan`)는 가상 스크롤에서 그리지 않은 줄들의 자리를 지키는 빈 줄이다. 가리켜도 칠해지지 않는다. 격자에서는 `VirtualRows`(`before` · `after`)가 같은 일을 한다.
+- `TableGroupRow`(`colSpan`)는 `TableBody`를 여럿 두어 줄을 묶을 때 묶음마다 맨 위에 서는 이름 줄이다(`고정됨` · `기타`). 높이 36px, 흐린 `label` 글자이고, 가리켜도 칠해지지 않는다.
 
 ### Tabs · TabList · Tab · TabPanel
 
@@ -284,7 +285,7 @@ Lucide 아이콘을 한 굵기(1.75)와 세 크기(`sm` 14 · `md` 16 · `lg` 20
 
 ### ButtonLink
 
-버튼 모양의 링크다. 빈 상태에서 다른 화면으로 보낼 때처럼 누르면 주소가 바뀌는 일에 쓰고, 그 자리에서 하는 일은 `Button`을 쓴다. 모양(`variant` · `size`)은 `Button`과 같다. 스토리: `button-link.stories.tsx`.
+버튼 모양의 링크다. 빈 상태에서 다른 화면으로 보낼 때처럼 누르면 주소가 바뀌는 일에 쓰고, 그 자리에서 하는 일은 `Button`을 쓴다. 모양(`variant` · `size` · `iconOnly`)은 `Button`과 같다. 스토리: `button-link.stories.tsx`.
 
 ### SplitButton
 
@@ -456,6 +457,7 @@ Bear · Obsidian처럼 기호까지 모두 보이는 마크다운 · MDX 원문�
 
 - 키처럼 그대로 옮겨 적는 값은 `mono`로 쓴다. `DetailList`의 `fit="page"`는 화면 본문의 읽기 전용 항목을 가는 선으로 나눈 44px 줄로 정돈한다(`fit="panel"`은 패널 안의 조밀한 목록).
 - `SectionStack`은 `FloatingPanel` 본문(`fit="panel"`)이나 화면 본문(`fit="page"`)의 폭에 맞추고, `StackSection` 구역 제목은 `design.md` 규칙대로 두 자리 모두 `heading`(14px Bold)을 써서 하위 `control`/`menu`(13px) 항목보다 위계를 유지한다.
+- 두 구역 `Dialog`의 곁 구역(248px)처럼 좁은 자리에서는 `StackSection size="sm"`을 쓴다. 제목은 흐린 `label`(12px)이고 안의 것은 8px 사이로 쌓인다. 제목 줄 오른쪽 끝의 `action`(`size="xs"` 버튼 · 상태 글)은 나타나고 사라져도 줄 높이(24px)를 바꾸지 않는다.
 
 ### 떠 있는 것과 알림
 
@@ -466,7 +468,7 @@ Bear · Obsidian처럼 기호까지 모두 보이는 마크다운 · MDX 원문�
 - 떠 있는 판이고 `rounded-block` 모서리, 안쪽 여백 20px, 폭 최대 384px, 사이 16px, `shadow-float`이며 뒤에 `overlay` 막이 깔린다. 제목은 한 줄 `heading`, 설명은 흐린 `menu`다. 본문은 넘치면 제 안에서 스크롤하고, `actions`는 오른쪽 아래에 8px 사이로 선다.
 - `Dialog`의 제목 줄(최소 32px) 오른쪽 끝에는 닫기 버튼(28px 투명 아이콘 버튼, 이름 `닫기`)이 늘 서고, 그 왼쪽에 `headerActions`(검색칸 · `올리기`)가 8px 사이로 선다.
 - `Dialog`의 `size`는 `md`(기본, 폭 384px)와 `lg`다. `lg`는 미디어 고르기처럼 격자를 담는 자리이고 폭 864 · 높이 592px로 고정되어, 찾은 개수가 달라져도 창 크기가 그대로다. 버튼 줄 위에 판 끝까지 닿는 `line` 윗선이 서고 본문은 그 선까지 스크롤된다. 창이 작으면 둘레에 16px를 남기고 줄어든다.
-- `Dialog`에 `side`를 주면 읽으며 정리하는 두 구역 창이 된다. 폭 760px이고 높이는 더 긴 구역을 따라 400~672px이며, 왼쪽 본문 구역은 `block`, 오른쪽 곁 구역(248px)은 `frame` 바탕에 `line` 경계다. 두 구역은 따로 스크롤하고, 곁 구역의 머리 줄(52px: `start` · `tools` · 닫기)과 바닥 줄(`footer`)은 제자리에 남는다. `title`은 화면 읽기 프로그램에만 남고, 열릴 때 초점은 창 자체가 받는다. `notice`는 본문 구역 맨 위에 고정되는 알림이다. 창을 연 채 담긴 것을 바꿀 때는 `contentKey`를 바꾼다: 두 구역은 새로 시작하고 머리 · 바닥 줄과 초점은 남는다. 640px보다 좁은 창에서는 곁 구역이 본문 아래로 내려간다.
+- `Dialog`에 `side`를 주면 읽으며 정리하는 두 구역 창이 된다. 폭 760px에 높이는 600px로 고정해, 담긴 것을 바꿔도 바닥 줄의 단추가 움직이지 않는다. 왼쪽 본문 구역은 `block`, 오른쪽 곁 구역(248px)은 `frame` 바탕에 `line` 경계다. 두 구역은 따로 스크롤하고, 곁 구역의 머리 줄(52px: `start` · `tools` · 닫기)과 바닥 줄(`footer`)은 `line` 선으로 나뉘어 제자리에 남는다. 곁 구역의 내용은 `SectionStack`과 `StackSection size="sm"`으로 나눈다. `title`은 화면 읽기 프로그램에만 남고, 열릴 때 초점은 창 자체가 받는다. `notice`는 본문 구역 맨 위에 고정되는 알림이다. 창을 연 채 담긴 것을 바꿀 때는 `contentKey`를 바꾼다: 두 구역은 새로 시작하고 머리 · 바닥 줄과 초점은 남는다. 640px보다 좁은 창에서는 높이가 내용을 따라 400~672px이고 곁 구역이 본문 아래로 내려간다.
 - `Dialog`는 닫기 버튼 · Escape · 바깥 클릭으로 닫힌다. `ConfirmDialog`는 바깥을 눌러도 닫히지 않고 `취소`(투명 버튼)와 확인으로만 끝난다. 확인 버튼은 `primary`이고, `danger`면 빨간 글자 버튼이다. 설명 아래에 `children`으로 목록이나 실패한 까닭을 덧붙일 수 있고, 넘치면 그 칸만 스크롤된다. `pending`이면 확인 버튼이 도는 표시로 바뀌고 두 버튼과 Escape가 모두 막힌다.
 
 #### Banner

@@ -44,6 +44,8 @@ export {
 	TableCell,
 	type TableCellProps,
 	TableFooter,
+	TableGroupRow,
+	type TableGroupRowProps,
 	TableHead,
 	TableHeader,
 	type TableHeadProps,
