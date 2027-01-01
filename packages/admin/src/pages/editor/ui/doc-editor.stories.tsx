@@ -1,4 +1,6 @@
+import { Button } from "@monti-cms/ui";
 import type { Meta, StoryObj } from "@storybook/react-vite";
+import { useState } from "react";
 import { expect, fn, userEvent, waitFor, within } from "storybook/test";
 import type { Doc } from "../../../data/types.ts";
 import { DocEditor, type DocEditorProps } from "./doc-editor.tsx";
@@ -146,9 +148,41 @@ export const FolderLookupStops: Story = {
 		const slow = await lookupAt(2);
 		await press("올리기 취소");
 		slow.resolve(FOLDER);
-		await new Promise((resolve) => setTimeout(resolve, 100));
+		await Promise.resolve();
+		await Promise.resolve();
 		// ADM-EDT-54.3
-		expect([finding.calls("media.startUpload").length, body.querySelector(".ma-upload")]).toEqual([1, null]);
+		await waitFor(() =>
+			expect([finding.calls("media.startUpload").length, body.querySelector(".ma-upload")]).toEqual([1, null]),
+		);
+	},
+};
+
+export const RegressionDynamicReadOnlyToggle: Story = {
+	name: "회귀: DocEditor 마운트 뒤 readOnly를 전환하면 편집 가능 상태가 즉시 바뀐다",
+	render: () => {
+		function ToggleSurface() {
+			const [locked, setLocked] = useState(false);
+			const [doc, setDoc] = useState(() => makeDoc("메모"));
+			return (
+				<EditorProviders client={seedFixtures()}>
+					<div className="flex flex-col gap-3 px-16 py-6">
+						<div className="flex">
+							<Button onClick={() => setLocked((was) => !was)}>{locked ? "잠금 풀기" : "잠그기"}</Button>
+						</div>
+						<DocEditor doc={doc} onChange={setDoc} readOnly={locked} />
+					</div>
+				</EditorProviders>
+			);
+		}
+		return <ToggleSurface />;
+	},
+	play: async ({ canvasElement }) => {
+		const body = await findBody(canvasElement);
+		expect(body.getAttribute("contenteditable")).toBe("true");
+		await userEvent.click(within(canvasElement).getByRole("button", { name: "잠그기" }));
+		await waitFor(() => expect(body.getAttribute("contenteditable")).toBe("false"));
+		await userEvent.click(within(canvasElement).getByRole("button", { name: "잠금 풀기" }));
+		await waitFor(() => expect(body.getAttribute("contenteditable")).toBe("true"));
 	},
 };
 

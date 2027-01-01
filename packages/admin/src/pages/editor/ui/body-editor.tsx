@@ -1,6 +1,6 @@
 import "./editor.css";
 import { type Editor, EditorContent, useEditor } from "@tiptap/react";
-import { type RefObject, useId, useMemo, useRef, useState } from "react";
+import { type RefObject, useEffect, useId, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import type { Block, Doc } from "../../../data/types.ts";
 import { usePickMedia } from "../../../entities/media/ui/media-workspace.tsx";
@@ -138,8 +138,8 @@ function BodySurface({
 	const opened = useRef(site);
 	const { blocks, editorMarks, codeEditor } = useSiteBlocks();
 	/** 붙여넣는 때의 정의. 속성 스키마만 바뀌면 편집기를 새로 열지 않는다. */
-	const live = useRef({ definitions: blocks, site, codeEditor });
-	live.current = { definitions: blocks, site, codeEditor };
+	const live = useRef({ definitions: blocks, site, codeEditor, readOnly });
+	live.current = { definitions: blocks, site, codeEditor, readOnly };
 	const extensions = useMemo(
 		() =>
 			createEditorExtensions(
@@ -147,9 +147,9 @@ function BodySurface({
 				opened.current.blocks,
 				opened.current.marks,
 				() => live.current.site.marks,
-				() => (readOnly ? undefined : live.current.codeEditor),
+				() => (live.current.readOnly ? undefined : live.current.codeEditor),
 			),
-		[m, readOnly],
+		[m],
 	);
 	const pasting = useMemo(
 		() => pasteRules(start, () => ({ ...live.current.site, definitions: blockDefinitions(live.current.definitions) })),
@@ -178,6 +178,15 @@ function BodySurface({
 			if (!readOnly) slash.track(instance, transaction);
 		},
 	});
+
+	useEffect(() => {
+		if (!editor || editor.isDestroyed) return;
+		if (editor.isEditable !== !readOnly) editor.setEditable(!readOnly, false);
+		if (readOnly) {
+			slash.close();
+			setAsked(null);
+		}
+	}, [editor, readOnly, slash.close]);
 
 	useHistoryReport(editor, onHistoryChange);
 	useCursorBlock(editor, onCursorChange);
@@ -237,7 +246,7 @@ function BodySurface({
 							onDelete={onDeleteRemoved}
 						/>
 					) : null}
-					{editor && slash.command ? (
+					{editor && !readOnly && slash.command ? (
 						<SlashMenu
 							editor={editor}
 							command={slash.command}
@@ -247,7 +256,9 @@ function BodySurface({
 							onSelect={(item) => slash.choose(editor, item)}
 						/>
 					) : null}
-					{editor && asked ? <AttrRequestCard editor={editor} request={asked} onClose={() => setAsked(null)} /> : null}
+					{editor && !readOnly && asked ? (
+						<AttrRequestCard editor={editor} request={asked} onClose={() => setAsked(null)} />
+					) : null}
 					{editor && picking.mode ? (
 						<DockedModeBar editor={editor} mode={picking.mode} onConfirm={picking.confirm} onLeave={picking.leave} />
 					) : null}

@@ -41,9 +41,13 @@ export interface UploadTracker {
 /** 본문에 바로 올리는 파일을 둘 미디어 폴더의 id, 또는 올릴 때마다 그 id를 찾아 주는 함수. */
 export type UploadFolder = string | (() => string | Promise<string>);
 
-/** 올릴 폴더. 정해 주지 않았으면 최상위(`null`)다. 찾지 못하면 최상위로 대신하지 않고 거절한다. */
-const folderIdOf = async (folder: UploadFolder | undefined): Promise<string | null> =>
-	typeof folder === "function" ? folder() : (folder ?? null);
+/** 올릴 폴더. 정해 주지 않았으면 최상위(`null`)다. 찾지 못하거나 빈 값이면 최상위로 대신하지 않고 거절한다. */
+async function folderIdOf(folder: UploadFolder | undefined): Promise<string | null> {
+	if (folder === undefined) return null;
+	const id = typeof folder === "function" ? await folder() : folder;
+	if (typeof id !== "string" || id.trim() === "") throw new Error("올바르지 않은 업로드 폴더다");
+	return id;
+}
 
 /** 편집기가 사라지면 남은 올리기를 그만두고 끝난 것으로 알린 뒤 미리보기를 놓아준다. */
 function useCleanup(uploads: readonly BodyUpload[], tracker: { current: UploadTracker | undefined }) {

@@ -23,9 +23,10 @@ function ResolvedUse({ use, sourceId, fallback }: { use: AdminPluginMediaUse; so
 	if (found === undefined) return <MediaUseSkeleton />;
 	if (found === null) return <MediaUseRow icon={icon} title={fallback} />;
 	const { label, to } = found;
+	const title = label.trim() || fallback;
 	const link =
 		to !== undefined && isPluginDestination(to) ? { href: api.href(to), onOpen: () => api.navigate(to) } : undefined;
-	return <MediaUseRow icon={icon} title={label} link={link} />;
+	return <MediaUseRow icon={icon} title={title} link={link} />;
 }
 
 /** `쓰는 곳`의 플러그인 출처 한 줄. 등록하지 않은 종류는 종류 이름을, 플러그인 코드가 실패하면 대신 쓰는 이름을 보인다. */
@@ -42,7 +43,10 @@ export function MediaPluginUse({
 	if (use === undefined) return <MediaUseRow icon={Puzzle} title={kind} />;
 	const fallback = fallbackLabelOf(use, language);
 	return (
-		<PluginErrorBoundary fallback={<MediaUseRow icon={use.icon ?? Puzzle} title={fallback} />}>
+		<PluginErrorBoundary
+			key={`${use.kind}:${sourceId}`}
+			fallback={<MediaUseRow icon={use.icon ?? Puzzle} title={fallback} />}
+		>
 			<ResolvedUse use={use} sourceId={sourceId} fallback={fallback} />
 		</PluginErrorBoundary>
 	);

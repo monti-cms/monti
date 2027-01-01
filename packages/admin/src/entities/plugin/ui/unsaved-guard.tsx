@@ -1,4 +1,13 @@
-import { createContext, type ReactNode, useCallback, useContext, useEffect, useRef, useState } from "react";
+import {
+	createContext,
+	type ReactNode,
+	useCallback,
+	useContext,
+	useEffect,
+	useLayoutEffect,
+	useRef,
+	useState,
+} from "react";
 import { createRoot } from "react-dom/client";
 import { I18nProvider, type Language, useLanguage } from "../../../shared/i18n/i18n.tsx";
 import type { LeaveGuard } from "../../../shared/lib/leave-guard.ts";
@@ -18,17 +27,28 @@ interface UnsavedWork {
 
 function createUnsavedWork(question: LeaveQuestion): UnsavedWork {
 	const places = new Set<() => boolean>();
-	const isDirty = () => [...places].some((place) => place());
+	let discarded = false;
+	const isDirty = () => !discarded && [...places].some((place) => place());
 	return {
 		watch: (place) => {
 			places.add(place);
 			return () => {
 				places.delete(place);
-				if (!isDirty()) question.answer(false);
+				if (![...places].some((entry) => entry())) question.answer(false);
 			};
 		},
 		isDirty,
-		confirm: () => (isDirty() ? question.ask() : Promise.resolve(false)),
+		confirm: async () => {
+			if (!isDirty()) return true;
+			const leave = await question.ask();
+			if (leave) {
+				discarded = true;
+				setTimeout(() => {
+					discarded = false;
+				}, 0);
+			}
+			return leave;
+		},
 	};
 }
 
@@ -85,7 +105,7 @@ export function useUnsavedGuard(dirty: boolean): { confirmDiscard: () => Promise
 	latest.current = { dirty, language };
 	const [standalone] = useState(() => createUnsavedWork(createStandaloneQuestion(() => latest.current.language)));
 	const work = useContext(UnsavedWorkContext) ?? standalone;
-	useEffect(() => work.watch(() => latest.current.dirty), [work]);
+	useLayoutEffect(() => work.watch(() => latest.current.dirty), [work]);
 	const confirmDiscard = useCallback(() => (latest.current.dirty ? work.confirm() : Promise.resolve(true)), [work]);
 	return { confirmDiscard };
 }

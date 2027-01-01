@@ -323,7 +323,14 @@ export const Admin = () => <MontiAdmin baseUrl="/admin/api" basePath="/admin" pl
 <AdminPage><Admin /></AdminPage>
 ```
 
-A plugin screen gets `api`. It links to another admin screen with `api.href("/tools/keys")` and moves there with `api.navigate("/tools/keys", { replace? })`. Both take the screen's path without `basePath`. An address outside the admin becomes the admin's first screen in `href`, and `navigate` ignores it.
+A plugin screen gets `api` (and `search` on sidebar pages, the current query string). It links to another admin screen with `api.href("/tools/keys")` and moves there with `api.navigate("/tools/keys", { replace? })`. Both take the screen's path without `basePath`. An address outside the admin becomes the admin's first screen in `href`, and `navigate` ignores it.
+
+Plugins can also reuse the host's editor, upload transport, leave guard, and media usage list:
+
+- `DocEditor` (`{ doc, readOnly?, onChange?, uploadFolderId? }`): the same rich-text editor with `MediaWorkspace` and media picker included; `uploadFolderId` accepts a folder ID or async resolver for pasted/dropped files.
+- `api.uploadMedia(file, { folderId?, onProgress?, signal? })`: uploads through the host's `UploadTransport`, registers the media item, and invalidates `["media"]` queries.
+- `useUnsavedGuard(dirty)`: blocks route navigation and browser unload with the host's confirmation dialog while `dirty` is `true`, and exposes `confirmDiscard()` for in-page checks.
+- `AdminPlugin.mediaUses`: resolves plugin `media_uses` rows (`source_kind` other than `"entry"` / `"template"`) in the Media Library detail panel with titles and safe admin links.
 
 ## Layout
 

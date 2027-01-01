@@ -323,7 +323,14 @@ export const Admin = () => <MontiAdmin baseUrl="/admin/api" basePath="/admin" pl
 <AdminPage><Admin /></AdminPage>
 ```
 
-플러그인 화면은 `api`를 받는다. 관리자의 다른 화면으로 가는 링크는 `api.href("/tools/keys")`로 만들고, 바로 옮길 때는 `api.navigate("/tools/keys", { replace? })`를 부른다. 둘 다 `basePath`를 뺀 화면 경로를 받는다. 관리자 밖의 주소를 주면 `href`는 관리자의 첫 화면을 돌려주고 `navigate`는 아무것도 하지 않는다.
+플러그인 화면은 `api`(사이드바 페이지에서는 현재 주소의 쿼리 문자열 `search` 포함)를 받는다. 관리자의 다른 화면으로 가는 링크는 `api.href("/tools/keys")`로 만들고, 바로 옮길 때는 `api.navigate("/tools/keys", { replace? })`를 부른다. 둘 다 `basePath`를 뺀 화면 경로를 받는다. 관리자 밖의 주소를 주면 `href`는 관리자의 첫 화면을 돌려주고 `navigate`는 아무것도 하지 않는다.
+
+플러그인은 호스트의 본문 편집기, 파일 업로드 전송기, 이탈 보호, 미디어 사용처 표시도 그대로 재사용할 수 있다.
+
+- `DocEditor`(`{ doc, readOnly?, onChange?, uploadFolderId? }`): `MediaWorkspace`와 미디어 피커가 포함된 본문 리치 텍스트 편집기다. `uploadFolderId`에 폴더 ID나 비동기 조회 함수를 주면 붙여넣기·드롭 파일을 해당 폴더로 올린다.
+- `api.uploadMedia(file, { folderId?, onProgress?, signal? })`: 호스트의 `UploadTransport`로 파일을 올리고 미디어를 등록한 뒤 `["media"]` 쿼리 캐시를 무효화한다.
+- `useUnsavedGuard(dirty)`: `dirty`가 참인 동안 라우트 이동과 창 닫기를 호스트 이탈 확인 창으로 막고, 페이지 내부 확인용 `confirmDiscard()`를 함께 제공한다.
+- `AdminPlugin.mediaUses`: 미디어 라이브러리 상세 패널의 `쓰는 곳`에서 `"entry"`·`"template"` 외 플러그인 `source_kind` 항목의 제목과 안전한 이동 링크를 표시한다.
 
 ## 구성
 

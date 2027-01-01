@@ -9,7 +9,11 @@ import { SKIP_CODE_TRACK } from "./code-rewrite.ts";
 export function useReadOnlyDoc(editor: Editor | null, readOnly: boolean, doc: Doc, site: SiteRegistry) {
 	const shown = useRef(doc);
 	useEffect(() => {
-		if (!editor || editor.isDestroyed || !readOnly || shown.current === doc) return;
+		if (!readOnly) {
+			shown.current = doc;
+			return;
+		}
+		if (!editor || editor.isDestroyed || shown.current === doc) return;
 		shown.current = doc;
 		const content = docToTiptap(doc, site.blocks, site.marks);
 		editor.chain().setMeta(SKIP_CODE_TRACK, true).setContent(content, { emitUpdate: false }).run();

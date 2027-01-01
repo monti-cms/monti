@@ -1275,14 +1275,21 @@ export const RegressionSiteSaveBackToNotFoundShowsToast: Story = {
 };
 
 /** `useUnsavedGuard`를 쓰는 페이지. 단추로 변경을 켜고, `confirmDiscard()`가 돌려준 답을 차례대로 적는다. */
-function GuardedBoardPage({ startsDirty, api }: { startsDirty: boolean } & AdminPluginPageProps) {
+function GuardedBoardPage({ startsDirty, api, search }: { startsDirty: boolean } & AdminPluginPageProps) {
 	const [dirty, setDirty] = useState(startsDirty);
 	const [answers, setAnswers] = useState<boolean[]>([]);
 	const { confirmDiscard } = useUnsavedGuard(dirty);
 	const ask = () => void confirmDiscard().then((answer) => setAnswers((was) => [...was, answer]));
+	const saveAndMove = () => {
+		setDirty(false);
+		api.navigate("/media");
+	};
+	const discardAndMove = async () => {
+		if (await confirmDiscard()) api.navigate("/media");
+	};
 	return (
 		<PageShell flushBottom header={<PageHeader title="보드" />}>
-			<div className="flex gap-2 pt-4">
+			<div className="flex flex-wrap gap-2 pt-4">
 				<Button onClick={() => setDirty(true)}>고치기</Button>
 				<Button onClick={ask}>버리기 묻기</Button>
 				<Button
@@ -1294,8 +1301,11 @@ function GuardedBoardPage({ startsDirty, api }: { startsDirty: boolean } & Admin
 					두 번 묻기
 				</Button>
 				<Button onClick={() => api.navigate("/p/demo/board?item=b")}>다른 항목</Button>
+				<Button onClick={saveAndMove}>저장 후 이동</Button>
+				<Button onClick={() => void discardAndMove()}>확인 후 이동</Button>
 			</div>
 			<output className="pt-4">답: {answers.join(", ")}</output>
+			{search ? <p className="pt-2">{search}</p> : null}
 		</PageShell>
 	);
 }
@@ -1393,8 +1403,31 @@ export const RegressionQueryMoveKeepsPluginEdits: Story = {
 		await userEvent.click(await screen.findByRole("button", { name: "버리기 묻기" }));
 		await answerLeave("취소");
 		await userEvent.click(screen.getByRole("button", { name: "다른 항목" }));
-		await new Promise((resolve) => setTimeout(resolve, 100));
+		await waitFor(() => expect(screen.getByText("?item=b")).toBeVisible());
 		expect([screen.queryByRole("alertdialog"), answersShown()]).toEqual([null, "답: false"]);
+	},
+};
+
+export const RegressionSaveOrDiscardMoveNoDoublePrompt: Story = {
+	name: "회귀: 저장 직후 이동과 confirmDiscard 승인 직후 이동은 이탈 확인 창을 다시 띄우지 않는다",
+	render: () => (
+		<PluginAppHost
+			initialEntries={["/p/demo/board"]}
+			plugins={[dirtyBoardPlugin]}
+			onHistory={(history) => {
+				app66History = history;
+			}}
+		/>
+	),
+	play: async () => {
+		await userEvent.click(await screen.findByRole("button", { name: "저장 후 이동" }));
+		await waitFor(() => expect(app66History?.location.pathname).toBe("/media"));
+		expect(screen.queryByRole("alertdialog")).toBeNull();
+		app66History?.push("/p/demo/board");
+		await userEvent.click(await screen.findByRole("button", { name: "확인 후 이동" }));
+		await answerLeave("나가기");
+		await waitFor(() => expect(app66History?.location.pathname).toBe("/media"));
+		expect(screen.queryByRole("alertdialog")).toBeNull();
 	},
 };
 

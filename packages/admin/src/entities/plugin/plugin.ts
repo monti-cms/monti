@@ -41,7 +41,10 @@ export interface AdminPluginPopupProps {
 /** 플러그인 페이지와 도구 · 설정 탭이 받는 것: 데이터 API와 지금 주소의 쿼리. */
 export interface AdminPluginPageProps {
 	api: AdminPluginApi;
-	/** 사이드바 페이지 주소의 쿼리 문자열(`"?item=a"`). 쿼리가 없으면 빈 문자열이다. 도구 · 설정 탭에는 주지 않는다. */
+	/**
+	 * 사이드바 페이지 주소의 쿼리 문자열(`"?item=a"`). 쿼리가 없으면 빈 문자열이다. 도구 · 설정 탭에는 주지 않는다.
+	 * 라우터의 검색 직렬화를 거치므로 UUID나 일반 문자열 키를 권장하며, 순수 숫자·지수 표기 값은 정규화될 수 있다.
+	 */
 	search?: string;
 }
 
