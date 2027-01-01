@@ -1,3 +1,4 @@
+import type { AdminPluginApi, AdminPluginContext } from "@monti-cms/admin";
 import { expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { doc, stored } from "../../../dev/memory-store.ts";
@@ -476,6 +477,87 @@ it("INB-ADM-49 본문에 넣기를 기다리는 사이 다른 글을 열면 그 
 	});
 	// INB-ADM-49.3
 	expect([sent().length - count, linked()]).toEqual([0, ["늦은 조각"]]);
+});
+
+/** 새 글의 첫 저장이 끝났다고 알리고, 생긴 글의 id를 돌려준다. 담아 둔 자료는 시험끼리 함께 쓰므로 글마다 id가 다르다. */
+function firstSave(api: AdminPluginApi, { editorSessionId = "" }: AdminPluginContext): string {
+	const entryId = crypto.randomUUID();
+	inboxAdmin.onEntryCreated?.(api, { collection: "posts", entryId, editorSessionId });
+	return entryId;
+}
+
+/** 새 글에 이은 조각 하나를 본문에 넣는 사이 첫 저장이 연결을 적는다. 저장 전에 읽은 값은 `answer`를 불러야 온다. */
+async function saveDuringInsert() {
+	const inbox = fakeInbox([stored({ id: "a", title: "늦은 조각" })]);
+	const context = newEntry();
+	const { api, move, insertBodyBlocks, close } = openReferences(inbox, context);
+	await button("자료 연결하기").click();
+	await button("늦은 조각 연결").click();
+	await button("자료 목록으로").click();
+	const read = inbox.get.getMockImplementation();
+	if (!read) throw new Error("읽는 작업이 없다");
+	const gate = Promise.withResolvers<void>();
+	inbox.get.mockImplementationOnce(async (input) => {
+		const before = await read(input);
+		await gate.promise;
+		return before;
+	});
+	await rowButton("늦은 조각", "본문에 넣기");
+	await vi.waitFor(() => {
+		if (inbox.get.mock.calls.length === 0) throw new Error("아직 조각을 읽지 않았다");
+	});
+	const entryId = firstSave(api, context);
+	move({ ...context, entryId });
+	await vi.waitFor(() => {
+		if (inbox.update.mock.settledResults.length === 0) throw new Error("아직 새 글에 잇지 않았다");
+	});
+	const { updated_at } = await read({ id: "a" });
+	inbox.update.mockClear();
+	return { entryId, inbox, insertBodyBlocks, close, savedAt: updated_at, answer: gate.resolve };
+}
+
+it("INB-ADM-53 본문에 넣기를 기다리는 사이 새 글의 첫 저장이 끝나도 본문에는 한 번만 들어가고 사용함으로 표시된다", async () => {
+	const notice = page.getByText("본문에 넣었지만 사용함으로 표시하지 못했어요");
+	const saved = await saveDuringInsert();
+	saved.answer();
+	// INB-ADM-53.2
+	await expect.poll(() => listed("사용함")).toEqual(["늦은 조각"]);
+	// INB-ADM-53.1
+	expect(saved.insertBodyBlocks).toHaveBeenCalledOnce();
+	// INB-ADM-53.2
+	expect([saved.inbox.update.mock.lastCall?.[0], shown(notice)]).toEqual([
+		{ id: "a", entries: [{ ...to(saved.entryId), used: true }], expected_updated_at: saved.savedAt },
+		false,
+	]);
+	saved.close();
+
+	const blocked = await saveDuringInsert();
+	blocked.inbox.update.mockRejectedValue(failure("CONFLICT"));
+	blocked.answer();
+	// INB-ADM-53.3
+	await expect.poll(() => shown(notice)).toBe(true);
+	// INB-ADM-53.3
+	expect([blocked.inbox.update.mock.calls.length, blocked.insertBodyBlocks.mock.calls.length]).toEqual([2, 1]);
+});
+
+it("INB-ADM-54 접어 둔 자료 패널은 첫 저장 때 자료를 연결하지 못하면 저절로 펼쳐진다", async () => {
+	const inbox = fakeInbox([stored({ id: "a", title: "담은 조각" })]);
+	const context = newEntry();
+	const { api, move } = openReferences(inbox, context);
+	await button("자료 연결하기").click();
+	await button("담은 조각 연결").click();
+	await button("패널 접기").click();
+	inbox.update.mockRejectedValueOnce(failure("INTERNAL_ERROR"));
+	const entryId = firstSave(api, context);
+	move({ ...context, entryId });
+	const notice = page.getByText("이 글에 연결하지 못했어요");
+	// INB-ADM-54.1
+	await expect.poll(() => [shown(notice), shown(button("다시 시도"))]).toEqual([true, true]);
+
+	await button("패널 접기").click();
+	await new Promise((resolve) => setTimeout(resolve, 100));
+	// INB-ADM-54.2
+	expect([shown(notice), shown(button("패널 펼치기"))]).toEqual([false, true]);
 });
 
 it("INB-ADM-50 글에 연결한 자료가 200건을 넘어도 모두 꺼내 보고, 이미 연결한 조각은 찾기에 다시 나오지 않는다", async () => {

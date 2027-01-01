@@ -3,6 +3,7 @@ import { expect, screen, userEvent, waitFor, within } from "storybook/test";
 import type { Block } from "../../../data/types.ts";
 import {
 	bodyScene,
+	clip,
 	EditorHarness,
 	EMPTY_PARAGRAPH,
 	findBody,
@@ -200,5 +201,50 @@ export const CloseAndKeep: Story = {
 			// ADM-INT-18.2
 			expect([menuOpen(), lines()]).toEqual([false, ["/zzz", "/"]]);
 		});
+	},
+};
+
+const ADDRESS = "https://www.inkandswitch.com/essay/local-first/";
+const addressed = bodyScene([line("p-1", ADDRESS)]);
+
+export const WrittenSlashIsText: Story = {
+	name: "ADM-INT-26 이미 적혀 있거나 붙여넣은 주소 끝의 /는 슬래시 메뉴를 열지 않고 글자로 남는다",
+	render: addressed.render,
+	play: async ({ canvasElement }) => {
+		const body = await findBody(canvasElement);
+		const lines = () => [...body.querySelectorAll("p")].map((each) => each.textContent);
+		const opened: boolean[] = [];
+		/** 메뉴가 그려질 때까지 기다렸다가 열렸는지 적는다. */
+		const note = async () => {
+			await new Promise((resolve) => setTimeout(resolve, 50));
+			opened.push(menuOpen());
+		};
+		await putCaret(body.querySelector("p"));
+		for (const key of [" ", "{Backspace}", "{Enter}"]) {
+			await userEvent.keyboard(key);
+			await note();
+		}
+		// ADM-INT-26.1
+		expect([opened, lines()]).toEqual([
+			[false, false, false],
+			[ADDRESS, ""],
+		]);
+
+		opened.length = 0;
+		const copied = new DataTransfer();
+		copied.setData("text/plain", ADDRESS);
+		clip(body, "paste", copied);
+		await note();
+		await userEvent.keyboard("{Enter}");
+		await note();
+		// ADM-INT-26.2
+		expect([opened, lines()]).toEqual([
+			[false, false],
+			[ADDRESS, ADDRESS, ""],
+		]);
+
+		await userEvent.keyboard("/");
+		// ADM-INT-26.3
+		expect(await findMenu()).toBeVisible();
 	},
 };

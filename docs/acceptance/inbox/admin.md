@@ -574,6 +574,29 @@
 </details>
 
 <details>
+<summary><strong><code>INB-ADM-53</code></strong> 본문에 넣기를 기다리는 사이 새 글의 첫 저장이 끝나도 본문에는 한 번만 들어가고 사용함으로 표시된다</summary>
+
+- **전제**: 저장하지 않은 새 글의 `사용함`이 아닌 자료에 조각 1건이 있고, `inbox.get`이 첫 저장 전에 읽은 값을 늦게 돌려준다
+- **행동**: ① `본문에 넣기`를 누르고, 첫 저장이 그 조각의 연결을 적은 뒤에 답을 받는다. ② 같은 일을 하되 사용함 표시(`inbox.update`)가 계속 `CONFLICT`로 실패한다
+- **결과**:
+  - `INB-ADM-53.1` ① `api.insertBodyBlocks`는 1회만 호출된다
+  - `INB-ADM-53.2` ① 첫 저장 뒤의 `updated_at`과 `used: true`로 `inbox.update`가 호출되어 조각이 `사용함`에 보이고 오류 안내는 없다
+  - `INB-ADM-53.3` ② 한 번만 더 시도한 뒤, 본문에는 넣었지만 사용함으로 표시하지 못했다는 안내가 보이고 `api.insertBodyBlocks`는 1회만 호출된다
+
+</details>
+
+<details>
+<summary><strong><code>INB-ADM-54</code></strong> 접어 둔 자료 패널은 첫 저장 때 자료를 연결하지 못하면 저절로 펼쳐진다</summary>
+
+- **전제**: 저장하지 않은 새 글에 조각 1건을 연결하고 `자료` 패널을 접어 두었다
+- **행동**: ① 그 조각의 `inbox.update`가 실패하는 채로 `onEntryCreated`를 알리고, ② `패널 접기`를 누른다
+- **결과**:
+  - `INB-ADM-54.1` ① 패널이 펼쳐져 연결하지 못했다는 안내와 `다시 시도`가 보인다
+  - `INB-ADM-54.2` ② 패널은 접힌 채로 있다
+
+</details>
+
+<details>
 <summary><strong><code>INB-ADM-50</code></strong> 글에 연결한 자료가 200건을 넘어도 모두 꺼내 보고, 이미 연결한 조각은 찾기에 다시 나오지 않는다</summary>
 
 - **전제**: 현재 글에 연결된 조각 201건(가장 오래된 것의 제목 `"가장 오래된 자료"`)과 연결하지 않은 조각 `"가장 새로운 메모"` 1건이 있다
