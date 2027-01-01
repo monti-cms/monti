@@ -14,8 +14,9 @@ import { mdxPlugin } from "../fixtures/plugins.tsx";
 import { headerActions, pickLanguage, saveAll } from "../fixtures/story-actions.ts";
 import { createPendingGate, ignoreCaughtError } from "../fixtures/story-helpers.ts";
 import { AdminClientError } from "../shared/api/client.ts";
-import { createMemoryClient, type MemoryClient } from "../shared/api/memory-client.ts";
+import { createMemoryClient, type MemoryClient, memoryTransport } from "../shared/api/memory-client.ts";
 import { createAdminQueryClient } from "../shared/api/provider.tsx";
+import type { UploadTransport } from "../shared/api/upload-transport.ts";
 import { MontiAdminApp } from "./monti-admin.tsx";
 
 // `app/` 플러그인 페이지 · 도구 탭 · 템플릿 편집기 라우팅 스토리 (`ADM-APP-11`~`23`).
@@ -28,11 +29,19 @@ interface HostProps {
 	initialEntries: string[];
 	plugins: readonly AdminPlugin[];
 	client?: MemoryClient;
+	transport?: UploadTransport;
 	onHistory?: (history: RouterHistory) => void;
 	onQueryClient?: (queryClient: QueryClient) => void;
 }
 
-function PluginAppHost({ initialEntries, plugins, client: providedClient, onHistory, onQueryClient }: HostProps) {
+function PluginAppHost({
+	initialEntries,
+	plugins,
+	client: providedClient,
+	transport,
+	onHistory,
+	onQueryClient,
+}: HostProps) {
 	const [state] = useState(() => {
 		const history = createMemoryHistory({ initialEntries });
 		const queryClient = createAdminQueryClient();
@@ -45,7 +54,13 @@ function PluginAppHost({ initialEntries, plugins, client: providedClient, onHist
 		};
 	});
 	return (
-		<MontiAdminApp client={state.client} queryClient={state.queryClient} history={state.history} plugins={plugins} />
+		<MontiAdminApp
+			client={state.client}
+			queryClient={state.queryClient}
+			transport={transport}
+			history={state.history}
+			plugins={plugins}
+		/>
 	);
 }
 
@@ -1407,5 +1422,45 @@ export const RegressionDiscardWithoutPageHost: Story = {
 		await leaveDialog();
 		app66History?.push("/media");
 		await waitFor(() => expect([screen.queryByRole("alertdialog"), answersShown()]).toEqual([null, undefined]));
+	},
+};
+
+function UploadPage({ api }: AdminPluginPageProps) {
+	const [result, setResult] = useState("");
+	const upload = async () => {
+		const percents: number[] = [];
+		const file = new File(["memo"], "memo.txt", { type: "text/plain" });
+		const item = await api.uploadMedia(file, { onProgress: (percent) => percents.push(percent) });
+		setResult(`${item.filename} ${percents.at(-1)}%`);
+	};
+	return (
+		<PageShell flushBottom header={<PageHeader title="보드" />}>
+			<div className="flex flex-col items-start gap-4 pt-4">
+				<Button onClick={() => void upload()}>올리기</Button>
+				<output>{result}</output>
+			</div>
+		</PageShell>
+	);
+}
+
+const uploadClient = createMemoryClient();
+export const RegressionPluginUploadsThroughHost: Story = {
+	name: "회귀: 플러그인 페이지의 uploadMedia가 앱의 클라이언트와 전송기로 파일을 등록하고 사이드바의 미디어 수를 늘린다",
+	render: () => (
+		<PluginAppHost
+			initialEntries={["/p/demo/board"]}
+			plugins={[boardPlugin(UploadPage)]}
+			client={uploadClient}
+			transport={memoryTransport}
+		/>
+	),
+	play: async () => {
+		const mediaItem = () => sidebar().getByRole("button", { name: /^미디어/ }).textContent;
+		const before = uploadClient.getSnapshot().media.length;
+		const upload = await screen.findByRole("button", { name: "올리기" });
+		await waitFor(() => expect(mediaItem()).toBe(`미디어${before}`));
+		await userEvent.click(upload);
+		await waitFor(() => expect([answersShown(), mediaItem()]).toEqual(["memo.txt 100%", `미디어${before + 1}`]));
+		expect(uploadClient.getSnapshot().media[0]).toMatchObject({ filename: "memo.txt", folder_id: null });
 	},
 };
