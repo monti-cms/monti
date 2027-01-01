@@ -1,6 +1,6 @@
 import type { CollectionIcon } from "@monti-cms/core/icons";
 
-// 컬렉션 아이콘을 고르는 화면의 묶음 · 이름 · 찾는 낱말. 그리는 그림은 `ui/collection-icon.tsx`가 잇는다.
+// 컬렉션 아이콘을 고르는 화면의 묶음 · 이름 · 찾는 낱말. 그리는 그림은 `ui/collection-icon.ts`가 잇는다.
 
 /** 아이콘 고르기 판의 묶음. 이 차례로 선다. */
 export const ICON_CATEGORIES = ["writing", "organize", "media", "tech", "people", "business", "living"] as const;
@@ -27,7 +27,7 @@ export const ICON_CATALOG = {
 	"file-text": entry("writing", "문서", "Document", "글 텍스트 포스트 post text page"),
 	files: entry("writing", "문서 묶음", "Files", "파일 자료 documents"),
 	"book-open": entry("writing", "펼친 책", "Open book", "책 독서 읽기 reading"),
-	"book-marked": entry("writing", "책갈피 꽂은 책", "Marked book", "책 독서 참고 reference"),
+	"book-bookmark": entry("writing", "책갈피 꽂은 책", "Marked book", "책 독서 참고 reference"),
 	"notebook-pen": entry("writing", "공책", "Notebook", "노트 일기 메모 diary journal note"),
 	newspaper: entry("writing", "신문", "Newspaper", "뉴스 기사 소식 news article press"),
 	"scroll-text": entry("writing", "두루마리", "Scroll", "역사 기록 약관 history changelog"),
@@ -60,10 +60,10 @@ export const ICON_CATALOG = {
 	video: entry("media", "비디오", "Video", "영상 동영상 movie"),
 	film: entry("media", "필름", "Film", "영화 영상 movie cinema"),
 	clapperboard: entry("media", "슬레이트", "Clapperboard", "영화 영상 제작 movie production"),
-	music: entry("media", "음악", "Music", "노래 악보 song audio"),
+	"eighth-notes": entry("media", "음악", "Music", "노래 악보 song audio"),
 	headphones: entry("media", "헤드폰", "Headphones", "음악 듣기 오디오 audio listen"),
 	mic: entry("media", "마이크", "Microphone", "녹음 인터뷰 음성 voice interview"),
-	podcast: entry("media", "팟캐스트", "Podcast", "방송 라디오 radio broadcast"),
+	"mic-signal": entry("media", "팟캐스트", "Podcast", "방송 라디오 radio broadcast"),
 	palette: entry("media", "팔레트", "Palette", "색 미술 디자인 color art design"),
 	paintbrush: entry("media", "붓", "Paintbrush", "그림 미술 칠 art paint"),
 	sparkles: entry("media", "반짝임", "Sparkles", "새로움 특별 ai new"),
@@ -104,7 +104,7 @@ export const ICON_CATALOG = {
 	wallet: entry("business", "지갑", "Wallet", "돈 예산 money budget"),
 	receipt: entry("business", "영수증", "Receipt", "주문 지출 청구 invoice expense"),
 	briefcase: entry("business", "서류 가방", "Briefcase", "일 경력 채용 포트폴리오 work job career portfolio"),
-	"building-2": entry("business", "건물", "Building", "회사 기업 사무실 company office"),
+	"building-complex": entry("business", "건물", "Building", "회사 기업 사무실 company office"),
 	landmark: entry("business", "관공서", "Landmark", "기관 은행 박물관 bank museum institution"),
 	"trending-up": entry("business", "상승 그래프", "Trending up", "성장 추세 growth trend"),
 	"chart-column": entry("business", "막대그래프", "Bar chart", "통계 차트 분석 statistics analytics"),
