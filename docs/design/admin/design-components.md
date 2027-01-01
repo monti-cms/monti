@@ -435,6 +435,12 @@ Bear · Obsidian처럼 기호까지 모두 보이는 마크다운 · MDX 원문�
 - `onOpenChange`는 폭이 560px 이상인지(`roomy`)를 함께 알린다. 좁은데 패널이 열려 있으면 부르는 쪽이 패널을 닫고 미리보기를 보인다.
 - 닫기나 판 안의 Escape로 닫으면 초점이 `미리보기` 버튼으로 돌아온다. 열 때는 초점을 옮기지 않는다.
 
+#### ImpactList · ImpactItem
+
+확인 대화상자(`ConfirmDialog`) 안에서 저장·삭제 시 함께 적용되는 영향 항목을 구조화해 보여 주는 목록이다. 둥근 채운 면(`rounded-control bg-fill`) 안에 가는 구분선(`divide-y divide-line-soft`)으로 항목을 나눈다. 스토리: `impact-list.stories.tsx`.
+
+- 각 `ImpactItem`은 왼쪽에 대상 이름(`wrap-anywhere font-semibold text-ink`), 오른쪽에 짧은 작업 태그(`danger` 빨강 · `warning` 변경 색 · `neutral` 흐린 색), 아래에 결과 설명(`text-ink-soft text-type-caption`)을 둔다.
+
 #### SwitchBar · SwitchBarItem
 
 탭 아래에서 볼 대상을 가로 한 줄로 고르는 줄이다. 지금 보는 항목은 바탕 없이 굵은 글자로만 서서 위의 `Tabs`와 겹쳐 보이지 않으며, 글자 크기는 부모 `Tab`(`control`, 13px)을 넘지 않는다(`control` 13px). 스토리: `switch-bar.stories.tsx`.
