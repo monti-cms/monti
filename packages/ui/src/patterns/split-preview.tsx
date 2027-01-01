@@ -11,7 +11,7 @@ import {
 	useRef,
 	useState,
 } from "react";
-import { Button, Icon } from "../foundation.ts";
+import { Button, Icon, Tooltip } from "../foundation.ts";
 import { closeOnEscape } from "../lib/escape-close.ts";
 import { cn } from "../lib/utils.ts";
 import { ToggleButton } from "./controls.tsx";
@@ -20,11 +20,14 @@ import { ToggleButton } from "./controls.tsx";
 
 /** 내용과 미리보기가 넉넉히 나란히 서는 가장 좁은 폭(px). 아래 `@max-[560px]`와 같은 값이다. */
 const ROOMY = 560;
+/** 머리 줄의 `미리보기` 버튼을 아이콘만으로 줄이는 폭(px). 오른쪽 패널이 열려 본문이 좁아져도 제목 자리를 지킨다. */
+const COMPACT = 420;
 
 interface SplitPreviewContextValue {
 	open: boolean;
 	sidePanelOpen: boolean;
 	shown: boolean;
+	compact: boolean;
 	toggleRef: RefObject<HTMLButtonElement | null>;
 	setBody: (el: HTMLDivElement | null) => void;
 	onToggle: () => void;
@@ -59,7 +62,7 @@ export function SplitPreview({ open, onOpenChange, sidePanelOpen = false, childr
 	const bodyRef = useRef<HTMLDivElement | null>(null);
 	const toggleRef = useRef<HTMLButtonElement | null>(null);
 	const [body, setBodyNode] = useState<HTMLDivElement | null>(null);
-	const [roomy, setRoomy] = useState(true);
+	const [size, setSize] = useState({ roomy: true, compact: false });
 
 	const setBody = useCallback((el: HTMLDivElement | null) => {
 		bodyRef.current = el;
@@ -68,7 +71,12 @@ export function SplitPreview({ open, onOpenChange, sidePanelOpen = false, childr
 
 	useLayoutEffect(() => {
 		if (!body) return;
-		const measure = () => setRoomy(body.getBoundingClientRect().width >= ROOMY);
+		const measure = () => {
+			const width = body.getBoundingClientRect().width;
+			const roomy = width >= ROOMY;
+			const compact = width > 0 && width < COMPACT;
+			setSize((prev) => (prev.roomy === roomy && prev.compact === compact ? prev : { roomy, compact }));
+		};
 		measure();
 		const observer = new ResizeObserver(measure);
 		observer.observe(body);
@@ -77,11 +85,11 @@ export function SplitPreview({ open, onOpenChange, sidePanelOpen = false, childr
 
 	// 본문이 내려가면 다음 번 마운트 때 기본 넓음 상태로 시작한다.
 	useEffect(() => {
-		if (!body) setRoomy(true);
+		if (!body) setSize({ roomy: true, compact: false });
 	}, [body]);
 
 	const isRoomy = () => (bodyRef.current?.getBoundingClientRect().width ?? 0) >= ROOMY;
-	const shown = open && (!sidePanelOpen || roomy);
+	const shown = open && (!sidePanelOpen || size.roomy);
 	const onToggle = () => {
 		const fits = isRoomy();
 		// 미리보기가 켜져 있지만 오른쪽 패널 때문에 숨어 있으면, 첫 클릭으로 패널을 닫고 바로 보여 준다.
@@ -94,7 +102,9 @@ export function SplitPreview({ open, onOpenChange, sidePanelOpen = false, childr
 	};
 
 	return (
-		<SplitPreviewContext.Provider value={{ open, sidePanelOpen, shown, toggleRef, setBody, onToggle, onClose }}>
+		<SplitPreviewContext.Provider
+			value={{ open, sidePanelOpen, shown, compact: size.compact, toggleRef, setBody, onToggle, onClose }}
+		>
 			{children}
 		</SplitPreviewContext.Provider>
 	);
@@ -105,14 +115,22 @@ export interface SplitPreviewToggleProps {
 	label: string;
 }
 
-/** 구역 머리(`PageSection.actions`)에 놓는 `미리보기` 토글 버튼. 닫기나 Escape 뒤 초점이 이 버튼으로 돌아온다. */
+/** 구역 머리(`PageSection.actions`)에 놓는 `미리보기` 토글 버튼. 폭이 좁아지면 아이콘과 말풍선으로 줄고, 닫기나 Escape 뒤 초점이 돌아온다. */
 export function SplitPreviewToggle({ label }: SplitPreviewToggleProps) {
-	const { shown, toggleRef, onToggle } = useSplitPreview("SplitPreviewToggle");
+	const { shown, compact, toggleRef, onToggle } = useSplitPreview("SplitPreviewToggle");
 	return (
-		<ToggleButton ref={toggleRef} pressed={shown} onClick={onToggle}>
-			<Icon icon={Eye} size="sm" />
-			{label}
-		</ToggleButton>
+		<Tooltip label={label} disabled={!compact}>
+			<ToggleButton
+				ref={toggleRef}
+				pressed={shown}
+				iconOnly={compact}
+				aria-label={compact ? label : undefined}
+				onClick={onToggle}
+			>
+				<Icon icon={Eye} size="sm" />
+				{compact ? null : label}
+			</ToggleButton>
+		</Tooltip>
 	);
 }
 

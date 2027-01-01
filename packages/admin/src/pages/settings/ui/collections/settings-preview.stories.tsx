@@ -307,15 +307,46 @@ export const TightToggleShowsPreview: Story = {
 };
 
 export const ViewSwitchDoesNotShift: Story = {
-	name: "회귀: 미리보기 버튼은 필드 보기에만 있고, 보기를 바꿔도 기본·필드 단추의 자리가 움직이지 않는다",
-	...windowOf(1440, 900),
-	render: collectionsAt({ collection: "posts" }, { dev: true, collections: { posts: postsOf(FIELDS) } }),
+	name: "회귀: 미리보기 버튼은 필드 보기에만 있고, 긴 컬렉션 이름에서도 보기를 바꿔도 기본·필드 단추의 자리가 움직이지 않는다",
+	...windowOf(1152, 720),
+	render: collectionsAt(
+		{ collection: "posts" },
+		{
+			dev: true,
+			collections: {
+				posts: { ...postsOf(FIELDS), label: "자주 묻는 질문과 운영 안내를 모아 둔 아주 긴 컬렉션 이름" },
+			},
+		},
+	),
 	play: async ({ canvas }) => {
 		const fieldsTab = await canvas.findByRole("radio", { name: "필드" });
 		const before = fieldsTab.getBoundingClientRect();
 		expect(canvas.queryByRole("button", { name: "미리보기" })).toBeNull();
 		await userEvent.dblClick(fieldsTab);
 		await previewButton(canvas);
-		expect([fieldsTab.getBoundingClientRect().left, queryPreview(canvas)]).toEqual([before.left, null]);
+		const after = fieldsTab.getBoundingClientRect();
+		expect([after.left, after.top, queryPreview(canvas)]).toEqual([before.left, before.top, null]);
+	},
+};
+
+export const LongTitleDoubleClickStable: Story = {
+	name: "회귀: 좁은 화면에서 컬렉션 이름이 길어도 필드를 더블클릭할 때 머리 줄이 접히지 않아 클릭한 필드가 그대로 열린다",
+	...windowOf(1152, 720),
+	render: collectionsAt(
+		{ collection: "posts", view: "fields" },
+		{
+			dev: true,
+			collections: {
+				posts: { ...postsOf(FIELDS), label: "자주 묻는 질문과 운영 안내를 모아 둔 아주 긴 컬렉션 이름" },
+			},
+		},
+	),
+	play: async ({ canvas, canvasElement }) => {
+		const summary = await findRow(canvas, "조회수");
+		const topBefore = summary.getBoundingClientRect().top;
+		await userEvent.dblClick(summary);
+		await findPanel(canvas, "조회수");
+		expect(summary.getBoundingClientRect().top).toBe(topBefore);
+		expect(canvasElement.querySelector('[data-slot="page-section-actions"]')?.getBoundingClientRect().height).toBe(32);
 	},
 };

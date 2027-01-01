@@ -171,4 +171,19 @@ export const Tight: Story = {
 	},
 };
 
+export const CompactToggle: Story = {
+	name: "420px보다 좁으면 미리보기 버튼이 아이콘만으로 줄어 머리 한 줄 높이를 지킨다",
+	args: { width: 308, sidePanelOpen: true },
+	play: async ({ args, canvas, canvasElement, userEvent }) => {
+		const button = toggleOf(canvas);
+		const actions = slotBox(canvasElement, "page-section-actions");
+		await waitFor(() =>
+			expect([button.getBoundingClientRect().width, button.getAttribute("aria-pressed")]).toEqual([32, "false"]),
+		);
+		await expect(actions.height).toBe(32);
+		await userEvent.click(button);
+		await expect(args.onOpenChange).toHaveBeenLastCalledWith(true, { roomy: false });
+	},
+};
+
 export const Dark: Story = { name: "어두운 화면", globals: { theme: "dark" } };
