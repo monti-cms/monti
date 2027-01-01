@@ -1,5 +1,6 @@
 import {
 	Button,
+	Divider,
 	EmptyState,
 	MontiMotion,
 	PageSection,
@@ -8,6 +9,8 @@ import {
 	SegmentedControl,
 	Skeleton,
 	SplitPreview,
+	SplitPreviewBody,
+	SplitPreviewToggle,
 } from "@monti-cms/ui";
 import { Plus } from "lucide-react";
 import { useCallback, useEffect, useRef } from "react";
@@ -144,45 +147,71 @@ function CollectionsView({ location, onNavigate, work, panelSlot, confirmLeave }
 						</PageSection>
 					) : null}
 					{collection === undefined ? null : (
-						<PageSection
-							title={
-								<CollectionTitle
-									name={collections[collection]?.label}
-									collection={collection}
-									isReadOnly={isReadOnly}
-								/>
-							}
-							actions={
-								<SegmentedControl
-									aria-label={t.view.label}
-									value={screen.kind === "info" ? "info" : "fields"}
-									options={[
-										{ value: "info", label: t.view.info },
-										{ value: "fields", label: t.view.fields },
-									]}
-									onValueChange={(view) => onNavigate({ collection, view: view === "fields" ? "fields" : undefined })}
-								/>
-							}
+						<SplitPreview
+							open={screen.kind === "fields" && screen.preview}
+							sidePanelOpen={screen.kind === "fields" && screen.panel !== undefined}
+							// 좁아서 패널과 함께 설 자리가 없으면 패널을 닫고 미리보기를 보인다.
+							onOpenChange={(next, { roomy }) => {
+								if (screen.kind !== "fields") return;
+								onNavigate(
+									fieldsLocation({
+										collection: screen.collection,
+										preview: next,
+										panel: next && !roomy ? undefined : screen.panel,
+									}),
+								);
+							}}
 						>
-							{screen.kind === "info" ? (
-								<CollectionInfo
-									key={collection}
-									work={work}
-									collection={collection}
-									onNavigate={onNavigate}
-									onRemove={() => actions.removeCollection(collection)}
-								/>
-							) : null}
-							{screen.kind === "fields" ? (
-								<FieldsView
-									screen={screen}
-									work={work}
-									actions={isDev ? actions.field : undefined}
-									onNavigate={onNavigate}
-									slot={panelSlot}
-								/>
-							) : null}
-						</PageSection>
+							<PageSection
+								title={
+									<CollectionTitle
+										name={collections[collection]?.label}
+										collection={collection}
+										isReadOnly={isReadOnly}
+									/>
+								}
+								actions={
+									<>
+										{screen.kind === "fields" ? (
+											<>
+												<SplitPreviewToggle label={t.preview.open} />
+												<Divider orientation="vertical" />
+											</>
+										) : null}
+										<SegmentedControl
+											aria-label={t.view.label}
+											value={screen.kind === "info" ? "info" : "fields"}
+											options={[
+												{ value: "info", label: t.view.info },
+												{ value: "fields", label: t.view.fields },
+											]}
+											onValueChange={(view) =>
+												onNavigate({ collection, view: view === "fields" ? "fields" : undefined })
+											}
+										/>
+									</>
+								}
+							>
+								{screen.kind === "info" ? (
+									<CollectionInfo
+										key={collection}
+										work={work}
+										collection={collection}
+										onNavigate={onNavigate}
+										onRemove={() => actions.removeCollection(collection)}
+									/>
+								) : null}
+								{screen.kind === "fields" ? (
+									<FieldsView
+										screen={screen}
+										work={work}
+										actions={isDev ? actions.field : undefined}
+										onNavigate={onNavigate}
+										slot={panelSlot}
+									/>
+								) : null}
+							</PageSection>
+						</SplitPreview>
 					)}
 				</RailLayout>
 			)}
@@ -230,16 +259,9 @@ function FieldsView({
 	const list = useReturnFocus({ panelKey: panel && JSON.stringify(panel), isShellOpen: slot.open });
 	return (
 		<>
-			<SplitPreview
-				label={t.preview.open}
+			<SplitPreviewBody
 				title={t.preview.title}
 				closeLabel={t.preview.close}
-				open={preview}
-				// 좁아서 패널과 함께 설 자리가 없으면 패널을 닫고 미리보기를 보인다.
-				onOpenChange={(next, { roomy }) =>
-					onNavigate(fieldsLocation({ collection, preview: next, panel: next && !roomy ? undefined : panel }))
-				}
-				sidePanelOpen={panel !== undefined}
 				preview={<FormPreview key={`${work.epoch}/${collection}`} fields={collections[collection]?.fields ?? {}} />}
 			>
 				<div {...list}>
@@ -261,7 +283,7 @@ function FieldsView({
 						actions={actions}
 					/>
 				</div>
-			</SplitPreview>
+			</SplitPreviewBody>
 			{place && actions ? (
 				<InShell slot={slot}>
 					<FieldEditPanel

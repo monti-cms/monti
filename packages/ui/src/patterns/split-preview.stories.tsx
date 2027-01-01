@@ -1,26 +1,63 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { type ComponentProps, useState } from "react";
 import { expect, fn, waitFor } from "storybook/test";
-import { Field, Input } from "../foundation.ts";
+import { Divider, Field, Input, SegmentedControl } from "../foundation.ts";
 import { FieldList, FieldListItem, FieldRow } from "./field-list.tsx";
-import { SplitPreview } from "./split-preview.tsx";
+import { PageSection } from "./page-shell.tsx";
+import { SplitPreview, SplitPreviewBody, SplitPreviewToggle } from "./split-preview.tsx";
 
-type Props = ComponentProps<typeof SplitPreview> & { width: number };
+type Props = Omit<ComponentProps<typeof SplitPreview>, "children"> &
+	ComponentProps<typeof SplitPreviewBody> & {
+		label: string;
+		width: number;
+	};
 
 /** 열림을 들고 있는 칸. `width`는 설정 화면의 상세 칸이 갖는 폭이다. */
-function Demo({ width, open: initial, onOpenChange, ...props }: Props) {
+function Demo({
+	width,
+	label,
+	title,
+	closeLabel,
+	preview,
+	open: initial,
+	onOpenChange,
+	sidePanelOpen,
+	children,
+}: Props) {
 	const [open, setOpen] = useState(initial);
 	return (
 		<div data-monti-surface="block" className="bg-block p-6">
 			<div style={{ width }}>
 				<SplitPreview
-					{...props}
 					open={open}
+					sidePanelOpen={sidePanelOpen}
 					onOpenChange={(next, place) => {
 						setOpen(next);
 						onOpenChange(next, place);
 					}}
-				/>
+				>
+					<PageSection
+						title="글"
+						actions={
+							<>
+								<SplitPreviewToggle label={label} />
+								<Divider orientation="vertical" />
+								<SegmentedControl
+									aria-label="보기"
+									value="fields"
+									options={[
+										{ value: "info", label: "기본" },
+										{ value: "fields", label: "필드" },
+									]}
+								/>
+							</>
+						}
+					>
+						<SplitPreviewBody title={title} closeLabel={closeLabel} preview={preview}>
+							{children}
+						</SplitPreviewBody>
+					</PageSection>
+				</SplitPreview>
 			</div>
 		</div>
 	);

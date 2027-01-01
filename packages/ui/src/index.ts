@@ -249,7 +249,7 @@ export {
 	SourceTitleHighlight,
 } from "./patterns/source-marks.tsx";
 export { SourceSplit, type SourceSplitLabels, type SourceSplitProps } from "./patterns/source-split.tsx";
-export { SplitPreview, type SplitPreviewProps } from "./patterns/split-preview.tsx";
+export * from "./patterns/split-preview.tsx";
 export {
 	StatusBar,
 	StatusBarButton,

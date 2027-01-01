@@ -425,9 +425,9 @@ Bear · Obsidian처럼 기호까지 모두 보이는 마크다운 · MDX 원문�
 
 설정 > 컬렉션처럼 대상 목록(왼쪽 `168px` 레일)과 선택된 대상의 상세 영역(오른쪽 `flex-1`)을 나란히 두는 2단 틀이다. 레일에는 `RailItem`(항목 이름 · 선택적 보조 개수 `count` · 활성 상태 `aria-current`)과 하단 `+ 새 컬렉션` 동작이 서고, 오른쪽 상단에는 선택된 컬렉션의 이름·모노 키와 `[기본 | 필드]` 전환이 선다. 폭이 `1024px`보다 좁아지면 레일이 위로 접혀 본문이 전체 폭을 쓴다. 스토리: `rail-layout.stories.tsx`.
 
-#### SplitPreview
+#### SplitPreview · SplitPreviewToggle · SplitPreviewBody
 
-고치는 내용(필드 목록) 바로 오른쪽 옆에 그 결과를 보이는 284px 판을 나란히 세우는 틀이다. 오른쪽 위의 `미리보기` 버튼(`ToggleButton`)으로 여닫고, 아래로는 내려가지 않는다. 스토리: `split-preview.stories.tsx`.
+고치는 내용(필드 목록) 바로 오른쪽 옆에 그 결과를 보이는 284px 판을 나란히 세우는 복합 틀이다. `SplitPreview`가 문맥을 감싸고, `SplitPreviewToggle`은 구역 머리(`PageSection.actions`)의 보기 전환 왼쪽에 `Divider`와 함께 서서 별도 도구 줄을 만들지 않으며, `SplitPreviewBody`가 내용 오른쪽에 미리보기 판을 세운다. 아래로는 내려가지 않는다. 스토리: `split-preview.stories.tsx`.
 
 - 판은 `block` 면에 `line` 테두리이고 안쪽 여백은 16px, 내용과의 사이는 16px이다.
 - 오른쪽 패널(`sidePanelOpen`)이 열려 있고 폭이 560px보다 좁으면 판을 잠시 숨긴다. 적던 값은 남아 패널이 닫히면 그대로 다시 보인다. 패널이 없으면 좁아도 나란히 서고, 판이 절반까지 줄어든다.
