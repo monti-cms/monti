@@ -1,6 +1,7 @@
 import type { Kysely, Transaction } from "kysely";
 import type { z } from "zod";
 import type { Database, Migration } from "../db/types";
+import type { CollectionIcon } from "../icons";
 import type { BlockDefinition, MarkDefinition } from "../rich-text/types";
 
 /** The shape of the user schema (`monti.schema.ts`): the content languages and the collections with their fields. */
@@ -9,11 +10,13 @@ export interface Schema {
 	collections: Record<string, CollectionSchema>;
 }
 
-/** A collection: `body` gives its entries a rich-text body; `label` and `description` are shown in the admin. */
+/** A collection: `body` gives its entries a rich-text body; `label`, `description` and `icon` are shown in the admin. */
 export interface CollectionSchema {
 	body?: boolean;
 	label?: string;
 	description?: string;
+	/** One of `COLLECTION_ICONS`. Without it the admin picks its default icon. */
+	icon?: CollectionIcon;
 	fields: Record<string, FieldSchema>;
 }
 

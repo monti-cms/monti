@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { COLLECTION_ICONS } from "../icons";
 import { MontiError } from "./errors";
 import type { FieldSchema, Schema, ValueFieldSchema } from "./types";
 
@@ -56,6 +57,7 @@ const collection = z.object({
 	body: z.boolean().optional(),
 	label: z.string().optional(),
 	description: z.string().optional(),
+	icon: z.enum(COLLECTION_ICONS).optional(),
 	fields: fields.refine(
 		(collectionFields) => !fieldKeysOf(collectionFields).some((key) => reservedFieldKeys.includes(key)),
 		{
@@ -197,7 +199,7 @@ export const localesShape = z
 	.min(1, { message: "언어 목록에는 최소 하나의 언어 코드가 있어야 합니다" })
 	.refine(hasUniqueLocales, { message: "언어 목록에 대소문자만 다른 중복 코드가 있습니다" });
 
-/** 컬렉션 목록 규칙: 정의된 8종 필드, 예약어·금지 기호·식별자 한도·관계 대상 검증. */
+/** 컬렉션 목록 규칙: 정의된 8종 필드, 허용된 아이콘, 예약어·금지 기호·식별자 한도·관계 대상 검증. */
 export const collectionsShape = z
 	.record(z.string(), collection)
 	.refine(hasCollectionKeys, {
