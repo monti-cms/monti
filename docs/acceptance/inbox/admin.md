@@ -1,0 +1,363 @@
+# `@monti-cms/inbox/admin` 인수 조건 (3단계)
+
+[`docs/refactor/inbox.md`](../../refactor/inbox.md) 7절과 [`docs/refactor/admin.md`](../../refactor/admin.md) 4절을 바탕으로 정한 `@monti-cms/inbox` 어드민 UI 플러그인(`./admin`, `./admin.css`)의 인수 조건이다.
+
+| 영역 | 하는 일 | 주요 경계 · 거절 |
+|---|---|---|
+| 인박스 목록 · 배지 · 필터 | 사이드바 `인박스` 페이지(`id: "inbox"`, `useBadge`로 `status: "inbox"` 건수 표시)에서 `inbox.list` · `inbox.tags`를 불러와 메이슨리(기본) · 리스트 보기를 전환(보기 전환 순서: 좌측 리스트 · 우측 메이슨리, `localStorage` 저장)하고, 태그 필터 · `인박스`/`보관됨` 상태 전환 · `search` 검색 · 이어 불러오기를 제공한다. `api.language`에 따라 한국어·영어를 전환한다 | `inbox` 0건 시 배지 숨김, 인박스 빈 상태와 검색/필터 결과 없음 구분, 목록 조회 실패 시 오류 안내와 `다시 시도` 복구 |
+| 상단 옴니바 캡처 · 미디어 폴더 | 상단 통합 입력창에서 메모 저장(`inbox.create({ body })`), `http://`·`https://` URL 입력 시 `inbox.fetchLink` 미리보기 후 저장(`inbox.create({ link })`, `link.title`을 최상위 `title`에 중복 복사하지 않음), 이미지·일반 파일 선택/드롭 시 루트 `mediaFolder`(기본 `"inbox"`, 옵션 변경 가능) 폴더를 찾아(없으면 생성, `CONFLICT` 시 재조회) `api.uploadMedia` → `inbox.create`로 `image`/`file` 블록 조각을 만든다 | `fetchLink` 실패 시에도 URL만으로 저장, `storage` 미설정 사이트에서는 파일 선택·드롭 비활성화 및 안내, 빈 입력·중복 제출·한글 IME 조합 중(`isComposingKey`) `Enter` 오동작 차단, 업로드·생성 실패 시 오류 안내 |
+| 단일 컬럼 상세 모달 · 미디어 사용처 | 카드 클릭(또는 `?item=<id>` 쿼리)으로 단일 컬럼 모달을 열어 제목 · 링크(`원문 ↗`) · `DocEditor`(`uploadFolderId` → `mediaFolder`) · 태그 · 연결된 글(있을 때만)을 편집·저장(명시적 `저장` 단추 + 자동 저장, 최신 `expected_updated_at` 반영)하고, 보관/복원(`status: "archived" | "inbox"`) · 확인 창을 거친 삭제 · 단건 초안 승격(`api.navigate`)을 수행한다. `mediaUses`(`kind: "inbox"`)로 미디어 상세 패널 `쓰는 곳`에 조각 제목(무제 이미지 조각 포함)과 `/p/inbox/inbox?item=<id>` 링크를 제공한다 | 안전하지 않은 `link.url`·`link.image` 차단, 상세 조회 실패(`INTERNAL_ERROR` 재시도 · `NOT_FOUND` 닫기), 미저장 변경 중 닫기·이탈 시 `useUnsavedGuard` 확인 창으로 보호, 동시 수정 `CONFLICT` 안내, 삭제 확인 창 필수 |
+| 다중 선택 · 병합 순서 · 일괄 작업 | 카드의 `선택` 단추나 `Cmd/Ctrl+클릭`으로 선택 모드에 들어가면 이후 카드 클릭만으로 `1 → 2 → 3` 순번 선택·해제가 되고 우측 `FloatingPanel`이 열린다. 드래그 앤 드롭 또는 `↑`/`↓` 단추로 병합 순서를 바꾼 뒤 대상 컬렉션·언어를 골라 `inbox.promote`로 초안을 만들고(경고가 없으면 즉시 이동, 경고가 있으면 경고 확인 창에서 `초안 열기` 후 이동), `일괄 보관`(`inbox.update`) · 확인 창을 거친 `일괄 삭제`(`inbox.delete`)를 실행한다 | `Escape`로 선택 해제, 승격·보관·삭제 진행 중 중복 클릭 차단, 실패 시 오류 안내 및 선택 유지 |
+| 글 편집기 `자료` 패널 | 저장된 글 편집 화면(`screen === "editor"`, `entryId !== "new"`)에서만 상태 줄 `자료` 단추와 연결 조각 수 배지를 표시하고, 팝업의 `연결됨` 탭에서 연결 조각을 읽고 해제하며 `찾기` 탭에서 인박스를 검색해 현재 글에 연결한다. 열린 채 다른 글로 옮기면 새 글의 연결 자료로 갱신한다 | 새 글·다른 화면 숨김, 연결 0건 시 배지 숨김, 연결·해제 진행 중 중복 클릭 차단 및 실패(`CONFLICT` 등) 시 오류 안내 |
+| 순수 계산 규칙 (`src/admin/model/`) | `mediaFolder` 옵션 정규화·검증, 옴니바 URL/검색 판별, 안전 외부 URL 판별, 목록 요청(`search`) 조립, 다음 오프셋, 업로드 파일 블록 생성(`image`/`file`), 다중 선택 토글·순서 이동, 루트 미디어 폴더 찾기(정확 일치 우선), 승격 경고 3종 문구 변환, 편집기 `자료` 표시 조건, `localStorage` 보기 모드 복원을 순수 함수로 제공한다 | 빈 `mediaFolder` 거절, 비정상 URL·제어 문자 차단, 범위 밖 이동·하위 폴더 제외, 손상된 저장소 값 기본값 복구 |
+
+---
+
+## 1. 인박스 목록 · 배지 · 필터 흐름
+
+### 핵심 요구사항
+
+<details>
+<summary><strong><code>INB-ADM-1</code></strong> 사이드바 인박스 배지는 미보관 조각 건수를 표시하고 0건이면 숨긴다</summary>
+
+- **전제**: `status: "inbox"` 조각이 4건인 상태와 0건인 상태가 각각 주어진다
+- **행동**: 각 상태에서 `inboxAdmin`의 `pages` 항목 `useBadge(api)`를 평가한다
+- **결과**:
+  - `INB-ADM-1.1` 조각이 4건이면 배지 숫자 `4`가 반환된다
+  - `INB-ADM-1.2` 조각이 0건이면 `undefined`가 반환되어 배지가 숨겨진다
+
+</details>
+
+<details>
+<summary><strong><code>INB-ADM-2</code></strong> 인박스 화면은 목록과 태그를 불러와 메이슨리와 리스트 보기를 전환하고 브라우저에 기억한다</summary>
+
+- **전제**: `inbox` 상태 조각 25건(첫 묶음 `limit: 20`, 다음 묶음 5건, 태그 `"설계"`·`"AI"` 포함)이 있다
+- **행동**: 인박스 화면을 열어 초기 메이슨리 목록을 확인한 뒤 보기 전환(좌측 `리스트` · 우측 `메이슨리`)에서 `리스트`를 클릭하고 이어 불러오기를 실행한다
+- **결과**:
+  - `INB-ADM-2.1` 초기 진입 시 `inbox.list({ status: "inbox", limit: 20, offset: 0 })`와 `inbox.tags({ status: "inbox" })`가 호출되어 메이슨리 카드가 표시된다
+  - `INB-ADM-2.2` `리스트` 클릭 시 목록 레이아웃으로 바뀌고 `localStorage`에 `"list"`가 저장된다
+  - `INB-ADM-2.3` 이어 불러오기 실행 시 `offset: 20`으로 호출되어 25건이 모두 표시된다
+
+</details>
+
+<details>
+<summary><strong><code>INB-ADM-3</code></strong> 상태·태그·검색 필터로 인박스 목록을 좁혀 조회한다</summary>
+
+- **전제**: `inbox` 상태 조각(태그 `"설계"` 포함)과 `archived` 상태 조각이 있다
+- **행동**: ① `설계` 태그 칩을 클릭하고, ② 상단 옴니바에 `"시스템"`을 입력해 검색한 뒤, ③ `보관됨` 상태로 전환한다
+- **결과**:
+  - `INB-ADM-3.1` 태그 클릭 시 `inbox.list`가 `{ status: "inbox", tag: "설계", limit: 20, offset: 0 }`으로 호출된다
+  - `INB-ADM-3.2` 검색어 입력 시 `inbox.list`가 `search: "시스템"` 조건으로 호출된다
+  - `INB-ADM-3.3` `보관됨` 전환 시 `inbox.list`와 `inbox.tags`가 `status: "archived"`로 호출된다
+
+</details>
+
+<details>
+<summary><strong><code>INB-ADM-4</code></strong> 관리자 표시 언어가 영어이면 인박스 화면의 주요 버튼과 상태 문구가 영어로 표시된다</summary>
+
+- **전제**: `api.language`가 `"en"`이고 `inbox` 조각 1건이 있다
+- **행동**: 인박스 화면을 연다
+- **결과**:
+  - `INB-ADM-4.1` 상태 전환(`Inbox` · `Archived`)과 보기 전환(`List` · `Masonry`) 문구가 영어로 표시된다
+
+</details>
+
+### 경계 · 방어 검증
+
+<details>
+<summary><strong><code>INB-ADM-5</code></strong> 목록 조회에 실패하면 오류 안내와 다시 시도 단추를 보여 주고 재시도로 복구하며 빈 상태를 구분해 안내한다</summary>
+
+- **전제**: 첫 `inbox.list` 요청이 `INTERNAL_ERROR`로 실패하고, 재시도 시 빈 목록 `{ items: [], total: 0 }`을 돌려준다
+- **행동**: 인박스 화면을 열어 오류를 확인한 뒤 `다시 시도` 단추를 클릭한다
+- **결과**:
+  - `INB-ADM-5.1` 오류 안내와 `다시 시도` 단추가 표시된다
+  - `INB-ADM-5.2` `다시 시도` 클릭 후 인박스 빈 상태 안내가 표시된다
+
+</details>
+
+<details>
+<summary><strong><code>INB-ADM-6</code></strong> 검색 결과가 없으면 빈 인박스와 구분되는 결과 없음 안내를 보여 주고 필터 초기화로 복구한다</summary>
+
+- **전제**: 인박스에 조각 1건이 있으나 `search: "없는키워드"` 요청에는 빈 목록을 돌려준다
+- **행동**: 옴니바에 `"없는키워드"`를 입력해 결과를 확인한 뒤 `필터 지우기`를 클릭한다
+- **결과**:
+  - `INB-ADM-6.1` 검색 결과 없음 안내와 `필터 지우기` 단추가 표시된다
+  - `INB-ADM-6.2` `필터 지우기` 클릭 시 검색어가 비워지고 원래 조각이 다시 표시된다
+
+</details>
+
+---
+
+## 2. 상단 옴니바 캡처 · 미디어 폴더 흐름
+
+### 핵심 요구사항
+
+<details>
+<summary><strong><code>INB-ADM-7</code></strong> 상단 옴니바에 메모를 입력해 저장하면 문단 본문 조각을 만들고 목록과 배지를 갱신한다</summary>
+
+- **전제**: 인박스 화면이 열려 있다
+- **행동**: 상단 옴니바에 `"새 아이디어 메모"`를 입력하고 `메모로 저장` 단추를 클릭한다
+- **결과**:
+  - `INB-ADM-7.1` `inbox.create`가 `"새 아이디어 메모"` 문단 블록을 담은 `body`로 호출된다(`title`은 생략)
+  - `INB-ADM-7.2` 입력창이 비워지고 `inbox` 쿼리 캐시가 무효화되어 새 조각이 목록에 나타난다
+
+</details>
+
+<details>
+<summary><strong><code>INB-ADM-8</code></strong> 상단 옴니바에 URL을 입력하면 링크 미리보기를 불러와 보여 주고 저장하며 조회 실패 시에도 URL만으로 저장한다</summary>
+
+- **전제**: ① `inbox.fetchLink`가 `{ url, title: "로컬 퍼스트", description: "요약", image: null, site_name: "inkandswitch.com" }`를 돌려주는 URL과, ② `inbox.fetchLink`가 `BAD_REQUEST`로 실패하는 URL이 준비되어 있다
+- **행동**: ①을 옴니바에 입력해 미리보기 표시를 확인한 뒤 저장하고, 이어 ②를 입력해 실패 상태를 확인한 뒤 저장한다
+- **결과**:
+  - `INB-ADM-8.1` ①에서 `inbox.fetchLink`로 제목·도메인 미리보기가 표시되고, 저장 시 `inbox.create`가 채워진 `link`로 호출되며 `link.title`을 최상위 `title`에 중복 복사하지 않는다
+  - `INB-ADM-8.2` ②에서 `fetchLink`가 실패해도 막히지 않고 `{ link: { url } }`로 `inbox.create`가 정상 호출된다
+
+</details>
+
+<details>
+<summary><strong><code>INB-ADM-9</code></strong> 이미지와 일반 파일을 올리면 설정된 루트 미디어 폴더에 업로드하고 파일 유형에 맞는 블록 조각을 만든다</summary>
+
+- **전제**: `createInboxAdminPlugin({ mediaFolder: "scraps" })`로 만든 인박스 화면에 저장소가 설정되어 있고(`config.get`에 `storage` 존재), 처음에는 루트 `"scraps"` 폴더가 없으며 첫 `folders.create`가 `CONFLICT`를 돌려준 뒤 재조회된 `folders.list`에 루트 `"scraps"` 폴더가 포함되어 있다
+- **행동**: PNG 이미지 파일과 PDF 파일을 차례로 선택해 올린다
+- **결과**:
+  - `INB-ADM-9.1` `folders.list({ scope: "media" })` 조회 후 `folders.create({ scope: "media", name: "scraps", parent_id: null })`가 시도되고, `CONFLICT` 시 재조회한 루트 `"scraps"` 폴더 ID로 `api.uploadMedia`가 호출된다
+  - `INB-ADM-9.2` PNG는 `{ type: "image", attrs: { mediaId } }` 블록 본문으로, PDF는 `{ type: "file", attrs: { mediaId } }` 블록 본문으로 각각 `inbox.create`가 호출된다
+
+</details>
+
+### 경계 · 방어 검증
+
+<details>
+<summary><strong><code>INB-ADM-10</code></strong> 파일 저장소가 설정되지 않은 사이트에서는 파일 업로드와 드롭을 비활성화하고 안내한다</summary>
+
+- **전제**: `config.get` 응답에 `storage`가 없는 사이트에서 인박스 화면이 열려 있다
+- **행동**: 상단 옴니바의 파일 올리기 단추 상태를 확인하고 PNG 파일을 화면에 드롭한다
+- **결과**:
+  - `INB-ADM-10.1` 파일 올리기 단추가 비활성화되고 저장소 미설정 안내가 제공된다
+  - `INB-ADM-10.2` 파일을 드롭해도 `api.uploadMedia`와 `inbox.create`가 호출되지 않는다
+
+</details>
+
+<details>
+<summary><strong><code>INB-ADM-11</code></strong> 빈 입력·한글 조합 중 Enter·저장 진행 중 중복 제출을 막고 생성이나 업로드 실패 시 오류를 안내한다</summary>
+
+- **전제**: `inbox.create`가 첫 호출에서 지연 뒤 `INTERNAL_ERROR`로 실패하도록 설정된 인박스 화면이 열려 있다
+- **행동**: ① 공백만 입력해 저장 가능 여부를 확인하고, ② 텍스트를 입력한 상태에서 IME 조합 중(`isComposing: true`) `Enter`를 누른 뒤, ③ 정상 저장을 연속 두 번 클릭해 실패 응답을 기다린다
+- **결과**:
+  - `INB-ADM-11.1` 공백 입력과 IME 조합 중 `Enter`에서는 `inbox.create`가 호출되지 않는다
+  - `INB-ADM-11.2` 저장 진행 중 중복 제출이 차단되어 `inbox.create`가 1회만 호출되고, 실패 후 오류 안내가 표시되며 입력 내용이 유지된다
+
+</details>
+
+---
+
+## 3. 단일 컬럼 상세 모달 · 미디어 사용처 흐름
+
+### 핵심 요구사항
+
+<details>
+<summary><strong><code>INB-ADM-12</code></strong> 카드를 클릭하면 단일 컬럼 상세 모달이 열리고 제목·본문·태그 편집과 본문 안 이미지 업로드를 저장한다</summary>
+
+- **전제**: 제목, 안전한 링크(`https://typesafe.ai/jev`), 본문, 태그 `["AI"]`, 연결된 글 1건을 가진 조각과 루트 `"inbox"` 미디어 폴더가 있다
+- **행동**: 카드를 클릭해 모달을 연 뒤 제목과 태그(`"설계"` 추가)를 고치고 `DocEditor` 본문에 PNG 파일을 드롭한 다음 명시적 `저장` 단추를 클릭한다
+- **결과**:
+  - `INB-ADM-12.1` `inbox.get({ id })`가 호출되어 단일 컬럼 모달에 제목, `원문 ↗` 외부 링크(`rel="noopener noreferrer"`), `DocEditor`, 태그 칩, 연결된 글이 표시된다
+  - `INB-ADM-12.2` 모달 안 `DocEditor`에 드롭한 이미지가 최상위가 아닌 루트 `"inbox"` 폴더로 업로드된다
+  - `INB-ADM-12.3` `저장` 클릭 시 최신 `expected_updated_at`과 수정된 내용으로 `inbox.update`가 호출되고 반환된 새 `updated_at`으로 상태가 갱신된다
+
+</details>
+
+<details>
+<summary><strong><code>INB-ADM-13</code></strong> 상세 모달에서 자동 저장이 끝나면 최신 수정 시각이 반영되어 뒤이은 수동 저장이나 보관이 충돌하지 않는다</summary>
+
+- **전제**: 상세 모달이 열려 있고 `inbox.update`가 저장마다 새 `updated_at`을 돌려준다
+- **행동**: 제목을 고쳐 자동 저장 완료를 기다린 뒤 모달에서 `보관` 단추를 클릭한다
+- **결과**:
+  - `INB-ADM-13.1` 자동 저장으로 `inbox.update`가 호출되고 미저장 상태가 해제된다
+  - `INB-ADM-13.2` 뒤이은 `보관` 호출의 `expected_updated_at`에 자동 저장이 돌려준 최신 `updated_at`이 전달된다
+
+</details>
+
+<details>
+<summary><strong><code>INB-ADM-14</code></strong> 상세 모달에서 조각을 보관하고 보관된 조각을 다시 인박스로 복원할 수 있다</summary>
+
+- **전제**: `inbox` 상태 조각과 `archived` 상태 조각이 각각 있다
+- **행동**: ① `inbox` 조각 모달에서 `보관`을 클릭하고, ② `archived` 조각 모달에서 `복원`을 클릭한다
+- **결과**:
+  - `INB-ADM-14.1` `보관` 클릭 시 `inbox.update({ id, status: "archived", expected_updated_at })`가 호출된다
+  - `INB-ADM-14.2` `복원` 클릭 시 `inbox.update({ id, status: "inbox", expected_updated_at })`가 호출된다
+
+</details>
+
+<details>
+<summary><strong><code>INB-ADM-15</code></strong> 상세 모달에서 삭제는 확인 창을 거쳐 실행하고 단건 초안 승격은 새 글 편집기로 이동한다</summary>
+
+- **전제**: 조각 둘과 `posts`(`ko`) 컬렉션이 있고, 단건 `inbox.promote`가 경고 없이 새 글 초안을 돌려준다
+- **행동**: ① 첫 조각 모달에서 `삭제`를 눌러 열린 확인 창에서 삭제를 확정하고, ② 둘째 조각 모달에서 `초안으로 만들기`로 `posts`·`ko`를 골라 실행한다
+- **결과**:
+  - `INB-ADM-15.1` `삭제` 확인 창 확정 전에는 `inbox.delete`가 호출되지 않고 확정 뒤에만 `inbox.delete({ id })`가 호출되어 모달이 닫힌다
+  - `INB-ADM-15.2` 단건 승격 시 `inbox.promote({ ids: [둘째 조각 ID], collection: "posts", locale: "ko" })`가 호출되고 `api.navigate("/c/posts/<entryId>?locale=ko")`로 이동한다
+
+</details>
+
+<details>
+<summary><strong><code>INB-ADM-16</code></strong> 쿼리 문자열로 조각을 지정해 진입하면 상세 모달이 바로 열리고 미디어 사용처 확장점이 제목과 이동 링크를 제공한다</summary>
+
+- **전제**: 제목이 있는 조각(`"영감 메모"`), 제목 없는 이미지 조각(`title: null`), 삭제된 조각(`NOT_FOUND`)이 있다
+- **행동**: ① `search: "?item=<영감 메모 ID>"`로 인박스 페이지를 열고, ② `inboxAdmin.mediaUses`의 `kind: "inbox"` 렌더러로 세 조각을 각각 해석한다
+- **결과**:
+  - `INB-ADM-16.1` 인박스 페이지 진입 즉시 해당 조각의 상세 모달이 열린다
+  - `INB-ADM-16.2` 제목 있는 조각과 제목 없는 이미지 조각 모두 `/p/inbox/inbox?item=<id>` 이동 링크가 담긴 결과를 반환하고(무제 조각은 대체 라벨 사용), 삭제된 조각은 `null`을 반환한다
+
+</details>
+
+### 경계 · 방어 검증
+
+<details>
+<summary><strong><code>INB-ADM-17</code></strong> 상세 모달에 저장하지 않은 변경이 있을 때 닫으려 하면 이탈 확인 창으로 보호하고 동시 수정 충돌 시 안내를 표시한다</summary>
+
+- **전제**: ① 정상 상태에서 제목을 고친 상세 모달과, ② `inbox.update`가 `CONFLICT`를 돌려주는 상세 모달이 준비되어 있다
+- **행동**: ①에서 닫기를 눌러 확인 창에서 `취소`한 뒤 다시 닫아 `나가기`를 누르고, ②에서 `저장`을 클릭한다
+- **결과**:
+  - `INB-ADM-17.1` 미저장 닫기 시 `useUnsavedGuard` 확인 창이 열리고 `취소` 시 모달과 입력이 유지되며 `나가기` 시 모달이 닫힌다
+  - `INB-ADM-17.2` `CONFLICT` 응답 시 동시 수정 충돌 안내가 표시되고 모달이 닫히지 않는다
+
+</details>
+
+<details>
+<summary><strong><code>INB-ADM-18</code></strong> 상세 조회 실패나 사라진 조각 진입을 안전히 복구하고 안전하지 않은 링크 주소는 차단한다</summary>
+
+- **전제**: ① 첫 `inbox.get`이 `INTERNAL_ERROR`로 실패하고 재시도 시 성공하는 조각, ② `NOT_FOUND`를 돌려주는 `?item=` 진입, ③ `link.url: "javascript:alert(1)"`과 `link.image: "javascript:alert(2)"`를 담은 조각이 준비되어 있다
+- **행동**: ①에서 오류 확인 후 `다시 시도`를 클릭하고, ②를 확인한 뒤 모달을 닫으며, ③의 카드와 상세 모달을 확인한다
+- **결과**:
+  - `INB-ADM-18.1` ①은 오류 안내 후 `다시 시도`로 정상 본문이 열리고, ②는 사라진 조각 안내를 보여 주고 닫을 수 있다
+  - `INB-ADM-18.2` ③의 카드와 모달에는 `javascript:` `href` 링크와 `javascript:` `<img>` 요소가 렌더되지 않는다
+
+</details>
+
+---
+
+## 4. 다중 선택 · 병합 순서 · 일괄 작업 흐름
+
+### 핵심 요구사항
+
+<details>
+<summary><strong><code>INB-ADM-19</code></strong> 선택 모드에서 여러 카드를 눌러 순번을 매기고 우측 패널에서 병합 순서를 바꾼 뒤 경고 확인을 거쳐 초안으로 이동한다</summary>
+
+- **전제**: `inbox` 상태 조각 셋과 `posts`(`ko`) 컬렉션이 있고, `inbox.promote`가 새 글 초안과 `dropped_reference` 경고 1건을 돌려준다
+- **행동**: ① 첫 카드의 `선택` 단추를 눌러 선택 모드에 들어간 뒤 둘째 카드 본체를 클릭해 추가 선택하고, ② 우측 선택 패널에서 둘째 카드를 위로 올려 순서를 뒤바꾼 다음, ③ `posts`·`ko`로 `초안으로 만들기`를 클릭하고 열린 경고 안내에서 `초안 열기`를 누른다
+- **결과**:
+  - `INB-ADM-19.1` 선택 모드 진입 뒤 둘째 카드 본체 클릭만으로 모달이 열리지 않고 선택 목록에 2건이 순서대로 쌓이며 우측 선택 패널이 열린다
+  - `INB-ADM-19.2` 순서 변경 후 `초안으로 만들기` 클릭 시 `inbox.promote`가 바뀐 `[둘째, 첫째]` 순서대로 호출된다
+  - `INB-ADM-19.3` 경고가 있을 때는 즉시 언마운트하지 않고 경고 문구를 먼저 표시하며, `초안 열기` 클릭 시 `api.navigate("/c/posts/<entryId>?locale=ko")`로 이동한다
+
+</details>
+
+<details>
+<summary><strong><code>INB-ADM-20</code></strong> 우측 선택 패널에서 일괄 보관과 확인 창을 거친 일괄 삭제를 실행하고 Escape로 선택을 해제한다</summary>
+
+- **전제**: 조각 둘이 선택되어 우측 선택 패널이 열려 있다
+- **행동**: ① `Escape`로 선택 해제를 확인한 뒤, ② 다시 둘을 선택해 `일괄 보관`을 누르고, ③ 보관된 둘을 선택해 `일괄 삭제` 확인 창에서 확정한다
+- **결과**:
+  - `INB-ADM-20.1` `Escape` 시 선택이 모두 해제되고 우측 선택 패널이 닫힌다
+  - `INB-ADM-20.2` `일괄 보관` 시 `inbox.update({ ids, status: "archived" })`가 호출되고 선택이 해제된다
+  - `INB-ADM-20.3` `일괄 삭제`는 확인 창 확정 뒤에만 `inbox.delete({ ids })`가 호출되고 선택이 해제된다
+
+</details>
+
+### 경계 · 방어 검증
+
+<details>
+<summary><strong><code>INB-ADM-21</code></strong> 일괄 승격·보관·삭제가 진행 중일 때 중복 클릭을 차단하고 실패 시 오류를 알리며 선택을 유지한다</summary>
+
+- **전제**: 조각 둘이 선택된 상태에서 `inbox.promote`가 지연 뒤 `INTERNAL_ERROR`로 실패한다
+- **행동**: `초안으로 만들기` 단추를 연속으로 두 번 클릭하고 실패 응답을 기다린다
+- **결과**:
+  - `INB-ADM-21.1` 진행 중 단추가 비활성화되어 `inbox.promote`가 1회만 호출된다
+  - `INB-ADM-21.2` 실패 후 오류 안내가 표시되고 선택 상태가 유지된다
+
+</details>
+
+---
+
+## 5. 글 편집기 하단 상태 줄 `자료` 패널 흐름
+
+### 핵심 요구사항
+
+<details>
+<summary><strong><code>INB-ADM-22</code></strong> 저장된 글 편집 화면에서만 상태 줄 자료 단추와 연결 조각 수 배지가 표시되고 다른 글로 바뀌면 새 글의 자료로 갱신한다</summary>
+
+- **전제**: 첫 글(`posts`)에는 연결 조각 1건, 둘째 글(`posts`)에는 연결 조각 2건이 있다
+- **행동**: 상태 줄 `자료` 항목의 `when`과 `useBadge`를 저장된 글·새 글(`entryId: "new"`)·목록 맥락에서 확인하고, 팝업이 열린 상태에서 맥락을 첫 글에서 둘째 글로 바꾼다
+- **결과**:
+  - `INB-ADM-22.1` `when`은 저장된 글 편집 화면에서만 참이고, `useBadge`는 연결 조각 수(`1`, 0건이면 `undefined`)를 돌려준다
+  - `INB-ADM-22.2` 열린 팝업에서 글 맥락이 바뀌면 둘째 글에 연결된 조각 2건으로 목록이 갱신된다
+
+</details>
+
+<details>
+<summary><strong><code>INB-ADM-23</code></strong> 자료 팝업의 연결됨 탭에서 연결을 해제하고 찾기 탭에서 인박스를 검색해 현재 글에 연결한다</summary>
+
+- **전제**: 현재 글에 연결된 조각 1건과 미연결 조각 1건이 있다
+- **행동**: ① `연결됨` 탭에서 연결된 조각의 `연결 해제`를 클릭하고, ② `찾기` 탭에서 미연결 조각을 검색해 `연결`을 클릭한다
+- **결과**:
+  - `INB-ADM-23.1` `연결 해제` 시 현재 글이 빠진 `entries`와 `expected_updated_at`으로 `inbox.update`가 호출된다
+  - `INB-ADM-23.2` `연결` 시 `{ collection, entry_id }`가 추가된 `entries`와 `expected_updated_at`으로 `inbox.update`가 호출되고 `inbox` 쿼리 캐시가 무효화된다
+
+</details>
+
+### 경계 · 방어 검증
+
+<details>
+<summary><strong><code>INB-ADM-24</code></strong> 자료 팝업에서 연결·해제 진행 중 중복 클릭을 막고 실패 시 오류를 안내한다</summary>
+
+- **전제**: `자료` 팝업의 `연결` 요청이 지연 뒤 `CONFLICT`로 실패한다
+- **행동**: 미연결 조각의 `연결` 단추를 연속으로 두 번 클릭하고 실패 응답을 기다린다
+- **결과**:
+  - `INB-ADM-24.1` 진행 중 단추가 비활성화되어 `inbox.update`가 1회만 호출된다
+  - `INB-ADM-24.2` 실패 후 오류 안내가 표시된다
+
+</details>
+
+---
+
+## 6. 순수 계산 규칙 (`src/admin/model/`, `[unit]`)
+
+### 핵심 요구사항
+
+<details>
+<summary><strong><code>INB-ADM-25</code></strong> 옴니바 입력·안전 외부 URL·목록 요청 조립·다음 오프셋·업로드 블록 생성이 정확히 동작한다</summary>
+
+- **전제**: `http://`·`https://` URL, 일반 메모, `javascript:`·제어 문자 URL, 205자 검색어, 이미지/PDF 파일 메타, 목록 페이징 인자가 주어진다
+- **행동**: `parseOmniInput`, `isSafeExternalUrl`, `buildInboxListInput`, `nextInboxOffset`, `mediaBlockForUpload`를 호출한다
+- **결과**:
+  - `INB-ADM-25.1` `parseOmniInput`과 `isSafeExternalUrl`은 제어 문자 없는 `http:`·`https:`만 허용하고 `javascript:`·`data:`·일반 텍스트를 거절한다
+  - `INB-ADM-25.2` `buildInboxListInput`은 공백 검색어를 제외하고 200자를 넘는 검색어를 자른 `search`와 `status`·`tag`·`limit`·`offset`을 조립하며, `nextInboxOffset`은 마지막 페이지에서 `undefined`를 돌려준다
+  - `INB-ADM-25.3` `mediaBlockForUpload`는 `image/*`에 `image` 블록을, 그 외 MIME에 `file` 블록을 만든다
+
+</details>
+
+<details>
+<summary><strong><code>INB-ADM-26</code></strong> 다중 선택 순번 토글·순서 이동·루트 미디어 폴더 찾기·승격 경고 문구·자료 표시 조건이 정확히 동작한다</summary>
+
+- **전제**: 선택 ID 배열, 루트/하위 미디어 폴더 목록(정확 일치 `"inbox"`와 대소문자 다른 `"Inbox"` 공존 포함), 승격 경고 3종, `AdminPluginContext` 조합이 주어진다
+- **행동**: `togglePickedId`, `reorderPickedIds`, `findRootFolderByName`, `formatPromoteWarning`, `canShowEntryReferences`를 호출한다
+- **결과**:
+  - `INB-ADM-26.1` `togglePickedId`는 추가·제거 시 나머지 순서를 유지하고, `reorderPickedIds`는 유효한 이동만 반영하고 범위 밖·동일 인덱스는 기존 배열을 반환한다
+  - `INB-ADM-26.2` `findRootFolderByName`은 `parent_id === null`인 루트 폴더 중 정확 일치를 우선 반환하고 하위 폴더는 무시한다
+  - `INB-ADM-26.3` `formatPromoteWarning`은 3종 경고를 `"ko"`·`"en"` 문구로 변환하고, `canShowEntryReferences`는 저장된 글 편집 화면에서만 `true`를 돌려준다
+
+</details>
+
+### 경계 · 방어 검증
+
+<details>
+<summary><strong><code>INB-ADM-27</code></strong> 미디어 폴더 옵션과 보기 모드 저장값의 잘못된 입력을 안전하게 검증·복구한다</summary>
+
+- **전제**: `mediaFolder` 후보(`undefined`, `" scraps "`, `""`, `"   "`)와 `localStorage` 보기 모드 후보(`null`, `""`, `"grid"`, `"masonry"`, `"list"`)가 주어진다
+- **행동**: `normalizeMediaFolder`와 `parseInboxViewMode`를 호출한다
+- **결과**:
+  - `INB-ADM-27.1` `normalizeMediaFolder`는 `undefined`를 `"inbox"`로, `" scraps "`를 `"scraps"`로 정규화하고 빈 문자열·공백만 있는 값은 오류를 던진다
+  - `INB-ADM-27.2` `parseInboxViewMode`는 `"masonry"`와 `"list"`만 유지하고 그 외 손상된 값은 기본값 `"masonry"`로 복구한다
+
+</details>
