@@ -437,9 +437,9 @@ Bear · Obsidian처럼 기호까지 모두 보이는 마크다운 · MDX 원문�
 
 #### ImpactList · ImpactItem
 
-확인 대화상자(`ConfirmDialog`) 안에서 저장·삭제 시 함께 적용되는 영향 항목을 구조화해 보여 주는 목록이다. 카드 중첩 없이 대화상자 바탕 위에 바로 항목을 놓고 항목 사이만 가는 구분선(`divide-y divide-line`)으로 나눈다. 스토리: `impact-list.stories.tsx`.
+확인 대화상자(`ConfirmDialog`) 본문 구획 안에서 저장·삭제 시 함께 적용되는 영향 항목을 구조화해 보여 주는 목록이다. 항목 사이는 14px 여백으로 띄우고 바깥 3구획 경계선과 경쟁하는 내부 선은 두지 않는다. 스토리: `impact-list.stories.tsx`.
 
-- 각 `ImpactItem`은 왼쪽에 대상 이름(`wrap-anywhere font-semibold text-ink`), 오른쪽에 짧은 작업 태그(`danger` 빨강 · `neutral` 흐린 색), 아래에 1줄 결과 설명(`text-ink-soft text-type-caption`)을 둔다.
+- 각 `ImpactItem`은 왼쪽에 대상 이름(`wrap-anywhere font-medium text-ink`), 오른쪽에 뱃지 모양의 짧은 작업 태그(`danger` `danger-soft` 바탕 + 빨간 글자 · `neutral` `fill` 바탕 + 흐린 글자), 아래에 1줄 결과 설명(`text-ink-soft text-type-caption`)을 둔다.
 
 #### SwitchBar · SwitchBarItem
 
@@ -486,7 +486,7 @@ Bear · Obsidian처럼 기호까지 모두 보이는 마크다운 · MDX 원문�
 - 떠 있는 판이고 `rounded-block` 모서리, 안쪽 여백 20px, 폭 최대 384px, 사이 16px, `shadow-float`이며 뒤에 `overlay` 막이 깔린다. 제목은 한 줄 `heading`, 설명은 흐린 `menu`다. 본문은 넘치면 제 안에서 스크롤하고, `actions`는 오른쪽 아래에 8px 사이로 선다.
 - `Dialog`의 제목 줄(최소 32px) 오른쪽 끝에는 닫기 버튼(28px 투명 아이콘 버튼, 이름 `닫기`)이 늘 서고, 그 왼쪽에 `headerActions`(검색칸 · `올리기`)가 8px 사이로 선다.
 - `Dialog`의 `size`는 `md`(기본, 폭 384px)와 `lg`다. `lg`는 미디어 고르기처럼 격자를 담는 자리이고 폭 864 · 높이 592px로 고정되어, 찾은 개수가 달라져도 창 크기가 그대로다. 버튼 줄 위에 판 끝까지 닿는 `line` 윗선이 서고 본문은 그 선까지 스크롤된다. 창이 작으면 둘레에 16px를 남기고 줄어든다.
-- `Dialog`는 닫기 버튼 · Escape · 바깥 클릭으로 닫힌다. `ConfirmDialog`는 바깥을 눌러도 닫히지 않고 `취소`(투명 버튼)와 확인으로만 끝난다. 확인 버튼은 `primary`이고, `danger`면 빨간 글자 버튼이다. 설명 아래에 `children`으로 목록이나 실패한 까닭을 덧붙일 수 있고, 넘치면 그 칸만 스크롤된다. `pending`이면 확인 버튼이 도는 표시로 바뀌고 두 버튼과 Escape가 모두 막힌다.
+- `Dialog`는 닫기 버튼 · Escape · 바깥 클릭으로 닫힌다. `ConfirmDialog`는 바깥을 눌러도 닫히지 않고 `취소`(투명 버튼)와 확인으로만 끝난다. 확인 버튼은 `primary`이고, `danger`면 빨간 글자 버튼이다. `children`으로 목록이나 상세 내용을 덧붙이면 머리 · 본문 · 버튼 줄을 판 끝까지 닿는 1px 선(`border-line dark:border-line-soft`)으로 3구획 분리하고 본문만 스크롤된다. `pending`이면 확인 버튼이 도는 표시로 바뀌고 두 버튼과 Escape가 모두 막힌다.
 
 #### Banner
 

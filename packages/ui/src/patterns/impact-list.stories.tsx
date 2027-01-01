@@ -18,8 +18,8 @@ const meta = {
 	args: {
 		children: (
 			<>
-				<ImpactItem name="영어 (en)" tag="언어 삭제" tone="neutral">
-					언어 선택에서 숨겨지고, 저장된 번역 글은 남아요.
+				<ImpactItem name="영어 (en)" tag="원문으로 정하기" tone="neutral">
+					새 글의 기본 언어가 바뀌고, 기존 글은 유지돼요.
 				</ImpactItem>
 				<ImpactItem name="글 › 머리 › 영상" tag="분기 삭제" tone="danger">
 					하위 필드 2개와 값이 지워지고 되돌릴 수 없어요.
@@ -33,16 +33,17 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 export const Default: Story = {
-	name: "기본 · 삭제와 일반 변경의 색이 다르고 항목 사이 구분선이 바탕과 구분된다",
+	name: "기본 · 삭제와 일반 변경의 뱃지 색이 바탕과 서로 구분된다",
 	play: async ({ canvas, canvasElement }) => {
 		const items = canvas.getAllByRole("listitem");
 		await expect(items).toHaveLength(2);
-		const colors = ["언어 삭제", "분기 삭제"].map((tag) => getComputedStyle(canvas.getByText(tag)).color);
-		await expect(new Set(colors).size).toBe(2);
-		const surface = canvasElement.querySelector('[data-monti-surface="popover"]') as HTMLElement;
-		const divider = getComputedStyle(items[0] as HTMLElement);
-		await expect(divider.borderBottomWidth).toBe("1px");
-		await expect(divider.borderBottomColor).not.toBe(getComputedStyle(surface).backgroundColor);
+		const surface = getComputedStyle(
+			canvasElement.querySelector('[data-monti-surface="popover"]') as HTMLElement,
+		).backgroundColor;
+		const styles = ["원문으로 정하기", "분기 삭제"].map((tag) => getComputedStyle(canvas.getByText(tag)));
+		await expect(new Set(styles.map((s) => s.color)).size).toBe(2);
+		await expect(new Set(styles.map((s) => s.backgroundColor)).size).toBe(2);
+		for (const style of styles) await expect(style.backgroundColor).not.toBe(surface);
 	},
 };
 

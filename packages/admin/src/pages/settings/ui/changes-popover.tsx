@@ -7,8 +7,9 @@ import { localeLabel } from "../model/language-options.ts";
 import type { SettingsChange, SettingsChangeKind } from "../model/settings-changes.ts";
 import type { SettingsWork } from "./use-settings-work.ts";
 
-/** 되돌릴 수 없는 삭제·본문 끄기만 빨강, 나머지는 흐린 글자다. */
+/** 삭제와 본문 끄기는 빨강, 나머지는 흐린 글자다. */
 const TONE: Partial<Record<SettingsChangeKind, "danger">> = {
+	localeRemoved: "danger",
 	collectionBodyOff: "danger",
 	collectionRemoved: "danger",
 	fieldRemoved: "danger",

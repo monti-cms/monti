@@ -33,7 +33,7 @@ export function SaveActions({ work }: { work: SettingsWork }) {
 
 const IMPACT_TONE: Record<ImpactKind, "neutral" | "danger"> = {
 	source: "neutral",
-	locale: "neutral",
+	locale: "danger",
 	collection: "danger",
 	body: "danger",
 	field: "danger",

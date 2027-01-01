@@ -19,9 +19,13 @@ const HEADER_END = "flex flex-none items-center gap-2";
 const TITLE = "min-w-0 flex-1 truncate text-type-heading";
 const DESCRIPTION = "text-ink-soft text-type-menu";
 const FOOTER = "flex justify-end gap-2 pt-1";
-/** `danger` 확인 창은 취소·확인 모두 투명 텍스트 버튼이라 버튼 안쪽 상·하 여백을 감안해 간격과 바닥 여백을 보정한다. */
+/** `danger` 확인 창(목록 없는 짧은 경고)은 취소·확인 모두 투명 텍스트 버튼이라 간격과 바닥 여백을 보정한다. */
 const DANGER_CONTENT = "gap-3 pb-4";
 const DANGER_FOOTER = "pt-0";
+/** `children` 본문이 있는 확인 창은 머리 · 본문 · 버튼 줄 3구획을 판 끝까지 닿는 1px 선으로 나눈다. */
+const BODY_CONTENT = "gap-0 p-0";
+const BODY_HEADER = "border-line border-b px-5 pt-4 pb-3.5 dark:border-line-soft";
+const BODY_FOOTER = "border-line border-t p-3 dark:border-line-soft";
 
 /** 넓은 대화상자: 높이를 592px(미디어 격자 두 줄 반)로 고정해 찾은 개수가 달라져도 창이 출렁이지 않는다. 내용은 버튼 줄 위 선까지 스크롤된다. */
 const WIDE_CONTENT = "h-148 max-h-[calc(100%-2rem)] sm:max-w-[min(54rem,calc(100%-2rem))]";
@@ -142,6 +146,7 @@ export function ConfirmDialog({
 	children,
 }: ConfirmDialogProps) {
 	const host = useOverlayHost();
+	const hasBody = children !== undefined && children !== null && children !== false;
 	// AlertDialog = Dialog + 늘 modal · 바깥 클릭으로 닫히지 않음 · alertdialog 역할(Base UI useRenderDialogRoot).
 	// 모음 시트에서 modal을 끌 수 있게(시트 스크롤을 잠그지 않게) Dialog로 짓고 셋을 직접 준다.
 	return (
@@ -160,9 +165,9 @@ export function ConfirmDialog({
 					role="alertdialog"
 					data-slot="alert-dialog-content"
 					data-monti-surface="popover"
-					className={cn(CONTENT, danger && DANGER_CONTENT)}
+					className={cn(CONTENT, hasBody ? BODY_CONTENT : danger && DANGER_CONTENT)}
 				>
-					<div data-slot="alert-dialog-header" className={HEADER}>
+					<div data-slot="alert-dialog-header" className={cn(HEADER, hasBody && BODY_HEADER)}>
 						<DialogPrimitive.Title data-slot="alert-dialog-title" className={TITLE}>
 							{title}
 						</DialogPrimitive.Title>
@@ -172,12 +177,12 @@ export function ConfirmDialog({
 							</DialogPrimitive.Description>
 						) : null}
 					</div>
-					{children ? (
-						<div data-slot="alert-dialog-body" className="-m-1 min-h-0 flex-1 overflow-y-auto p-1">
+					{hasBody ? (
+						<div data-slot="alert-dialog-body" className="min-h-0 flex-1 overflow-y-auto px-5 py-3.5">
 							{children}
 						</div>
 					) : null}
-					<div data-slot="alert-dialog-footer" className={cn(FOOTER, danger && DANGER_FOOTER)}>
+					<div data-slot="alert-dialog-footer" className={cn(FOOTER, hasBody ? BODY_FOOTER : danger && DANGER_FOOTER)}>
 						<DialogPrimitive.Close
 							data-slot="alert-dialog-cancel"
 							disabled={pending}
