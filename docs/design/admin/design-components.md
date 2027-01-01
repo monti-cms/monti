@@ -21,7 +21,6 @@ shadcn/ui(base-nova, Base UI) 원본을 Monti 토큰으로 옮긴 부품이다.
 - `size`는 `2xs` 20px(`caption`), `xs` 24px(`caption`), `sm` 28px(`label`), `md` 32px(`control`, 기본)이다. 모서리는 `2xs`만 `mark`이고 나머지는 `control`이다.
 - `2xs`는 16px 라벨 줄 안의 보조 단추(칸 이름 줄의 `추가` · 원문 단추)에만 쓴다. 보이는 높이는 20px이고, 누르는 영역은 `::after`로 위아래 3px씩 넓혀 26px다(아이콘만 있으면 사방으로 26px).
 - `iconOnly`는 높이와 같은 정사각형 버튼이고, 이름은 `aria-label`로 준다. `secondary` 아이콘 버튼은 흐린 아이콘으로 선다.
-- `alignStart`는 바탕 없는 `quiet` 버튼이 구역의 첫 줄에 홀로 설 때 상자 대신 글자를 구역 이름의 왼쪽 끝에 맞춘다(태그가 없는 `+ 태그`). 왼쪽에 안쪽 여백만큼 빈자리가 있는 곳에만 쓴다.
 - `loading`이면 앞에 14px 회전 표시가 서고 `aria-busy`로 눌리지 않는다. 흐리게 하지는 않는다.
 - 좌우 안쪽 여백은 글자 쪽이 2xs 6 · xs 8 · sm 10 · md 12px이고 아이콘 쪽은 2px 좁다(`px-label-N`).
 

@@ -108,23 +108,3 @@ export const States: Story = {
 		await expect(canvas.getByRole("button", { name: "저장 중" })).toHaveAttribute("aria-busy", "true");
 	},
 };
-
-export const AlignStart: Story = {
-	name: "글자를 왼쪽 끝에 맞추기",
-	render: (args) => (
-		<div className="flex flex-col items-start gap-2 ps-5">
-			<span className="text-ink-soft text-type-label">태그</span>
-			<Button {...args} variant="quiet" size="sm" alignStart>
-				추가
-			</Button>
-		</div>
-	),
-	play: async ({ canvas }) => {
-		const startOf = (text: string) => {
-			const range = document.createRange();
-			range.selectNodeContents(canvas.getByText(text));
-			return range.getBoundingClientRect().left;
-		};
-		await expect(Math.abs(startOf("추가") - startOf("태그"))).toBeLessThanOrEqual(1);
-	},
-};
