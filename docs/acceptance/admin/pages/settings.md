@@ -44,7 +44,7 @@
   - **탭 줄 (`Tabs` · `TabList`)**: `사이트` · `언어` · `컬렉션` · `관리자` 뒤에 등록된 플러그인 `settingsTabs`를 등록 순서대로 배치한다.
   - **`사이트` · `언어` · `관리자` 2단 구역 (`PageSection layout="split"`)**: `컬렉션`의 왼쪽 `168px` 레일과 같은 세로축으로 왼쪽 `168px`에 구역 제목(`사이트 이름`, `콘텐츠 언어`, `화면`, `계정`), 오른쪽에 컨트롤·목록을 나란히 두고 구역 사이는 `880px` 전체 가로 구분선으로 나눈다(좁은 폭에서는 위아래로 접힘).
   - **컬렉션 2단 레일 (`RailLayout`)**: `컬렉션` 탭은 왼쪽 `168px` 컬렉션 레일(컬렉션 이름·필드 수/`+ 새 컬렉션`)과 오른쪽 컬렉션 상세 영역(상단 컬렉션 이름·모노 키 + `[기본 | 필드]` 전환, 아래 `기본` 보기 또는 `필드` 목록)으로 나눈다(1024px 미만에서는 위로 접힘).
-  - **오른쪽 패널 (`sidePanel`)**: `컬렉션 > 필드`에서 필드 선택 · 새 필드 생성 · `미리보기` 토글 시 `FloatingPanel`을 연다(`FieldEditPanel`은 통합 초안에 실시간 반영되므로 바닥 저장 줄이 없으며, `1024px` 미만에서 패널을 닫아도 입력이 통합 초안에 보존되어 상단 `저장`으로 이어서 저장한다. `FieldCreatePanel`은 `[취소] [필드 추가]`로 통합 초안에 추가하고, `FormPreviewPanel`은 저장 전 초안 스키마 그대로 실제 입력 컨트롤을 체험하게 하며 입력값은 패널을 닫거나 컬렉션을 옮기면 초기화된다).
+  - **오른쪽 패널 (`sidePanel`)과 `폼 미리보기`**: `컬렉션 > 필드`에서 필드 선택 · 새 필드 생성 시 오른쪽 `sidePanel`(`FloatingPanel`)을 연다(`FieldEditPanel`은 통합 초안에 실시간 반영되므로 바닥 저장 줄이 없으며, `1024px` 미만에서 패널을 닫아도 입력이 통합 초안에 보존되어 상단 `저장`으로 이어서 저장한다. `FieldCreatePanel`은 `[취소] [필드 추가]`로 통합 초안에 추가). `폼 미리보기`는 `필드` 보기 안쪽 상단의 `미리보기` 토글로 열고 닫으며, `FieldOutline` 바로 오른쪽 옆(`284px`)에 나란히 서서 오른쪽 `FieldEditPanel`과 공존해 실시간 편집 결과를 보여 준다(컨테이너 폭 `560px` 미만에서는 목록 아래로 내리지 않고 편집 패널이 닫힐 때까지 잠시 숨김).
   - **상태 줄 (`StatusBarScope`)**: 앱 공통 하단 상태 줄에 연결된다(`{ screen: "other" }`).
 
 ---
@@ -617,34 +617,35 @@
 </details>
 
 <details>
-<summary><strong><code>ADM-SET-129</code></strong> <code>[story]</code> 넓은 화면에서 미리보기 패널이 열려 있을 때 왼쪽 목록의 필드를 클릭하면 해당 필드의 편집 패널로 바로 전환된다</summary>
+<summary><strong><code>ADM-SET-129</code></strong> <code>[story]</code> 넓은 화면에서 미리보기를 켠 채 필드를 선택해 수정하면 오른쪽 편집 패널과 미리보기가 나란히 열려 변경이 실시간 반영된다</summary>
 
-- **전제**: `posts` 컬렉션이 있는 개발 서버(`dev: true`)의 넓은 화면(`1440×900`) `컬렉션 > 필드` 보기에서 `미리보기` 패널이 열려 있다
-- **행동**: 왼쪽 필드 목록의 `제목` 필드를 클릭한다
+- **전제**: `posts` 컬렉션이 있는 개발 서버(`dev: true`)의 넓은 화면(`1440×900`) `컬렉션 > 필드` 보기에서 `미리보기`가 열려 있다
+- **행동**: 왼쪽 필드 목록의 `제목` 필드를 클릭해 오른쪽 편집 패널을 열고, 이름 칸을 `"새 제목"`으로 바꾼다
 - **결과**:
-  - `ADM-SET-129.1` `폼 미리보기` 패널이 닫히고 `미리보기` 버튼의 `aria-pressed`가 `"false"`가 된다
-  - `ADM-SET-129.2` `제목` 필드의 편집 패널이 오른쪽에 열린다
+  - `ADM-SET-129.1` `제목` 편집 패널이 오른쪽에 열리면서도 `폼 미리보기`가 목록 옆에 함께 유지되고 `미리보기` 버튼의 `aria-pressed`가 `"true"`로 남는다
+  - `ADM-SET-129.2` 편집 패널에서 이름을 `"새 제목"`으로 바꾸는 즉시 옆의 `폼 미리보기` 입력 칸 이름이 `"새 제목"`으로 실시간 갱신된다
 
 </details>
 
 <details>
-<summary><strong><code>ADM-SET-127</code></strong> <code>[story]</code> 미제출 새 필드 입력이 남아 있을 때 미리보기를 눌러 이탈 확인을 취소하면 입력이 유지된다</summary>
+<summary><strong><code>ADM-SET-127</code></strong> <code>[story]</code> 미제출 새 필드 입력이 남아 있을 때 미리보기를 켜고 꺼도 새 필드 패널과 입력값이 그대로 유지된다</summary>
 
-- **전제**: `posts` 컬렉션이 있는 개발 서버(`dev: true`)의 넓은 화면 `컬렉션 > 필드` 보기에서 `새 필드` 패널을 열어 이름 칸에 `"부제"`를 입력하고 아직 추가하지 않은 상태다
-- **행동**: `미리보기` 버튼을 눌러 열린 이탈 확인 대화창에서 `취소`를 고른다
+- **전제**: `posts` 컬렉션이 있는 개발 서버(`dev: true`)의 넓은 화면(`1440×900`) `컬렉션 > 필드` 보기에서 `새 필드` 패널을 열어 이름 칸에 `"부제"`를 입력하고 아직 추가하지 않은 상태다
+- **행동**: `필드` 보기 안쪽의 `미리보기` 버튼을 눌러 미리보기를 켠 뒤 다시 눌러 끈다
 - **결과**:
-  - `ADM-SET-127.1` `새 필드` 패널과 `"부제"` 입력값이 그대로 유지되고 `폼 미리보기` 패널은 열리지 않는다
+  - `ADM-SET-127.1` 이탈 확인 대화창 없이 `폼 미리보기`가 목록 옆에 열리고 `새 필드` 패널의 `"부제"` 입력값이 그대로 유지된다
+  - `ADM-SET-127.2` `미리보기`를 다시 눌러 닫아도 `새 필드` 패널과 `"부제"` 입력값이 그대로 유지된다
 
 </details>
 
 <details>
-<summary><strong><code>ADM-SET-125</code></strong> <code>[story]</code> 운영 서버의 좁은 화면에서도 폼 미리보기를 열 수 있고 열린 동안 본문이 비활성화되며 닫으면 미리보기 버튼으로 초점이 돌아온다</summary>
+<summary><strong><code>ADM-SET-125</code></strong> <code>[story]</code> 운영 서버의 좁은 화면에서도 폼 미리보기가 목록 옆에 나란히 열리고 닫으면 미리보기 버튼으로 초점이 돌아온다</summary>
 
 - **전제**: `posts` 컬렉션이 있는 운영 서버(`dev: false`)의 좁은 화면(`900×800`) `컬렉션 > 필드` 보기가 열려 있다
-- **행동**: `미리보기` 버튼을 클릭해 `폼 미리보기` 패널을 연 뒤 패널 닫기 버튼을 클릭한다
+- **행동**: `미리보기` 버튼을 클릭해 `폼 미리보기`를 연 뒤 닫기 버튼을 클릭한다
 - **결과**:
-  - `ADM-SET-125.1` 운영 서버에서도 `미리보기` 버튼이 표시되고 클릭하면 `폼 미리보기` 패널이 열리며 패널 뒤 본문(`main`)에 `inert`가 적용된다
-  - `ADM-SET-125.2` 닫기 버튼을 누르면 `폼 미리보기` 패널이 닫히고 본문의 `inert`가 해제되며 초점이 `미리보기` 버튼으로 돌아온다
+  - `ADM-SET-125.1` 운영 서버에서도 `미리보기` 버튼이 표시되고 클릭하면 `폼 미리보기`가 `FieldOutline` 아래가 아닌 오른쪽 옆에 나란히 열린다
+  - `ADM-SET-125.2` 닫기 버튼을 누르면 `폼 미리보기`가 닫히고 `미리보기` 버튼의 `aria-pressed`가 `"false"`가 되며 초점이 `미리보기` 버튼으로 돌아온다
 
 </details>
 
@@ -1185,13 +1186,13 @@
 </details>
 
 <details>
-<summary><strong><code>ADM-SET-130</code></strong> <code>[unit]</code> 컬렉션 주소 해석은 <code>preview=form</code>을 필드 보기의 미리보기 패널로 열고 필드·생성 패널이 함께 있으면 해당 패널을 우선한다</summary>
+<summary><strong><code>ADM-SET-130</code></strong> <code>[unit]</code> 컬렉션 주소 해석은 <code>preview=form</code>을 필드 보기의 독립 미리보기 상태로 열고 필드·생성 패널과 공존시킨다</summary>
 
 - **전제**: `posts` 컬렉션(`title` 필드 포함)이 있는 개발·운영 서버 스키마가 준비되어 있다
 - **행동**: `{ collection: "posts", preview: "form" }`, `{ collection: "posts", preview: "form", field: "title" }`, `{ collection: "posts", preview: "form", new: "field" }` 조합에 `resolveCollectionsScreen`과 `collectionsPath`를 호출한다
 - **결과**:
-  - `ADM-SET-130.1` `{ collection: "posts", preview: "form" }`은 개발·운영 서버 모두 `{ kind: "fields", collection: "posts", panel: { preview: true } }`를 돌려주고 주소는 `"/settings/collections/posts?preview=form"`이다
-  - `ADM-SET-130.2` `field: "title"` 또는 개발 서버의 `new: "field"`가 `preview: "form"`과 함께 오면 해당 편집·생성 패널을 우선한다
+  - `ADM-SET-130.1` `{ collection: "posts", preview: "form" }`은 개발·운영 서버 모두 `{ kind: "fields", collection: "posts", preview: true, panel: undefined }`를 돌려주고 주소는 `"/settings/collections/posts?preview=form"`이다
+  - `ADM-SET-130.2` `field: "title"` 또는 개발 서버의 `new: "field"`가 `preview: "form"`과 함께 오면 `preview: true`와 해당 `panel`을 함께 유지하고 주소에 두 쿼리를 모두 직렬화한다
 
 </details>
 

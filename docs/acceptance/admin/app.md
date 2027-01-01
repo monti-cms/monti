@@ -169,13 +169,13 @@
 </details>
 
 <details>
-<summary><strong><code>ADM-APP-69</code></strong> <code>[story]</code> 앱 라우터에서 미제출 새 필드 입력이 남아 있을 때 미리보기를 누르면 이탈 확인이 주소를 보호한다</summary>
+<summary><strong><code>ADM-APP-69</code></strong> <code>[story]</code> 앱 라우터에서 미제출 새 필드 입력이 남아 있을 때 미리보기를 켜면 주소를 합쳐 입력을 보존하고 기본 보기로 옮길 때는 이탈 확인이 보호한다</summary>
 
-- **전제**: `posts` 컬렉션이 있는 개발 서버(`dev: true`)로 `<MontiAdminApp />`을 `/settings/collections/posts?new=field`에서 열어 이름 칸에 `"부제"`를 입력한 상태다
-- **행동**: `미리보기` 버튼을 눌러 이탈 확인 대화창에서 `취소`한 뒤, 다시 `미리보기` 버튼을 눌러 이동을 확정한다
+- **전제**: `posts` 컬렉션이 있는 개발 서버(`dev: true`)의 넓은 화면(`1440×900`)으로 `<MontiAdminApp />`을 `/settings/collections/posts?new=field`에서 열어 이름 칸에 `"부제"`를 입력한 상태다
+- **행동**: `미리보기` 버튼을 눌러 미리보기를 연 뒤, 상단의 `기본` 보기를 눌러 이탈 확인 대화창에서 `취소`를 고른다
 - **결과**:
-  - `ADM-APP-69.1` 취소 시 라우터 주소가 `"/settings/collections/posts?new=field"`로 남고 `"부제"` 입력이 유지된다
-  - `ADM-APP-69.2` 확정 시 라우터 주소가 `"/settings/collections/posts?preview=form"`으로 바뀌고 `폼 미리보기` 패널이 열린다
+  - `ADM-APP-69.1` `미리보기` 클릭 시 이탈 확인 없이 라우터 주소가 `"/settings/collections/posts?new=field&preview=form"`이 되고 `폼 미리보기`와 `"부제"` 입력이 함께 유지된다
+  - `ADM-APP-69.2` `기본` 보기를 눌러 이탈 확인을 취소하면 주소와 `"부제"` 입력이 그대로 유지된다
 
 </details>
 
