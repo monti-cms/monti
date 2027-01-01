@@ -243,9 +243,10 @@ export function InboxPage({ search = "" }: Pick<AdminPluginPageProps, "search">)
 			</section>
 			{item.openId !== null ? (
 				<DetailDialog
-					key={item.openId}
 					id={item.openId}
+					ids={list.items.map((each) => each.id)}
 					onClosed={item.close}
+					onMoved={item.open}
 					onMutated={picks.drop}
 					leave={item.leave}
 				/>

@@ -10,15 +10,25 @@ const nothing = () => () => {};
 const canAutosaveNow = () =>
 	document.querySelector('[data-slot="anchored"] [role="listbox"], [role="alertdialog"]') === null;
 
-/** 처음 읽은 조각으로 편집을 시작한다. 그 뒤에 목록과 함께 다시 읽은 값은 고치던 것을 덮지 않는다. */
-export function useItemSession(item: InboxDetail | undefined) {
+/** 한 조각을 고치기 시작한 것. */
+interface Editing {
+	/** 시작할 때 읽은 조각. */
+	opened: InboxDetail;
+	session: ItemSession;
+}
+
+/**
+ * `id` 조각을 처음 읽은 값으로 편집을 시작한다. 그 뒤에 목록과 함께 다시 읽은 값은 고치던 것을 덮지 않는다.
+ * 다른 조각으로 바뀌면 앞의 편집을 버리므로, 돌아와도 새로 시작한다.
+ */
+export function useItemSession(id: string, item: InboxDetail | undefined) {
 	const { api } = useInboxUi();
 	const { refresh } = useDraftTray();
-	const [session, setSession] = useState<ItemSession>();
+	const [editing, setEditing] = useState<Editing>();
 	const [revision, setRevision] = useState(0);
-	const make = useCallback(
-		(fresh: InboxDetail) =>
-			createItemSession(
+	const start = useCallback(
+		(fresh: InboxDetail) => {
+			const session = createItemSession(
 				fresh,
 				async (change) => {
 					const updated = await updateItem(api, change);
@@ -27,20 +37,25 @@ export function useItemSession(item: InboxDetail | undefined) {
 					return updated;
 				},
 				{ canAutosave: canAutosaveNow },
-			),
+			);
+			setEditing({ opened: fresh, session });
+		},
 		[api, refresh],
 	);
-	if (item && !session) setSession(make(item));
-	// 라우터 이탈 등으로 모달이 언마운트될 때 줄에 서 있던 자동 저장이 뒤늦게 나가지 않게 버린다.
+	const current = editing?.opened.id === id ? editing : undefined;
+	if (editing && !current) setEditing(undefined);
+	else if (item && !current) start(item);
+	const session = current?.session;
+	// 다른 조각으로 넘기거나 라우터 이탈 등으로 모달이 언마운트될 때 줄에 서 있던 자동 저장이 뒤늦게 나가지 않게 버린다.
 	useEffect(() => () => session?.discard(), [session]);
 	const state = useSyncExternalStore(session?.subscribe ?? nothing, () => session?.getState());
 	const reset = useCallback(
 		(fresh: InboxDetail) => {
 			session?.discard();
-			setSession(make(fresh));
+			start(fresh);
 			setRevision((count) => count + 1);
 		},
-		[make, session],
+		[start, session],
 	);
-	return { session, state, revision, reset };
+	return { opened: current?.opened, session, state, revision, reset };
 }

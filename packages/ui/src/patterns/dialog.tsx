@@ -1,8 +1,11 @@
 import { Dialog as DialogPrimitive } from "@base-ui/react/dialog";
 import { X } from "lucide-react";
-import type { ReactNode } from "react";
+import { type ComponentProps, type ReactNode, useRef } from "react";
+import { ScrollArea } from "../components/ui/scroll-area.tsx";
+import { Tooltip } from "../components/ui/tooltip.tsx";
 import { Button, Icon } from "../foundation.ts";
 import { OverlayHostProvider, useOverlayHost } from "../lib/overlay-host.tsx";
+import { SurfaceProvider } from "../lib/surface.tsx";
 import { cn } from "../lib/utils.ts";
 
 // shadcn/ui(base-nova) dialog · alert-dialog를 한 부품씩으로 묶었다. 떠 있는 판(popover) · block 모서리 · shadow-float.
@@ -26,30 +29,59 @@ const DANGER_FOOTER = "pt-0";
 
 /** 넓은 대화상자: 높이를 592px(미디어 격자 두 줄 반)로 고정해 찾은 개수가 달라져도 창이 출렁이지 않는다. 내용은 버튼 줄 위 선까지 스크롤된다. */
 const WIDE_CONTENT = "h-148 max-h-[calc(100%-2rem)] sm:max-w-[min(54rem,calc(100%-2rem))]";
-/** 읽기 · 편집 대화상자: 내용 높이에 맞춰 자라며(최대 704px) 한 열 본문에 맞춘 640px 폭. 스크롤바가 판 오른쪽 끝에 바로 붙는다. */
-const READING_CONTENT = "max-h-[min(44rem,calc(100%-2rem))] sm:max-w-[min(40rem,calc(100%-2rem))]";
-/** 넓은 · 읽기 대화상자의 버튼 줄: 판 가장자리까지 닿는 49px 띠(선 1 + 위아래 10 + 28px 버튼). 버튼은 `size="sm"`으로 준다. */
+/**
+ * 두 구역 대화상자: 폭 760px(본문 512 + 곁 248), 높이는 더 긴 구역을 따라 400~672px. 두 구역이 판 끝까지 닿아 저마다 제 바탕을 칠한다.
+ * 좁은 창(640px 미만)에서는 곁 구역이 본문 아래로 내려가고, 창의 45%까지만 차지해 본문을 밀어내지 않는다.
+ */
+const SPLIT_CONTENT =
+	"min-h-[min(25rem,calc(100dvh-2rem))] max-h-[min(42rem,calc(100dvh-2rem))] gap-0 bg-block p-0 sm:max-w-[min(47.5rem,calc(100%-2rem))] sm:flex-row";
+const SPLIT_MAIN = "flex min-h-0 min-w-0 flex-1 flex-col";
+const SPLIT_SIDE =
+	"flex max-h-[45dvh] min-h-0 flex-none flex-col border-line border-t bg-frame sm:max-h-none sm:w-62 sm:border-s sm:border-t-0";
+/** 넓은 대화상자의 버튼 줄: 판 가장자리까지 닿는 49px 띠(선 1 + 위아래 10 + 28px 버튼). 버튼은 `size="sm"`으로 준다. */
 const WIDE_FOOTER = "-mx-5 -mb-5 border-line border-t dark:border-line-soft px-3 py-2.5";
 
-export interface DialogProps {
+interface DialogBaseProps {
 	open?: boolean;
 	defaultOpen?: boolean;
 	onOpenChange?: (open: boolean) => void;
-	/** 너비. 기본 `"md"`(384px), `"reading"`(640px, 내용 높이 맞춤 본문 읽기 · 편집용), `"lg"`(864px, 높이 고정 격자용). */
-	size?: "md" | "reading" | "lg";
 	title: ReactNode;
-	/** 제목을 시각적으로 감추고 화면 읽기 프로그램에만 남긴다. 본문 안에 직접 편집하는 제목이 있을 때 쓴다. */
-	hideTitle?: boolean;
-	/** `hideTitle`일 때 상단바 왼쪽에 놓는 보조 내용(저장 상태 등). */
-	headerStart?: ReactNode;
-	description?: ReactNode;
 	/** 닫기 버튼의 접근성 이름(`닫기`). */
 	closeLabel?: string;
+	children?: ReactNode;
+}
+
+export interface DialogProps extends DialogBaseProps {
+	side?: undefined;
+	/** 너비. 기본 `"md"`(384px), `"lg"`(864px, 높이 고정 격자용). */
+	size?: "md" | "lg";
+	description?: ReactNode;
 	/** 제목 줄 오른쪽 끝(닫기 버튼 왼쪽)에 나란히 서는 도구(검색창 · 올리기 등). */
 	headerActions?: ReactNode;
 	/** 오른쪽 아래에 모이는 버튼들. */
 	actions?: ReactNode;
+}
+
+/** 곁 구역에 놓는 것. 스크롤되는 것은 `children`뿐이고 머리 줄과 바닥 줄은 늘 제자리에 남는다. */
+export interface DialogSide {
+	/** 구역의 접근성 이름. */
+	label: string;
+	/** 머리 줄 왼쪽. */
+	start?: ReactNode;
+	/** 머리 줄 오른쪽, 닫기 버튼 앞에 서는 아이콘 버튼들. */
+	tools?: ReactNode;
+	/** 바닥 줄(앞뒤로 넘기기 등). 선 아래에 붙는다. */
+	footer?: ReactNode;
 	children?: ReactNode;
+}
+
+/** 본문(흰 판)과 곁(틀 바탕) 두 구역으로 나뉜 대화상자. 제목은 화면 읽기 프로그램에만 남고, 닫기 버튼은 곁 구역 머리 끝에 선다. */
+export interface SplitDialogProps extends DialogBaseProps {
+	side: DialogSide;
+	/** 본문 구역 맨 위에 고정되어 본문을 내려도 남는 알림(`Banner`). */
+	notice?: ReactNode;
+	/** 지금 담은 것의 id. 창을 연 채 다른 것으로 바꾸면 두 구역이 새로 시작하고(스크롤도 맨 위), 머리 줄 · 바닥 줄과 초점은 남는다. */
+	contentKey?: string;
 }
 
 const handledEscapes = new WeakSet<Event>();
@@ -64,25 +96,13 @@ const isHandledInside = (event: Event): boolean =>
 	handledEscapes.has(event) ||
 	(event.target instanceof Element && event.target.closest('[data-slot="anchored"]') !== null);
 
-/** 가운데 뜨는 대화상자. 닫기 버튼 · Escape · 바깥 클릭으로 닫힌다. 안의 편집기가 쓴 Escape로는 닫히지 않는다. */
-export function Dialog({
-	open,
-	defaultOpen,
-	onOpenChange,
-	size = "md",
-	title,
-	hideTitle = false,
-	headerStart,
-	description,
-	closeLabel = "닫기",
-	headerActions,
-	actions,
-	children,
-}: DialogProps) {
+/** 가운데 뜨는 대화상자. 닫기 버튼 · Escape · 바깥 클릭으로 닫힌다. 안의 편집기가 쓴 Escape로는 닫히지 않는다. `side`를 주면 두 구역으로 나뉜다. */
+export function Dialog(props: DialogProps | SplitDialogProps) {
+	const { open, defaultOpen, onOpenChange } = props;
 	const host = useOverlayHost();
-	const wide = size === "lg";
-	const reading = size === "reading";
-	const flushFooter = wide || reading;
+	const popup = useRef<HTMLDivElement>(null);
+	const split = props.side !== undefined;
+	const size = split ? "split" : (props.size ?? "md");
 	return (
 		<DialogPrimitive.Root
 			data-slot="dialog"
@@ -100,61 +120,131 @@ export function Dialog({
 			<DialogPrimitive.Portal data-slot="dialog-portal" container={host.container}>
 				<DialogPrimitive.Backdrop data-slot="dialog-overlay" forceRender={host.open} className={OVERLAY} />
 				<DialogPrimitive.Popup
+					ref={popup}
 					data-slot="dialog-content"
 					data-size={size}
-					data-monti-surface="popover"
-					className={cn(CONTENT, wide && WIDE_CONTENT, reading && READING_CONTENT)}
+					data-monti-surface={split ? "block" : "popover"}
+					// 두 구역 창은 읽는 창이라 창 자체가 초점을 받는다. 입력칸이나 말풍선 달린 버튼에서 시작하지 않는다.
+					initialFocus={split ? popup : undefined}
+					className={cn(CONTENT, size === "lg" && WIDE_CONTENT, split && SPLIT_CONTENT)}
 				>
-					<div data-slot="dialog-header" className={HEADER}>
-						<div className={HEADER_ROW}>
-							<DialogPrimitive.Title
-								data-slot="dialog-title"
-								className={hideTitle ? "sr-only" : wide ? TITLE_LG : TITLE}
-							>
-								{title}
-							</DialogPrimitive.Title>
-							{hideTitle ? <div className="flex min-w-0 flex-1 items-center gap-2">{headerStart}</div> : null}
-							<div className={HEADER_END}>
-								{headerActions}
-								<DialogPrimitive.Close
-									data-slot="dialog-close"
-									render={<Button variant="quiet" size="sm" iconOnly aria-label={closeLabel} />}
-								>
-									<Icon icon={X} />
-								</DialogPrimitive.Close>
-							</div>
-						</div>
-						{description ? (
-							<DialogPrimitive.Description data-slot="dialog-description" className={DESCRIPTION}>
-								{description}
-							</DialogPrimitive.Description>
-						) : null}
-					</div>
-					{children ? (
-						<div
-							data-slot="dialog-body"
-							className={cn(
-								reading
-									? "-mx-5 flex min-h-0 flex-1 flex-col overflow-hidden"
-									: "-m-1 min-h-0 flex-1 overflow-y-auto p-1",
-								flushFooter && actions && (reading ? "-mb-4" : "-mb-4 pb-4"),
-								reading && !actions && "-mb-5",
-							)}
-						>
-							{/* 앱 화면의 층은 이 창 아래에 깔린다. 안의 편집기가 띄우는 메뉴 · 막대가 그 층에 붙어 창 뒤로 숨지 않게 끊는다. */}
-							<OverlayHostProvider workspaceLayer={undefined} scrollLayer={undefined} viewport={undefined}>
-								{children}
-							</OverlayHostProvider>
-						</div>
-					) : null}
-					{actions ? (
-						<div data-slot="dialog-footer" className={cn(FOOTER, flushFooter && WIDE_FOOTER)}>
-							{actions}
-						</div>
-					) : null}
+					{props.side === undefined ? <SingleZone {...props} /> : <SplitZones {...props} />}
 				</DialogPrimitive.Popup>
 			</DialogPrimitive.Portal>
 		</DialogPrimitive.Root>
+	);
+}
+
+/** 앱 화면의 층은 이 창 아래에 깔린다. 안의 편집기가 띄우는 메뉴 · 막대가 그 층에 붙어 창 뒤로 숨지 않게 끊는다. */
+function DialogLayers({ children }: { children: ReactNode }) {
+	return (
+		<OverlayHostProvider workspaceLayer={undefined} scrollLayer={undefined} viewport={undefined}>
+			{children}
+		</OverlayHostProvider>
+	);
+}
+
+/** 제목 줄 · 본문 · 버튼 줄이 위에서 아래로 쌓인 한 구역. */
+function SingleZone({
+	size = "md",
+	title,
+	description,
+	closeLabel = "닫기",
+	headerActions,
+	actions,
+	children,
+}: DialogProps) {
+	const wide = size === "lg";
+	return (
+		<>
+			<div data-slot="dialog-header" className={HEADER}>
+				<div className={HEADER_ROW}>
+					<DialogPrimitive.Title data-slot="dialog-title" className={wide ? TITLE_LG : TITLE}>
+						{title}
+					</DialogPrimitive.Title>
+					<div className={HEADER_END}>
+						{headerActions}
+						<CloseButton label={closeLabel} />
+					</div>
+				</div>
+				{description ? (
+					<DialogPrimitive.Description data-slot="dialog-description" className={DESCRIPTION}>
+						{description}
+					</DialogPrimitive.Description>
+				) : null}
+			</div>
+			{children ? (
+				<div
+					data-slot="dialog-body"
+					className={cn("-m-1 min-h-0 flex-1 overflow-y-auto p-1", wide && actions && "-mb-4 pb-4")}
+				>
+					<DialogLayers>{children}</DialogLayers>
+				</div>
+			) : null}
+			{actions ? (
+				<div data-slot="dialog-footer" className={cn(FOOTER, wide && WIDE_FOOTER)}>
+					{actions}
+				</div>
+			) : null}
+		</>
+	);
+}
+
+/** `small`은 곁 구역의 14px 아이콘 버튼들과 나란히 설 때다. 나머지 속성은 `Tooltip`이 감쌀 때 건네는 것이다. */
+function CloseButton({
+	label,
+	small = false,
+	...trigger
+}: { label: string; small?: boolean } & ComponentProps<typeof DialogPrimitive.Close>) {
+	return (
+		<DialogPrimitive.Close
+			{...trigger}
+			data-slot="dialog-close"
+			render={<Button variant="quiet" size="sm" iconOnly aria-label={label} />}
+		>
+			<Icon icon={X} size={small ? "sm" : undefined} />
+		</DialogPrimitive.Close>
+	);
+}
+
+/** 본문 구역과 곁 구역. 저마다 따로 스크롤한다. */
+function SplitZones({ title, closeLabel = "닫기", side, notice, contentKey, children }: SplitDialogProps) {
+	return (
+		<DialogLayers>
+			<DialogPrimitive.Title data-slot="dialog-title" className="sr-only">
+				{title}
+			</DialogPrimitive.Title>
+			<div data-slot="dialog-body" className={SPLIT_MAIN}>
+				<SurfaceProvider value="block">
+					{notice ? <div className="flex-none px-5 pt-5">{notice}</div> : null}
+					<ScrollArea key={contentKey} corner="none">
+						<div className="flex min-w-0 flex-1 flex-col p-5">{children}</div>
+					</ScrollArea>
+				</SurfaceProvider>
+			</div>
+			<section data-slot="dialog-side" data-monti-surface="frame" aria-label={side.label} className={SPLIT_SIDE}>
+				<SurfaceProvider value="frame">
+					{/* 왼쪽 글자 버튼의 글이 아래 내용과 같은 20px 선에 서도록 버튼 안쪽 여백(10px)만큼 당긴다. */}
+					<div data-slot="dialog-side-header" className="flex h-13 flex-none items-center gap-1 ps-2.5 pe-3">
+						<div className="flex min-w-0 flex-1 items-center">{side.start}</div>
+						{side.tools}
+						<Tooltip label={closeLabel}>
+							<CloseButton label={closeLabel} small />
+						</Tooltip>
+					</div>
+					<ScrollArea key={contentKey} corner="none">
+						<div data-slot="dialog-side-body" className="px-5 pt-1 pb-5">
+							{side.children}
+						</div>
+					</ScrollArea>
+					{side.footer ? (
+						<div data-slot="dialog-side-footer" className="flex-none border-line border-t py-2.5 ps-5 pe-3">
+							{side.footer}
+						</div>
+					) : null}
+				</SurfaceProvider>
+			</section>
+		</DialogLayers>
 	);
 }
 

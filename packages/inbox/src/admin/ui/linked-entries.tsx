@@ -34,7 +34,7 @@ function LinkedEntry({ collection, entry_id }: InboxEntryLink) {
 	);
 }
 
-/** 이 조각을 쓴 글들. 메타 `DetailItem` 안에서 정렬되어 보인다. */
+/** 이 조각을 쓴 글들. */
 export function LinkedEntries({ entries }: { entries: readonly InboxEntryLink[] }) {
 	const { m } = useInboxUi();
 	if (entries.length === 0) return null;

@@ -26,6 +26,9 @@ type ItemChange = Extract<InboxUpdateInput, { id: string }>;
 /** 적기를 멈춘 뒤 저절로 저장하기까지의 시간. */
 const AUTOSAVE_DELAY = 1500;
 
+/** 떠나기 전에 보내는 중인 저장을 기다려 주는 가장 긴 시간. 답이 없는 서버 때문에 창이 닫히지 않는 일을 막는다. */
+const SETTLE_LIMIT = 2000;
+
 function changesOf({ title, tags, body }: ItemDraft, saved: ItemDraft): Omit<ItemChange, "id"> {
 	return {
 		...(title !== saved.title && { title: title.trim() || null }),
@@ -119,6 +122,18 @@ export function createItemSession(
 				await flush();
 				await send({ status });
 			}),
+		/** 보내는 중인 저장이 끝나기를 기다린다. 새로 저장하지는 않고, 너무 오래 걸리면 그만 기다린다. */
+		settle: async () => {
+			if (!state.saving) return;
+			let limit: ReturnType<typeof setTimeout> | undefined;
+			await Promise.race([
+				queue,
+				new Promise((resolve) => {
+					limit = setTimeout(resolve, SETTLE_LIMIT);
+				}),
+			]);
+			clearTimeout(limit);
+		},
 		/** 이탈 확인 창이 열린 동안 자동 저장을 멈춘다. */
 		pause: () => {
 			paused = true;

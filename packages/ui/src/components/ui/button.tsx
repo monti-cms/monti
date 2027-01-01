@@ -15,7 +15,7 @@ export const buttonVariants = cva(
 	[
 		"group/button state-layer inline-flex shrink-0 cursor-pointer items-center justify-center border border-transparent font-semibold whitespace-nowrap transition-[--state-layer,color,background-color,border-color,box-shadow,opacity] duration-150 ease-out outline-none select-none motion-reduce:transition-none",
 		focusRing,
-		"disabled:pointer-events-none disabled:not-aria-busy:opacity-40 aria-busy:pointer-events-none [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
+		"disabled:pointer-events-none disabled:not-aria-busy:opacity-40 aria-disabled:pointer-events-none aria-disabled:not-aria-busy:opacity-40 aria-busy:pointer-events-none [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
 	],
 	{
 		variants: {

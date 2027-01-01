@@ -74,7 +74,9 @@ const ko = {
 	openDraft: "초안 열기",
 
 	detail: "조각",
-	source: "출처",
+	itemInfo: "조각 정리",
+	previousItem: "이전 조각",
+	nextItem: "다음 조각",
 	openSource: "원문",
 	titleField: "제목",
 	addTag: "태그 추가",
@@ -199,7 +201,9 @@ const en: InboxMessages = {
 	openDraft: "Open draft",
 
 	detail: "Item",
-	source: "Source",
+	itemInfo: "Organize item",
+	previousItem: "Previous item",
+	nextItem: "Next item",
 	openSource: "Source",
 	titleField: "Title",
 	addTag: "Add tag",

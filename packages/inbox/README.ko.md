@@ -103,4 +103,4 @@ pnpm --filter @monti-cms/inbox dev
 
 - `inbox(options?)`: 코어 서버 플러그인(`name: "@monti-cms/inbox"`).
 - `inboxOf(monti | tx)`: `Monti`에서는 8종 전체, `monti.transaction`에서는 `fetchLink`를 뺀 7종, `monti.dryRun`에서는 쓰기 4종(`create`, `update`, `delete`, `promote`)만 타입 안전하게 노출하는 보조 함수.
-- `@monti-cms/inbox/admin`: 사이드바 `인박스` 페이지(메이슨리·리스트 보기, 상단 옴니바 수집, 단일 컬럼 상세 모달, 다중 선택 일괄 막대, 읽으며 글감을 모아 초안 하나로 만드는 초안 바구니), 글 편집기 상태 줄 `자료` 팝업, 미디어 `쓰는 곳` 연결을 등록하는 기본 `inboxAdmin` 및 `createInboxAdminPlugin({ mediaFolder? })`. 스타일은 `@monti-cms/admin/styles.css`와 함께 `@monti-cms/inbox/admin.css`를 불러옵니다.
+- `@monti-cms/inbox/admin`: 사이드바 `인박스` 페이지(메이슨리·리스트 보기, 상단 옴니바 수집, 앞뒤 조각으로 넘기는 두 구역 상세 모달, 다중 선택 일괄 막대, 읽으며 글감을 모아 초안 하나로 만드는 초안 바구니), 글 편집기 상태 줄 `자료` 팝업, 미디어 `쓰는 곳` 연결을 등록하는 기본 `inboxAdmin` 및 `createInboxAdminPlugin({ mediaFolder? })`. 스타일은 `@monti-cms/admin/styles.css`와 함께 `@monti-cms/inbox/admin.css`를 불러옵니다.

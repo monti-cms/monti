@@ -34,7 +34,7 @@ function oneNote(name: string) {
 	return [row, fakeInbox([row])] as const;
 }
 
-it("INB-ADM-12 카드를 누르면 한 열 상세 창이 열리고 고친 제목 · 태그와 본문에 놓은 이미지를 저장한다", async () => {
+it("INB-ADM-12 카드를 누르면 상세 창이 열리고 고친 제목 · 태그와 본문에 놓은 이미지를 저장한다", async () => {
 	const client = createMemoryClient();
 	const { id: folderId } = await client.folders.create({ scope: "media", name: "inbox", parent_id: null });
 	const register = spyOn(client, "media", "create");
@@ -218,8 +218,9 @@ it("INB-ADM-17 저장하지 않은 변경은 닫기 전에 묻고 먼저 저장�
 	await card("초고").click();
 	await title().fill("고치던 제목");
 	await button("닫기").click();
+	// 시험이 느려 자동 저장이 먼저 나갔으면, 창은 그 답을 잠시 기다린 뒤에 묻는다.
 	// INB-ADM-17.1
-	await expect.poll(() => shown(confirmation())).toBe(true);
+	await expect.poll(() => shown(confirmation()), { timeout: 4000 }).toBe(true);
 	await confirmation().getByRole("button", { name: "취소" }).click();
 	// INB-ADM-17.1
 	await expect.poll(() => confirmation().query()).toBeNull();

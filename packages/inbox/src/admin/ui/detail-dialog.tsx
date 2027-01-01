@@ -1,191 +1,27 @@
-import { DocEditor, useUnsavedGuard } from "@monti-cms/admin";
-import {
-	Banner,
-	BlockBox,
-	Button,
-	ConfirmDialog,
-	Dialog,
-	Divider,
-	EmptyState,
-	Icon,
-	ItemLink,
-	MontiMotion,
-	ScrollArea,
-	Skeleton,
-	Textarea,
-	Thumbnail,
-	ToggleButton,
-	Tooltip,
-} from "@monti-cms/ui";
+import { useUnsavedGuard } from "@monti-cms/admin";
+import { Banner, Button, ConfirmDialog, Dialog } from "@monti-cms/ui";
 import { useQuery } from "@tanstack/react-query";
-import { Archive, ArchiveRestore, ArrowUpRight, FileCheck2, FilePlus2, Link2, Trash2 } from "lucide-react";
 import { type RefObject, useCallback, useEffect, useRef, useState } from "react";
-import type { InboxLink } from "../../types.ts";
-import { codeOf, ensureUploadFolder, type InboxDetail } from "./client.ts";
+import { neighborsOf } from "../model/neighbors.ts";
+import { ContentSkeleton, DetailContent, LoadFailure } from "./detail-content.tsx";
+import { SideDetails, SideTools, StepBar, TrayToggle } from "./detail-side.tsx";
 import { useInboxUi } from "./inbox-context.tsx";
 import type { ItemSession, ItemState } from "./item-session.ts";
-import { nameOf, safeUrl, siteOf } from "./item-text.ts";
-import { LinkedEntries } from "./linked-entries.tsx";
+import { nameOf } from "./item-text.ts";
 import { itemOptions } from "./queries.ts";
-import { TagEditor } from "./tag-editor.tsx";
+import { useArrowSteps } from "./use-arrow-steps.ts";
 import { useDraftTray } from "./use-draft-tray.ts";
 import { useItemActions } from "./use-item-actions.ts";
 import { useItemSession } from "./use-item-session.ts";
 
-const EMPTY_BODY = { blocks: [] };
-
-/** 읽지 못한 조각: 사라졌으면 닫기만, 아니면 다시 읽기. */
-function LoadFailure({ error, onRetry }: { error: unknown; onRetry: () => void }) {
-	const { m } = useInboxUi();
-	const missing = codeOf(error) === "NOT_FOUND";
-	return (
-		<div role="alert" className="flex items-center justify-center px-6 py-12">
-			<EmptyState
-				illustration={<MontiMotion state={missing ? "empty" : "problem"} size="lg" />}
-				title={missing ? m.missing : m.detailError}
-				action={missing ? undefined : <Button onClick={onRetry}>{m.retry}</Button>}
-			/>
-		</div>
-	);
-}
-
-/** 링크 조각의 컴팩트 출처 카드: 썸네일 · 링크 제목 · 설명 · 도메인. */
-function SourceCard({ link }: { link: InboxLink }) {
-	const { m } = useInboxUi();
-	const source = safeUrl(link.url);
-	const image = safeUrl(link.image);
-	const site = siteOf(link);
-	const heading = link.title || site;
-	const inner = (
-		<div className="flex min-w-0 items-center gap-3 px-3 py-2.5">
-			<Thumbnail>
-				{image ? <img src={image} alt="" className="size-full object-cover" /> : <Icon icon={Link2} size="sm" />}
-			</Thumbnail>
-			<div className="flex min-w-0 flex-1 flex-col gap-0.5">
-				<span className="truncate font-semibold text-ink text-type-menu">{heading}</span>
-				{link.description ? <span className="truncate text-ink-soft text-type-caption">{link.description}</span> : null}
-				<span className="inline-flex items-center gap-1 text-ink-soft text-type-caption">
-					<span className="truncate">{site}</span>
-					{source ? <Icon icon={ArrowUpRight} size="sm" soft /> : null}
-				</span>
-			</div>
-		</div>
-	);
-	return (
-		<BlockBox surface="fill" pointable={source !== undefined} corner="control">
-			{source ? (
-				<ItemLink
-					fit="cover"
-					href={source}
-					target="_blank"
-					rel="noopener noreferrer"
-					aria-label={`${m.openSource}: ${heading}`}
-				>
-					<span className="sr-only">{heading}</span>
-				</ItemLink>
-			) : null}
-			{inner}
-		</BlockBox>
-	);
-}
-
-/** 내용 중심 본문 구역: 헤더 · 하단 띠와 동일한 20px(`px-5`) 좌우 축으로 제목 · 출처 카드 · 본문을 일직선 정렬한다. */
-function EditorBody({
-	item,
-	state,
-	session,
-	revision,
-	busy,
-	error,
-	onReload,
-}: {
-	item: InboxDetail;
-	state: ItemState;
-	session: ItemSession;
-	revision: number;
-	busy: boolean;
-	error: string | undefined;
-	onReload: () => void;
-}) {
-	const { api, m, mediaFolder } = useInboxUi();
-	const { draft, failure } = state;
-	const message = failure === undefined ? error : failure === "conflict" ? m.conflict : m.saveError;
-	return (
-		<div className="flex w-full flex-col gap-3 px-5 pt-1 pb-4">
-			{message ? (
-				<Banner tone="error">
-					<span className="flex items-center justify-between gap-2">
-						<span>{message}</span>
-						{failure === "conflict" ? (
-							<Button size="xs" onClick={onReload}>
-								{m.reload}
-							</Button>
-						) : null}
-					</span>
-				</Banner>
-			) : null}
-			<Textarea
-				variant="page-title"
-				rows={1}
-				disabled={busy}
-				aria-label={m.titleField}
-				placeholder={m.titleField}
-				value={draft.title}
-				onChange={(event) => session.change({ title: event.target.value.replaceAll("\n", " ") })}
-			/>
-			{item.link ? <SourceCard link={item.link} /> : null}
-			<DocEditor
-				key={revision}
-				compact
-				doc={draft.body ?? EMPTY_BODY}
-				readOnly={busy}
-				onChange={(body) => session.change({ body })}
-				uploadFolderId={() => ensureUploadFolder(api, mediaFolder)}
-			/>
-		</div>
-	);
-}
-
-/** 상단바 왼쪽: 모은 날 · 상태, 그리고 변경 시 드러나는 명시적 저장 단추와 저장 상태. */
-function HeaderMeta({
-	item,
-	state,
-	busy,
-	onSave,
-}: {
-	item: InboxDetail;
-	state: ItemState;
-	busy: boolean;
-	onSave: () => void;
-}) {
-	const { api, m } = useInboxUi();
-	const { draft, saved, saving, stored, failure } = state;
-	const dirty = draft !== saved || failure !== undefined;
-	const done = stored && !dirty;
-	const createdText = `${new Intl.DateTimeFormat(api.language, { dateStyle: "medium" }).format(
-		new Date(item.created_at),
-	)} · ${item.status === "inbox" ? m.title : m.archived}`;
-	return (
-		<div className="flex min-w-0 items-center gap-2">
-			<span className="truncate text-ink-soft text-type-label">{createdText}</span>
-			{dirty ? (
-				<Button size="xs" loading={saving} disabled={busy} onClick={onSave}>
-					{m.save}
-				</Button>
-			) : null}
-			{saving || done ? (
-				<span role="status" className="shrink-0 text-ink-soft text-type-label">
-					{saving ? m.saving : m.saved}
-				</span>
-			) : null}
-		</div>
-	);
-}
-
 export interface DetailDialogProps {
 	id: string;
+	/** 지금 목록에 보이는 조각들. 이 차례대로 앞뒤로 넘긴다. */
+	ids: readonly string[];
 	/** 버려도 되는 것을 확인한 뒤 창을 닫는다. */
 	onClosed: () => void;
+	/** 버려도 되는 것을 확인한 뒤 창을 연 채 다른 조각으로 바꾼다. */
+	onMoved: (id: string) => void;
 	/** 보관 · 복원 · 삭제처럼 조각이 현재 목록에서 빠졌을 때 알린다. */
 	onMutated?: (id: string) => void;
 	/** 다른 조각을 열기 전에 저장하지 않은 변경을 버려도 되는지 묻는 함수를 여기에 둔다. */
@@ -209,148 +45,133 @@ function useBlockOuterFileDrop() {
 	}, []);
 }
 
-/** 조각 하나를 읽고 고치는 내용 맞춤 카드형 모달: 상단 날짜·도구, 가운데 제목·본문, 하단 태그·연결된 글. */
-export function DetailDialog({ id, onClosed, onMutated, leave }: DetailDialogProps) {
+/** 이 조각을 떠나도 되는지. 보내는 중인 저장이 있으면 그 결과를 보고, 그래도 남은 변경이 있을 때만 묻는다. */
+function useAskLeave(session: ItemSession | undefined, state: ItemState | undefined) {
+	const { confirmDiscard } = useUnsavedGuard(state !== undefined && state.draft !== state.saved);
+	return useCallback(async () => {
+		if (!session) return true;
+		session.pause();
+		await session.settle();
+		const { draft, saved } = session.getState();
+		const left = draft === saved || (await confirmDiscard());
+		if (left) session.discard();
+		else session.resume();
+		return left;
+	}, [confirmDiscard, session]);
+}
+
+/** 한 번에 하나만 묻고, 떠나도 되면 `go`를 한다. */
+function useLeaving(askLeave: () => Promise<boolean>) {
+	const leaving = useRef(false);
+	return async (go: () => void) => {
+		if (leaving.current) return;
+		leaving.current = true;
+		if (await askLeave()) go();
+		leaving.current = false;
+	};
+}
+
+/** 저장 · 보관 · 담기가 되지 않은 까닭. 본문을 내려도 보이게 본문 구역 위에 고정한다. */
+function Problem({ message, onReload }: { message: string; onReload?: () => void }) {
+	const { m } = useInboxUi();
+	return (
+		<Banner tone="error">
+			<span className="flex items-center justify-between gap-2">
+				<span>{message}</span>
+				{onReload ? (
+					<Button size="xs" onClick={onReload}>
+						{m.reload}
+					</Button>
+				) : null}
+			</span>
+		</Banner>
+	);
+}
+
+/** 조각 하나를 읽고 고치는 창: 왼쪽은 모은 것, 오른쪽은 정리하는 것. 창을 연 채 목록의 앞뒤 조각으로 넘긴다. */
+export function DetailDialog({ id, ids, onClosed, onMoved, onMutated, leave }: DetailDialogProps) {
 	useBlockOuterFileDrop();
 	const { api, m } = useInboxUi();
 	const query = useQuery(itemOptions(api, id));
-	const { session, state, revision, reset } = useItemSession(query.data);
-	const { confirmDiscard } = useUnsavedGuard(state !== undefined && state.draft !== state.saved);
-	const actions = useItemActions(id, session, () => {
+	const item = query.data;
+	const { opened, session, state, revision, reset } = useItemSession(id, item);
+	const { asking, setAsking, busy, error, ...actions } = useItemActions(id, session, () => {
 		onMutated?.(id);
 		onClosed();
 	});
-	const { asking, setAsking } = actions;
 	const tray = useDraftTray();
-	const [trayFull, setTrayFull] = useState(false);
-	const item = query.data;
-	const askLeave = useCallback(async () => {
-		session?.pause();
-		const left = await confirmDiscard();
-		if (left) session?.discard();
-		else session?.resume();
-		return left;
-	}, [confirmDiscard, session]);
-	const closing = useRef(false);
-	const close = async () => {
-		if (closing.current || actions.busy) return;
-		closing.current = true;
-		if (await askLeave()) onClosed();
-		closing.current = false;
-	};
+	/** 바구니가 차서 담지 못한 조각. */
+	const [leftOut, setLeftOut] = useState<string>();
+	const askLeave = useAskLeave(session, state);
+	const leaveTo = useLeaving(askLeave);
 	useEffect(() => {
 		leave.current = askLeave;
 		return () => {
 			leave.current = async () => true;
 		};
 	}, [leave, askLeave]);
+
+	const place = neighborsOf(ids, id);
+	const move = (target: string | undefined) => {
+		if (target !== undefined && !busy) void leaveTo(() => onMoved(target));
+	};
+	useArrowSteps((step) => move(step < 0 ? place?.previous : place?.next));
 	const reload = async () => {
 		const result = await query.refetch();
 		if (!result.isError && result.data) reset(result.data);
 	};
-	const accessibleTitle = item ? nameOf(item, m) : m.detail;
-	const kept = tray.has(id);
 
+	const editing = item && opened && session && state ? { item, opened, session, state } : undefined;
+	const failure = state?.failure;
+	const problem = failure ? (failure === "conflict" ? m.conflict : m.saveError) : error;
+	const message = problem ?? (leftOut === id ? m.trayLimit : undefined);
 	return (
 		<Dialog
 			open
-			size="reading"
-			hideTitle
-			onOpenChange={() => void close()}
-			title={accessibleTitle}
+			title={item ? nameOf(item, m) : m.detail}
 			closeLabel={m.close}
-			headerStart={
-				item && state && session ? (
-					<HeaderMeta
-						item={item}
-						state={state}
-						busy={actions.busy}
-						onSave={() => void session.save().catch(() => {})}
+			contentKey={`${id}:${revision}`}
+			onOpenChange={() => {
+				if (!busy) void leaveTo(onClosed);
+			}}
+			notice={
+				message ? (
+					<Problem message={message} onReload={failure === "conflict" ? () => void reload() : undefined} />
+				) : undefined
+			}
+			side={{
+				label: m.itemInfo,
+				start: editing ? (
+					<TrayToggle
+						kept={tray.has(id)}
+						disabled={busy}
+						onToggle={() => setLeftOut(tray.toggle(editing.item) ? undefined : id)}
 					/>
-				) : undefined
-			}
-			headerActions={
-				item && session && state ? (
-					<>
-						<Tooltip label={kept ? m.kept : m.trayAdd} keepOnClick>
-							<ToggleButton
-								size="sm"
-								iconOnly
-								pressed={kept}
-								aria-label={m.trayAdd}
-								disabled={actions.busy}
-								onClick={() => setTrayFull(!tray.toggle(item))}
-							>
-								<Icon icon={kept ? FileCheck2 : FilePlus2} size="sm" />
-							</ToggleButton>
-						</Tooltip>
-						<Tooltip label={item.status === "inbox" ? m.archive : m.restore}>
-							<Button
-								variant="quiet"
-								size="sm"
-								iconOnly
-								aria-label={item.status === "inbox" ? m.archive : m.restore}
-								disabled={actions.busy}
-								onClick={() => void actions.toggleStatus(item.status)}
-							>
-								<Icon icon={item.status === "inbox" ? Archive : ArchiveRestore} size="sm" />
-							</Button>
-						</Tooltip>
-						<Tooltip label={m.remove}>
-							<Button
-								variant="quiet"
-								size="sm"
-								iconOnly
-								aria-label={m.remove}
-								disabled={actions.busy}
-								onClick={() => setAsking(true)}
-							>
-								<Icon icon={Trash2} size="sm" />
-							</Button>
-						</Tooltip>
-					</>
-				) : undefined
-			}
+				) : undefined,
+				tools: editing ? (
+					<SideTools
+						status={editing.item.status}
+						disabled={busy}
+						onToggleStatus={() => void actions.toggleStatus(editing.item.status)}
+						onRemove={() => setAsking(true)}
+					/>
+				) : undefined,
+				footer: place ? <StepBar place={place} disabled={busy} onMove={move} /> : undefined,
+				children: editing ? <SideDetails {...editing} busy={busy} /> : undefined,
+			}}
 		>
-			{item && session && state ? (
-				<>
-					<ScrollArea corner="none">
-						<EditorBody
-							item={item}
-							state={state}
-							session={session}
-							revision={revision}
-							busy={actions.busy}
-							error={actions.error ?? (trayFull ? m.trayLimit : undefined)}
-							onReload={() => void reload()}
-						/>
-					</ScrollArea>
-					<div className="flex flex-none flex-col">
-						<Divider />
-						{/* 태그가 30개까지 늘어나도 본문 스크롤 영역이 0으로 눌리지 않게 하단 띠 높이를 제한한다. */}
-						<div className="flex max-h-24 flex-wrap items-center justify-between gap-x-4 gap-y-2 overflow-y-auto px-5 py-3">
-							<TagEditor
-								tags={state.draft.tags}
-								disabled={actions.busy}
-								onChange={(tags) => session.change({ tags })}
-							/>
-							<LinkedEntries entries={item.entries} />
-						</div>
-					</div>
-				</>
+			{editing ? (
+				<DetailContent {...editing} busy={busy} />
 			) : query.isError ? (
 				<LoadFailure error={query.error} onRetry={() => void query.refetch()} />
 			) : (
-				<div role="status" aria-label={m.loading} className="flex w-full flex-col gap-4 px-5 pt-2 pb-8">
-					<Skeleton corner="control" height="control" motion="delayed" />
-					<Skeleton height="line" motion="delayed" />
-				</div>
+				<ContentSkeleton />
 			)}
 			<ConfirmDialog
 				danger
 				open={asking}
 				onOpenChange={() => setAsking(false)}
-				pending={actions.busy}
+				pending={busy}
 				title={m.removeTitle}
 				description={m.removeDescription}
 				confirmLabel={m.remove}

@@ -9,23 +9,24 @@ export function useItemActions(id: string, session: ItemSession | undefined, onC
 	const { api, m } = useInboxUi();
 	const tray = useDraftTray();
 	const [busy, setBusy] = useState(false);
-	const [error, setError] = useState<string>();
-	const [asking, setAsking] = useState(false);
+	// 창을 연 채 다른 조각으로 넘기면 앞 조각의 실패와 물음은 지난 일이므로, 어느 조각의 것인지 함께 쥔다.
+	const [failed, setFailed] = useState<{ id: string; message: string }>();
+	const [askingId, setAskingId] = useState<string>();
 	const running = useRef(false);
 
 	const run = async (work: () => Promise<unknown>, done?: () => void) => {
 		if (running.current) return;
 		running.current = true;
 		setBusy(true);
-		setError(undefined);
+		setFailed(undefined);
 		try {
 			await work();
 			done?.();
 		} catch (failure) {
-			setAsking(false);
+			setAskingId(undefined);
 			// 앞선 저장이 실패한 까닭은 편집(`failure`)이 이미 알린다.
 			if (session?.getState().failure === undefined) {
-				setError(codeOf(failure) === "CONFLICT" ? m.conflict : m.actionError);
+				setFailed({ id, message: codeOf(failure) === "CONFLICT" ? m.conflict : m.actionError });
 			}
 		} finally {
 			running.current = false;
@@ -34,9 +35,9 @@ export function useItemActions(id: string, session: ItemSession | undefined, onC
 	};
 	return {
 		busy,
-		error,
-		asking,
-		setAsking,
+		error: failed?.id === id ? failed.message : undefined,
+		asking: askingId === id,
+		setAsking: (asking: boolean) => setAskingId(asking ? id : undefined),
 		toggleStatus: (status: InboxDetail["status"]) =>
 			run(async () => session?.setStatus(status === "inbox" ? "archived" : "inbox"), onClosed),
 		remove: () =>
