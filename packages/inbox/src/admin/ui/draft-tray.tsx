@@ -1,4 +1,14 @@
-import { Button, CountBadge, FloatingPanel, Icon, ItemLink, Thumbnail, ToggleButton, Tooltip } from "@monti-cms/ui";
+import {
+	Button,
+	CountBadge,
+	EmptyState,
+	FloatingPanel,
+	Icon,
+	ItemLink,
+	Thumbnail,
+	ToggleButton,
+	Tooltip,
+} from "@monti-cms/ui";
 import { Bookmark, BookmarkCheck, Link2, StickyNote, X } from "lucide-react";
 import { type MouseEvent, useState } from "react";
 import { isLinkOnly } from "../model/link.ts";
@@ -106,6 +116,7 @@ export function DraftTrayPanel({ onOpen, onClose }: { onOpen: (id: string) => vo
 	return (
 		<>
 			<FloatingPanel
+				scroll={items.length === 0 ? "none" : "auto"}
 				title={m.trayCount(items.length)}
 				closeLabel={m.close}
 				onClose={onClose}
@@ -128,7 +139,9 @@ export function DraftTrayPanel({ onOpen, onClose }: { onOpen: (id: string) => vo
 				}
 			>
 				{items.length === 0 ? (
-					<p className="m-0 text-ink-soft text-type-menu">{m.trayEmpty}</p>
+					<div className="flex flex-auto items-center justify-center px-5 py-4">
+						<EmptyState title={m.trayEmpty} />
+					</div>
 				) : (
 					<ul className="m-0 flex list-none flex-col gap-2 p-0">
 						{items.map((item) => (

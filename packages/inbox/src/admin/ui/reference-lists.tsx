@@ -1,12 +1,37 @@
-import { Banner, Button, Divider, ExcerptList, Icon, LoadMore, SearchInput, Skeleton } from "@monti-cms/ui";
+import { Banner, Button, Divider, EmptyState, ExcerptList, Icon, LoadMore, SearchInput, Skeleton } from "@monti-cms/ui";
 import { ChevronDown, ChevronRight } from "lucide-react";
 import { type ReactNode, useState } from "react";
+import { splitByUse } from "../model/references.ts";
 import type { InboxListItem } from "./client.ts";
 import { useInboxUi } from "./inbox-context.tsx";
 import { nameOf } from "./item-text.ts";
-import { useInboxSearch, type useLinkedItems } from "./queries.ts";
+import { type References, useInboxSearch } from "./queries.ts";
 import { LinkedRow, ReferenceRow } from "./reference-row.tsx";
 import type { Linking } from "./use-linking.ts";
+import { useRowFocus } from "./use-row-focus.ts";
+
+/** 하지 못한 일과, 같은 줄의 `다시 시도`. */
+export function RetryBanner({
+	message,
+	retrying = false,
+	onRetry,
+}: {
+	message: string;
+	retrying?: boolean;
+	onRetry: () => void;
+}) {
+	const { m } = useInboxUi();
+	return (
+		<Banner tone="error">
+			<span className="flex items-center justify-between gap-2">
+				<span>{message}</span>
+				<Button size="xs" loading={retrying} onClick={onRetry}>
+					{m.retry}
+				</Button>
+			</span>
+		</Banner>
+	);
+}
 
 /** 조각 목록을 읽지 못했거나 읽는 중이거나 비었을 때의 자리. 조각이 있으면 `children`에 넘긴다. */
 function Results({
@@ -21,21 +46,12 @@ function Results({
 	isPending: boolean;
 	isError: boolean;
 	onRetry: () => void;
-	empty: string;
+	empty: ReactNode;
 	children: (items: readonly InboxListItem[]) => ReactNode;
 }) {
 	const { m } = useInboxUi();
 	if (isError && (!items || items.length === 0)) {
-		return (
-			<Banner tone="error">
-				<span className="flex items-center justify-between gap-2">
-					<span>{m.listError}</span>
-					<Button size="xs" onClick={onRetry}>
-						{m.retry}
-					</Button>
-				</span>
-			</Banner>
-		);
+		return <RetryBanner message={m.listError} onRetry={onRetry} />;
 	}
 	if (isPending || items === undefined) {
 		return (
@@ -45,38 +61,44 @@ function Results({
 			</div>
 		);
 	}
-	if (items.length === 0) return <p className="m-0 p-2 text-ink-soft text-type-menu">{empty}</p>;
+	if (items.length === 0) return empty;
 	return children(items);
 }
 
 /** 지금 글에 연결한 자료: 남은 것이 위에, 다 쓴 것은 접을 수 있는 `사용함` 아래에 모인다. */
 export function LinkedReferences({
-	query,
+	references,
 	linking,
 	usedOpen,
 	onToggleUsed,
 	onOpen,
+	onFind,
 }: {
-	query: ReturnType<typeof useLinkedItems>;
+	references: References;
 	linking: Linking;
 	usedOpen: boolean;
 	onToggleUsed: () => void;
 	onOpen: (item: InboxListItem) => void;
+	onFind: () => void;
 }) {
 	const { m } = useInboxUi();
-	const row = (item: InboxListItem) => <LinkedRow key={item.id} item={item} linking={linking} onOpen={onOpen} />;
+	const { left, used } = splitByUse(references.items ?? [], linking.target);
+	const { ref, keepFocus } = useRowFocus([left, used], linking);
+	const row = (item: InboxListItem) => <LinkedRow key={item.id} item={item} linking={keepFocus} onOpen={onOpen} />;
 	return (
-		<Results
-			items={query.data?.items}
-			isPending={query.isPending}
-			isError={query.isError}
-			onRetry={() => void query.refetch()}
-			empty={m.noLinked}
-		>
-			{(items) => {
-				const used = items.filter(linking.isUsed);
-				const left = items.filter((item) => !linking.isUsed(item));
-				return (
+		<div ref={ref} className="flex flex-auto flex-col gap-3">
+			<Results
+				items={references.items}
+				isPending={references.isPending}
+				isError={references.isError}
+				onRetry={() => void references.refetch()}
+				empty={
+					<div className="flex flex-auto items-center justify-center">
+						<EmptyState title={m.noLinked} action={<Button onClick={onFind}>{m.linkReferences}</Button>} />
+					</div>
+				}
+			>
+				{() => (
 					<>
 						{left.length > 0 ? <ExcerptList label={m.references}>{left.map(row)}</ExcerptList> : null}
 						{left.length > 0 && used.length > 0 ? <Divider /> : null}
@@ -94,16 +116,16 @@ export function LinkedReferences({
 							</div>
 						) : null}
 					</>
-				);
-			}}
-		</Results>
+				)}
+			</Results>
+		</div>
 	);
 }
 
 /** `찾기`: 인박스 전체에서 아직 연결하지 않은 조각을 찾아 지금 글에 잇는다. */
 export function FindReferences({
 	linked,
-	linking: { pending, setLinked },
+	linking: { doing, busy, setLinked },
 }: {
 	linked: readonly InboxListItem[] | undefined;
 	linking: Linking;
@@ -121,7 +143,7 @@ export function FindReferences({
 				isPending={query.isPending}
 				isError={query.isError}
 				onRetry={() => void query.refetch()}
-				empty={m.noResult}
+				empty={<p className="m-0 p-2 text-ink-soft text-type-menu">{m.noResult}</p>}
 			>
 				{(found) => (
 					<ExcerptList label={m.find}>
@@ -133,8 +155,8 @@ export function FindReferences({
 									<Button
 										size="xs"
 										aria-label={m.linkItem(nameOf(item, m))}
-										loading={pending?.id === item.id}
-										disabled={pending !== undefined}
+										loading={doing?.id === item.id}
+										disabled={busy}
 										onClick={() => void setLinked(item, true)}
 									>
 										{m.link}

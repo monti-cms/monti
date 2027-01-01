@@ -3,6 +3,7 @@ import { Banner, BlockBox, Button, Icon, Skeleton, Textarea, Thumbnail, Tooltip 
 import { type QueryClient, useQueryClient } from "@tanstack/react-query";
 import { Link2, Tag, Upload } from "lucide-react";
 import { type KeyboardEvent, useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { flushSync } from "react-dom";
 import { extractLinkUrl } from "../model/capture.ts";
 import { useInboxUi } from "./inbox-context.tsx";
 import { safeUrl, siteOf } from "./item-text.ts";
@@ -146,7 +147,7 @@ export function ComposerCard({ capture, hasStorage, onCreated }: ComposerCardPro
 	const [tags, setTags] = useState<readonly string[]>(() => restored?.tags ?? []);
 	const [showTags, setShowTags] = useState(() => (restored?.tags.length ?? 0) > 0);
 	const adoptedRef = useRef<ComposerDraft | null>(restored);
-	const pendingTagRef = useRef("");
+	const tagsRef = useRef<HTMLDivElement>(null);
 	const cardRef = useRef<HTMLDivElement>(null);
 	const bodyRef = useRef<HTMLTextAreaElement>(null);
 	const linkUrl = open ? extractLinkUrl(text) : null;
@@ -190,7 +191,6 @@ export function ComposerCard({ capture, hasStorage, onCreated }: ComposerCardPro
 				adoptedRef.current = null;
 				updateStore(queryClient, IDLE);
 			}
-			pendingTagRef.current = "";
 			setOpen(false);
 			setTitle("");
 			setText("");
@@ -204,22 +204,13 @@ export function ComposerCard({ capture, hasStorage, onCreated }: ComposerCardPro
 	const commitAndClose = useCallback(async () => {
 		const { title: t, text: body, tags: currentTags, previewData, saving } = live.current;
 		if (saving) return;
-		const pendingTag = pendingTagRef.current.trim();
-		const mergedTags =
-			pendingTag !== "" && !currentTags.includes(pendingTag) && currentTags.length < 30
-				? [...currentTags, pendingTag]
-				: currentTags;
-		if (mergedTags !== currentTags) {
-			pendingTagRef.current = "";
-			setTags(mergedTags);
-		}
 		const hasContent = t.trim() !== "" || body.trim() !== "";
 		if (!hasContent) {
 			// 현재 카드가 소유한 실패 초안을 사용자가 직접 비우고 닫았을 때만 공용 상태를 비운다.
 			collapse(adoptedRef.current !== null);
 			return;
 		}
-		const draft: ComposerDraft = { title: t, text: body, tags: mergedTags };
+		const draft: ComposerDraft = { title: t, text: body, tags: currentTags };
 		adoptedRef.current = draft;
 		updateStore(queryClient, { draft, status: "saving" });
 		const ok = await capture.save(draft, previewData, onCreated);
@@ -240,7 +231,13 @@ export function ComposerCard({ capture, hasStorage, onCreated }: ComposerCardPro
 			const target = event.target;
 			if (!(target instanceof Node)) return;
 			if (cardRef.current?.contains(target)) return;
-			if (target instanceof Element && target.closest('[role="dialog"], [role="alertdialog"]')) return;
+			// 확인 창과 태그 목록은 카드 밖에 그려지지만 카드에서 연 것이다.
+			if (
+				target instanceof Element &&
+				target.closest('[role="dialog"], [role="alertdialog"], [data-slot="combobox-content"]')
+			) {
+				return;
+			}
 			// 이미 저장 실패 상태라면 사이드바·링크 클릭에서 오류를 지우지 않고 이탈 확인 창이 그대로 뜨게 둔다.
 			if (
 				live.current.failed &&
@@ -269,6 +266,11 @@ export function ComposerCard({ capture, hasStorage, onCreated }: ComposerCardPro
 		}
 	};
 
+	const changeTags = (next: readonly string[]) => {
+		// 새 태그를 적다 `Cmd+Enter`를 누르면 태그를 더하는 것과 저장이 한 번의 입력이라, 다시 그리기 전에 저장이 읽는다.
+		live.current.tags = next;
+		setTags(next);
+	};
 	const upload = (files: readonly File[]) => capture.upload(files, onCreated);
 	const busy = capture.saving || pending.status === "saving";
 
@@ -310,14 +312,9 @@ export function ComposerCard({ capture, hasStorage, onCreated }: ComposerCardPro
 						/>
 						{linkUrl ? <LinkPreview url={linkUrl} preview={preview} /> : null}
 						{showTags || tags.length > 0 ? (
-							<TagEditor
-								tags={tags}
-								disabled={busy}
-								onChange={setTags}
-								onPendingChange={(next) => {
-									pendingTagRef.current = next;
-								}}
-							/>
+							<div ref={tagsRef}>
+								<TagEditor tags={tags} disabled={busy} onChange={changeTags} />
+							</div>
 						) : null}
 						{errorMessage ? <Banner tone="error">{errorMessage}</Banner> : null}
 						<div className="flex items-center justify-between gap-2 pt-1">
@@ -330,7 +327,11 @@ export function ComposerCard({ capture, hasStorage, onCreated }: ComposerCardPro
 										iconOnly
 										aria-label={m.addTag}
 										disabled={busy}
-										onClick={() => setShowTags(true)}
+										onClick={() => {
+											// 누른 단추는 사라지므로 바로 적을 수 있게 태그 칸으로 초점을 옮긴다.
+											flushSync(() => setShowTags(true));
+											tagsRef.current?.querySelector("input")?.focus();
+										}}
 									>
 										<Icon icon={Tag} size="sm" />
 									</Button>

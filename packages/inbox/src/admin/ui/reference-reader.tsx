@@ -71,7 +71,7 @@ export function ReferenceReader({ item }: { item: InboxListItem }) {
 /** 읽는 동안 패널 바닥에 서는 한 줄: 왼쪽 `본문에 넣기`, 오른쪽 `사용함` 켜고 끄기 · `복사` · `⋯`. 조각을 읽기 전에는 넣거나 복사할 수 없다. */
 export function ReferenceReaderFooter({
 	item,
-	linking: { pending, isUsed, insert, setUsed },
+	linking: { doing, busy, isUsed, insert, setUsed },
 	onUnlink,
 }: {
 	item: InboxListItem;
@@ -82,7 +82,6 @@ export function ReferenceReaderFooter({
 	const inserted = useFlashFlag();
 	const { copied, copy } = useCopyItem(item);
 	const { data } = useQuery(itemOptions(api, item.id));
-	const busy = pending !== undefined;
 	const used = isUsed(item);
 	const copyLabel = copied ? m.copied : m.copy;
 	return (
@@ -90,7 +89,7 @@ export function ReferenceReaderFooter({
 			<Button
 				variant="secondary"
 				size="sm"
-				loading={pending?.kind === "insert"}
+				loading={doing?.kind === "insert"}
 				disabled={!data || busy}
 				onClick={() =>
 					void insert(item).then((ok) => {
@@ -98,7 +97,7 @@ export function ReferenceReaderFooter({
 					})
 				}
 			>
-				{pending?.kind === "insert" ? null : <Icon icon={inserted.active ? Check : ArrowDownToLine} size="sm" />}
+				{doing?.kind === "insert" ? null : <Icon icon={inserted.active ? Check : ArrowDownToLine} size="sm" />}
 				{inserted.active ? m.inserted : m.insertToBody}
 			</Button>
 			<div className="flex shrink-0 items-center gap-0.5">

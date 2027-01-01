@@ -5,8 +5,8 @@ import { useEffect, useState } from "react";
 import type { InboxListItem } from "./client.ts";
 import { useInboxUi } from "./inbox-context.tsx";
 import { nameOf } from "./item-text.ts";
-import { useLinkedItems } from "./queries.ts";
-import { FindReferences, LinkedReferences } from "./reference-lists.tsx";
+import { useReferences } from "./queries.ts";
+import { FindReferences, LinkedReferences, RetryBanner } from "./reference-lists.tsx";
 import { ReferenceReader, ReferenceReaderFooter } from "./reference-reader.tsx";
 import { useLinking } from "./use-linking.ts";
 
@@ -26,7 +26,7 @@ function useNarrowPanel() {
 
 /** 글을 쓰면서 꺼내 보는 `자료` 패널(`frame: "none"`): 머리 아래 한 종이 위에 연결한 조각의 줄들 · 찾기 · 전문 읽기가 선다. */
 export function ReferencesPopup({ context, onClose }: { context: AdminPluginContext; onClose: () => void }) {
-	const { api, m } = useInboxUi();
+	const { api, m, pending } = useInboxUi();
 	const narrow = useNarrowPanel();
 	const [collapsed, setCollapsed] = useState(false);
 	const [finding, setFinding] = useState(false);
@@ -34,12 +34,11 @@ export function ReferencesPopup({ context, onClose }: { context: AdminPluginCont
 	const [usedOpen, setUsedOpen] = useState(true);
 	const linking = useLinking(context);
 	const { error, setLinked } = linking;
-	const linked = useLinkedItems(api, context);
+	const references = useReferences(api, pending, context);
 
 	const isSubView = !collapsed && (reading !== null || finding);
-	const total = linked.data?.total ?? 0;
 	// 읽는 사이에 목록을 다시 읽었으면 그 값을 쓴다. 이름 · 사용 표시 · 수정 시각이 낡지 않는다.
-	const read = collapsed || !reading ? undefined : (linked.data?.items.find(({ id }) => id === reading.id) ?? reading);
+	const read = collapsed || !reading ? undefined : (references.items?.find(({ id }) => id === reading.id) ?? reading);
 	const readName = read && nameOf(read, m);
 
 	return (
@@ -67,7 +66,9 @@ export function ReferencesPopup({ context, onClose }: { context: AdminPluginCont
 					</Tooltip>
 				) : undefined
 			}
-			title={readName ? <span title={readName}>{readName}</span> : isSubView ? m.find : m.referencesCount(total)}
+			title={
+				readName ? <span title={readName}>{readName}</span> : isSubView ? m.find : m.referencesCount(references.total)
+			}
 			closeLabel={m.close}
 			onClose={onClose}
 			headerActions={
@@ -107,9 +108,16 @@ export function ReferencesPopup({ context, onClose }: { context: AdminPluginCont
 			}
 		>
 			{/* 목록이나 글을 내려 읽는 중에 실패해도 보이게 스크롤 밖에 세운다. */}
-			{error && !collapsed ? (
-				<div className="flex-none px-4 pt-4">
-					<Banner tone="error">{error}</Banner>
+			{!collapsed && (error || references.failed) ? (
+				<div className="flex flex-none flex-col gap-2 px-4 pt-4">
+					{references.failed ? (
+						<RetryBanner
+							message={m.syncError}
+							retrying={references.syncing}
+							onRetry={() => void pending.retry(api, context)}
+						/>
+					) : null}
+					{error ? <Banner tone="error">{error}</Banner> : null}
 				</div>
 			) : null}
 			{collapsed ? null : (
@@ -119,16 +127,17 @@ export function ReferencesPopup({ context, onClose }: { context: AdminPluginCont
 							<ReferenceReader item={read} />
 						</div>
 					) : (
-						<div className="flex flex-col gap-3 p-3">
+						<div className="flex flex-auto flex-col gap-3 p-3">
 							{finding ? (
-								<FindReferences linked={linked.data?.items} linking={linking} />
+								<FindReferences linked={references.items} linking={linking} />
 							) : (
 								<LinkedReferences
-									query={linked}
+									references={references}
 									linking={linking}
 									usedOpen={usedOpen}
 									onToggleUsed={() => setUsedOpen((was) => !was)}
 									onOpen={setReading}
+									onFind={() => setFinding(true)}
 								/>
 							)}
 						</div>

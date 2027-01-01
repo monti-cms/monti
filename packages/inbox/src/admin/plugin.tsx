@@ -9,7 +9,8 @@ import { InboxProvider } from "./ui/inbox-context.tsx";
 import { InboxPage } from "./ui/inbox-page.tsx";
 import { InboxSlashPicker } from "./ui/inbox-slash-picker.tsx";
 import { itemPath, nameOf } from "./ui/item-text.ts";
-import { itemOptions, useInboxTotal, useLinkedItems } from "./ui/queries.ts";
+import { createPendingReferences } from "./ui/pending-references.ts";
+import { itemOptions, useInboxTotal, useReferences } from "./ui/queries.ts";
 import { ReferencesPopup } from "./ui/references-popup.tsx";
 
 export interface InboxAdminPluginOptions {
@@ -27,7 +28,7 @@ function useItemUse(id: string, api: AdminPluginApi) {
 
 /** 인박스 화면: 사이드바의 `인박스`, 편집기 상태 줄의 `자료`, 본문 `/인박스` 슬래시 명령, 미디어의 `쓰는 곳`. */
 export function createInboxAdminPlugin(options: InboxAdminPluginOptions = {}): AdminPlugin {
-	const mediaFolder = normalizeMediaFolder(options.mediaFolder);
+	const shared = { mediaFolder: normalizeMediaFolder(options.mediaFolder), pending: createPendingReferences() };
 	return defineAdminPlugin({
 		name: "inbox",
 		pages: [
@@ -37,7 +38,7 @@ export function createInboxAdminPlugin(options: InboxAdminPluginOptions = {}): A
 				icon: Inbox,
 				useBadge: useInboxTotal,
 				Component: ({ api, search }) => (
-					<InboxProvider api={api} mediaFolder={mediaFolder}>
+					<InboxProvider api={api} {...shared}>
 						<InboxPage search={search} />
 					</InboxProvider>
 				),
@@ -50,10 +51,10 @@ export function createInboxAdminPlugin(options: InboxAdminPluginOptions = {}): A
 				icon: Paperclip,
 				frame: "none",
 				when: canShowEntryReferences,
-				useBadge: (api, context) => useLinkedItems(api, context).data?.total || undefined,
+				useBadge: (api, context) => useReferences(api, shared.pending, context).total || undefined,
 				Popup: ({ api, context, onClose }) => (
-					<InboxProvider api={api} mediaFolder={mediaFolder}>
-						<ReferencesPopup key={`${context.collection}:${context.entryId}`} context={context} onClose={onClose} />
+					<InboxProvider api={api} {...shared}>
+						<ReferencesPopup key={shared.pending.nameOf(context)} context={context} onClose={onClose} />
 					</InboxProvider>
 				),
 			},
@@ -66,12 +67,13 @@ export function createInboxAdminPlugin(options: InboxAdminPluginOptions = {}): A
 				icon: Inbox,
 				when: canShowEntryReferences,
 				Picker: ({ api, context, insert, onClose }) => (
-					<InboxProvider api={api} mediaFolder={mediaFolder}>
+					<InboxProvider api={api} {...shared}>
 						<InboxSlashPicker context={context} insert={insert} onClose={onClose} />
 					</InboxProvider>
 				),
 			},
 		],
+		onEntryCreated: (api, event) => void shared.pending.created(api, event),
 		mediaUses: [
 			{
 				kind: "inbox",

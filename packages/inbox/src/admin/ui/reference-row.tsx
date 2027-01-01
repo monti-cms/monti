@@ -93,7 +93,7 @@ function RowAction({
 /** 지금 글에 연결된 조각 한 줄. 남은 조각은 `본문에 넣기` · `사용함으로 표시`, 쓴 조각은 `되돌리기`가 `⋯` 앞에 뜬다. */
 export function LinkedRow({
 	item,
-	linking: { pending, isUsed, insert, setUsed, setLinked },
+	linking: { doing, busy, isUsed, insert, setUsed, setLinked },
 	onOpen,
 }: {
 	item: InboxListItem;
@@ -103,8 +103,7 @@ export function LinkedRow({
 	const { m } = useInboxUi();
 	const used = isUsed(item);
 	const name = nameOf(item, m);
-	const busy = pending !== undefined;
-	const doing = pending?.id === item.id ? pending.kind : undefined;
+	const own = doing?.id === item.id ? doing.kind : undefined;
 	return (
 		<ReferenceRow
 			item={item}
@@ -117,7 +116,7 @@ export function LinkedRow({
 							icon={ArrowDownToLine}
 							label={m.insertToBody}
 							name={m.insertItem(name)}
-							loading={doing === "insert"}
+							loading={own === "insert"}
 							disabled={busy}
 							onClick={() => void insert(item)}
 						/>
@@ -126,7 +125,7 @@ export function LinkedRow({
 						icon={used ? RotateCcw : Check}
 						label={used ? m.undoUsed : m.markUsed}
 						name={used ? m.undoItemUsed(name) : m.markItemUsed(name)}
-						loading={doing === "use"}
+						loading={own === "use"}
 						disabled={busy}
 						onClick={() => void setUsed(item, !used)}
 					/>

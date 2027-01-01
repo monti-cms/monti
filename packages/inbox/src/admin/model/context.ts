@@ -5,7 +5,10 @@ interface ScreenContext {
 	entryId?: string;
 }
 
-/** 연결할 글이 서버에 있는 화면, 곧 저장된 글의 편집 화면인지. */
-export function canShowEntryReferences({ screen, collection, entryId }: ScreenContext): boolean {
-	return screen === "editor" && Boolean(collection) && Boolean(entryId) && entryId !== "new";
+/** 아직 저장하지 않은 새 글의 `entryId`. */
+export const NEW_ENTRY = "new";
+
+/** 글을 쓰는 편집 화면인지. 아직 저장하지 않은 새 글도 저장된 글과 똑같이 자료를 쓴다. */
+export function canShowEntryReferences({ screen, collection }: ScreenContext): boolean {
+	return screen === "editor" && collection !== undefined;
 }
