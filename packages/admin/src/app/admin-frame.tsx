@@ -1,7 +1,7 @@
 import { MontiEyes, Sidebar, SidebarGroup, SidebarItem, Skeleton, Toast, WorkspaceShell } from "@monti-cms/ui";
 import { useQueries, useQuery } from "@tanstack/react-query";
 import { useLocation, useNavigate } from "@tanstack/react-router";
-import { FileText, Image, Puzzle, SlidersHorizontal, Tag, Trash2, Wrench } from "lucide-react";
+import { Image, Puzzle, SlidersHorizontal, Trash2, Wrench } from "lucide-react";
 import { type ReactNode, useEffect, useMemo } from "react";
 import { entryQueries } from "../entities/entry/api/queries.ts";
 import { mediaQueries } from "../entities/media/api/queries.ts";
@@ -14,6 +14,7 @@ import { StatusBarFloating } from "../entities/plugin/ui/status-bar-floating.tsx
 import { StatusBarProvider, useStatusBarState } from "../entities/plugin/ui/status-bar-store.tsx";
 import { StatusBarView } from "../entities/plugin/ui/status-bar-view.tsx";
 import { configQueries, schemaQueries } from "../entities/schema/api/queries.ts";
+import { collectionIconOf } from "../entities/schema/ui/collection-icon.ts";
 import { trashQueries } from "../entities/trash/api/queries.ts";
 import { useAdminClient } from "../shared/api/provider.tsx";
 import { useMessages } from "../shared/i18n/i18n.tsx";
@@ -23,8 +24,6 @@ import { SessionGuard } from "./session-guard.tsx";
 
 // 앱 최상위 틀(`WorkspaceShell` + `Sidebar`). 사이드바는 접으면 아이콘 줄로 남는다.
 // 화면 아래 공통 상태 줄과 우하단 창은 여기 하나만 서서, 화면을 옮겨도 열린 팝업이 남는다.
-
-const COLLECTION_ICONS = { tags: Tag } as const;
 
 function safeDecode(segment: string): string {
 	try {
@@ -177,7 +176,7 @@ function AdminSidebar({ collapsed, onToggle }: { collapsed: boolean; onToggle: (
 					collections.map(([name, collection], index) => (
 						<SidebarItem
 							key={name}
-							icon={COLLECTION_ICONS[name as keyof typeof COLLECTION_ICONS] ?? FileText}
+							icon={collectionIconOf(name, collection.icon)}
 							count={counts.collection(index)}
 							active={active === name}
 							onClick={() => navigate({ to: "/c/$collection", params: { collection: name }, search: {} })}

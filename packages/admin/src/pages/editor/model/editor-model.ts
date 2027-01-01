@@ -1,6 +1,8 @@
 import type { Collection, Doc, Entry, Field } from "../../../data/types.ts";
 import { collectBlockTexts } from "../../../entities/entry/model/blocks.ts";
+import type { ConditionalFieldValue } from "../../../entities/field/model/field-value.ts";
 import { canonicalEqual } from "../../../shared/lib/canonical-equal.ts";
+import { isSafeUrl } from "../../../shared/lib/safe-url.ts";
 
 /** 편집 화면이 쥐고 있는 작업본 스냅샷. */
 export interface EditorDraft {
@@ -25,20 +27,6 @@ export interface ConflictDiff {
 	bodyChanged: boolean;
 	mineBodyLines: string[];
 	latestBodyLines: string[];
-}
-
-/** 조건부 필드 값 모양(`core` `ConditionalValue`와 동일). */
-export interface ConditionalFieldValue {
-	option: string;
-	fields: Record<string, unknown>;
-}
-
-/** core `SAFE_HREF`의 사본(기준은 core, `core-rules.test.ts`가 지킨다): `http:`·`https:`·`mailto:`, `/` 단일 상대 경로, `#` 조각. */
-const SAFE_HREF = /^(?:https?:|mailto:|#|\/(?![/\\]))/i;
-
-/** 주소를 다듬지 않고 적힌 그대로 검사한다. 빈 값·위험 스킴·앞쪽 공백·제어 문자는 거절한다. */
-export function isSafeUrl(url: string): boolean {
-	return SAFE_HREF.test(url) && [...url].every((char) => char > "\u001f" && char !== "\u007f");
 }
 
 /** 저장해도 되는 모양으로 앞뒤 공백을 뺀 링크 주소. 글이 아니거나 위험하면 `null`이다. */
@@ -121,10 +109,4 @@ export function diffConflict(mine: EditorDraft, latest: EditorDraft, collection:
 		mineBodyLines,
 		latestBodyLines,
 	};
-}
-
-/** 조건부 필드의 분기를 바꾸거나 비운다. 이전 분기의 하위 필드 값은 남기지 않는다. */
-export function changeConditionalOption(nextOption: string | null | undefined): ConditionalFieldValue | undefined {
-	if (!nextOption) return undefined;
-	return { option: nextOption, fields: {} };
 }

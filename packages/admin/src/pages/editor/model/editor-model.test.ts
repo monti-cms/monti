@@ -1,15 +1,9 @@
 import { describe, expect, it } from "vitest";
 import type { Collection, Doc } from "../../../data/types.ts";
+import { changeConditionalOption } from "../../../entities/field/model/field-value.ts";
+import { isSafeUrl } from "../../../shared/lib/safe-url.ts";
 import { docToTiptap, tiptapToDoc } from "./doc-adapter.ts";
-import {
-	changeConditionalOption,
-	diffConflict,
-	type EditorDraft,
-	isDraftDirty,
-	isSafeHref,
-	isSafeUrl,
-	validateForPublish,
-} from "./editor-model.ts";
+import { diffConflict, type EditorDraft, isDraftDirty, isSafeHref, validateForPublish } from "./editor-model.ts";
 import { slugFromTitle } from "./slug.ts";
 import type { TiptapDoc } from "./tiptap-json.ts";
 

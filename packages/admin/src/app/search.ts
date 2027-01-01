@@ -45,7 +45,7 @@ export const signInSearch = z.object({
 /** 설정 탭. `컬렉션` 탭은 탭 안의 자리까지 주소에 담아 제 라우트(`settings/collections`)를 따로 갖는다. */
 export const SETTINGS_TABS = ["site", "languages", "admin"] as const;
 
-/** `/settings/collections/:collection?view&field&new&in`. 필드 · 분기의 자리는 `hero.영상.url`처럼 점으로 잇는다. */
+/** `/settings/collections/:collection?view&field&new&in&preview`. 필드 · 분기의 자리는 `hero.영상.url`처럼 점으로 잇는다. */
 export const collectionsSearch = z.object({
 	/** `필드` 보기. 없으면 `기본` 보기. */
 	view: optional(z.enum(["fields"])),
@@ -54,6 +54,8 @@ export const collectionsSearch = z.object({
 	new: optional(z.enum(["collection", "field"])),
 	/** 새 하위 필드를 넣을 분기. 빈 이름은 없는 분기로 남긴다. 버리면 최상위 필드 만들기가 된다. */
 	in: optional(z.string()),
+	/** 오른쪽 패널에 연 폼 미리보기. */
+	preview: optional(z.enum(["form"])),
 });
 
 /** 스키마의 이름을 담는 검색값. */

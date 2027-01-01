@@ -1,3 +1,4 @@
+import type { CollectionIcon } from "@monti-cms/core/icons";
 import type { Collection, Field } from "../../../data/types.ts";
 import type { FieldType } from "./schema-edit.ts";
 import { type KeyProblem, validateBranchName } from "./schema-keys.ts";
@@ -9,6 +10,8 @@ export interface CollectionDraft {
 	key: string;
 	description: string;
 	body: boolean;
+	/** 고른 아이콘. 없으면 기본 아이콘이다. */
+	icon?: CollectionIcon;
 }
 
 export interface FieldDraft {
@@ -33,8 +36,8 @@ export const hasMany = (type: FieldType): boolean => type === "select" || type =
 
 export const EMPTY_COLLECTION_DRAFT: CollectionDraft = { label: "", key: "", description: "", body: true };
 
-export function collectionDraftOf(key: string, { label, description, body }: Collection): CollectionDraft {
-	return { label: label ?? "", key, description: description ?? "", body: body === true };
+export function collectionDraftOf(key: string, { label, description, body, icon }: Collection): CollectionDraft {
+	return { label: label ?? "", key, description: description ?? "", body: body === true, icon };
 }
 
 export function emptyFieldDraft(to: string): FieldDraft {
@@ -85,7 +88,9 @@ function textMeta(draft: Required<TextMeta>, saved: TextMeta = {}): TextMeta {
 
 /** 초안을 스키마 컬렉션으로 바꾼다. `saved`를 주면 필드를 이어받는다. */
 export function collectionFromDraft(draft: CollectionDraft, saved?: Collection): Collection {
-	return { ...textMeta(draft, saved), ...(draft.body && { body: true }), fields: saved?.fields ?? {} };
+	const { icon, body } = draft;
+	const meta = { ...textMeta(draft, saved), ...(icon && { icon }), ...(body && { body: true }) };
+	return { ...meta, fields: saved?.fields ?? {} };
 }
 
 /** 초안을 스키마 필드로 바꾼다. `saved`를 주면 이름이 같은 분기의 하위 필드를 이어받는다. */

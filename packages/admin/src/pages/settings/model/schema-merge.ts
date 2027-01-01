@@ -192,7 +192,7 @@ function mergeAll(latest: Collections, edit: Edit<Collections>): Merged<Record<s
 		placeOf: (key) => key,
 		merge: (key, current, { base, mine }) => {
 			const { value, problems } = mergeFields(latest, { collection: key }, { base: base.fields, mine: mine.fields });
-			const merged = mergeAttributes(current, { base, mine }, ["label", "description", "body"]);
+			const merged = mergeAttributes(current, { base, mine }, ["label", "description", "icon", "body"]);
 			return { value: { ...merged, fields: value }, problems };
 		},
 	});

@@ -80,6 +80,20 @@ describe("통합 초안의 편집", () => {
 		);
 	});
 
+	it("회귀: 아이콘을 고르거나 다른 것으로 바꾸거나 기본값으로 되돌리면 고친 것으로 세고 그대로 담는다", () => {
+		const iconAfter = (before: Collection["icon"], icon: Collection["icon"]) => {
+			const saved = posts({}, { icon: before });
+			const draft = withCollectionsEdit({}, typedInfo({ icon })(collectionsEditOf({}, saved)));
+			return [isDraftDirty(draft), mineOf(draft)?.posts];
+		};
+		const written = { label: "글", body: true, fields: {} };
+		expect([iconAfter(undefined, "book-open"), iconAfter("book-open", "rocket")]).toEqual([
+			[true, { ...written, icon: "book-open" }],
+			[true, { ...written, icon: "rocket" }],
+		]);
+		expect(iconAfter("book-open", undefined)).toStrictEqual([true, written]);
+	});
+
 	it("회귀: 추가 칸의 빈칸은 고친 것으로 세지 않고, 앞뒤 공백과 잘못된 최대 글자는 적은 그대로 남는다", () => {
 		expect(isDraftDirty(edited(typed("kind", { pending: "  " })))).toBe(false);
 		const draft = edited(typed("title", { label: "새 제목 ", max: "0" }));

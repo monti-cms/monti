@@ -1,7 +1,7 @@
 import { Field, Input, Select, Switch, Textarea } from "@monti-cms/ui";
+import { NONE_VALUE } from "../../../entities/field/ui/choice-field.tsx";
 import { useMessages } from "../../../shared/i18n/i18n.tsx";
 import { type AttrErrors, type AttrField, typedValue } from "../model/zod-attrs.ts";
-import { NONE_VALUE } from "./choice-field.tsx";
 import { useComposedField } from "./engine/use-composed-field.ts";
 
 interface AttrInputProps {

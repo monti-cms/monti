@@ -1,0 +1,123 @@
+import type { CollectionIcon } from "@monti-cms/core/icons";
+
+// 컬렉션 아이콘을 고르는 화면의 묶음 · 이름 · 찾는 낱말. 그리는 그림은 `ui/collection-icon.tsx`가 잇는다.
+
+/** 아이콘 고르기 판의 묶음. 이 차례로 선다. */
+export const ICON_CATEGORIES = ["writing", "organize", "media", "tech", "people", "business", "living"] as const;
+
+type IconCategory = (typeof ICON_CATEGORIES)[number];
+
+interface IconEntry {
+	category: IconCategory;
+	ko: string;
+	en: string;
+	/** 이름 말고도 찾을 수 있는 낱말들(띄어 쓴다). */
+	keywords: string;
+}
+
+const entry = (category: IconCategory, ko: string, en: string, keywords: string): IconEntry => ({
+	category,
+	ko,
+	en,
+	keywords,
+});
+
+/** core가 받는 아이콘마다 하나씩. */
+export const ICON_CATALOG = {
+	"file-text": entry("writing", "문서", "Document", "글 텍스트 포스트 post text page"),
+	files: entry("writing", "문서 묶음", "Files", "파일 자료 documents"),
+	"book-open": entry("writing", "펼친 책", "Open book", "책 독서 읽기 reading"),
+	"book-marked": entry("writing", "책갈피 꽂은 책", "Marked book", "책 독서 참고 reference"),
+	"notebook-pen": entry("writing", "공책", "Notebook", "노트 일기 메모 diary journal note"),
+	newspaper: entry("writing", "신문", "Newspaper", "뉴스 기사 소식 news article press"),
+	"scroll-text": entry("writing", "두루마리", "Scroll", "역사 기록 약관 history changelog"),
+	"sticky-note": entry("writing", "메모지", "Sticky note", "메모 쪽지 memo"),
+	"clipboard-list": entry("writing", "할 일 목록", "Checklist", "체크리스트 업무 todo task clipboard"),
+	library: entry("writing", "서재", "Library", "책 도서관 책장 books shelf"),
+	"graduation-cap": entry("writing", "학사모", "Graduation cap", "교육 강의 학교 공부 education course school study"),
+	feather: entry("writing", "깃펜", "Feather", "시 수필 에세이 essay poem writing"),
+	"pen-tool": entry("writing", "펜 도구", "Pen tool", "디자인 그리기 design draw"),
+	quote: entry("writing", "따옴표", "Quote", "인용 명언 후기 testimonial"),
+	bookmark: entry("writing", "책갈피", "Bookmark", "저장 북마크 save"),
+	archive: entry("writing", "보관함", "Archive", "자료 보관 storage"),
+	tag: entry("organize", "태그", "Tag", "꼬리표 분류 label"),
+	tags: entry("organize", "태그 묶음", "Tags", "꼬리표 분류 labels"),
+	hash: entry("organize", "해시", "Hash", "번호 샵 해시태그 number hashtag"),
+	folder: entry("organize", "폴더", "Folder", "분류 디렉터리 directory"),
+	"folder-tree": entry("organize", "폴더 구조", "Folder tree", "카테고리 분류 계층 category hierarchy"),
+	layers: entry("organize", "겹친 판", "Layers", "레이어 단계 stack"),
+	list: entry("organize", "목록", "List", "리스트 index"),
+	"layout-grid": entry("organize", "격자", "Grid", "그리드 갤러리 배치 gallery layout"),
+	table: entry("organize", "표", "Table", "테이블 시트 sheet"),
+	database: entry("organize", "데이터베이스", "Database", "데이터 저장 data db"),
+	box: entry("organize", "상자", "Box", "박스 물건 item"),
+	package: entry("organize", "꾸러미", "Package", "상품 배송 패키지 product shipping"),
+	blocks: entry("organize", "블록", "Blocks", "부품 조립 component module"),
+	shapes: entry("organize", "도형", "Shapes", "모양 유형 type"),
+	image: entry("media", "그림", "Image", "사진 이미지 photo picture"),
+	images: entry("media", "그림 묶음", "Images", "사진 갤러리 앨범 photos gallery album"),
+	camera: entry("media", "카메라", "Camera", "사진 촬영 photo"),
+	video: entry("media", "비디오", "Video", "영상 동영상 movie"),
+	film: entry("media", "필름", "Film", "영화 영상 movie cinema"),
+	clapperboard: entry("media", "슬레이트", "Clapperboard", "영화 영상 제작 movie production"),
+	music: entry("media", "음악", "Music", "노래 악보 song audio"),
+	headphones: entry("media", "헤드폰", "Headphones", "음악 듣기 오디오 audio listen"),
+	mic: entry("media", "마이크", "Microphone", "녹음 인터뷰 음성 voice interview"),
+	podcast: entry("media", "팟캐스트", "Podcast", "방송 라디오 radio broadcast"),
+	palette: entry("media", "팔레트", "Palette", "색 미술 디자인 color art design"),
+	paintbrush: entry("media", "붓", "Paintbrush", "그림 미술 칠 art paint"),
+	sparkles: entry("media", "반짝임", "Sparkles", "새로움 특별 ai new"),
+	"wand-sparkles": entry("media", "마법봉", "Magic wand", "마술 자동 ai magic"),
+	code: entry("tech", "코드", "Code", "개발 프로그래밍 development programming"),
+	terminal: entry("tech", "터미널", "Terminal", "명령 콘솔 command console shell"),
+	cpu: entry("tech", "칩", "CPU", "하드웨어 프로세서 hardware chip processor"),
+	server: entry("tech", "서버", "Server", "인프라 호스팅 infrastructure hosting"),
+	globe: entry("tech", "지구본", "Globe", "웹 세계 사이트 언어 web world site"),
+	link: entry("tech", "링크", "Link", "연결 주소 url"),
+	wrench: entry("tech", "렌치", "Wrench", "도구 수리 공구 tool repair"),
+	settings: entry("tech", "톱니바퀴", "Gear", "설정 환경 settings config"),
+	puzzle: entry("tech", "퍼즐", "Puzzle", "플러그인 확장 plugin extension"),
+	rocket: entry("tech", "로켓", "Rocket", "출시 발사 프로젝트 launch release project"),
+	bug: entry("tech", "벌레", "Bug", "버그 오류 문제 error issue"),
+	"git-branch": entry("tech", "깃 브랜치", "Git branch", "버전 가지 version"),
+	shield: entry("tech", "방패", "Shield", "보안 보호 security protection"),
+	key: entry("tech", "열쇠", "Key", "비밀번호 접근 password access"),
+	user: entry("people", "사람", "Person", "작성자 회원 프로필 author user member profile"),
+	users: entry("people", "사람들", "People", "팀 회원 단체 team users members group"),
+	contact: entry("people", "연락처", "Contact", "명함 주소록 address card"),
+	"message-square": entry("people", "말풍선", "Message", "댓글 대화 메시지 comment chat"),
+	"messages-square": entry("people", "대화", "Conversation", "댓글 토론 질문 comments discussion faq"),
+	mail: entry("people", "편지", "Mail", "메일 이메일 뉴스레터 email newsletter"),
+	megaphone: entry("people", "확성기", "Megaphone", "공지 알림 홍보 notice announcement"),
+	bell: entry("people", "종", "Bell", "알림 소식 notification alert"),
+	heart: entry("people", "하트", "Heart", "좋아요 사랑 like love favorite"),
+	"thumbs-up": entry("people", "엄지", "Thumbs up", "추천 좋아요 like recommend"),
+	star: entry("people", "별", "Star", "즐겨찾기 평점 후기 favorite rating review"),
+	award: entry("people", "메달", "Award", "상 수상 성과 prize medal achievement"),
+	calendar: entry("business", "달력", "Calendar", "일정 행사 날짜 event schedule date"),
+	clock: entry("business", "시계", "Clock", "시간 연혁 time hours"),
+	timer: entry("business", "타이머", "Timer", "시간 재기 stopwatch"),
+	"shopping-bag": entry("business", "쇼핑백", "Shopping bag", "상품 가게 구매 product shop"),
+	"shopping-cart": entry("business", "장바구니", "Shopping cart", "주문 구매 카트 order shop"),
+	store: entry("business", "가게", "Store", "상점 매장 shop"),
+	"credit-card": entry("business", "신용카드", "Credit card", "결제 카드 payment"),
+	wallet: entry("business", "지갑", "Wallet", "돈 예산 money budget"),
+	receipt: entry("business", "영수증", "Receipt", "주문 지출 청구 invoice expense"),
+	briefcase: entry("business", "서류 가방", "Briefcase", "일 경력 채용 포트폴리오 work job career portfolio"),
+	"building-2": entry("business", "건물", "Building", "회사 기업 사무실 company office"),
+	landmark: entry("business", "관공서", "Landmark", "기관 은행 박물관 bank museum institution"),
+	"trending-up": entry("business", "상승 그래프", "Trending up", "성장 추세 growth trend"),
+	"chart-column": entry("business", "막대그래프", "Bar chart", "통계 차트 분석 statistics analytics"),
+	"map-pin": entry("living", "지도 핀", "Map pin", "장소 위치 지점 place location"),
+	compass: entry("living", "나침반", "Compass", "탐험 안내 방향 explore guide"),
+	plane: entry("living", "비행기", "Plane", "여행 항공 travel flight trip"),
+	car: entry("living", "자동차", "Car", "차 교통 운전 vehicle drive"),
+	house: entry("living", "집", "House", "부동산 홈 home property"),
+	coffee: entry("living", "커피", "Coffee", "카페 음료 cafe drink"),
+	utensils: entry("living", "수저", "Utensils", "음식 맛집 요리 레시피 food recipe restaurant"),
+	leaf: entry("living", "나뭇잎", "Leaf", "자연 식물 환경 nature plant"),
+	sun: entry("living", "해", "Sun", "날씨 낮 여름 weather day"),
+	moon: entry("living", "달", "Moon", "밤 수면 night sleep"),
+	lightbulb: entry("living", "전구", "Light bulb", "아이디어 생각 팁 idea tip"),
+	flag: entry("living", "깃발", "Flag", "목표 국가 표시 goal country milestone"),
+} satisfies Record<CollectionIcon, IconEntry>;

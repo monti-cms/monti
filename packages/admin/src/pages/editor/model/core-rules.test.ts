@@ -1,6 +1,6 @@
 import { validateDoc } from "@monti-cms/core";
 import { describe, expect, it } from "vitest";
-import { isSafeUrl } from "./editor-model.ts";
+import { isSafeUrl } from "../../../shared/lib/safe-url.ts";
 import { isPastableBlock } from "./pasted-block.ts";
 
 // 편집기는 저장이 거절할 값을 미리 거르려고 core 규칙의 사본을 둔다. 사본이 core와 달라지면 여기서 깨진다.

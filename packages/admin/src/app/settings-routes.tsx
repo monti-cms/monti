@@ -46,7 +46,7 @@ function SettingsRouteView() {
 	const navGuard = useUnsavedRouteGuard(
 		(current, next) =>
 			next.pathname !== current.pathname ||
-			(["view", "field", "new", "in"] as const).some((name) => next.search[name] !== current.search[name]),
+			(["view", "field", "new", "in", "preview"] as const).some((name) => next.search[name] !== current.search[name]),
 		(current, next) => isSettings(current.fullPath) && isSettings(next.fullPath),
 	);
 	const { fullPath, params, search } = useMatches({

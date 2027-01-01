@@ -91,10 +91,10 @@ interface WorkOptions {
 }
 
 /** 지금 열린 컬렉션이나 필드의 자리 이름. */
-function openedId({ collection, field, view }: CollectionsLocation): string | undefined {
+function openedId({ collection, field, view, preview }: CollectionsLocation): string | undefined {
 	if (collection === undefined) return undefined;
 	if (field !== undefined) return placeId({ collection, path: field });
-	return view === undefined ? collection : undefined;
+	return view === undefined && preview === undefined ? collection : undefined;
 }
 
 /** 설정 화면이 쥔 통합 초안: 사이트 이름 · 언어 · 컬렉션의 편집과 한 번의 저장 · 되돌리기. */

@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { datetimeLocalToIso, isoToDatetimeLocal } from "./datetime.ts";
+import { datetimeLocalToIso, isoToDatetimeLocal } from "../../../entities/field/model/datetime.ts";
 
 afterEach(() => vi.restoreAllMocks());
 

@@ -1,7 +1,7 @@
 import { type Editor, Node, ReactNodeViewRenderer } from "@tiptap/react";
 import type { MediaItem } from "../../../../data/types.ts";
+import { safePastedImageUrl } from "../../../../entities/media/model/media-refs.ts";
 import { MEDIA_ATTRS, type MediaBlockType } from "../../model/media-adapter.ts";
-import { safePastedImageUrl } from "../../model/media-refs.ts";
 import { pastedBlockAttrs } from "../../model/pasted-block.ts";
 import { insertBlocks } from "./block-edits.ts";
 import { parseJsonAttr } from "./block-id.ts";

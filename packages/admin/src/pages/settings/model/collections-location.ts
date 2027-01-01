@@ -1,11 +1,11 @@
 import { type Collections, type FieldGroup, fieldAt, fieldsAt } from "./schema-edit.ts";
 
-// 설정 > 컬렉션의 주소(`/settings/collections/posts?view&field&new&in`)가 어떤 화면인지 정하는 계산.
+// 설정 > 컬렉션의 주소(`/settings/collections/posts?view&field&new&in&preview`)가 어떤 화면인지 정하는 계산.
 
 /** 주소에 남는 컬렉션 탭의 상태. */
 export interface CollectionsLocation {
 	collection?: string;
-	/** `필드` 보기. 없으면 `기본` 보기. `field`나 `new=field`가 있으면 이 값과 상관없이 `필드` 보기다. */
+	/** `필드` 보기. 없으면 `기본` 보기. `field` · `new=field` · `preview`가 있으면 이 값과 상관없이 `필드` 보기다. */
 	view?: "fields";
 	/** 오른쪽 패널에 연 필드의 자리(`title`, `hero.영상.url`). */
 	field?: string;
@@ -13,6 +13,8 @@ export interface CollectionsLocation {
 	new?: "collection" | "field";
 	/** 새 하위 필드를 넣을 분기(`hero.영상`). */
 	in?: string;
+	/** 오른쪽 패널에 연 폼 미리보기. `field`나 `new=field`가 함께 있으면 그 패널이 이긴다. */
+	preview?: "form";
 }
 
 /** 탭 안의 자리를 옮기는 방법. */
@@ -25,6 +27,9 @@ export type NavigateCollections = (
 	},
 ) => void;
 
+/** `필드` 보기의 오른쪽 패널에 열린 것. */
+type FieldsPanel = { field: string } | { createIn: FieldGroup } | { preview: true };
+
 export type CollectionsScreen =
 	/** 주소가 없는 컬렉션을 가리켜 첫 컬렉션으로 옮긴다. */
 	| { kind: "moveTo"; collection: string }
@@ -32,7 +37,7 @@ export type CollectionsScreen =
 	| { kind: "empty" }
 	| { kind: "createCollection" }
 	| { kind: "info"; collection: string }
-	| { kind: "fields"; collection: string; panel?: { field: string } | { createIn: FieldGroup } };
+	| { kind: "fields"; collection: string; panel?: FieldsPanel };
 
 interface Situation {
 	collections: Collections;
@@ -46,14 +51,17 @@ function panelOf(
 	location: CollectionsLocation,
 	collection: string,
 	{ collections, dev, drafting }: Situation,
-): { field: string } | { createIn: FieldGroup } | undefined {
+): FieldsPanel | undefined {
+	const preview = location.preview === undefined ? undefined : ({ preview: true } as const);
 	if (location.new === "field") {
+		// 운영 서버는 만들기 주소를 무시하므로 함께 적힌 미리보기가 열린다.
+		if (dev === false) return preview;
 		// 빈 분기는 어디에 넣을지 알 수 없는 주소라, 앞 화면의 초안이 남아 있어도 만들기를 열지 않는다.
 		if (location.in === "") return undefined;
 		const createIn = { collection, branch: location.in };
 		return dev && (drafting || fieldsAt(collections, createIn)) ? { createIn } : undefined;
 	}
-	if (location.field === undefined) return undefined;
+	if (location.field === undefined) return preview;
 	const isOpen = drafting || fieldAt(collections, { collection, path: location.field }) !== undefined;
 	return isOpen ? { field: location.field } : undefined;
 }
@@ -66,7 +74,8 @@ export function resolveCollectionsScreen(location: CollectionsLocation, situatio
 	const { collection } = location;
 	const isKnown = collection !== undefined && (drafting || Object.hasOwn(collections, collection));
 	if (!isKnown) return first === undefined ? { kind: "empty" } : { kind: "moveTo", collection: first };
-	const isFields = location.view === "fields" || location.field !== undefined || location.new === "field";
+	const { view, field, preview } = location;
+	const isFields = view === "fields" || (field ?? preview) !== undefined || location.new === "field";
 	if (!isFields) return { kind: "info", collection };
 	return { kind: "fields", collection, panel: panelOf(location, collection, situation) };
 }

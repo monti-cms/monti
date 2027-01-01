@@ -1,5 +1,7 @@
+import { COLLECTION_ICONS } from "@monti-cms/core/icons";
 import { describe, expect, it } from "vitest";
 import type { Field } from "../../../data/types.ts";
+import { searchCollectionIcons } from "../../../entities/schema/model/icon-search.ts";
 import { type CollectionsLocation, collectionsPath, resolveCollectionsScreen } from "./collections-location.ts";
 import { fieldDraftOf, fieldFromDraft, validateFieldOptions } from "./schema-draft.ts";
 import {
@@ -11,7 +13,7 @@ import {
 	usesOfCollection,
 } from "./schema-edit.ts";
 import { suggestSchemaKey, validateBranchName, validateCollectionKey, validateFieldKey } from "./schema-keys.ts";
-import { deletedBranches, isDeletionWidened, mergeFieldEdit } from "./schema-merge.ts";
+import { deletedBranches, isDeletionWidened, mergeCollections, mergeFieldEdit } from "./schema-merge.ts";
 
 const text = (label?: string): Field => ({ type: "text", ...(label && { label }) });
 
@@ -132,6 +134,26 @@ describe("컬렉션 화면 해석", () => {
 			creating,
 			"/settings/collections/posts?view=fields",
 		]);
+	});
+
+	it("ADM-SET-130 컬렉션 주소 해석은 preview=form을 필드 보기의 미리보기 패널로 열고 필드·생성 패널이 함께 있으면 해당 패널을 우선한다", () => {
+		const preview = { collection: "posts", preview: "form" } as const;
+		const opened = { kind: "fields", collection: "posts", panel: { preview: true } };
+		const onServer = (dev: boolean, location: CollectionsLocation = preview) =>
+			resolveCollectionsScreen(location, { collections, dev, drafting: false });
+		// ADM-SET-130.1
+		expect([onServer(true), onServer(false), collectionsPath(preview)]).toEqual([
+			opened,
+			opened,
+			"/settings/collections/posts?preview=form",
+		]);
+		// ADM-SET-130.2
+		expect([screenAt({ ...preview, field: "title" }), screenAt({ ...preview, new: "field" })]).toEqual([
+			{ ...opened, panel: { field: "title" } },
+			{ ...opened, panel: { createIn: { collection: "posts", branch: undefined } } },
+		]);
+		// ADM-SET-130.2
+		expect(onServer(false, { ...preview, new: "field" })).toEqual(opened);
 	});
 });
 
@@ -329,10 +351,39 @@ describe("충돌 뒤 병합", () => {
 		});
 	});
 
+	it("ADM-SET-124 컬렉션 충돌 3-way 병합은 서버의 이름 변경과 내 아이콘 변경을 함께 보존한다", () => {
+		const base: Collections = { posts: { label: "글", fields: {} } };
+		const latest: Collections = { posts: { label: "게시글", fields: {} } };
+		const mine: Collections = { posts: { label: "글", icon: "book-open", fields: {} } };
+		// ADM-SET-124.1
+		expect(mergeCollections(latest, { base, mine }).collections.posts).toEqual({
+			label: "게시글",
+			icon: "book-open",
+			fields: {},
+		});
+	});
+
 	it("ADM-SET-97 충돌 뒤 삭제 분기 범위 검증은 그 사이 하위 필드가 추가된 분기의 삭제 범위 확대를 감지한다", () => {
 		const confirmed = deletedBranches(conditional(emptyBranches("empty", "image")), ["empty"]);
 		const latest = conditional({ ...emptyBranches("image"), empty: { fields: { note: { type: "text" } } } });
 		// ADM-SET-97.1
 		expect(isDeletionWidened(confirmed, deletedBranches(latest, ["empty"]))).toBe(true);
+	});
+});
+
+describe("컬렉션 아이콘 검색", () => {
+	it("ADM-SET-123 컬렉션 아이콘 검색 필터는 96종을 한글·초성·영문 키워드로 걸러내고 일치하는 항목이 없으면 빈 목록을 돌려준다", () => {
+		// ADM-SET-123.1
+		expect(searchCollectionIcons("")).toEqual(COLLECTION_ICONS);
+		// ADM-SET-123.2
+		for (const query of ["책", "독서", "ㅊ", "ㅍㅊㅊ"]) expect(searchCollectionIcons(query)).toContain("book-open");
+		// ADM-SET-123.2
+		expect(searchCollectionIcons("rocket")).toEqual(["rocket"]);
+		// ADM-SET-123.3
+		expect(searchCollectionIcons("zzzzzz")).toEqual([]);
+	});
+
+	it("회귀: 다음 글자의 첫 자음까지 친 조합 중인 검색어로도 찾는다", () => {
+		expect(searchCollectionIcons("책ㄱ")).toContain("bookmark");
 	});
 });

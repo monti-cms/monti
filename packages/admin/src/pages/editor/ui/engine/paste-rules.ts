@@ -1,8 +1,8 @@
 import { DOMParser as BodyParser, Fragment, type Node as ProseMirrorNode, Slice } from "@tiptap/pm/model";
 import { TextSelection } from "@tiptap/pm/state";
 import type { EditorProps, EditorView } from "@tiptap/pm/view";
+import { safePastedImageUrl } from "../../../../entities/media/model/media-refs.ts";
 import { pastedLink } from "../../model/link-input.ts";
-import { safePastedImageUrl } from "../../model/media-refs.ts";
 import { blockSpot, bodyEnd, isInlineOnly } from "./block-edits.ts";
 import { linkText } from "./mark-edits.ts";
 import { dropUnsavable, type PasteSite } from "./paste-check.ts";

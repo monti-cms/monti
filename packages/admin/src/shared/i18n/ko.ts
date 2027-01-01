@@ -433,6 +433,8 @@ export interface Messages {
 			createOption: (name: string) => string;
 			noMedia: string;
 			pickMedia: string;
+			/** 꼭 채워야 하는 칸의 이름 옆 표시. */
+			required: string;
 		};
 	};
 	media: {
@@ -548,6 +550,16 @@ export interface Messages {
 			create: string;
 			createConfirm: string;
 			view: { label: string; info: string; fields: string };
+			/** 필드들을 글 편집 화면처럼 채워 보는 패널과 그것을 여는 버튼. */
+			preview: { open: string; title: string };
+			icon: {
+				label: string;
+				/** 아이콘을 고르지 않은 상태. */
+				fallback: string;
+				search: string;
+				empty: string;
+				categories: Record<"writing" | "organize" | "media" | "tech" | "people" | "business" | "living", string>;
+			};
 			label: string;
 			key: string;
 			keyPlaceholder: string;
@@ -1172,6 +1184,7 @@ export const ko: Messages = {
 			createOption: (name) => `"${name}" 새로 만들기`,
 			noMedia: "선택된 미디어가 없어요",
 			pickMedia: "미디어 선택",
+			required: "필수",
 		},
 	},
 	media: {
@@ -1320,6 +1333,22 @@ export const ko: Messages = {
 			create: "새 컬렉션",
 			createConfirm: "만들기",
 			view: { label: "보기", info: "기본", fields: "필드" },
+			preview: { open: "미리보기", title: "폼 미리보기" },
+			icon: {
+				label: "아이콘",
+				fallback: "기본값",
+				search: "아이콘 찾기",
+				empty: "맞는 아이콘이 없어요",
+				categories: {
+					writing: "글",
+					organize: "분류",
+					media: "미디어",
+					tech: "개발",
+					people: "사람",
+					business: "일",
+					living: "생활",
+				},
+			},
 			label: "이름",
 			key: "키",
 			keyPlaceholder: "예: author_name",

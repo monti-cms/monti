@@ -15,6 +15,7 @@ function movePath(collections: Collections, collection: string, path: string, de
 /** 패널에 열린 필드나 새 필드의 자리가 지워진 필드 자신이거나 그 안인지. */
 function isInside(screen: CollectionsScreen, field: string): boolean {
 	if (screen.kind !== "fields" || screen.panel === undefined) return false;
+	if ("preview" in screen.panel) return false;
 	const open = "field" in screen.panel ? screen.panel.field : screen.panel.createIn.branch;
 	return open === field || open?.startsWith(`${field}.`) === true;
 }
