@@ -83,7 +83,7 @@ export function TagEditor({
 					/>
 				</div>
 			) : (
-				<Button variant="quiet" size="xs" disabled={disabled} aria-label={m.addTag} onClick={() => setEditing(true)}>
+				<Button variant="quiet" size="sm" disabled={disabled} aria-label={m.addTag} onClick={() => setEditing(true)}>
 					<Icon icon={Plus} size="sm" />
 					{m.tagButton}
 				</Button>

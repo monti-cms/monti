@@ -3,8 +3,6 @@ import {
 	Banner,
 	Button,
 	ConfirmDialog,
-	DetailItem,
-	DetailList,
 	Dialog,
 	Divider,
 	EmptyState,
@@ -38,7 +36,7 @@ function LoadFailure({ error, onRetry }: { error: unknown; onRetry: () => void }
 	const { m } = useInboxUi();
 	const missing = codeOf(error) === "NOT_FOUND";
 	return (
-		<div role="alert" className="flex h-full items-center justify-center">
+		<div role="alert" className="flex items-center justify-center px-6 py-12">
 			<EmptyState
 				illustration={<MontiMotion state={missing ? "empty" : "problem"} size="lg" />}
 				title={missing ? m.missing : m.detailError}
@@ -48,7 +46,7 @@ function LoadFailure({ error, onRetry }: { error: unknown; onRetry: () => void }
 	);
 }
 
-/** 메타 구역의 슬림한 1줄 출처 링크. */
+/** 링크 조각의 슬림한 1줄 출처 링크. */
 function SourceLine({ link }: { link: InboxLink }) {
 	const { m } = useInboxUi();
 	const source = safeUrl(link.url);
@@ -78,8 +76,8 @@ function SourceLine({ link }: { link: InboxLink }) {
 	);
 }
 
-/** 한 열로 이어지는 조각의 내용: 제목 → 슬림한 메타 구역(출처 · 태그 · 연결된 글 · 모은 날) → 구분선 → 본문. */
-function Editor({
+/** 내용 중심 본문 구역: 제목 → (링크일 때만 1줄 출처) → 바로 본문(`DocEditor`). */
+function EditorBody({
 	item,
 	state,
 	session,
@@ -99,12 +97,9 @@ function Editor({
 	const { api, m, mediaFolder } = useInboxUi();
 	const { draft, failure } = state;
 	const message = failure === undefined ? error : failure === "conflict" ? m.conflict : m.saveError;
-	const createdText = `${new Intl.DateTimeFormat(api.language, { dateStyle: "medium" }).format(
-		new Date(item.created_at),
-	)} · ${item.status === "inbox" ? m.title : m.archived}`;
 	return (
-		// 양쪽 56px(`px-14`)을 대칭으로 비워 한 열 본문을 가운데에 두고, 왼쪽 `DocEditor` 블록 손잡이도 잘리지 않게 한다.
-		<div className="flex w-full flex-col gap-4 px-14 pt-3 pb-10">
+		// 양쪽 56px(`px-14`)을 대칭으로 비워 본문과 이미지를 가운데에 두고, 왼쪽 `DocEditor` 블록 손잡이도 잘리지 않게 한다.
+		<div className="flex w-full flex-col gap-3 px-14 pt-1 pb-5">
 			{message ? (
 				<Banner tone="error">
 					<span className="flex items-center justify-between gap-2">
@@ -118,7 +113,7 @@ function Editor({
 				</Banner>
 			) : null}
 			<Textarea
-				variant="title"
+				variant="page-title"
 				rows={1}
 				disabled={busy}
 				aria-label={m.titleField}
@@ -126,25 +121,7 @@ function Editor({
 				value={draft.title}
 				onChange={(event) => session.change({ title: event.target.value.replaceAll("\n", " ") })}
 			/>
-			<DetailList>
-				{item.link ? (
-					<DetailItem label={m.source}>
-						<SourceLine link={item.link} />
-					</DetailItem>
-				) : null}
-				<DetailItem label={m.tags}>
-					<TagEditor tags={draft.tags} disabled={busy} onChange={(tags) => session.change({ tags })} />
-				</DetailItem>
-				{item.entries.length > 0 ? (
-					<DetailItem label={m.linkedEntries}>
-						<LinkedEntries entries={item.entries} />
-					</DetailItem>
-				) : null}
-				<DetailItem label={m.created}>
-					<span className="text-ink-soft text-type-menu">{createdText}</span>
-				</DetailItem>
-			</DetailList>
-			<Divider />
+			{item.link ? <SourceLine link={item.link} /> : null}
 			<DocEditor
 				key={revision}
 				doc={draft.body ?? EMPTY_BODY}
@@ -156,23 +133,39 @@ function Editor({
 	);
 }
 
-/** 상단바 왼쪽: 조용한 저장 상태와, 수정 내용이 있을 때만 드러나는 명시적 저장 단추. */
-function SaveControl({ state, busy, onSave }: { state: ItemState; busy: boolean; onSave: () => void }) {
-	const { m } = useInboxUi();
+/** 상단바 왼쪽: 모은 날 · 상태, 그리고 변경 시 드러나는 명시적 저장 단추와 저장 상태. */
+function HeaderMeta({
+	item,
+	state,
+	busy,
+	onSave,
+}: {
+	item: InboxDetail;
+	state: ItemState;
+	busy: boolean;
+	onSave: () => void;
+}) {
+	const { api, m } = useInboxUi();
 	const { draft, saved, saving, stored, failure } = state;
 	const dirty = draft !== saved || failure !== undefined;
 	const done = stored && !dirty;
+	const createdText = `${new Intl.DateTimeFormat(api.language, { dateStyle: "medium" }).format(
+		new Date(item.created_at),
+	)} · ${item.status === "inbox" ? m.title : m.archived}`;
 	return (
-		<>
+		<div className="flex min-w-0 items-center gap-2">
+			<span className="truncate text-ink-soft text-type-label">{createdText}</span>
 			{dirty ? (
 				<Button size="xs" loading={saving} disabled={busy} onClick={onSave}>
 					{m.save}
 				</Button>
 			) : null}
-			<span role="status" className="text-ink-soft text-type-label">
-				{saving ? m.saving : done ? m.saved : ""}
-			</span>
-		</>
+			{saving || done ? (
+				<span role="status" className="shrink-0 text-ink-soft text-type-label">
+					{saving ? m.saving : m.saved}
+				</span>
+			) : null}
+		</div>
 	);
 }
 
@@ -203,7 +196,7 @@ function useBlockOuterFileDrop() {
 	}, []);
 }
 
-/** 조각 하나를 읽고 고치는 하단 푸터 없는 문서형 모달. */
+/** 조각 하나를 읽고 고치는 내용 맞춤 카드형 모달: 상단 날짜·도구, 가운데 제목·본문, 하단 태그·연결된 글. */
 export function DetailDialog({ id, onClosed, onMutated, leave }: DetailDialogProps) {
 	useBlockOuterFileDrop();
 	const { api, m } = useInboxUi();
@@ -252,8 +245,13 @@ export function DetailDialog({ id, onClosed, onMutated, leave }: DetailDialogPro
 			title={accessibleTitle}
 			closeLabel={m.close}
 			headerStart={
-				state && session ? (
-					<SaveControl state={state} busy={actions.busy} onSave={() => void session.save().catch(() => {})} />
+				item && state && session ? (
+					<HeaderMeta
+						item={item}
+						state={state}
+						busy={actions.busy}
+						onSave={() => void session.save().catch(() => {})}
+					/>
 				) : undefined
 			}
 			headerActions={
@@ -303,21 +301,34 @@ export function DetailDialog({ id, onClosed, onMutated, leave }: DetailDialogPro
 			}
 		>
 			{item && session && state ? (
-				<ScrollArea corner="none">
-					<Editor
-						item={item}
-						state={state}
-						session={session}
-						revision={revision}
-						busy={actions.busy}
-						error={actions.error}
-						onReload={() => void reload()}
-					/>
-				</ScrollArea>
+				<>
+					<ScrollArea corner="none">
+						<EditorBody
+							item={item}
+							state={state}
+							session={session}
+							revision={revision}
+							busy={actions.busy}
+							error={actions.error}
+							onReload={() => void reload()}
+						/>
+					</ScrollArea>
+					<div className="flex flex-none flex-col">
+						<Divider />
+						<div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 px-5 py-3">
+							<TagEditor
+								tags={state.draft.tags}
+								disabled={actions.busy}
+								onChange={(tags) => session.change({ tags })}
+							/>
+							<LinkedEntries entries={item.entries} />
+						</div>
+					</div>
+				</>
 			) : query.isError ? (
 				<LoadFailure error={query.error} onRetry={() => void query.refetch()} />
 			) : (
-				<div role="status" aria-label={m.loading} className="flex w-full flex-col gap-5 px-14 py-4">
+				<div role="status" aria-label={m.loading} className="flex w-full flex-col gap-4 px-14 pt-2 pb-10">
 					<Skeleton corner="control" height="control" motion="delayed" />
 					<Skeleton height="line" motion="delayed" />
 				</div>
