@@ -7,6 +7,8 @@ import { useInboxTags } from "./queries.ts";
 
 /** 태그가 이보다 많으면 팝오버 위에 검색칸을 둔다(`FieldFilterOptions`와 동일). */
 const SEARCHABLE_TAG_COUNT = 8;
+/** 서버 `inbox.list`가 받는 최대 필터 태그 수. */
+const MAX_FILTER_TAGS = 100;
 
 export interface TagFilterMenuProps {
 	status: InboxStatus;
@@ -30,7 +32,7 @@ function TagFilterPopover({
 	const [query, setQuery] = useState("");
 	const searchable = tags.length > SEARCHABLE_TAG_COUNT;
 	const needle = query.trim().toLowerCase();
-	const shown = needle === "" ? tags : tags.filter((item) => item.tag.toLowerCase().includes(needle));
+	const shown = !searchable || needle === "" ? tags : tags.filter((item) => item.tag.toLowerCase().includes(needle));
 
 	const handleOpenChange = (next: boolean) => {
 		setOpen(next);
@@ -52,7 +54,7 @@ function TagFilterPopover({
 				</p>
 			) : isError && tags.length === 0 ? (
 				<div role="alert" className="flex items-center justify-between gap-2 px-1 py-1 text-type-menu">
-					<span className="text-ink-soft">{m.listError}</span>
+					<span className="text-ink-soft">{m.tagsError}</span>
 					<Button variant="quiet" size="xs" onClick={() => void refetch()}>
 						{m.retry}
 					</Button>
@@ -77,24 +79,28 @@ function TagFilterPopover({
 						</div>
 					) : null}
 					<div className="flex max-h-60 min-h-0 flex-col gap-0.5 overflow-y-auto">
-						{shown.map((item) => (
-							<PopoverRow key={item.tag}>
-								<Checkbox
-									fullWidth
-									disabled={isPlaceholderData}
-									checked={selectedTags.includes(item.tag)}
-									onCheckedChange={() => {
-										if (!isPlaceholderData) onToggleTag(item.tag);
-									}}
-									label={
-										<span className="flex min-w-0 flex-1 items-center justify-between gap-2">
-											<span className="min-w-0 flex-1 truncate">{item.tag}</span>
-											<span className="shrink-0 text-ink-soft text-type-caption tabular-nums">{item.count}</span>
-										</span>
-									}
-								/>
-							</PopoverRow>
-						))}
+						{shown.map((item) => {
+							const checked = selectedTags.includes(item.tag);
+							const atLimit = !checked && selectedTags.length >= MAX_FILTER_TAGS;
+							return (
+								<PopoverRow key={item.tag}>
+									<Checkbox
+										fullWidth
+										disabled={isPlaceholderData || atLimit}
+										checked={checked}
+										onCheckedChange={() => {
+											if (!isPlaceholderData && !atLimit) onToggleTag(item.tag);
+										}}
+										label={
+											<span className="flex min-w-0 flex-1 items-center justify-between gap-2">
+												<span className="min-w-0 flex-1 truncate">{item.tag}</span>
+												<span className="shrink-0 text-ink-soft text-type-caption tabular-nums">{item.count}</span>
+											</span>
+										}
+									/>
+								</PopoverRow>
+							);
+						})}
 						{searchable && shown.length === 0 ? (
 							<p className="m-0 px-2 py-2 text-ink-soft text-type-label">{m.noResult}</p>
 						) : null}
@@ -108,10 +114,10 @@ function TagFilterPopover({
 									size="xs"
 									onClick={() => {
 										onClearTags();
-										setOpen(false);
+										handleOpenChange(false);
 									}}
 								>
-									{m.clearFilters}
+									{m.clearTags}
 								</Button>
 							</div>
 						</div>

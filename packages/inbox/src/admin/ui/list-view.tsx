@@ -123,6 +123,7 @@ export function ListView({
 	selectedTags = [],
 	onToggleTag,
 	onClearTags,
+	emptyState,
 	...view
 }: ItemsViewProps) {
 	const { m } = useInboxUi();
@@ -157,6 +158,7 @@ export function ListView({
 					))}
 				</TableBody>
 			</Table>
+			{items.length === 0 ? emptyState : null}
 		</div>
 	);
 }

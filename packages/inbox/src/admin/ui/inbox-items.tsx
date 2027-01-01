@@ -89,11 +89,16 @@ export function InboxItems({
 		);
 	}
 	if (items.length === 0) {
-		return onClear ? (
+		const notice = onClear ? (
 			<Notice state="search" title={m.noResult} action={<Button onClick={onClear}>{m.clearFilters}</Button>} />
 		) : (
 			<Notice state="empty" title={emptyTitle} />
 		);
+		// 리스트 보기에서 필터 결과가 0건이어도 `태그` 헤더를 유지해 필터를 바로 수정할 수 있게 한다(`ListTable`과 동일).
+		if (view === "list" && onClear) {
+			return <ListView items={items} emptyState={notice} {...itemsView} />;
+		}
+		return notice;
 	}
 	const View = view === "list" ? ListView : MasonryView;
 	return (

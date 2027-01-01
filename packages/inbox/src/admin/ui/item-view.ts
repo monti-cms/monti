@@ -1,4 +1,4 @@
-import type { MouseEvent } from "react";
+import type { MouseEvent, ReactNode } from "react";
 import type { InboxStatus } from "../../types.ts";
 import type { InboxListItem } from "./client.ts";
 import type { ItemMenuActions } from "./item-menu.tsx";
@@ -15,6 +15,8 @@ export interface ItemsViewProps {
 	selectedTags?: readonly string[];
 	onToggleTag?: (tag: string) => void;
 	onClearTags?: () => void;
+	/** 필터 결과가 비었을 때 표 머리(`<thead>`)를 유지한 채 아래쪽에 표시할 빈 상태 안내. */
+	emptyState?: ReactNode;
 }
 
 /** 조각을 눌렀을 때: 고르는 중이거나 Cmd/Ctrl을 누르고 있으면 고르고, 아니면 연다. Shift · Alt 누름은 브라우저에 맡긴다. */

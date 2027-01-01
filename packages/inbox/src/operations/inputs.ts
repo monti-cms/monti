@@ -48,12 +48,18 @@ function isWholeLink(input: { collection?: string; entry_id?: string }): boolean
 	return (input.collection === undefined) === (input.entry_id === undefined);
 }
 
+/** 목록 필터용 태그들(1~50자, 중복 제거, 최대 100개). */
+const filterTagsInput = z
+	.array(z.string().trim().min(1).max(50))
+	.overwrite((tags) => [...new Set(tags)])
+	.max(100);
+
 /** `inbox.list` 입력 스키마. */
 export const listInput = z
 	.object({
 		status: statusInput.optional(),
 		tag: z.string().optional(),
-		tags: tagsInput.optional().describe("하나 이상 겹치는 태그 목록"),
+		tags: filterTagsInput.optional().describe("하나 이상 겹치는 태그 목록(최대 100개)"),
 		search: z.string().min(1).max(200).optional(),
 		has_link: z.boolean().optional(),
 		has_media: z.boolean().optional(),

@@ -210,7 +210,7 @@ export function InboxPage({ search = "" }: Pick<AdminPluginPageProps, "search">)
 								))}
 								{tags.length > 1 ? (
 									<Button variant="quiet" size="xs" onClick={clearTags}>
-										{m.clearFilters}
+										{m.clearTags}
 									</Button>
 								) : null}
 							</div>
