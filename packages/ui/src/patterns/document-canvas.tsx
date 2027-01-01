@@ -20,7 +20,7 @@ export interface DocumentCanvasProps {
 	gutter?: keyof typeof GUTTER;
 	/** 제목 위에 놓이는 알림(원문 조회 실패 `다시 시도` 등). */
 	banner?: ReactNode;
-	/** 제목 바로 위에 서는 조용한 메타 줄(발행 상태 · 발행 시각 등). 제목 첫 줄 여백(`titleGutter`)은 제목 자체에 맞춰진다. */
+	/** 제목 바로 위에 서는 조용한 메타 줄(편집기는 발행 상태 · 발행 시각, 원문 칸은 원문 언어). 나란히 선 두 칸이 모두 주거나 모두 안 주면 제목 높이가 같다. 제목 첫 줄 여백(`titleGutter`)은 제목 자체에 맞춰진다. */
 	meta?: ReactNode;
 	/** 제목 자리(편집기는 `Textarea variant="title"`, 읽기·원문은 `<h1>`). */
 	title: ReactNode;

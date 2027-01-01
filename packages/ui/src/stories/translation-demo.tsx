@@ -82,6 +82,7 @@ function SourcePane({ title, rows }: { title: "unseen" | "seen"; rows: Row[] }) 
 	return (
 		<DocumentCanvas
 			gutter="source"
+			meta={<span className="min-w-0 truncate">원문 · 한국어</span>}
 			title={
 				<h1
 					className="relative isolate break-keep text-type-prose-h1"
