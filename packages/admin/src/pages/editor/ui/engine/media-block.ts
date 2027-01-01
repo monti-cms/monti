@@ -1,9 +1,9 @@
 import type { Editor } from "@tiptap/react";
 import { useEffect, useState } from "react";
+import { resolveMediaUrl } from "../../../../entities/media/model/media-refs.ts";
 import { useMediaRef } from "../../../../entities/media/ui/media-library.tsx";
 import { useMessages } from "../../../../shared/i18n/i18n.tsx";
 import type { MediaBlockType } from "../../model/media-adapter.ts";
-import { resolveMediaUrl } from "../../model/media-refs.ts";
 import { removeBlock } from "./block-edits.ts";
 import { addBelow } from "./block-transforms.ts";
 import { editBody, setBlockAttrs, typeBlockAttr, useBodyHost } from "./body-host.tsx";

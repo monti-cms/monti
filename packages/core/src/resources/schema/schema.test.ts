@@ -13,12 +13,14 @@ import type { Database } from "../../db/types";
 import { createMonti } from "../../engine/engine";
 import { fixedDataColumns } from "../../engine/schema-file";
 import type { CollectionSchema, Schema } from "../../engine/types";
+import type { CollectionIcon } from "../../icons";
 import { entries } from "../entries/entries";
 import { folders } from "../folders/folders";
 import { media } from "../media/media";
 import { templates } from "../templates/templates";
 import { trash } from "../trash/trash";
 import { schema } from "./schema";
+import { snapshotOf } from "./snapshot";
 import { syncSchemaTables } from "./sync-tables";
 
 let testDb: TestDatabase;
@@ -1092,4 +1094,71 @@ it("SCH-UPD-33 내가 읽어 둔 뒤 다른 곳에서 컬렉션·필드·분기�
 	expect(codes).toEqual(["CONFLICT", "CONFLICT", "CONFLICT", "CONFLICT"]);
 	// SCH-UPD-33.2
 	expect(orders).toEqual(winners.map((winner) => ({ current: keyOrder(winner), file: keyOrder(winner) })));
+});
+
+/** 타입 검사를 거치지 않은 호출자처럼 `posts.icon`에 아무 값이나 넣은 스키마. */
+function withIcon(icon: unknown): Schema {
+	return withCollections({ posts: { icon: icon as CollectionIcon, fields: { title: { type: "text" } } } });
+}
+
+it("SCH-UPD-35 허용 목록 밖의 문자열·빈 문자열·상속 속성 이름·비문자열은 컬렉션 아이콘으로 저장할 수 없다", async () => {
+	const monti = await montiOf(true);
+	const icons = ["unknown-icon", "", "../file-text", "toString", "__proto__", 123];
+
+	const codes = [];
+	const left = [];
+	for (const icon of icons) {
+		codes.push(await codeOf(monti.schema.update(withIcon(icon))));
+		left.push({ current: await monti.schema.get({}), file: await schemaInFile() });
+	}
+
+	// SCH-UPD-35.1
+	expect(codes).toEqual(icons.map(() => "BAD_REQUEST"));
+	// SCH-UPD-35.2
+	expect(left).toEqual(icons.map(() => ({ current: original, file: original })));
+});
+
+it("SCH-UPD-36 내가 읽어 둔 뒤 다른 곳에서 컬렉션 아이콘이 먼저 바뀐 스키마는 덮어쓸 수 없다", async () => {
+	const saved = withIcon("book-open");
+	const monti = await montiOf(true, saved);
+
+	// SCH-UPD-36.1
+	await expect(
+		monti.schema.update({
+			collections: withIcon("rocket").collections,
+			expected: { collections: original.collections },
+		}),
+	).rejects.toMatchObject({ code: "CONFLICT" });
+	// SCH-UPD-36.2
+	expect({ current: await monti.schema.get({}), file: await schemaInFile() }).toEqual({ current: saved, file: saved });
+});
+
+it("SCH-UPD-37 컬렉션에 지정된 아이콘을 비워 저장하면 DB 테이블을 바꾸지 않고 스키마와 파일에서 아이콘이 제거된다", async () => {
+	const monti = await montiOf(true, withIcon("book-open"));
+	await monti.entries.create({ collection: "posts", locale: "ko", fields: { title: "첫 글" } });
+	const tables = async () => ({
+		columns: [await columnsOf(testDb.db, "posts"), await columnsOf(testDb.db, "posts_data")],
+		rows: [
+			(await sql`select * from posts`.execute(db)).rows,
+			(await sql`select * from posts_data order by status`.execute(db)).rows,
+		],
+	});
+	const before = await tables();
+
+	await monti.schema.update({ collections: original.collections });
+
+	const read = [await monti.schema.get({}), await schemaInFile()];
+	// SCH-UPD-37.1
+	expect(read.map(({ collections }) => Object.keys(collections.posts ?? {}))).toEqual([["fields"], ["fields"]]);
+	// SCH-UPD-37.2
+	expect(await tables()).toEqual(before);
+});
+
+it("SCH-UPD-38 스키마 스냅샷 생성도 허용 목록 밖의 컬렉션 아이콘을 거절한다", async () => {
+	const codes = await Promise.all(
+		["unknown-icon", 123].map((icon) => codeOf((async () => snapshotOf(withIcon(icon)))())),
+	);
+
+	// SCH-UPD-38.1
+	expect(codes).toEqual(["BAD_REQUEST", "BAD_REQUEST"]);
 });

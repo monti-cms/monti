@@ -29,6 +29,7 @@ interface SettingsPageProps {
 	leaveGuard?: LeaveGuard;
 }
 
+const BUILTIN_TABS = ["site", "languages", "collections", "admin"] as const;
 const COLLECTIONS_HOME: CollectionsLocation = {};
 
 /** 설정 화면(`/settings/$tab` · `/settings/$plugin/$tab`). 탭을 옮겨도 다시 서지 않아야 통합 초안이 이어진다. */
@@ -57,16 +58,6 @@ function SettingsPageBody({
 	useStatusBarContext({ screen: "other" });
 
 	const activePluginTab = useMemo(() => findActivePluginTab(activeTab, pluginTabs), [activeTab, pluginTabs]);
-	const builtinTabs = useMemo(
-		() =>
-			[
-				{ id: "site", label: m.settings.tabs.site },
-				{ id: "languages", label: m.settings.tabs.languages },
-				{ id: "collections", label: m.settings.tabs.collections },
-				{ id: "admin", label: m.settings.tabs.admin },
-			] as const,
-		[m.settings.tabs],
-	);
 
 	const sidePanel = useShellSlot();
 	const mountedRef = useMountedRef();
@@ -81,6 +72,12 @@ function SettingsPageBody({
 		onNavigate: onNavigateCollections,
 		onNotify: notify,
 	});
+	const builtinTabs = BUILTIN_TABS.map((id) => ({
+		id,
+		label: m.settings.tabs[id],
+		dot: work.dirtyTabs[id],
+		dotLabel: m.settings.changes.label,
+	}));
 	const leave = useLeaveCheck(leaveGuard, work.losesWork);
 	const isBuiltin = activeTab.kind === "builtin";
 

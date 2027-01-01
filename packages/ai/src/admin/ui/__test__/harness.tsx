@@ -39,6 +39,8 @@ export function open(plugin: AdminPlugin, view: View, language: AdminPluginApi["
 		invalidate,
 		replaceEntry: missing,
 		uploadMedia: missing,
+		insertBodyBlocks: () => false,
+		openStatusBar: () => {},
 		href: (to) => `/cms${to}`,
 		navigate,
 		resource: ((name: string) =>

@@ -1,8 +1,8 @@
 import { X } from "lucide-react";
-import { type KeyboardEvent, type ReactNode, useEffect, useId, useRef } from "react";
+import { type ReactNode, useEffect, useId, useRef } from "react";
 import { ScrollArea } from "../components/ui/scroll-area.tsx";
 import { Button, Icon } from "../foundation.ts";
-import { isComposingKey } from "../lib/keyboard.ts";
+import { closeOnEscape } from "../lib/escape-close.ts";
 import { type Surface, SurfaceProvider } from "../lib/surface.tsx";
 
 const WIDTH = { sm: "w-72", md: "w-85" } as const;
@@ -68,15 +68,6 @@ export function FloatingPanel({
 	useEffect(() => {
 		if (takesFocus && !ref.current?.contains(document.activeElement)) ref.current?.focus({ preventScroll: true });
 	}, [takesFocus]);
-	const handleKeyDown = (event: KeyboardEvent<HTMLElement>) => {
-		if (event.key !== "Escape" || event.defaultPrevented || isComposingKey(event)) return;
-		// 패널에서 연 메뉴 · 고르기 · 확인 창은 패널 밖에 그려지지만 React로는 이 안에서 올라온다. 그것들의 Escape는 저마다 닫는 데 쓴다.
-		if (!event.currentTarget.contains(event.target as Node)) return;
-		event.preventDefault();
-		// 닫기 전에 묻는 확인 창이 바로 뜨면 같은 키 입력이 `document`까지 올라가 그 창을 닫는다.
-		event.stopPropagation();
-		onClose?.();
-	};
 	const hasHeader =
 		leadingAction !== undefined || title !== undefined || headerActions !== undefined || onClose !== undefined;
 	const hasBody = children !== null && children !== undefined && children !== false;
@@ -112,7 +103,7 @@ export function FloatingPanel({
 		<section
 			ref={ref}
 			tabIndex={takesFocus ? -1 : undefined}
-			onKeyDown={takesFocus ? handleKeyDown : undefined}
+			onKeyDown={takesFocus ? closeOnEscape(onClose) : undefined}
 			data-slot="floating-panel"
 			data-surface={surface}
 			data-monti-surface={ground}

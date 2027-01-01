@@ -58,7 +58,7 @@ export const Danger: Story = {
 };
 
 export const WithBody: Story = {
-	name: "덧붙인 내용",
+	name: "덧붙인 내용 · 머리 · 본문 · 버튼 3구획이 선으로 나뉜다",
 	args: {
 		title: "v3으로 복원할까요?",
 		description: "발행하지 않은 작업본을 덮어써요.",
@@ -71,10 +71,19 @@ export const WithBody: Story = {
 		),
 	},
 	play: async () => {
+		const dialog = await screen.findByRole("alertdialog", { name: "v3으로 복원할까요?" });
 		const list = await screen.findByRole("list");
 		await waitFor(() => expect(list).toBeVisible());
+		const surface = getComputedStyle(dialog).backgroundColor;
+		const header = getComputedStyle(dialog.querySelector('[data-slot="alert-dialog-header"]') as HTMLElement);
+		const footer = getComputedStyle(dialog.querySelector('[data-slot="alert-dialog-footer"]') as HTMLElement);
+		await expect([header.borderBottomWidth, footer.borderTopWidth]).toEqual(["1px", "1px"]);
+		await expect(header.borderBottomColor).not.toBe(surface);
+		await expect(footer.borderTopColor).not.toBe(surface);
 	},
 };
+
+export const WithBodyDark: Story = { ...WithBody, name: "덧붙인 내용 · 어두운 화면", globals: { theme: "dark" } };
 
 export const Pending: Story = {
 	name: "진행 중 · 두 버튼을 막고 닫히지 않는다",

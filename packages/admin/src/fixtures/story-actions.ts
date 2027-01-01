@@ -107,6 +107,12 @@ export const openTab = async (canvas: Canvas, name: string) =>
 
 export const findDialog = async () => within(await screen.findByRole("alertdialog"));
 
+/** 저장을 묻는 창의 영향 한 줄을 `[이름, 작업]`으로 읽는다. */
+export const impactOf = (item: HTMLElement): [string, string] => [
+	item.querySelector('[data-slot="impact-item-name"]')?.textContent?.trim().replace(/\s+/g, " ") ?? "",
+	item.querySelector('[data-slot="impact-item-tag"]')?.textContent?.trim() ?? "",
+];
+
 /** 확인 창에서 `name`을 누르고 창이 닫힐 때까지 기다린다. */
 export async function answerDialog(name: string) {
 	await press(await findDialog(), name);
@@ -131,4 +137,15 @@ export async function pickLanguage(canvas: Canvas, query: string, option: string
 	const popover = await openLanguageAdd(canvas);
 	await userEvent.type(popover.getByRole("searchbox"), query);
 	await press(popover, option);
+}
+
+/** 컬렉션의 아이콘 칸을 여는 버튼. */
+export const findIconButton = (canvas: Canvas) => canvas.findByRole("button", { name: /^아이콘 / });
+
+/** 컬렉션의 아이콘 칸을 열고 `query`로 찾아 `name`을 고른다. */
+export async function pickIcon(canvas: Canvas, name: string, query = "") {
+	await userEvent.click(await findIconButton(canvas));
+	const popup = within(await screen.findByRole("dialog", { name: "아이콘" }));
+	if (query) await userEvent.type(popup.getByRole("searchbox"), query);
+	await waitFor(() => userEvent.click(popup.getByRole("button", { name })));
 }

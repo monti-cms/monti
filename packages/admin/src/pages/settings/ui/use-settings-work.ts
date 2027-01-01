@@ -10,6 +10,7 @@ import type { CollectionDraft, FieldDraft } from "../model/schema-draft.ts";
 import { type FieldPlace, own, placeId } from "../model/schema-edit.ts";
 import { isDeletionWidened } from "../model/schema-merge.ts";
 import { type DraftErrors, problemsLeft } from "../model/schema-save.ts";
+import { type ChangeTarget, dirtyTabsOf, settingsChangesOf } from "../model/settings-changes.ts";
 import {
 	type CollectionsEdit,
 	collectionsEditOf,
@@ -91,10 +92,10 @@ interface WorkOptions {
 }
 
 /** 지금 열린 컬렉션이나 필드의 자리 이름. */
-function openedId({ collection, field, view }: CollectionsLocation): string | undefined {
+function openedId({ collection, field, view, preview }: CollectionsLocation): string | undefined {
 	if (collection === undefined) return undefined;
 	if (field !== undefined) return placeId({ collection, path: field });
-	return view === undefined ? collection : undefined;
+	return view === undefined && preview === undefined ? collection : undefined;
 }
 
 /** 설정 화면이 쥔 통합 초안: 사이트 이름 · 언어 · 컬렉션의 편집과 한 번의 저장 · 되돌리기. */
@@ -163,7 +164,11 @@ export function useSettingsWork({ activeTab, location, onSelectTab, onNavigate, 
 		const isShown = tab === "site" ? isNameEmpty : opened !== undefined && own(errors, opened) !== undefined;
 		if (isShown) return;
 		if (isNameEmpty) onSelectTab({ kind: "builtin", tab: "site" });
-		else if (place) onNavigate({ collection: place.collection, field: place.path });
+		else if (place) {
+			const { collection, path } = place;
+			const preview = path !== undefined && collection === location.collection ? location.preview : undefined;
+			onNavigate({ collection, field: path, preview });
+		}
 	};
 
 	const submit = (draft: SettingsDraft, impacts: readonly Impact[]) => {
@@ -207,6 +212,11 @@ export function useSettingsWork({ activeTab, location, onSelectTab, onNavigate, 
 		isDev,
 		isReadOnly,
 		isDirty,
+		dirtyTabs: dirtyTabsOf(state.draft),
+		/** 저장하지 않은 변경들과, 그 하나의 자리로 옮기기. 적던 새 폼이 있으면 여느 이동처럼 먼저 묻는다. */
+		changes: settingsChangesOf(state.draft),
+		goToChange: (target: ChangeTarget) =>
+			target.tab === "collections" ? onNavigate(target.location) : onSelectTab({ kind: "builtin", tab: target.tab }),
 		pending,
 		/** 로그인 세션마다 다른 수. 새로 만드는 폼을 여기에 묶는다. */
 		epoch,

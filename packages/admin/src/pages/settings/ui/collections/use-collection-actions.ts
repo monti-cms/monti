@@ -1,5 +1,5 @@
 import type { LeaveCheck } from "../../../../shared/lib/leave-guard.ts";
-import type { CollectionsScreen, NavigateCollections } from "../../model/collections-location.ts";
+import { type CollectionsScreen, fieldsLocation, type NavigateCollections } from "../../model/collections-location.ts";
 import { type Collections, moveField, moveSubfield } from "../../model/schema-edit.ts";
 import { dropCollection, dropField } from "../../model/settings-draft.ts";
 import type { SettingsWork } from "../use-settings-work.ts";
@@ -40,11 +40,11 @@ export function useCollectionActions({
 			},
 			onRemove: async (path) => {
 				if (pending || screen.kind !== "fields") return;
-				const { collection } = screen;
+				const { collection, preview } = screen;
 				// 지우면 닫힐 패널에 적던 새 필드가 있으면, 지우기 전에 버려도 되는지 묻는다.
 				if (isInside(screen, path) && !(await confirmLeave("within"))) return;
 				editCollections((edit) => dropField(edit, { collection, path }));
-				if (isInside(screen, path)) onNavigate({ collection, view: "fields" }, { replace: true, force: true });
+				if (isInside(screen, path)) onNavigate(fieldsLocation({ collection, preview }), { replace: true, force: true });
 			},
 		},
 		removeCollection: (collection) => {

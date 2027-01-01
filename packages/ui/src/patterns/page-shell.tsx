@@ -341,16 +341,16 @@ export function PageSection({ title, actions, layout = "stack", children }: Page
 		);
 	}
 	const heading = (
-		<h2 data-slot="page-section-title" className="m-0 min-w-0 text-type-heading">
-			{title}
+		<h2 data-slot="page-section-title" className="m-0 min-w-0 flex-1 text-type-heading">
+			{typeof title === "string" ? <span className="block truncate">{title}</span> : title}
 		</h2>
 	);
 	return (
 		<section data-slot="page-section" className="flex flex-col gap-3">
 			{actions ? (
-				<div className="flex min-h-8 flex-wrap items-center justify-between gap-x-4 gap-y-2">
+				<div className="flex min-h-8 items-center justify-between gap-x-4">
 					{heading}
-					<div data-slot="page-section-actions" className="flex min-w-0 max-w-full flex-wrap items-center gap-2">
+					<div data-slot="page-section-actions" className="flex flex-none items-center gap-2">
 						{actions}
 					</div>
 				</div>

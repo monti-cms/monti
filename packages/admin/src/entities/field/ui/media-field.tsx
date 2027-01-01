@@ -1,10 +1,10 @@
 import { Button, Field, FileRow, FileSlot } from "@monti-cms/ui";
 import { type ReactNode, useEffect, useRef } from "react";
-import { type MediaRef, useMediaRef } from "../../../entities/media/ui/media-library.tsx";
-import { usePickMedia } from "../../../entities/media/ui/media-workspace.tsx";
 import { useMessages } from "../../../shared/i18n/i18n.tsx";
 import type { Messages } from "../../../shared/i18n/ko.ts";
-import { mergeMediaIds, resolveMediaUrl } from "../model/media-refs.ts";
+import { mergeMediaIds, resolveMediaUrl } from "../../media/model/media-refs.ts";
+import { type MediaRef, useMediaRef } from "../../media/ui/media-library.tsx";
+import { usePickMedia } from "../../media/ui/media-workspace.tsx";
 
 /** 필드에 보일 미디어 이름. 파일 이름을 모르는 동안에도 id는 보이지 않는다. */
 function mediaRefName(ref: MediaRef, m: Messages): string {
@@ -45,10 +45,12 @@ function mediaIdsOf(value: unknown, many: boolean): string[] {
 export interface MediaFieldProps {
 	label: string;
 	error?: string;
+	/** 칸 아래의 설명. 오류가 있으면 오류가 대신 선다. */
+	help?: string;
 	value: unknown;
 	many?: boolean;
 	disabled?: boolean;
-	/** 칸 이름 옆의 원문 상태 단추. */
+	/** 칸 이름 옆에 서는 표시(`필수`, 원문 상태 단추). */
 	source?: ReactNode;
 	onChange: (next: unknown) => void;
 }
@@ -57,7 +59,16 @@ export interface MediaFieldProps {
  * 스키마 `media` 필드. 비었으면 파일 줄과 같은 크기의 `미디어 선택` 칸이 있다. 고른 뒤에는 단건이면 파일 줄 안에 `바꾸기`가, 다건이면
  * 라벨 줄 끝에 `추가`가 있다. 읽기 전용이면 버튼을 두지 않는다.
  */
-export function MediaField({ label, error, value, many = false, disabled = false, source, onChange }: MediaFieldProps) {
+export function MediaField({
+	label,
+	error,
+	help,
+	value,
+	many = false,
+	disabled = false,
+	source,
+	onChange,
+}: MediaFieldProps) {
 	const m = useMessages();
 	const pickMedia = usePickMedia();
 	const ids = mediaIdsOf(value, many);
@@ -95,7 +106,7 @@ export function MediaField({ label, error, value, many = false, disabled = false
 			</Button>
 		) : undefined;
 	return (
-		<Field label={label} htmlLabel={false} error={error} trail={add} source={source}>
+		<Field label={label} htmlLabel={false} error={error} help={help} trail={add} source={source}>
 			{isEmpty ? (
 				<FileSlot
 					label={disabled ? m.editor.panel.noMedia : m.editor.panel.pickMedia}
@@ -114,6 +125,16 @@ export function MediaField({ label, error, value, many = false, disabled = false
 					))}
 				</div>
 			)}
+		</Field>
+	);
+}
+
+/** 폼 미리보기의 `media` 칸. 파일을 읽거나 고르는 일이 없어 미디어 작업 공간(`MediaWorkspace`) 밖에서도 선다. */
+export function MediaFieldPreview({ label, help, source }: Pick<MediaFieldProps, "label" | "help" | "source">) {
+	const m = useMessages();
+	return (
+		<Field label={label} htmlLabel={false} help={help} source={source}>
+			<FileSlot label={m.editor.panel.pickMedia} />
 		</Field>
 	);
 }

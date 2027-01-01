@@ -64,7 +64,7 @@ Monti의 제안이 걸린 칸의 표시다. Monti가 손끝으로 그은 한 고
 - 이름은 `label` 단계 600, 도움말은 흐린 `caption`이다. `error`를 주면 도움말 대신 빨간 `caption` 오류 문구가 서고, 안의 입력칸이 `aria-invalid`가 되어 오류 모양(옅은 빨간 면 + `danger-line` 테두리 + 빨간 값 글자)으로 바뀐다.
 - `proposal`을 주면 이름 오른쪽 4px에 한 고리(AiMark), 줄 끝에 `거절 | 수락`이 선다. 고리는 칸의 이름이 아니라 설명으로 읽힌다. `proposal.onOpen`을 주면 고리가 제안 창을 여는 24px 버튼(`요약 제안 보기`)이 된다. 올리면 회색 면 없이 고리가 0.45초 동안 처음부터 다시 그어진다.
 - 안에는 Input, Textarea, Select, MultiSelect, SecretInput을 넣는다.
-- `source`(번역 칸의 `FieldSource`)를 주면 이름 줄에서 이름과 고리 바로 뒤에 선다. 이름(`label`) 밖이라 눌러도 칸에 초점이 가지 않는다. 이름 줄은 `[이름] [고리] [바뀜] … [거절 | 수락] [trail]` 차례이고, 단추(20px `2xs`)가 서도 줄 높이는 16px 그대로다. `trail`에 버튼을 두면 `2xs`로 둔다. 좁으면 이름만 말줄임되고 나머지는 한 줄에 그대로 선다.
+- `source`(번역 칸의 `FieldSource`)를 주면 이름 줄에서 이름과 고리 바로 뒤에 선다. 이름(`label`) 밖이라 눌러도 칸에 초점이 가지 않는다. 이름 줄은 `[이름] [고리] [바뀜] … [거절 | 수락] [trail]` 차례이고, 단추(20px `2xs`)가 서도 줄 높이는 16px 그대로다. `trail`에 버튼을 두면 `2xs`로 둔다. 숫자는 폭이 같은 숫자(`tabular-nums`)로 서고, 글자 수가 한도를 넘으면 `trailTone="danger"`로 빨갛게 세운다. 좁으면 이름만 말줄임되고 나머지는 한 줄에 그대로 선다.
 - 안에 버튼이나 미디어 줄만 있으면 `htmlLabel={false}`를 준다. 모양은 같고, 가리킬 칸이 없는 `<label>` 대신 `<span>`으로 선다.
 - `MultiSelect`의 입력칸은 고른 값이 있으면 폭 없는 커서 자리이고, 첫 글자를 치면 늘어난다. 칩이 줄을 꽉 채워도 빈 줄이 생기지 않는다.
 - 칸 끝에 서는 아이콘(Select · 태그 칸의 `∨`, 날짜 칸의 달력, 비밀 값 칸의 눈, 검색 칸의 `×`)은 모두 흐린 `ink-soft`이고, 아이콘의 가운데가 칸 끝에서 16px(`sm`은 14px)에 선다.
@@ -228,7 +228,7 @@ Lucide 아이콘을 한 굵기(1.75)와 세 크기(`sm` 14 · `md` 16 · `lg` 20
 
 이름 옆의 작은 표시다. 스토리: `badge.stories.tsx`.
 
-- `Badge`는 한두 낱말의 상태 말(`원문 바뀜`)이다. `fill` 바탕에 `control` 모서리, `caption` 500 글자, 좌우 안쪽 여백 6px이고 좁은 자리에서도 줄지 않는다. `tone="warning"`이면 글자가 `status-changed`, 기본은 흐린 글자다.
+- `Badge`는 한두 낱말의 상태 말(`원문 바뀜`)이나 언어 코드(`en`, `mono`)다. `fill` 바탕에 `control` 모서리, `caption` 500(또는 `mono` 고정폭) 글자, 좌우 안쪽 여백 6px이고 좁은 자리에서도 줄지 않는다. `tone="warning"`이면 글자가 `status-changed`, 기본은 흐린 글자다.
 - `CountBadge`는 참 원 모양의 개수, `FieldAffix`는 입력칸 옆에 같은 높이(32px)로 붙는 고정 글자(`.png`)다.
 - `IconHint`는 이름 옆에 글자·바탕 없이 붙는 옅은 12px 상태 아이콘(`Lock` 등)이다. 가리키거나 키보드 초점이 닿으면 `Tooltip`으로 이유를 알리고 접근성 이름(`role="img"`, `aria-label`)을 제공한다.
 
@@ -391,6 +391,10 @@ Lucide 아이콘을 한 굵기(1.75)와 세 크기(`sm` 14 · `md` 16 · `lg` 20
 
 앞에 14px 돋보기가 서고, 값이 있으면 24px 지우기 `×`가 서는 검색칸이다. 검색칸 전체가 하나의 채운 면이고, 크기(`sm` · `md`)와 초점 모양은 Input과 같다. `shape`는 `data-shape`로만 남고 모양은 늘 `control` 모서리다. 스토리: `search-input.stories.tsx`.
 
+#### IconPicker
+
+이름표가 달린 아이콘 고르기 칸이다. 고른 아이콘과 이름을 보이는 버튼을 누르면 검색칸 · `기본값` 줄 · 32px 아이콘 격자(8칸)가 있는 판이 열린다. 검색칸은 선 하나로 나뉜 머리에 서고, 그 아래 높이가 늘 같은 격자 칸(256px, 자리가 모자라면 줄어든다)만 스크롤한다. 그래서 찾는 동안 판의 크기와 자리가 바뀌지 않는다. 스크롤하면 떠 있던 말풍선은 닫힌다. Tab은 격자에 한 번만 멈추고 그 안은 화살표로 다닌다. 고르거나 Escape로 닫으면 초점이 여는 버튼으로 돌아온다. 검색은 부르는 쪽이 `query`로 걸러 `groups`로 넘긴다. 스토리: `icon-picker.stories.tsx`.
+
 #### ToggleButton
 
 켜고 끄는 머리 줄 버튼(`글 설정`, 서식 막대)이다. 꺼지면 투명 바탕에 흐린 글자이고 가리키면 `state-layer`가 덮인다. 켜지면 `selected` 바탕에 본 글자로 서고 `aria-pressed`로 알린다. `size`는 `sm` 28 · `md` 32px이고, `iconOnly`면 정사각형이다. 스토리: `controls.stories.tsx`.
@@ -431,6 +435,22 @@ Bear · Obsidian처럼 기호까지 모두 보이는 마크다운 · MDX 원문�
 #### RailLayout · RailItem (컬렉션 좌측 레일)
 
 설정 > 컬렉션처럼 대상 목록(왼쪽 `168px` 레일)과 선택된 대상의 상세 영역(오른쪽 `flex-1`)을 나란히 두는 2단 틀이다. 레일에는 `RailItem`(항목 이름 · 선택적 보조 개수 `count` · 활성 상태 `aria-current`)과 하단 `+ 새 컬렉션` 동작이 서고, 오른쪽 상단에는 선택된 컬렉션의 이름·모노 키와 `[기본 | 필드]` 전환이 선다. 폭이 `1024px`보다 좁아지면 레일이 위로 접혀 본문이 전체 폭을 쓴다. 스토리: `rail-layout.stories.tsx`.
+
+#### SplitPreview · SplitPreviewToggle · SplitPreviewBody
+
+고치는 내용(필드 목록) 바로 오른쪽 옆에 그 결과를 보이는 284px 판을 나란히 세우는 복합 틀이다. `SplitPreview`가 문맥을 감싸고, `SplitPreviewToggle`은 구역 머리(`PageSection.actions`)의 보기 전환 왼쪽에 `Divider`와 함께 서서 별도 도구 줄을 만들지 않으며, `SplitPreviewBody`가 내용 오른쪽에 미리보기 판을 세운다. 아래로는 내려가지 않는다. 스토리: `split-preview.stories.tsx`.
+
+- 판은 `block` 면에 `line` 테두리이고 안쪽 여백은 16px, 내용과의 사이는 16px이다.
+- 오른쪽 패널(`sidePanelOpen`)이 열려 있고 폭이 560px보다 좁으면 판을 잠시 숨긴다. 적던 값은 남아 패널이 닫히면 그대로 다시 보인다. 패널이 없으면 좁아도 나란히 서고, 판이 절반까지 줄어든다.
+- 본문 폭이 420px보다 좁아지면 머리 줄의 `SplitPreviewToggle`이 아이콘 전용 버튼과 말풍선으로 줄어 구역 머리가 두 줄로 접히지 않게 지킨다.
+- `onOpenChange`는 폭이 560px 이상인지(`roomy`)를 함께 알린다. 좁은데 패널이 열려 있으면 부르는 쪽이 패널을 닫고 미리보기를 보인다.
+- 닫기나 판 안의 Escape로 닫으면 초점이 `미리보기` 버튼으로 돌아온다. 열 때는 초점을 옮기지 않는다.
+
+#### ImpactList · ImpactItem
+
+확인 대화상자(`ConfirmDialog`) 본문 구획 안에서 저장·삭제 시 함께 적용되는 영향 항목을 구조화해 보여 주는 목록이다. 항목 사이는 14px 여백으로 띄우고 바깥 3구획 경계선과 경쟁하는 내부 선은 두지 않는다. 스토리: `impact-list.stories.tsx`.
+
+- 각 `ImpactItem`은 왼쪽에 대상 이름(`wrap-anywhere font-medium text-ink`), 오른쪽에 뱃지 모양의 짧은 작업 태그(`danger` `danger-soft` 바탕 + 빨간 글자 · `neutral` `fill` 바탕 + 흐린 글자), 아래에 1줄 결과 설명(`text-ink-soft text-type-caption`)을 둔다.
 
 #### SwitchBar · SwitchBarItem
 
@@ -479,7 +499,7 @@ Bear · Obsidian처럼 기호까지 모두 보이는 마크다운 · MDX 원문�
 - `Dialog`의 제목 줄(최소 32px) 오른쪽 끝에는 닫기 버튼(28px 투명 아이콘 버튼, 이름 `닫기`)이 늘 서고, 그 왼쪽에 `headerActions`(검색칸 · `올리기`)가 8px 사이로 선다.
 - `Dialog`의 `size`는 `md`(기본, 폭 384px)와 `lg`다. `lg`는 미디어 고르기처럼 격자를 담는 자리이고 폭 864 · 높이 592px로 고정되어, 찾은 개수가 달라져도 창 크기가 그대로다. 버튼 줄 위에 판 끝까지 닿는 `line` 윗선이 서고 본문은 그 선까지 스크롤된다. 창이 작으면 둘레에 16px를 남기고 줄어든다.
 - `Dialog`에 `side`를 주면 읽으며 정리하는 두 구역 창이 된다. 폭 760px에 높이는 600px로 고정해, 담긴 것을 바꿔도 바닥 줄의 단추가 움직이지 않는다. 왼쪽 본문 구역은 `block`, 오른쪽 곁 구역(248px)은 `frame` 바탕에 `line` 경계다. 두 구역은 따로 스크롤하고, 곁 구역의 머리 줄(52px: `start` · `tools` · 닫기)과 바닥 줄(`footer`)은 `line` 선으로 나뉘어 제자리에 남는다. 곁 구역의 내용은 `SectionStack`과 `StackSection size="sm"`으로 나눈다. `title`은 화면 읽기 프로그램에만 남고, 열릴 때 초점은 창 자체가 받는다. `notice`는 본문 구역 맨 위에 고정되는 알림이다. 창을 연 채 담긴 것을 바꿀 때는 `contentKey`를 바꾼다: 두 구역은 새로 시작하고 머리 · 바닥 줄과 초점은 남는다. 640px보다 좁은 창에서는 높이가 내용을 따라 400~672px이고 곁 구역이 본문 아래로 내려간다.
-- `Dialog`는 닫기 버튼 · Escape · 바깥 클릭으로 닫힌다. `ConfirmDialog`는 바깥을 눌러도 닫히지 않고 `취소`(투명 버튼)와 확인으로만 끝난다. 확인 버튼은 `primary`이고, `danger`면 빨간 글자 버튼이다. 설명 아래에 `children`으로 목록이나 실패한 까닭을 덧붙일 수 있고, 넘치면 그 칸만 스크롤된다. `pending`이면 확인 버튼이 도는 표시로 바뀌고 두 버튼과 Escape가 모두 막힌다.
+- `Dialog`는 닫기 버튼 · Escape · 바깥 클릭으로 닫힌다. `ConfirmDialog`는 바깥을 눌러도 닫히지 않고 `취소`(투명 버튼)와 확인으로만 끝난다. 확인 버튼은 `primary`이고, `danger`면 빨간 글자 버튼이다. `children`으로 목록이나 상세 내용을 덧붙이면 머리 · 본문 · 버튼 줄을 판 끝까지 닿는 1px 선(`border-line dark:border-line-soft`)으로 3구획 분리하고 본문만 스크롤된다. `pending`이면 확인 버튼이 도는 표시로 바뀌고 두 버튼과 Escape가 모두 막힌다.
 
 #### Banner
 
@@ -517,7 +537,7 @@ Bear · Obsidian처럼 기호까지 모두 보이는 마크다운 · MDX 원문�
 
 #### Tooltip · TooltipProvider
 
-아이콘만 있는 버튼 같은 것에 이름을 보이는 짧은 툴팁이다. 가리키거나 키보드 초점이 닿으면 열린다. 뒤집힌 판이고 높이 28px, 좌우 안쪽 여백 10px, `control` 모서리, `label` 단계 600이다. `side`는 `top`(기본)과 `right`(화면 가장자리에 붙은 요소)다. `TooltipProvider`는 여는 지연을 함께 나누도록 화면 뿌리에 하나 둔다. `disabled`는 툴팁만 끄고, `keepOnClick`은 눌러도 열어 두어 바뀐 이름(`복사했어요`)을 이어 보인다. 스토리: `tooltip.stories.tsx`.
+아이콘만 있는 버튼 같은 것에 이름을 보이는 짧은 툴팁이다. 가리키거나 키보드 초점이 닿으면 열린다. 뒤집힌 판이고 높이 28px, 좌우 안쪽 여백 10px, `control` 모서리, `label` 단계 600이다. `side`는 `top`(기본)과 `right`(화면 가장자리에 붙은 요소)다. `TooltipProvider`는 여는 지연을 함께 나누도록 화면 뿌리에 하나 둔다. `disabled`는 툴팁만 끄고, `keepOnClick`은 눌러도 열어 두어 바뀐 이름(`복사했어요`)을 이어 보인다. 가리키던 요소가 스크롤로 밀려나는 자리는 `open` · `onOpenChange`로 직접 닫는다. 스토리: `tooltip.stories.tsx`.
 
 #### EmptyState
 

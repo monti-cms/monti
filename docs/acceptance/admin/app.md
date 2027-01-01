@@ -6,7 +6,7 @@
 |---|---|---|
 | 초기 진입 가드 | 보호 화면(`AdminFrame`) 진입 시 `session.get()`을 먼저 확인하고, 관리자 세션이 확인된 뒤에만 사이드바와 화면 본문을 연다. 미인증(`{ admin: null }`)이면 현재 경로와 쿼리를 `next`에 담아 `/sign-in`으로 이동(`replace: true`)한다 | 확인 완료 전 `session.get` 외 어떤 보호 API도 미호출, 초기 `session.get` 오류 시 로그인 화면으로 보내지 않고 `AuthShell` 안에 오류 안내와 `다시 시도` 제공 |
 | 세션 만료 · 로그아웃 | 인증된 상태에서 보호 API(플러그인 API 포함)가 `UNAUTHORIZED`로 실패하면 `session.get`을 다시 조회한다. 세션이 `{ admin: null }`로 만료되면 로그인 화면으로 이동하되 편집기의 미저장 변경 이탈 확인 창을 존중한다. 로그아웃(`signOut`)은 `session.delete` 성공 뒤 보호 화면이 내려간 다음 보호 쿼리 캐시를 지운다 | 만료 시 이동이 확정될 때까지 보호 화면 언마운트 금지, 미저장 확인 창 취소 후 중복 재이동 차단 및 다른 화면 이동 시 로그인으로 전환, 백그라운드 `session.get` 재조회 실패 시 작업 화면 유지, `session.delete` 실패 시 캐시·화면 유지, 로그아웃 후 보호 API 재호출 없음 |
-| 플러그인 페이지 · 도구 · 설정 라우팅 | 등록된 플러그인의 `pages`를 사이드바에 등록 순서대로 표시하고(`useBadge` 동적 배지 포함) 클릭 시 `/p/$plugin/$page`에서 열며, 도구 화면은 `/tools/keys` · `/tools/templates`와 플러그인 `toolsTabs`(`"/tools/$plugin/$tab"`)를, 설정 화면은 `/settings/site` · `/settings/languages` · `/settings/collections`(`?new=collection`) · `/settings/collections/$collection`(기본 `기본` 보기, `?view=fields`, `?field=...`, `?new=field&in=...`) · `/settings/admin`과 플러그인 `settingsTabs`(`"/settings/$plugin/$tab"`)를 탭 줄에 표시하고 템플릿 편집기는 `/tools/templates/new` · `/tools/templates/$id`에 연결한다 | 사이드바 활성 키를 `p:<routeKey>` · `tools` · `settings`로 구분, 사이드바 하단 임시 화면 모드 전환 제거, 사이트 이름 및 컬렉션 서버 저장 성공 시 사이드바 즉시 갱신, `/`와 `/c`는 인증 확인 뒤 스키마의 첫 컬렉션(없으면 `/settings/collections`)으로 이동, `/tools`와 알 수 없는 1단 도구 주소는 `/tools/keys`로 이동, `/settings`와 알 수 없는 1단 설정 주소는 `/settings/site`로 이동, `/settings/collections`는 첫 컬렉션(`/settings/collections/$collection`)으로 이동해 `기본` 보기를 표시(없는 컬렉션은 첫 컬렉션으로, 없는 필드·운영 서버 생성 주소는 패널 없이 해당 보기 표시, 잘못된 검색값만 있으면 `기본` 보기를 열고 유효한 `field`·`new=field`가 함께 있으면 `필드` 보기를 우선), 인코딩된 `/settings/%63ollections/posts` 포함 알 수 없는 플러그인 페이지·도구 탭·설정 탭·3단 이상 추가 세그먼트·잘못 인코딩된 경로는 크래시 없이 안내 문구(`페이지를 찾을 수 없어요`) 표시 및 상태 줄 맥락 `{ screen: "other" }` 초기화, 콜론 키가 겹치는 플러그인 탭 포함 오류 경계 분리 및 초기화, 템플릿 편집기 및 설정 통합 초안 미저장 이탈 보호(설정 화면 밖 이동 및 세션 만료 시, `view`·`field`·`new`·`in` 보존), 플러그인 도구 탭 인증 만료 시 현재 경로를 `next`에 담아 로그인 이동, 설정 > 관리자 탭 로그아웃 시 진행 중 보호 조회와 겹쳐도 `/sign-in` 이동 및 보호 캐시 정리·보호 API 재호출 없음 |
+| 플러그인 페이지 · 도구 · 설정 라우팅 | 등록된 플러그인의 `pages`를 사이드바에 등록 순서대로 표시하고(`useBadge` 동적 배지 포함) 클릭 시 `/p/$plugin/$page`에서 열며, 사이드바와 휴지통 목록의 컬렉션 항목에 스키마에 저장된 컬렉션 아이콘(`CollectionSchema.icon`)을 표시한다. 도구 화면은 `/tools/keys` · `/tools/templates`와 플러그인 `toolsTabs`(`"/tools/$plugin/$tab"`)를, 설정 화면은 `/settings/site` · `/settings/languages` · `/settings/collections`(`?new=collection`) · `/settings/collections/$collection`(기본 `기본` 보기, `?view=fields`, `?field=...`, `?new=field&in=...`, `?preview=form`) · `/settings/admin`과 플러그인 `settingsTabs`(`"/settings/$plugin/$tab"`)를 탭 줄에 표시하고 템플릿 편집기는 `/tools/templates/new` · `/tools/templates/$id`에 연결한다 | 사이드바 활성 키를 `p:<routeKey>` · `tools` · `settings`로 구분, 사이드바 하단 임시 화면 모드 전환 제거, 사이트 이름 및 컬렉션(아이콘 포함) 서버 저장 성공 시 사이드바 즉시 갱신, `/`와 `/c`는 인증 확인 뒤 스키마의 첫 컬렉션(없으면 `/settings/collections`)으로 이동, `/tools`와 알 수 없는 1단 도구 주소는 `/tools/keys`로 이동, `/settings`와 알 수 없는 1단 설정 주소는 `/settings/site`로 이동, `/settings/collections`는 첫 컬렉션(`/settings/collections/$collection`)으로 이동해 `기본` 보기를 표시(없는 컬렉션은 첫 컬렉션으로, 없는 필드·운영 서버 생성 주소는 패널 없이 해당 보기 표시, 잘못된 검색값만 있으면 `기본` 보기를 열고 유효한 `field`·`new=field`·`preview=form`이 함께 있으면 `필드` 보기를 우선), 인코딩된 `/settings/%63ollections/posts` 포함 알 수 없는 플러그인 페이지·도구 탭·설정 탭·3단 이상 추가 세그먼트·잘못 인코딩된 경로는 크래시 없이 안내 문구(`페이지를 찾을 수 없어요`) 표시 및 상태 줄 맥락 `{ screen: "other" }` 초기화, 콜론 키가 겹치는 플러그인 탭 포함 오류 경계 분리 및 초기화, 템플릿 편집기 및 설정 통합 초안 미저장 이탈 보호(설정 화면 밖 이동 및 세션 만료 시, `view`·`field`·`new`·`in`·`preview` 보존), 플러그인 도구 탭 인증 만료 시 현재 경로를 `next`에 담아 로그인 이동, 설정 > 관리자 탭 로그아웃 시 진행 중 보호 조회와 겹쳐도 `/sign-in` 이동 및 보호 캐시 정리·보호 API 재호출 없음 |
 | HTTP 서버 연결 · 브라우저 라우팅 · 공유 블록/컴포넌트 (`MontiAdmin`) | 공개 `<MontiAdmin />` 진입점은 별도 주소가 없으면 기본 `/api` 경로의 HTTP 어댑터(`createHttpAdminClient`)와 기본 `PUT` 파일 전송기(`putFile`)로 실제 서버에 연결하고, 기본적으로 `basePath`(기본 `"/admin"`) 아래 브라우저 경로 라우팅(`createAdminBrowserHistory`, 해시 없음)을 사용한다. `baseUrl`·`basePath`·`credentials`·`headers`·`fetch`·`transport`·`plugins`·`blocks`·`marks`·`components`·`editorComponents`를 받아 코어·플러그인 API, 미디어 업로드, 편집기 본문(에디터 뷰 오버라이드 우선)과 `ReadingDoc`(블로그 `components` 상속 · 명시적 오버라이드 우선)을 연결한다(로컬 데모 `MontiAdminDemo`와 카탈로그 스토리는 `createAdminHashHistory`를 명시 주입) | 기본 쿠키 정책 `"same-origin"` 및 기본 경로 `"/admin"` 적용, 지정한 `baseUrl`·`basePath`·`credentials`·`headers`로 코어·플러그인 요청·경로 처리, 지정한 `baseUrl`의 보호 HTTP 요청 `401` 시 해당 주소의 `session` 재조회 후 로그인 이동, `transport` 미지정 시 `putFile`·지정 시 주입 전송기 사용, 동일 연결 설정에서 콜백·`blocks`·`marks`·`components`·`editorComponents` 참조·스키마 변경 시 재인증·화면 초기화·미저장 본문 유실 금지, `baseUrl`·`basePath`·`credentials` 변경 시 이전 세션·라우터 격리, 잘못된 `basePath` 거절, 호스트 `replaceState`/`pushState` 커밋 중 경고 차단, 공개 진입점의 데모 코드 미포함(`.dependency-cruiser.cjs` 강제), 발행본 읽기 전용 보기에서 편집 컨트롤 숨김 |
 
 > **공통 계약**:
@@ -137,13 +137,56 @@
 </details>
 
 <details>
-<summary><strong><code>ADM-APP-67</code></strong> <code>[story]</code> 쿼리 문자열이 붙은 플러그인 페이지로 이동하면 현재 쿼리가 페이지 컴포넌트에 전달된다</summary>
+<summary><strong><code>ADM-APP-66</code></strong> <code>[story]</code> 설정에서 컬렉션 아이콘을 바꿔 저장하면 앱 사이드바의 해당 컬렉션 아이콘이 즉시 갱신된다</summary>
+
+- **전제**: `posts` 컬렉션(`icon` 미지정)이 있는 개발 서버(`dev: true`)로 `<MontiAdminApp />`을 `/settings/collections/posts`에서 열었다
+- **행동**: `기본` 보기에서 `posts` 아이콘을 `"book-open"`으로 골라 상단 `저장`으로 저장한다
+- **결과**:
+  - `ADM-APP-66.1` 저장 직후 사이드바의 `posts` 항목이 `book-open` 아이콘으로 갱신된다
+
+</details>
+
+<details>
+<summary><strong><code>ADM-APP-67</code></strong> <code>[story]</code> 휴지통 목록은 각 글이 속한 컬렉션에 설정된 아이콘을 표시한다</summary>
+
+- **전제**: `posts` 컬렉션의 `icon`이 `"book-open"`으로 설정되어 있고 휴지통에 버려진 `posts` 글 1건이 있는 상태로 `<MontiAdminApp />`을 `/trash`에서 열었다
+- **행동**: 휴지통 목록을 확인한다
+- **결과**:
+  - `ADM-APP-67.1` 휴지통 목록의 `posts` 글 행에 `book-open` 아이콘이 표시된다
+
+</details>
+
+<details>
+<summary><strong><code>ADM-APP-68</code></strong> <code>[story]</code> 앱 라우터에서 <code>?preview=form</code> 주소로 폼 미리보기를 직접 열고 닫기와 다시 열기가 같은 주소로 왕복한다</summary>
+
+- **전제**: `posts` 컬렉션이 있는 개발 서버(`dev: true`)로 `<MontiAdminApp />`을 `/settings/collections/posts?preview=form`에서 열었다
+- **행동**: 열린 `폼 미리보기`를 닫고 다시 `미리보기` 버튼을 클릭한다
+- **결과**:
+  - `ADM-APP-68.1` 초기 진입에서 `폼 미리보기` 패널이 열려 있다
+  - `ADM-APP-68.2` 패널을 닫으면 라우터 주소가 `"/settings/collections/posts?view=fields"`가 된다
+  - `ADM-APP-68.3` `미리보기` 버튼을 다시 누르면 라우터 주소가 따옴표 없는 `"/settings/collections/posts?preview=form"`이 되고 `폼 미리보기` 패널이 열린다
+
+</details>
+
+<details>
+<summary><strong><code>ADM-APP-69</code></strong> <code>[story]</code> 앱 라우터에서 미제출 새 필드 입력이 남아 있을 때 미리보기를 켜면 주소를 합쳐 입력을 보존하고 기본 보기로 옮길 때는 이탈 확인이 보호한다</summary>
+
+- **전제**: `posts` 컬렉션이 있는 개발 서버(`dev: true`)의 넓은 화면(`1440×900`)으로 `<MontiAdminApp />`을 `/settings/collections/posts?new=field`에서 열어 이름 칸에 `"부제"`를 입력한 상태다
+- **행동**: `미리보기` 버튼을 눌러 미리보기를 연 뒤, 상단의 `기본` 보기를 눌러 이탈 확인 대화창에서 `취소`를 고른다
+- **결과**:
+  - `ADM-APP-69.1` `미리보기` 클릭 시 이탈 확인 없이 라우터 주소가 `"/settings/collections/posts?new=field&preview=form"`이 되고 `폼 미리보기`와 `"부제"` 입력이 함께 유지된다
+  - `ADM-APP-69.2` `기본` 보기를 눌러 이탈 확인을 취소하면 주소와 `"부제"` 입력이 그대로 유지된다
+
+</details>
+
+<details>
+<summary><strong><code>ADM-APP-71</code></strong> <code>[story]</code> 쿼리 문자열이 붙은 플러그인 페이지로 이동하면 현재 쿼리가 페이지 컴포넌트에 전달된다</summary>
 
 - **전제**: 인증된 앱에 전달받은 `search`를 화면에 표시하는 플러그인 페이지(`/p/demo/board`)가 등록되어 있다
 - **행동**: `#/p/demo/board?item=abc&tab=open`으로 진입한 뒤 페이지 안에서 `api.navigate("/p/demo/board?item=xyz")`를 호출한다
 - **결과**:
-  - `ADM-APP-67.1` 첫 진입 시 페이지 컴포넌트에 `"?item=abc&tab=open"`이 전달되어 표시된다
-  - `ADM-APP-67.2` `api.navigate` 호출 뒤 페이지 컴포넌트의 `search`가 `"?item=xyz"`로 갱신된다
+  - `ADM-APP-71.1` 첫 진입 시 페이지 컴포넌트에 `"?item=abc&tab=open"`이 전달되어 표시된다
+  - `ADM-APP-71.2` `api.navigate` 호출 뒤 페이지 컴포넌트의 `search`가 `"?item=xyz"`로 갱신된다
 
 </details>
 
@@ -747,25 +790,25 @@
 </details>
 
 <details>
-<summary><strong><code>ADM-APP-66</code></strong> <code>[story]</code> <code>useUnsavedGuard</code>가 켜진 플러그인 페이지에서 다른 화면으로 이동하려 하면 호스트 이탈 확인 창으로 보호한다</summary>
+<summary><strong><code>ADM-APP-70</code></strong> <code>[story]</code> <code>useUnsavedGuard</code>가 켜진 플러그인 페이지에서 다른 화면으로 이동하려 하면 호스트 이탈 확인 창으로 보호한다</summary>
 
 - **전제**: 인증된 앱에 `useUnsavedGuard(dirty)`를 사용하는 플러그인 페이지(`/p/demo/board`)가 등록되어 있고 `dirty` 상태가 참으로 켜져 있다
 - **행동**: 사이드바에서 `미디어`를 클릭해 열린 확인 창에서 `취소`를 누른 뒤, 다시 `미디어`를 클릭해 확인 창에서 `나가기`를 누른다
 - **결과**:
-  - `ADM-APP-66.1` 첫 클릭 시 호스트 이탈 확인 창이 열리고 `취소`를 누르면 `/p/demo/board`에 그대로 머문다
-  - `ADM-APP-66.2` 다시 클릭해 `나가기`를 누르면 `/media`로 이동한다
+  - `ADM-APP-70.1` 첫 클릭 시 호스트 이탈 확인 창이 열리고 `취소`를 누르면 `/p/demo/board`에 그대로 머문다
+  - `ADM-APP-70.2` 다시 클릭해 `나가기`를 누르면 `/media`로 이동한다
 
 </details>
 
 <details>
-<summary><strong><code>ADM-APP-68</code></strong> <code>[story]</code> <code>useUnsavedGuard</code>의 <code>confirmDiscard</code>는 변경이 없으면 바로 통과하고 변경이 있으면 공통 확인 창을 공유해 결과를 돌려준다</summary>
+<summary><strong><code>ADM-APP-72</code></strong> <code>[story]</code> <code>useUnsavedGuard</code>의 <code>confirmDiscard</code>는 변경이 없으면 바로 통과하고 변경이 있으면 공통 확인 창을 공유해 결과를 돌려준다</summary>
 
 - **전제**: 인증된 앱에 `useUnsavedGuard(dirty)`의 `confirmDiscard()`를 호출해 반환 결과를 표시하는 플러그인 페이지(`/p/demo/board`)가 등록되어 있고 처음에는 `dirty`가 거짓이다
 - **행동**: ① `dirty`가 거짓일 때 `confirmDiscard()`를 호출한 뒤, ② `dirty`를 참으로 켜고 `confirmDiscard()`를 호출해 열린 확인 창에서 `취소`를 누르고, ③ 다시 `confirmDiscard()`를 연속으로 두 번 호출해 열린 하나의 확인 창에서 `나가기`를 누른다
 - **결과**:
-  - `ADM-APP-68.1` `dirty`가 거짓일 때는 확인 창 없이 즉시 `true`를 돌려준다
-  - `ADM-APP-68.2` `dirty`가 참일 때 `취소`를 누르면 `false`를 돌려준다
-  - `ADM-APP-68.3` 연속 호출 시 확인 창은 하나만 열리고 `나가기`를 누르면 대기 중인 두 호출 모두 `true`를 돌려준다
+  - `ADM-APP-72.1` `dirty`가 거짓일 때는 확인 창 없이 즉시 `true`를 돌려준다
+  - `ADM-APP-72.2` `dirty`가 참일 때 `취소`를 누르면 `false`를 돌려준다
+  - `ADM-APP-72.3` 연속 호출 시 확인 창은 하나만 열리고 `나가기`를 누르면 대기 중인 두 호출 모두 `true`를 돌려준다
 
 </details>
 

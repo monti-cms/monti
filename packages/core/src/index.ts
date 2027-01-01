@@ -72,6 +72,7 @@ export type {
 	StorageAdapter,
 	ValueFieldSchema,
 } from "./engine/types";
+export { COLLECTION_ICONS, type CollectionIcon } from "./icons";
 export type { ListResult } from "./resources/_shared/list";
 export type { FieldWhere } from "./resources/entries/list-input";
 export type { Entry, EntryData, PublicationState } from "./resources/entries/types";

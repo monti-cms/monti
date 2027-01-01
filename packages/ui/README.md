@@ -9,7 +9,7 @@ The design system is excluded from `docs/acceptance` (owner decision).
 - `styles/theme.css`: single-source Tailwind v4 theme and `--monti-*` CSS custom properties (resets default Tailwind color/radius/shadow palettes so only Monti semantic tokens exist).
 - `src/components/ui/`: atomic Base UI / shadcn (`base-nova`) primitives.
 - `src/primitives/`: Monti-specific primitives (`ButtonLink`, `SplitButton`, `SecretInput`, `ActionInput`, `SegmentedControl`, `Chip`, `FileRow`, `StatusDot`, `Icon`, `MontiLogo`, `MontiEyes`, `MontiMotion`, `ThinkingIndicator`).
-- `src/patterns/`: composed admin components (`Dialog`, `ConfirmDialog`, `Tooltip`, `Banner`, `EmptyState`, `Toast`, `Sidebar`, `SearchInput`, `BulkActionBar`, `LocaleBadge`, `FloatingPanel`, `EditorTopbar`, `AiChatPanel`, `ChatThread`, `ChatMarkdown`, `ConversationList`, `ChatInput`, `Trace`, `CodeBlock`, `CodeEditorFrame`, `ToolApprovalCard`, `ProposalCard`, `SuggestionCard`, `SuggestedText`, `MontiLauncher`, `ToggleButton`).
+- `src/patterns/`: composed admin components (`Dialog`, `ConfirmDialog`, `Tooltip`, `Banner`, `EmptyState`, `Toast`, `Sidebar`, `SearchInput`, `BulkActionBar`, `LocaleBadge`, `FloatingPanel`, `EditorTopbar`, `AiChatPanel`, `ChatThread`, `ChatMarkdown`, `ConversationList`, `ChatInput`, `Trace`, `CodeBlock`, `CodeEditorFrame`, `ToolApprovalCard`, `ProposalCard`, `SuggestionCard`, `SuggestedText`, `MontiLauncher`, `ToggleButton`, `IconPicker`).
 
 `@monti-cms/ui/preview-bar` is a separate entry for public sites: `PreviewBanner`, a server-safe bar with its own inline styles that needs neither the theme nor Tailwind.
 

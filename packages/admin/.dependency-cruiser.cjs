@@ -101,7 +101,12 @@ module.exports = {
 			// Node에서 도는 단위 테스트(`*.test.ts`)는 브라우저 번들에 들어가지 않으므로 뺀다(http의 core 규칙 두 개와 같은 방식).
 			// 브라우저에서 도는 `*.browser.test.ts`는 그대로 묶는다.
 			from: { pathNot: "(?<!\\.browser)\\.test\\.ts$" },
-			to: { path: ["node_modules/@monti-cms/core/", "^(\\.\\./)+core/"], dependencyTypesNot: ["type-only"] },
+			// `icons.ts`는 아무것도 가져오지 않는 순수 데이터라 브라우저에서 실행해도 된다(docs/refactor/admin.md §4).
+			to: {
+				path: ["node_modules/@monti-cms/core/", "^(\\.\\./)+core/"],
+				pathNot: "(^|/)core/src/icons\\.ts$",
+				dependencyTypesNot: ["type-only"],
+			},
 		},
 		{
 			name: "no-raw-headless-in-admin",

@@ -9,6 +9,7 @@ export const NONE_VALUE = "__none__";
 export function ChoiceField({
 	label,
 	error,
+	help,
 	many,
 	value,
 	choices,
@@ -21,13 +22,15 @@ export function ChoiceField({
 }: {
 	label: string;
 	error?: string;
+	/** 칸 아래의 설명. 오류가 있으면 오류가 대신 선다. */
+	help?: string;
 	many?: boolean;
 	value: unknown;
 	choices: { value: string; label: string }[];
 	disabled: boolean;
 	noneLabel: string;
 	creating?: boolean;
-	/** 칸 이름 옆의 원문 상태 단추. */
+	/** 칸 이름 옆에 서는 표시(`필수`, 원문 상태 단추). */
 	source?: ReactNode;
 	onCreateOption?: (name: string) => Promise<string | null>;
 	onChange: (next: unknown) => void;
@@ -38,7 +41,7 @@ export function ChoiceField({
 	latestArrRef.current = arr;
 	if (many) {
 		return (
-			<Field label={label} error={error} source={source}>
+			<Field label={label} error={error} help={help} source={source}>
 				<MultiSelect
 					size="md"
 					aria-label={label}
@@ -70,7 +73,7 @@ export function ChoiceField({
 		);
 	}
 	return (
-		<Field label={label} error={error} source={source}>
+		<Field label={label} error={error} help={help} source={source}>
 			<Select
 				size="md"
 				aria-label={label}

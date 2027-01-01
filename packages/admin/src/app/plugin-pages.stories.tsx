@@ -1325,15 +1325,15 @@ const answerLeave = async (name: "취소" | "나가기") => {
 };
 const answersShown = () => document.querySelector("output")?.textContent;
 
-let app66History: RouterHistory | null = null;
+let app70History: RouterHistory | null = null;
 export const GuardsUnsavedPluginPage: Story = {
-	name: "ADM-APP-66 useUnsavedGuard가 켜진 플러그인 페이지에서 다른 화면으로 이동하려 하면 호스트 이탈 확인 창으로 보호한다",
+	name: "ADM-APP-70 useUnsavedGuard가 켜진 플러그인 페이지에서 다른 화면으로 이동하려 하면 호스트 이탈 확인 창으로 보호한다",
 	render: () => (
 		<PluginAppHost
 			initialEntries={["/p/demo/board"]}
 			plugins={[dirtyBoardPlugin]}
 			onHistory={(history) => {
-				app66History = history;
+				app70History = history;
 			}}
 		/>
 	),
@@ -1341,12 +1341,12 @@ export const GuardsUnsavedPluginPage: Story = {
 		await screen.findByRole("button", { name: "버리기 묻기" });
 		await userEvent.click(sidebar().getByRole("button", { name: /^미디어/ }));
 		await answerLeave("취소");
-		// ADM-APP-66.1
-		expect([app66History?.location.pathname, answersShown()]).toEqual(["/p/demo/board", "답: "]);
+		// ADM-APP-70.1
+		expect([app70History?.location.pathname, answersShown()]).toEqual(["/p/demo/board", "답: "]);
 		await userEvent.click(sidebar().getByRole("button", { name: /^미디어/ }));
 		await answerLeave("나가기");
-		// ADM-APP-66.2
-		await waitFor(() => expect(app66History?.location.pathname).toBe("/media"));
+		// ADM-APP-70.2
+		await waitFor(() => expect(app70History?.location.pathname).toBe("/media"));
 	},
 };
 
@@ -1360,38 +1360,38 @@ const searchBoardPlugin = boardPlugin(({ api, search }) => (
 ));
 
 export const PassesSearchToPluginPage: Story = {
-	name: "ADM-APP-67 쿼리 문자열이 붙은 플러그인 페이지로 이동하면 현재 쿼리가 페이지 컴포넌트에 전달된다",
+	name: "ADM-APP-71 쿼리 문자열이 붙은 플러그인 페이지로 이동하면 현재 쿼리가 페이지 컴포넌트에 전달된다",
 	render: () => <PluginAppHost initialEntries={["/p/demo/board?item=abc&tab=open"]} plugins={[searchBoardPlugin]} />,
 	play: async () => {
 		const move = await screen.findByRole("button", { name: "다른 항목" });
-		// ADM-APP-67.1
+		// ADM-APP-71.1
 		expect(answersShown()).toBe("?item=abc&tab=open");
 		await userEvent.click(move);
-		// ADM-APP-67.2
+		// ADM-APP-71.2
 		await waitFor(() => expect(answersShown()).toBe("?item=xyz"));
 	},
 };
 
 export const ConfirmsDiscardInPluginPage: Story = {
-	name: "ADM-APP-68 useUnsavedGuard의 confirmDiscard는 변경이 없으면 바로 통과하고 변경이 있으면 공통 확인 창을 공유해 결과를 돌려준다",
+	name: "ADM-APP-72 useUnsavedGuard의 confirmDiscard는 변경이 없으면 바로 통과하고 변경이 있으면 공통 확인 창을 공유해 결과를 돌려준다",
 	render: () => <PluginAppHost initialEntries={["/p/demo/board"]} plugins={[cleanBoardPlugin]} />,
 	play: async () => {
 		await userEvent.click(await screen.findByRole("button", { name: "버리기 묻기" }));
 		await waitFor(() => {
-			// ADM-APP-68.1
+			// ADM-APP-72.1
 			expect([answersShown(), screen.queryByRole("alertdialog")]).toEqual(["답: true", null]);
 		});
 		await userEvent.click(screen.getByRole("button", { name: "고치기" }));
 		await userEvent.click(screen.getByRole("button", { name: "버리기 묻기" }));
 		await answerLeave("취소");
-		// ADM-APP-68.2
+		// ADM-APP-72.2
 		await waitFor(() => expect(answersShown()).toBe("답: true, false"));
 		await userEvent.click(screen.getByRole("button", { name: "두 번 묻기" }));
 		await leaveDialog();
 		const dialogs = screen.getAllByRole("alertdialog").length;
 		await answerLeave("나가기");
 		await waitFor(() => {
-			// ADM-APP-68.3
+			// ADM-APP-72.3
 			expect([dialogs, answersShown()]).toEqual([1, "답: true, false, true, true"]);
 		});
 	},
@@ -1416,18 +1416,18 @@ export const RegressionSaveOrDiscardMoveNoDoublePrompt: Story = {
 			initialEntries={["/p/demo/board"]}
 			plugins={[dirtyBoardPlugin]}
 			onHistory={(history) => {
-				app66History = history;
+				app70History = history;
 			}}
 		/>
 	),
 	play: async () => {
 		await userEvent.click(await screen.findByRole("button", { name: "저장 후 이동" }));
-		await waitFor(() => expect(app66History?.location.pathname).toBe("/media"));
+		await waitFor(() => expect(app70History?.location.pathname).toBe("/media"));
 		expect(screen.queryByRole("alertdialog")).toBeNull();
-		app66History?.push("/p/demo/board");
+		app70History?.push("/p/demo/board");
 		await userEvent.click(await screen.findByRole("button", { name: "확인 후 이동" }));
 		await answerLeave("나가기");
-		await waitFor(() => expect(app66History?.location.pathname).toBe("/media"));
+		await waitFor(() => expect(app70History?.location.pathname).toBe("/media"));
 		expect(screen.queryByRole("alertdialog")).toBeNull();
 	},
 };
@@ -1439,7 +1439,7 @@ export const RegressionLateSaveAnswersLeaveDialog: Story = {
 			initialEntries={["/p/demo/board"]}
 			plugins={[cleanBoardPlugin]}
 			onHistory={(history) => {
-				app66History = history;
+				app70History = history;
 			}}
 		/>
 	),
@@ -1453,7 +1453,7 @@ export const RegressionLateSaveAnswersLeaveDialog: Story = {
 		await userEvent.click(screen.getByRole("button", { name: "늦게 저장" }));
 		await userEvent.click(sidebar().getByRole("button", { name: /^미디어/ }));
 		await leaveDialog();
-		await waitFor(() => expect(app66History?.location.pathname).toBe("/media"));
+		await waitFor(() => expect(app70History?.location.pathname).toBe("/media"));
 		expect(screen.queryByRole("alertdialog")).toBeNull();
 	},
 };
@@ -1470,7 +1470,7 @@ export const RegressionDiscardWithoutPageHost: Story = {
 			initialEntries={["/tools/demo/board"]}
 			plugins={[standaloneTabPlugin]}
 			onHistory={(history) => {
-				app66History = history;
+				app70History = history;
 			}}
 		/>
 	),
@@ -1480,7 +1480,7 @@ export const RegressionDiscardWithoutPageHost: Story = {
 		await waitFor(() => expect(answersShown()).toBe("답: true, true"));
 		await userEvent.click(screen.getByRole("button", { name: "버리기 묻기" }));
 		await leaveDialog();
-		app66History?.push("/media");
+		app70History?.push("/media");
 		await waitFor(() => expect([screen.queryByRole("alertdialog"), answersShown()]).toEqual([null, undefined]));
 	},
 };

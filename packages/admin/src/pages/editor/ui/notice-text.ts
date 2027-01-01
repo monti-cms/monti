@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useState } from "react";
 import type { Collection } from "../../../data/types.ts";
+import type { ConditionalFieldValue } from "../../../entities/field/model/field-value.ts";
 import { errorMessage } from "../../../shared/i18n/i18n.tsx";
 import type { Messages, PublishCopy } from "../../../shared/i18n/ko.ts";
-import type { ConditionalFieldValue, EditorDraft } from "../model/editor-model.ts";
+import type { EditorDraft } from "../model/editor-model.ts";
 import type { SessionNotice } from "../model/editor-session.ts";
 
 export interface EditorToast {

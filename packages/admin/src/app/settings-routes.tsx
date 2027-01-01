@@ -2,6 +2,7 @@ import { type AnyRoute, createRoute, redirect, useMatches, useRouter } from "@ta
 import {
 	type BuiltinSettingsTab,
 	type CollectionsLocation,
+	leavesPlace,
 	type NavigateCollections,
 	type SettingsActiveTab,
 	SettingsPage,
@@ -44,9 +45,7 @@ function activeTabOf(fullPath: string, params: Record<string, string | undefined
 function SettingsRouteView() {
 	const nav = useSettingsRouteNavigation();
 	const navGuard = useUnsavedRouteGuard(
-		(current, next) =>
-			next.pathname !== current.pathname ||
-			(["view", "field", "new", "in"] as const).some((name) => next.search[name] !== current.search[name]),
+		(current, next) => next.pathname !== current.pathname || leavesPlace(current.search, next.search),
 		(current, next) => isSettings(current.fullPath) && isSettings(next.fullPath),
 	);
 	const { fullPath, params, search } = useMatches({

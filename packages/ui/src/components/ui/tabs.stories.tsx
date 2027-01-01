@@ -35,3 +35,29 @@ export const Default: Story = {
 		await expect(canvas.getByText("언어 설정")).toBeVisible();
 	},
 };
+
+export const Dot: Story = {
+	name: "점 · 이름과 폭은 그대로 두고 설명으로만 알린다",
+	render: (args) => (
+		<Tabs {...args}>
+			<TabList>
+				<Tab value="site">사이트</Tab>
+				<Tab value="locale">언어</Tab>
+				<Tab value="locale-dot" dot dotLabel="저장 전 변경 있음">
+					언어
+				</Tab>
+				<Tab value="collection" count={3} dot dotLabel="저장 전 변경 있음">
+					컬렉션
+				</Tab>
+			</TabList>
+		</Tabs>
+	),
+	play: async ({ canvas }) => {
+		const [plain, dotted] = canvas.getAllByRole("tab", { name: "언어" }) as [HTMLElement, HTMLElement];
+		await expect(dotted).toHaveAccessibleDescription("저장 전 변경 있음");
+		await expect(plain).not.toHaveAccessibleDescription();
+		await expect(plain.querySelector('[data-slot="tab-dot"]')).toBeNull();
+		await expect(dotted.querySelector('[data-slot="tab-dot"]')).toBeVisible();
+		await expect(dotted.offsetWidth).toBe(plain.offsetWidth);
+	},
+};

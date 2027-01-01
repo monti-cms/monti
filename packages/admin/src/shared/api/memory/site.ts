@@ -1,3 +1,4 @@
+import { COLLECTION_ICONS } from "@monti-cms/core/icons";
 import { z } from "zod";
 import type {
 	CoreApiKey as ApiKey,
@@ -30,6 +31,12 @@ function rejectInvalidLocales(locales: readonly string[]): void {
 	if (new Set(locales.map((code) => code.toLowerCase())).size !== locales.length) {
 		throw new AdminClientError("BAD_REQUEST", "언어 목록에 대소문자만 다른 중복 코드가 있다");
 	}
+}
+
+/** core처럼 목록에 없는 아이콘 이름을 거절한다. */
+function rejectInvalidIcons(collections: Schema["collections"]): void {
+	const isKnown = ({ icon }: Collection) => icon === undefined || COLLECTION_ICONS.includes(icon);
+	if (!Object.values(collections).every(isKnown)) throw new AdminClientError("BAD_REQUEST", "목록에 없는 아이콘이다");
 }
 
 function canonical(value: unknown): string {
@@ -70,6 +77,7 @@ function rejectStaleSchema(
 		throw new AdminClientError("BAD_REQUEST", "기준 스키마에는 locales 또는 collections 중 하나 이상이 있어야 한다");
 	}
 	if (expected.locales !== undefined) rejectInvalidLocales(expected.locales);
+	if (expected.collections !== undefined) rejectInvalidIcons(expected.collections);
 	if (expected.locales !== undefined && canonical(expected.locales) !== canonical(current.locales)) {
 		throw new AdminClientError("CONFLICT", "읽어 둔 뒤 다른 수정이 먼저 저장되었다");
 	}
@@ -97,6 +105,7 @@ export const schema: Handlers<"schema"> = {
 			throw new AdminClientError("BAD_REQUEST", "locales 또는 collections 중 하나 이상을 지정해야 한다");
 		}
 		if (input.locales !== undefined) rejectInvalidLocales(input.locales);
+		rejectInvalidIcons(input.collections ?? {});
 		rejectStaleSchema(input.expected, state.schema);
 		const nextSchema: Schema = structuredClone({
 			locales: input.locales ?? state.schema.locales,

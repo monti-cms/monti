@@ -1,7 +1,7 @@
 import { z } from "zod";
 import type { Block } from "../../../data/types.ts";
+import { isSafeUrl } from "../../../shared/lib/safe-url.ts";
 import type { BlockDefinitions } from "./block-registry.ts";
-import { isSafeUrl } from "./editor-model.ts";
 import { type RawMark, safeRawMark } from "./inline-adapter.ts";
 import { fitsDefinition, type MarkRegistry, NO_CUSTOM_MARKS } from "./mark-registry.ts";
 import { isInline } from "./table-adapter.ts";

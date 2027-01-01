@@ -10,6 +10,7 @@ import { planCollectionCreate } from "../../model/schema-save.ts";
 import { CreateActions } from "../form-actions.tsx";
 import type { SettingsWork } from "../use-settings-work.ts";
 import { BodySwitch, EditorForm, IdentityFields } from "./editor-parts.tsx";
+import { IconField, IconName } from "./icon-field.tsx";
 import { useCreateForm } from "./use-create-form.ts";
 
 // 컬렉션의 `기본` 보기와 새 컬렉션 폼.
@@ -21,6 +22,7 @@ function InfoForm({ work, collection }: { work: SettingsWork; collection: string
 	return (
 		<EditorForm editor={editor} onSubmit={work.save}>
 			<IdentityFields editor={editor} />
+			<IconField editor={editor} collection={collection} />
 			<BodySwitch editor={editor} />
 		</EditorForm>
 	);
@@ -36,6 +38,11 @@ function InfoDetails({ collections, collection }: { collections: Collections; co
 				{collection}
 			</DetailItem>
 			{found?.description ? <DetailItem label={m.description}>{found.description}</DetailItem> : null}
+			{found?.icon ? (
+				<DetailItem label={m.icon.label}>
+					<IconName icon={found.icon} />
+				</DetailItem>
+			) : null}
 			<DetailItem label={m.body}>{found?.body ? m.bodyOn : m.bodyOff}</DetailItem>
 		</DetailList>
 	);
@@ -132,6 +139,7 @@ export function CollectionCreate({
 		<div className="flex flex-col gap-6">
 			<EditorForm editor={editor} id={formId} onSubmit={submit}>
 				<IdentityFields editor={editor} withKey />
+				<IconField editor={editor} collection={editor.draft.key.trim()} />
 				<BodySwitch editor={editor} />
 			</EditorForm>
 			<CreateActions
