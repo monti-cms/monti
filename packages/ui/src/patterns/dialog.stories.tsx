@@ -3,7 +3,9 @@ import { ChevronRight, Folder, FolderUp, Upload } from "lucide-react";
 import { useState } from "react";
 import { expect, fn, screen, waitFor } from "storybook/test";
 import { Button, Icon, Input, Radio, RadioGroup } from "../foundation.ts";
+import { OverlayHostProvider } from "../lib/overlay-host.tsx";
 import { focusRing } from "../lib/utils.ts";
+import { Anchored } from "./anchored.tsx";
 import { Dialog } from "./dialog.tsx";
 import { EmptyState } from "./empty-state.tsx";
 import { LoadMore } from "./load-more.tsx";
@@ -208,5 +210,36 @@ export const CrumbInTitle: Story = {
 		const crumb = await screen.findByRole("button", { name: "이미지 고르기" });
 		const title = crumb.closest('[data-slot="dialog-title"]') as HTMLElement;
 		await expect(getComputedStyle(crumb).fontSize).toBe(getComputedStyle(title).fontSize);
+	},
+};
+
+/** 앱 화면의 층을 물려주는 화면에서 연 대화상자. 그 안의 편집기가 글 아래에 메뉴를 띄운다. */
+function DialogOverWorkspace() {
+	const [layer, setLayer] = useState<HTMLElement | null>(null);
+	const [line, setLine] = useState<HTMLElement | null>(null);
+	return (
+		<OverlayHostProvider workspaceLayer={layer} scrollLayer={layer} viewport={layer}>
+			<div ref={setLayer} />
+			<Dialog defaultOpen title="조각">
+				<p ref={setLine} className="m-0 text-type-menu">
+					본문 한 줄
+				</p>
+				<Anchored anchor={line} place="below-start">
+					<Button>블록 넣기</Button>
+				</Anchored>
+			</Dialog>
+		</OverlayHostProvider>
+	);
+}
+
+export const AnchoredInside: Story = {
+	name: "안에서 띄운 편집기 메뉴는 창 위에 선다",
+	render: () => <DialogOverWorkspace />,
+	play: async () => {
+		const item = await screen.findByRole("button", { name: "블록 넣기" });
+		await waitFor(() => {
+			const { left, top, width, height } = item.getBoundingClientRect();
+			expect(item.contains(document.elementFromPoint(left + width / 2, top + height / 2))).toBe(true);
+		});
 	},
 };

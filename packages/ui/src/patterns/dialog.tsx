@@ -2,7 +2,7 @@ import { Dialog as DialogPrimitive } from "@base-ui/react/dialog";
 import { X } from "lucide-react";
 import type { ReactNode } from "react";
 import { Button, Icon } from "../foundation.ts";
-import { useOverlayHost } from "../lib/overlay-host.tsx";
+import { OverlayHostProvider, useOverlayHost } from "../lib/overlay-host.tsx";
 import { cn } from "../lib/utils.ts";
 
 // shadcn/ui(base-nova) dialog · alert-dialog를 한 부품씩으로 묶었다. 떠 있는 판(popover) · block 모서리 · shadow-float.
@@ -102,7 +102,10 @@ export function Dialog({
 							data-slot="dialog-body"
 							className={cn("-m-1 min-h-0 flex-1 overflow-y-auto p-1", wide && actions && "-mb-4 pb-4")}
 						>
-							{children}
+							{/* 앱 화면의 층은 이 창 아래에 깔린다. 안의 편집기가 띄우는 메뉴 · 막대가 그 층에 붙어 창 뒤로 숨지 않게 끊는다. */}
+							<OverlayHostProvider workspaceLayer={undefined} scrollLayer={undefined} viewport={undefined}>
+								{children}
+							</OverlayHostProvider>
 						</div>
 					) : null}
 					{actions ? (
