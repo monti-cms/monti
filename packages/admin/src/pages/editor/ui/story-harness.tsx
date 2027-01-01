@@ -203,10 +203,10 @@ export async function pick(...names: string[]) {
 	await userEvent.click(choose);
 }
 
-/** 고친 것이 없는 상태(`저장됨`)인지. */
+/** 고친 것이 없는 상태(`저장됨`)인지. 편집 화면의 `저장`은 눌리지 않게 서고, 상세 패널에는 없다. */
 export const isSaved = (canvasElement: HTMLElement) =>
 	within(canvasElement).queryByText("저장됨") !== null &&
-	within(canvasElement).getByRole("button", { name: "저장" }).matches(":disabled");
+	within(canvasElement).queryByRole("button", { name: "저장" })?.matches(":disabled") !== false;
 
 /** 상단바(상세 패널에서는 머리)의 `저장`을 누른다. 고친 것이 화면에 반영될 때까지 기다린다. */
 export async function pressSave(canvasElement: HTMLElement) {

@@ -184,14 +184,17 @@ function SideEditor({
 								{saveLabel}
 							</output>
 							<div className="flex items-center gap-1.5">
-								<Button
-									variant="secondary"
-									size="md"
-									disabled={!isDirty(state) || ctrl.publishProps.actionPending}
-									onClick={() => void session.save()}
-								>
-									{m.editor.save}
-								</Button>
+								{/* 저장할 것이 없으면 왼쪽의 `저장됨`이 이미 말하므로 단추를 두지 않는다. 저장에 실패하면 고친 것이 남아 다시 선다. */}
+								{status === "saved" ? null : (
+									<Button
+										variant="secondary"
+										size="md"
+										disabled={!isDirty(state) || ctrl.publishProps.actionPending}
+										onClick={() => void session.save()}
+									>
+										{m.editor.save}
+									</Button>
+								)}
 								<PublishSplitControl
 									isPersisted={isPersisted}
 									dirty={isDirty(state)}

@@ -1825,7 +1825,32 @@ export const SideEditorPublishedRetry: Story = {
 		await userEvent.click(canvas.getByRole("button", { name: "다시 시도" }));
 		expect(await canvas.findByRole("textbox", { name: "이름" })).toHaveValue("공개한 이름");
 		await userEvent.click(canvas.getByRole("button", { name: "초안으로 돌아가기" }));
-		await canvas.findByRole("button", { name: "저장" });
+		await canvas.findByRole("button", { name: "변경 공개" });
+	},
+};
+
+let sideSaveFails = true;
+export const SideEditorSaveOnlyWhenNeeded: Story = {
+	name: "회귀: 상세 패널의 저장은 고친 것이 있을 때만 서고, 저장에 실패하면 남았다가 저장되면 사라진다",
+	render: () => {
+		sideSaveFails = true;
+		const client = seedFixtures(undefined, {
+			failOn: { "entries.update": () => (sideSaveFails ? "INTERNAL_ERROR" : undefined) },
+		});
+		return <SideEditorHarness client={client} collection="tags" id={TAG_ID} autosaveDelayMs={60_000} />;
+	},
+	play: async ({ canvas, canvasElement }) => {
+		const input = await canvas.findByRole("textbox", { name: "이름" });
+		const save = () => canvas.queryByRole("button", { name: "저장" });
+		expect([canvas.getByText("저장됨").checkVisibility(), save()]).toEqual([true, null]);
+		await userEvent.type(input, "!");
+		await pressSave(canvasElement);
+		await waitFor(() => expect([canvas.queryByText("저장 중"), save()?.matches(":disabled")]).toEqual([null, false]));
+		expect(canvas.queryByText("저장됨")).toBeNull();
+		sideSaveFails = false;
+		await pressSave(canvasElement);
+		await canvas.findByText("저장됨");
+		expect(save()).toBeNull();
 	},
 };
 
