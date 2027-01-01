@@ -28,13 +28,19 @@ export function useLinkPreview(input: OmniInput) {
 		return () => clearTimeout(timer);
 	}, [raw]);
 	const settled = raw !== "" && raw === url;
-	return useQuery({
+	const query = useQuery({
 		queryKey: ["inbox-link", url],
 		queryFn: ({ signal }) => inboxOf(api).fetchLink({ url }, { signal }),
 		enabled: settled,
 		retry: false,
 		staleTime: Number.POSITIVE_INFINITY,
 	});
+	// 디바운스 중에는 이전 URL의 캐시된 미리보기(`query.data`)를 새 URL 저장에 섞어 쓰지 않는다.
+	return {
+		...query,
+		data: settled ? query.data : undefined,
+		isError: settled ? query.isError : false,
+	};
 }
 
 export function useCapture() {

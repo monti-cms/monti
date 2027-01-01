@@ -9,20 +9,33 @@ import {
 	TableRow,
 	Thumbnail,
 } from "@monti-cms/ui";
-import { Link2, Paperclip, StickyNote } from "lucide-react";
+import { Link2, StickyNote } from "lucide-react";
 import type { InboxListItem } from "./client.ts";
 import { useInboxUi } from "./inbox-context.tsx";
-import { isFallbackName, isFileLike, itemPath, nameOf } from "./item-text.ts";
+import { isFallbackName, itemPath, nameOf } from "./item-text.ts";
 import { ItemTools, PickOrder } from "./item-tools.tsx";
 import { activateItem, type ItemsViewProps } from "./item-view.ts";
 import { MediaImage } from "./media-image.tsx";
 
+/** 표의 모은 날: 올해는 `MM. DD`, 다른 해는 `YY. MM. DD`로 줄여 좁은 화면에서도 잘리지 않게 한다. */
+function shortDate(date: Date, language: string): string {
+	const sameYear = date.getFullYear() === new Date().getFullYear();
+	return new Intl.DateTimeFormat(
+		language,
+		sameYear ? { month: "2-digit", day: "2-digit" } : { year: "2-digit", month: "2-digit", day: "2-digit" },
+	)
+		.format(date)
+		.replace(/\.$/, "");
+}
+
 function Row({ item, picks, onOpen }: Omit<ItemsViewProps, "items"> & { item: InboxListItem }) {
 	const { api, m } = useInboxUi();
 	const order = picks.ids.indexOf(item.id) + 1;
-	const created = new Intl.DateTimeFormat(api.language, { dateStyle: "medium" }).format(new Date(item.created_at));
+	const createdAt = new Date(item.created_at);
+	const created = shortDate(createdAt, api.language);
+	const fullCreated = new Intl.DateTimeFormat(api.language, { dateStyle: "medium" }).format(createdAt);
 	const fallback = isFallbackName(item);
-	const kindIcon = item.link ? Link2 : isFileLike(item) ? Paperclip : StickyNote;
+	const kindIcon = item.link ? Link2 : StickyNote;
 	return (
 		<TableRow interactive selected={order > 0} onClick={(event) => activateItem(event, item, { picks, onOpen })}>
 			<TableCell>
@@ -54,7 +67,9 @@ function Row({ item, picks, onOpen }: Omit<ItemsViewProps, "items"> & { item: In
 				<span className="text-ink-soft">{item.tags.map((tag) => `#${tag}`).join(" ")}</span>
 			</TableCell>
 			<TableCell align="end">
-				<span className="text-ink-soft tabular-nums">{created}</span>
+				<span title={fullCreated} className="text-ink-soft tabular-nums">
+					{created}
+				</span>
 			</TableCell>
 		</TableRow>
 	);
@@ -68,9 +83,9 @@ export function ListView({ items, ...view }: ItemsViewProps) {
 			<Table layout="fixed" bleed aria-label={m.title}>
 				<TableHeader>
 					<TableRow>
-						<TableHead widthPercent={56}>{m.titleField}</TableHead>
-						<TableHead widthPercent={26}>{m.tags}</TableHead>
-						<TableHead widthPercent={18} align="end">
+						<TableHead widthPercent={54}>{m.titleField}</TableHead>
+						<TableHead widthPercent={24}>{m.tags}</TableHead>
+						<TableHead widthPercent={22} align="end">
 							{m.created}
 						</TableHead>
 					</TableRow>

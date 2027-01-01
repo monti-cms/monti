@@ -188,6 +188,7 @@ export function InboxPage({ search = "" }: Pick<AdminPluginPageProps, "search">)
 						<FilterBar
 							status={filters.status}
 							onStatusChange={(next) => {
+								if (picks.locked) return;
 								setStatus(next);
 								picks.clear();
 							}}
@@ -207,7 +208,7 @@ export function InboxPage({ search = "" }: Pick<AdminPluginPageProps, "search">)
 					</div>
 				</PageShell>
 				{drop.over ? <FileDropOverlay label={m.dropHere} /> : null}
-				<PromoteWarnings promotion={promotion} onClose={picks.clear} />
+				<PromoteWarnings promotion={promotion} onClose={picks.reset} />
 			</section>
 			{item.openId !== null ? (
 				<DetailDialog key={item.openId} id={item.openId} onClosed={item.close} leave={item.leave} />

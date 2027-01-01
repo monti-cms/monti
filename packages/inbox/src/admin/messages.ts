@@ -24,7 +24,6 @@ const ko = {
 	created: "모은 날",
 	untitled: "제목 없음",
 	image: "이미지",
-	file: "파일",
 
 	omnibar: "검색하거나 메모 · 링크 남기기",
 	clear: "지우기",
@@ -124,7 +123,6 @@ const en: InboxMessages = {
 	created: "Added",
 	untitled: "Untitled",
 	image: "Image",
-	file: "File",
 
 	omnibar: "Search, or jot a note or link",
 	clear: "Clear",

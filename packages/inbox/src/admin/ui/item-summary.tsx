@@ -1,9 +1,8 @@
-import { Icon, ItemLink, Thumbnail } from "@monti-cms/ui";
-import { Paperclip } from "lucide-react";
+import { ItemLink, Thumbnail } from "@monti-cms/ui";
 import type { MouseEvent, ReactNode } from "react";
 import type { InboxListItem } from "./client.ts";
 import { useInboxUi } from "./inbox-context.tsx";
-import { isFallbackName, isFileLike, itemPath, nameOf, safeUrl, siteOf } from "./item-text.ts";
+import { isFallbackName, itemPath, nameOf, safeUrl, siteOf } from "./item-text.ts";
 import { MediaImage } from "./media-image.tsx";
 
 /** 좁은 팝업의 조각 하나: 원본으로 가는 이름 · 발췌 · 원문 링크와 단추들. */
@@ -23,7 +22,6 @@ export function ItemSummary({
 	const text = excerpt || link?.description;
 	const source = safeUrl(link?.url);
 	const fallback = isFallbackName(item);
-	const fileLike = isFileLike(item);
 	const to = itemPath(item.id);
 	const openItem = (event: MouseEvent) => {
 		if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) return;
@@ -36,10 +34,6 @@ export function ItemSummary({
 				{preview_media_id ? (
 					<Thumbnail>
 						<MediaImage id={preview_media_id} cover />
-					</Thumbnail>
-				) : fileLike ? (
-					<Thumbnail>
-						<Icon icon={Paperclip} size="sm" />
 					</Thumbnail>
 				) : null}
 				<span className={`min-w-0 flex-1 truncate text-type-control ${fallback ? "font-normal text-ink-soft" : ""}`}>

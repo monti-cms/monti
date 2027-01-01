@@ -14,7 +14,7 @@ const NONE: Picks = { ids: [], known: new Map() };
 /** 창이나 목록이 열려 있으면 Escape는 그것을 닫는 데 쓴다. */
 const OWN_ESCAPE = "[role=dialog], [role=alertdialog], [role=listbox], [role=searchbox], input, textarea";
 
-/** 고른 조각들. 고른 순서가 초안으로 합치는 순서다. `locked`가 참이면 진행 중인 작업이 끝나기 전까지 Escape 해제를 막는다. */
+/** 고른 조각들. 고른 순서가 초안으로 합치는 순서다. `locked`가 참이면 진행 중인 일괄 작업이 끝나기 전까지 선택 변경을 막는다. */
 export function usePicks(locked = false) {
 	const [{ ids, known }, setPicks] = useState(NONE);
 	const picking = ids.length > 0;
@@ -33,10 +33,20 @@ export function usePicks(locked = false) {
 		ids,
 		items,
 		picking,
-		toggle: (item: InboxListItem) =>
-			setPicks((was) => ({ ids: togglePickedId(was.ids, item.id), known: new Map(was.known).set(item.id, item) })),
-		move: (from: number, to: number) => setPicks((was) => ({ ...was, ids: reorderPickedIds(was.ids, from, to) })),
-		clear: () => setPicks(NONE),
+		locked,
+		toggle: (item: InboxListItem) => {
+			if (locked) return;
+			setPicks((was) => ({ ids: togglePickedId(was.ids, item.id), known: new Map(was.known).set(item.id, item) }));
+		},
+		move: (from: number, to: number) => {
+			if (locked) return;
+			setPicks((was) => ({ ...was, ids: reorderPickedIds(was.ids, from, to) }));
+		},
+		clear: () => {
+			if (!locked) setPicks(NONE);
+		},
+		/** 일괄 작업이 성공해 끝났을 때 잠금과 무관하게 선택을 비운다. */
+		reset: () => setPicks(NONE),
 	};
 }
 

@@ -12,7 +12,7 @@ const MAX_PROMOTE = 50;
 const MAX_BULK = 100;
 
 /** 고른 조각 모두에 하는 일. 하나가 끝날 때까지 다른 하나도 받지 않는다. */
-function useBulkActions({ ids, clear }: PickedItems) {
+function useBulkActions({ ids, reset }: PickedItems) {
 	const { api } = useInboxUi();
 	const [pending, setPending] = useState<"status" | "remove">();
 	const [failed, setFailed] = useState(false);
@@ -25,7 +25,7 @@ function useBulkActions({ ids, clear }: PickedItems) {
 		try {
 			await work();
 			void api.invalidate("inbox");
-			clear();
+			reset();
 		} catch {
 			setFailed(true);
 		} finally {

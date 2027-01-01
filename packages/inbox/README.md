@@ -80,10 +80,10 @@ import { MontiAdmin } from "@monti-cms/admin";
 import inboxAdmin, { createInboxAdminPlugin } from "@monti-cms/inbox/admin";
 
 // Default media folder ("inbox")
-<MontiAdmin endpoint="/api/monti" plugins={[inboxAdmin]} />;
+<MontiAdmin baseUrl="/api/monti" plugins={[inboxAdmin]} />;
 
 // Or customize the root media folder for inbox uploads
-<MontiAdmin endpoint="/api/monti" plugins={[createInboxAdminPlugin({ mediaFolder: "scraps" })]} />;
+<MontiAdmin baseUrl="/api/monti" plugins={[createInboxAdminPlugin({ mediaFolder: "scraps" })]} />;
 ```
 
 Run the standalone in-memory preview (`http://localhost:5176`) during development:

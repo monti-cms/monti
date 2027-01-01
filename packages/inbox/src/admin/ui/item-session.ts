@@ -64,9 +64,16 @@ export function createItemSession(
 	const send = async (change: Omit<ItemChange, "id">) => {
 		updatedAt = (await update({ id, ...change, expected_updated_at: updatedAt })).updated_at;
 	};
-	const flush = async () => {
+	const flush = async (auto = false) => {
 		clearTimeout(timer);
 		if (discarded) return;
+		if (auto) {
+			if (paused) return;
+			if (options.canAutosave && !options.canAutosave()) {
+				schedule();
+				return;
+			}
+		}
 		const { draft, saved } = state;
 		if (draft === saved) return;
 		set({ saving: true, failure: undefined });
@@ -78,19 +85,20 @@ export function createItemSession(
 			throw error;
 		}
 	};
-	const save = () => inLine(flush);
+	const save = () => inLine(() => flush(false));
+	const autosave = () => inLine(() => flush(true));
 	const schedule = () => {
 		clearTimeout(timer);
 		// 다른 곳에서 먼저 고쳤거나 버렸거나 확인 창이 열려 있으면 자동 저장을 미룬다.
 		if (discarded || paused || state.failure === "conflict" || state.draft === state.saved) return;
 		timer = setTimeout(() => {
 			if (discarded || paused) return;
-			// 슬래시 메뉴가 열려 있으면 `/` 문자가 자동 저장되지 않게 닫힐 때까지 미룬다.
+			// 슬래시 메뉴나 이탈 확인 창이 열려 있으면 닫힐 때까지 자동 저장을 미룬다.
 			if (options.canAutosave && !options.canAutosave()) {
 				schedule();
 				return;
 			}
-			void save().catch(() => {});
+			void autosave().catch(() => {});
 		}, AUTOSAVE_DELAY);
 	};
 	return {

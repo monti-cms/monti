@@ -1,9 +1,8 @@
-import { BlockBarPlace, BlockBox, FloatingBar, Icon, ItemLink } from "@monti-cms/ui";
-import { Paperclip } from "lucide-react";
+import { BlockBarPlace, BlockBox, FloatingBar, ItemLink } from "@monti-cms/ui";
 import type { ReactNode } from "react";
 import type { InboxListItem } from "./client.ts";
 import { useInboxUi } from "./inbox-context.tsx";
-import { isFallbackName, isFileLike, itemPath, nameOf, safeUrl, siteOf } from "./item-text.ts";
+import { isFallbackName, itemPath, nameOf, safeUrl, siteOf } from "./item-text.ts";
 import { ItemTools, PickOrder } from "./item-tools.tsx";
 import { activateItem, type ItemsViewProps } from "./item-view.ts";
 import { MediaImage } from "./media-image.tsx";
@@ -33,7 +32,6 @@ function CardText(card: CardProps) {
 	const heading = title || link?.title;
 	const more = heading ? excerpt || link?.description : undefined;
 	const fallback = isFallbackName(card.item);
-	const fileLike = isFileLike(card.item);
 	// 제목·글·링크가 없는 이미지 카드는 그림 아래에 불필요한 `이미지` 글자를 그리지 않는다.
 	if (preview_media_id && !heading && !excerpt && !link) {
 		return (
@@ -54,12 +52,11 @@ function CardText(card: CardProps) {
 			{link ? <span className="truncate pe-10 text-ink-soft text-type-caption">{siteOf(link)}</span> : null}
 			<CardLink {...card}>
 				<span
-					className={`flex items-center gap-1.5 whitespace-normal break-words ${link ? "" : "pe-10"} ${
+					className={`whitespace-normal break-words ${link ? "" : "pe-10"} ${
 						fallback ? "font-normal text-ink-soft" : heading ? "line-clamp-3" : "line-clamp-8 font-normal"
 					}`}
 				>
-					{fileLike ? <Icon icon={Paperclip} size="sm" soft /> : null}
-					<span className="min-w-0">{name}</span>
+					{name}
 				</span>
 			</CardLink>
 			{more ? <span className="line-clamp-4 break-words text-ink-soft text-type-menu">{more}</span> : null}

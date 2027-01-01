@@ -5,8 +5,9 @@ import { createItemSession, type ItemSession } from "./item-session.ts";
 
 const nothing = () => () => {};
 
-/** 슬래시 메뉴가 열려 있으면 `/` 문자가 자동 저장되지 않게 기다린다. */
-const isSlashClosed = () => document.querySelector('[data-slot="anchored"] [role="listbox"]') === null;
+/** 슬래시 메뉴나 이탈·삭제 확인 창이 열려 있으면 자동 저장을 미룬다. */
+const canAutosaveNow = () =>
+	document.querySelector('[data-slot="anchored"] [role="listbox"], [role="alertdialog"]') === null;
 
 /** 처음 읽은 조각으로 편집을 시작한다. 그 뒤에 목록과 함께 다시 읽은 값은 고치던 것을 덮지 않는다. */
 export function useItemSession(item: InboxDetail | undefined) {
@@ -22,12 +23,13 @@ export function useItemSession(item: InboxDetail | undefined) {
 					void api.invalidate("inbox");
 					return updated;
 				},
-				{ canAutosave: isSlashClosed },
+				{ canAutosave: canAutosaveNow },
 			),
 		[api],
 	);
 	if (item && !session) setSession(make(item));
-	useEffect(() => () => session?.stop(), [session]);
+	// 라우터 이탈 등으로 모달이 언마운트될 때 줄에 서 있던 자동 저장이 뒤늦게 나가지 않게 버린다.
+	useEffect(() => () => session?.discard(), [session]);
 	const state = useSyncExternalStore(session?.subscribe ?? nothing, () => session?.getState());
 	const reset = useCallback(
 		(fresh: InboxDetail) => {

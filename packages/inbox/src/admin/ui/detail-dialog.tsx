@@ -11,7 +11,7 @@ import {
 	Textarea,
 } from "@monti-cms/ui";
 import { useQuery } from "@tanstack/react-query";
-import { type DragEvent, type RefObject, useCallback, useEffect, useRef } from "react";
+import { type RefObject, useCallback, useEffect, useRef } from "react";
 import { codeOf, ensureUploadFolder, type InboxDetail } from "./client.ts";
 import { DetailFooter } from "./detail-footer.tsx";
 import { useInboxUi } from "./inbox-context.tsx";
@@ -118,15 +118,26 @@ export interface DetailDialogProps {
 	leave: RefObject<() => Promise<boolean>>;
 }
 
-/** 모달 안 본문 편집기 바깥에 파일을 놓아도 브라우저가 파일을 열어 화면을 떠나지 않게 막는다. */
-const blockOuterFileDrop = (event: DragEvent) => {
-	if (!event.dataTransfer.types.includes("Files")) return;
-	if (event.target instanceof Element && event.target.closest(".ProseMirror")) return;
-	event.preventDefault();
-};
+/** 모달이 열린 동안 본문 편집기 바깥(헤더 · 푸터 · 배경 포함)에 파일을 놓아도 브라우저가 파일을 열어 화면을 떠나지 않게 막는다. */
+function useBlockOuterFileDrop() {
+	useEffect(() => {
+		const block = (event: DragEvent) => {
+			if (!event.dataTransfer?.types.includes("Files")) return;
+			if (event.target instanceof Element && event.target.closest(".ProseMirror")) return;
+			event.preventDefault();
+		};
+		window.addEventListener("dragover", block);
+		window.addEventListener("drop", block);
+		return () => {
+			window.removeEventListener("dragover", block);
+			window.removeEventListener("drop", block);
+		};
+	}, []);
+}
 
 /** 조각 하나를 읽고 고치는 한 열짜리 창. */
 export function DetailDialog({ id, onClosed, leave }: DetailDialogProps) {
+	useBlockOuterFileDrop();
 	const { api, m } = useInboxUi();
 	const query = useQuery(itemOptions(api, id));
 	const { session, state, revision, reset } = useItemSession(query.data);
@@ -156,8 +167,9 @@ export function DetailDialog({ id, onClosed, leave }: DetailDialogProps) {
 		};
 	}, [leave, askLeave]);
 	const reload = async () => {
-		const { data } = await query.refetch();
-		if (data) reset(data);
+		const result = await query.refetch();
+		// 재조회가 실패하면 캐시의 옛 `data`로 로컬 수정을 덮어쓰지 않고 유지한다.
+		if (!result.isError && result.data) reset(result.data);
 	};
 	const heading = item
 		? `${new Intl.DateTimeFormat(api.language, { dateStyle: "medium" }).format(new Date(item.created_at))} · ${
@@ -193,12 +205,7 @@ export function DetailDialog({ id, onClosed, leave }: DetailDialogProps) {
 		>
 			{item && session && state ? (
 				// 본문 손잡이가 글과 함께 스크롤되고 잘리게, 스크롤은 창이 아니라 이 칸이 한다.
-				<section
-					aria-label={heading}
-					className="flex h-full flex-col"
-					onDragOver={blockOuterFileDrop}
-					onDrop={blockOuterFileDrop}
-				>
+				<div className="flex h-full flex-col">
 					<ScrollArea corner="none">
 						<Editor
 							item={item}
@@ -210,7 +217,7 @@ export function DetailDialog({ id, onClosed, leave }: DetailDialogProps) {
 							onReload={() => void reload()}
 						/>
 					</ScrollArea>
-				</section>
+				</div>
 			) : query.isError ? (
 				<LoadFailure error={query.error} onRetry={() => void query.refetch()} />
 			) : (

@@ -80,10 +80,10 @@ import { MontiAdmin } from "@monti-cms/admin";
 import inboxAdmin, { createInboxAdminPlugin } from "@monti-cms/inbox/admin";
 
 // 기본 미디어 폴더("inbox") 사용
-<MontiAdmin endpoint="/api/monti" plugins={[inboxAdmin]} />;
+<MontiAdmin baseUrl="/api/monti" plugins={[inboxAdmin]} />;
 
 // 인박스 업로드용 최상위 미디어 폴더 이름 변경
-<MontiAdmin endpoint="/api/monti" plugins={[createInboxAdminPlugin({ mediaFolder: "scraps" })]} />;
+<MontiAdmin baseUrl="/api/monti" plugins={[createInboxAdminPlugin({ mediaFolder: "scraps" })]} />;
 ```
 
 개발 중 메모리 데모 프리뷰(`http://localhost:5176`)를 바로 띄워 확인할 수 있습니다.
