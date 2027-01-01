@@ -194,6 +194,14 @@ function AdminSidebar({ collapsed, onToggle }: { collapsed: boolean; onToggle: (
 				>
 					{m.nav.media}
 				</SidebarItem>
+				{pluginPages.map((resolved) => (
+					<SidebarPluginItem
+						key={resolved.routeKey}
+						resolved={resolved}
+						active={active === `p:${resolved.routeKey}`}
+						onClick={() => navigate({ to: "/p/$plugin/$page", params: { plugin: resolved.plugin, page: resolved.id } })}
+					/>
+				))}
 				<SidebarItem
 					icon={Wrench}
 					active={active === "tools"}
@@ -202,20 +210,6 @@ function AdminSidebar({ collapsed, onToggle }: { collapsed: boolean; onToggle: (
 					{m.nav.tools}
 				</SidebarItem>
 			</SidebarGroup>
-			{pluginPages.length > 0 ? (
-				<SidebarGroup>
-					{pluginPages.map((resolved) => (
-						<SidebarPluginItem
-							key={resolved.routeKey}
-							resolved={resolved}
-							active={active === `p:${resolved.routeKey}`}
-							onClick={() =>
-								navigate({ to: "/p/$plugin/$page", params: { plugin: resolved.plugin, page: resolved.id } })
-							}
-						/>
-					))}
-				</SidebarGroup>
-			) : null}
 		</Sidebar>
 	);
 }

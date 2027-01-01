@@ -153,6 +153,20 @@ export const OpensSidebarPluginPage: Story = {
 	},
 };
 
+export const RegressionPluginPagesBesideContent: Story = {
+	name: "회귀: 플러그인 페이지는 사이드바에서 미디어 바로 아래, 도구 위에 빈틈 없이 이어 선다",
+	render: () => (
+		<PluginAppHost initialEntries={["/media"]} plugins={[inboxPlugin, analyticsPlugin]} onHistory={() => undefined} />
+	),
+	play: async () => {
+		const names = [/^미디어/, /^받은함/, /^통계/, /^도구/];
+		await sidebar().findByRole("button", { name: /^받은함/ });
+		const boxes = names.map((name) => sidebar().getByRole("button", { name }).getBoundingClientRect());
+		// 한 묶음이라 항목 사이는 모두 2px이다.
+		expect(boxes.slice(1).map((box, index) => Math.round(box.top - (boxes[index]?.bottom ?? 0)))).toEqual([2, 2, 2]);
+	},
+};
+
 let app12History: RouterHistory | null = null;
 export const UnknownPluginPageFallback: Story = {
 	name: "ADM-APP-12 없는 플러그인 주소로 들어가면 안내 화면을 보여 주고 이전 화면의 상태 줄 도구를 숨긴다",
