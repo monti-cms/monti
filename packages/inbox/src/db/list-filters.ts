@@ -64,6 +64,9 @@ export function conditionsOf(query: ListQuery): Condition[] {
 	const conditions: Condition[] = [];
 	if (query.status !== undefined) conditions.push(sql`i.status = ${query.status}`);
 	if (query.tag !== undefined) conditions.push(sql`i.tags @> array[${query.tag}]::text[]`);
+	if (query.tags !== undefined && query.tags.length > 0) {
+		conditions.push(sql`i.tags && array[${sql.join(query.tags)}]::text[]`);
+	}
 	if (query.has_link !== undefined) conditions.push(sql`(i.link_url is not null) = ${query.has_link}`);
 	if (query.has_media !== undefined) conditions.push(sql`${hasBlock(IS_MEDIA)} = ${query.has_media}`);
 	if (query.search !== undefined) conditions.push(searchOf(query.search));

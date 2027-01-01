@@ -1,4 +1,12 @@
-import { ConfirmDialog, ContextMenuItem, ContextMenuSeparator, Icon, MenuItem, MenuSeparator } from "@monti-cms/ui";
+import {
+	Banner,
+	ConfirmDialog,
+	ContextMenuItem,
+	ContextMenuSeparator,
+	Icon,
+	MenuItem,
+	MenuSeparator,
+} from "@monti-cms/ui";
 import { Archive, ArchiveRestore, ArrowUpRight, ExternalLink, FilePlus2, Trash2 } from "lucide-react";
 import { useRef, useState } from "react";
 import type { InboxStatus } from "../../types.ts";
@@ -60,29 +68,30 @@ export function ItemMenuItems({
 export function useItemContextActions({
 	onOpen,
 	onPromote,
-	onRemoved,
+	onMutated,
 	onError,
 }: {
 	onOpen: (id: string) => void;
 	onPromote: (item: InboxListItem) => void;
-	onRemoved: (id: string) => void;
+	/** 단건 보관 · 복원 · 삭제가 성공하면 해당 조각 ID를 알린다. */
+	onMutated: (id: string) => void;
 	onError: (message: string | undefined) => void;
 }) {
 	const { api, m } = useInboxUi();
 	const [busy, setBusy] = useState(false);
 	const [removing, setRemoving] = useState<InboxListItem | null>(null);
+	const [removeError, setRemoveError] = useState<string>();
 	const running = useRef(false);
 
-	const run = async (work: () => Promise<void>) => {
+	const run = async (work: () => Promise<void>, onFail: () => void) => {
 		if (running.current) return;
 		running.current = true;
 		setBusy(true);
-		onError(undefined);
 		try {
 			await work();
 			await api.invalidate("inbox");
 		} catch {
-			onError(m.actionError);
+			onFail();
 		} finally {
 			running.current = false;
 			setBusy(false);
@@ -94,21 +103,33 @@ export function useItemContextActions({
 		onPromote,
 		onToggleStatus: (item) => {
 			const next: InboxStatus = item.status === "inbox" ? "archived" : "inbox";
-			void run(async () => {
-				await inboxOf(api).update({ ids: [item.id], status: next });
-			});
+			onError(undefined);
+			void run(
+				async () => {
+					await inboxOf(api).update({ ids: [item.id], status: next });
+					onMutated(item.id);
+				},
+				() => onError(m.actionError),
+			);
 		},
-		onRemove: (item) => setRemoving(item),
+		onRemove: (item) => {
+			setRemoveError(undefined);
+			setRemoving(item);
+		},
 	};
 
 	const confirmRemove = () => {
 		const target = removing;
 		if (!target) return;
-		void run(async () => {
-			await inboxOf(api).delete({ ids: [target.id] });
-			onRemoved(target.id);
-			setRemoving(null);
-		});
+		setRemoveError(undefined);
+		void run(
+			async () => {
+				await inboxOf(api).delete({ ids: [target.id] });
+				onMutated(target.id);
+				setRemoving(null);
+			},
+			() => setRemoveError(m.actionError),
+		);
 	};
 
 	return {
@@ -119,15 +140,23 @@ export function useItemContextActions({
 				danger
 				open={removing !== null}
 				onOpenChange={(open) => {
-					if (!open && !busy) setRemoving(null);
+					if (!open && !busy) {
+						setRemoving(null);
+						setRemoveError(undefined);
+					}
 				}}
 				pending={busy}
 				title={m.removeTitle}
-				description={removing ? `${nameOf(removing, m)} · ${m.removeDescription}` : m.removeDescription}
+				description={m.removeDescription}
 				confirmLabel={m.remove}
 				cancelLabel={m.cancel}
 				onConfirm={confirmRemove}
-			/>
+			>
+				<div className="flex flex-col gap-2">
+					{removeError ? <Banner tone="error">{removeError}</Banner> : null}
+					{removing ? <p className="m-0 break-all text-ink-soft text-type-menu">{nameOf(removing, m)}</p> : null}
+				</div>
+			</ConfirmDialog>
 		),
 	};
 }

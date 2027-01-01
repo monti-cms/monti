@@ -44,9 +44,9 @@
 <summary><strong><code>INB-ADM-3</code></strong> 상태·태그·검색 필터로 인박스 목록을 좁혀 조회한다</summary>
 
 - **전제**: `inbox` 상태 조각(태그 `"설계"` 포함)과 `archived` 상태 조각이 있다
-- **행동**: ① `태그 필터` 메뉴에서 `설계`를 선택하고, ② 상단 헤더 검색창에 `"시스템"`을 입력해 검색한 뒤, ③ `보관됨` 상태로 전환한다
+- **행동**: ① `태그 필터` 메뉴에서 `설계`와 `AI`를 함께 선택하고, ② 상단 헤더 검색창에 `"시스템"`을 입력해 검색한 뒤, ③ `보관됨` 상태로 전환한다
 - **결과**:
-  - `INB-ADM-3.1` 태그 클릭 시 `inbox.list`가 `{ status: "inbox", tag: "설계", limit: 20, offset: 0 }`으로 호출된다
+  - `INB-ADM-3.1` 다중 태그 선택 시 `inbox.list`가 `{ status: "inbox", tags: ["설계", "AI"], limit: 20, offset: 0 }`으로 호출된다
   - `INB-ADM-3.2` 검색어 입력 시 `inbox.list`가 `search: "시스템"` 조건으로 호출된다
   - `INB-ADM-3.3` `보관됨` 전환 시 `inbox.list`와 `inbox.tags`가 `status: "archived"`로 호출된다
 

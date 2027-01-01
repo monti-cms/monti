@@ -53,6 +53,7 @@ export const listInput = z
 	.object({
 		status: statusInput.optional(),
 		tag: z.string().optional(),
+		tags: tagsInput.optional().describe("하나 이상 겹치는 태그 목록"),
 		search: z.string().min(1).max(200).optional(),
 		has_link: z.boolean().optional(),
 		has_media: z.boolean().optional(),

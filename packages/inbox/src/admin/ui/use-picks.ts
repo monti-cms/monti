@@ -41,6 +41,14 @@ export function usePicks(locked = false) {
 		clear: () => {
 			if (!locked) setPicks(NONE);
 		},
+		/** 단건 보관 · 복원 · 삭제처럼 대상 하나만 사라졌을 때 그 ID만 선택에서 뺀다. */
+		drop: (id: string) =>
+			setPicks((was) => {
+				if (!was.ids.includes(id)) return was;
+				const known = new Map(was.known);
+				known.delete(id);
+				return { ids: was.ids.filter((each) => each !== id), known };
+			}),
 		/** 일괄 작업이 성공해 끝났을 때 잠금과 무관하게 선택을 비운다. */
 		reset: () => setPicks(NONE),
 	};

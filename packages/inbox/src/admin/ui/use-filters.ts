@@ -28,11 +28,11 @@ export function useViewMode() {
 /** 적기를 잠깐 멈추면 찾는다. */
 const SEARCH_DELAY = 250;
 
-/** 상단 헤더 검색어 · 태그 · 상태로 만든 목록 조건. */
+/** 상단 헤더 검색어 · 다중 태그 · 상태로 만든 목록 조건. */
 export function useFilters() {
 	const [text, setText] = useState("");
 	const [settled, setSettled] = useState("");
-	const [tag, setTag] = useState<string>();
+	const [tags, setTags] = useState<readonly string[]>([]);
 	const [status, setStatus] = useState<InboxStatus>("inbox");
 	const typed = text.trim();
 	useEffect(() => {
@@ -41,19 +41,24 @@ export function useFilters() {
 	}, [typed]);
 	// 비운 칸은 기다리지 않고 바로 푼다.
 	const search = typed === "" ? "" : settled;
+	const toggleTag = (tag: string) =>
+		setTags((was) => (was.includes(tag) ? was.filter((each) => each !== tag) : [...was, tag]));
+	const clearTags = () => setTags([]);
 	return {
 		text,
 		setText,
-		filters: { status, search, ...(tag !== undefined && { tag }) },
-		filtered: search !== "" || tag !== undefined,
-		setTag,
+		tags,
+		filters: { status, search, ...(tags.length > 0 && { tags }) },
+		filtered: search !== "" || tags.length > 0,
+		toggleTag,
+		clearTags,
 		setStatus: (next: InboxStatus) => {
 			setStatus(next);
-			setTag(undefined);
+			setTags([]);
 		},
 		clear: () => {
 			setText("");
-			setTag(undefined);
+			setTags([]);
 		},
 	};
 }

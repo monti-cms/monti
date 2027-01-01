@@ -8,16 +8,22 @@ const MAX_SEARCH = 200;
 export interface InboxListQuery {
 	/** 생략하면 보관한 조각까지 모두 본다. */
 	status?: InboxStatus;
-	tag?: string;
+	tags?: readonly string[];
 	search: string;
 	limit: number;
 	offset: number;
 }
 
 /** `inbox.list`의 입력. 빈 조건은 빼고, 너무 긴 검색어는 자른다. */
-export function buildInboxListInput({ status, tag, search, limit, offset }: InboxListQuery): InboxListInput {
+export function buildInboxListInput({ status, tags, search, limit, offset }: InboxListQuery): InboxListInput {
 	const text = search.trim().slice(0, MAX_SEARCH);
-	return { ...(status && { status }), ...(tag && { tag }), ...(text && { search: text }), limit, offset };
+	return {
+		...(status && { status }),
+		...(tags && tags.length > 0 && { tags: [...tags] }),
+		...(text && { search: text }),
+		limit,
+		offset,
+	};
 }
 
 interface Page {

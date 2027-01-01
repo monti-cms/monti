@@ -80,12 +80,13 @@ export function createInboxStore(rows: StoredItem[]) {
 		find,
 		write,
 		list(input: InboxListInput = {}): { items: InboxItemSummary[]; total: number } {
-			const { status, tag, search, collection, entry_id, limit = 20, offset = 0 } = input;
+			const { status, tag, tags, search, collection, entry_id, limit = 20, offset = 0 } = input;
 			const text = search?.toLowerCase();
 			const found = rows.filter(
 				(row) =>
 					(status === undefined || row.status === status) &&
 					(tag === undefined || row.tags.includes(tag)) &&
+					(tags === undefined || tags.length === 0 || tags.some((each) => row.tags.includes(each))) &&
 					(text === undefined ||
 						JSON.stringify({ ...row, entries: [] })
 							.toLowerCase()

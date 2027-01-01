@@ -58,6 +58,8 @@ export interface InboxItem extends InboxItemSummary {
 export interface InboxListInput {
 	status?: InboxStatus;
 	tag?: string;
+	/** 여러 태그 가운데 하나라도 일치하는 조각을 조회한다. */
+	tags?: string[];
 	search?: string;
 	has_link?: boolean;
 	has_media?: boolean;

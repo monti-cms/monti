@@ -72,11 +72,12 @@ it("INB-ADM-3 태그 · 검색 · 상태로 목록을 좁힌다", async () => {
 	]);
 	openInbox(inbox);
 	await button("태그 필터").click();
-	await page.getByRole("button", { name: /^설계/ }).click();
+	await page.getByRole("checkbox", { name: /^설계/ }).click();
+	await page.getByRole("checkbox", { name: /^AI/ }).click();
 	// INB-ADM-3.1
 	await expect
 		.poll(() => inbox.list.mock.lastCall?.[0])
-		.toEqual({ status: "inbox", tag: "설계", limit: 20, offset: 0 });
+		.toEqual({ status: "inbox", tags: ["설계", "AI"], limit: 20, offset: 0 });
 
 	await searchBox().fill("시스템");
 	// INB-ADM-3.2

@@ -85,13 +85,19 @@ function Row({
 			</TableCell>
 			<TableCell>
 				{item.tags.length > 0 ? (
-					<span className="flex min-w-0 items-center gap-1 overflow-hidden">
+					<span className="flex w-full min-w-0 items-center gap-1">
 						{item.tags.slice(0, MAX_CELL_CHIPS).map((tag) => (
-							<Chip key={tag}>
-								<span className="block max-w-24 truncate">{tag}</span>
-							</Chip>
+							<span key={tag} className="flex min-w-0 shrink overflow-hidden">
+								<Chip>
+									<span className="block truncate">{tag}</span>
+								</Chip>
+							</span>
 						))}
-						{item.tags.length > MAX_CELL_CHIPS ? <Chip>{m.moreTags(item.tags.length - MAX_CELL_CHIPS)}</Chip> : null}
+						{item.tags.length > MAX_CELL_CHIPS ? (
+							<span className="flex shrink-0">
+								<Chip>{m.moreTags(item.tags.length - MAX_CELL_CHIPS)}</Chip>
+							</span>
+						) : null}
 					</span>
 				) : null}
 			</TableCell>
@@ -110,9 +116,17 @@ function Row({
 	);
 }
 
-/** 조각을 한 줄씩 보는 보기. 글 · 미디어 표와 같은 좌측 체크박스 열, 태그 필터 머리, 칩 태그 칸을 쓴다. */
-export function ListView({ items, status = "inbox", tag, onTagChange, ...view }: ItemsViewProps) {
+/** 조각을 한 줄씩 보는 보기. 글 · 미디어 표와 같은 좌측 체크박스 열, 태그 다중 필터 머리, 칩 태그 칸을 쓴다. */
+export function ListView({
+	items,
+	status = "inbox",
+	selectedTags = [],
+	onToggleTag,
+	onClearTags,
+	...view
+}: ItemsViewProps) {
 	const { m } = useInboxUi();
+	const filterable = onToggleTag !== undefined && onClearTags !== undefined;
 	return (
 		<div data-view="list">
 			<Table layout="fixed" bleed aria-label={m.title}>
@@ -120,8 +134,17 @@ export function ListView({ items, status = "inbox", tag, onTagChange, ...view }:
 					<TableRow>
 						<TableHead compact />
 						<TableHead widthPercent={52}>{m.titleField}</TableHead>
-						<TableHead widthPercent={28} interactive={onTagChange !== undefined}>
-							{onTagChange ? <TagColumnFilter status={status} tag={tag} onTagChange={onTagChange} /> : m.tags}
+						<TableHead widthPercent={28} interactive={filterable}>
+							{filterable ? (
+								<TagColumnFilter
+									status={status}
+									selectedTags={selectedTags}
+									onToggleTag={onToggleTag}
+									onClearTags={onClearTags}
+								/>
+							) : (
+								m.tags
+							)}
 						</TableHead>
 						<TableHead widthPercent={20} align="end">
 							{m.created}

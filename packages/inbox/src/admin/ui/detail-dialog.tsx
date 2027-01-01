@@ -180,6 +180,8 @@ export interface DetailDialogProps {
 	id: string;
 	/** 버려도 되는 것을 확인한 뒤 창을 닫는다. 이미 다른 화면으로 옮겨 가는 중이면 `navigated: true`다. */
 	onClosed: (options?: { navigated?: boolean }) => void;
+	/** 보관 · 복원 · 삭제처럼 조각이 현재 목록에서 빠졌을 때 알린다. */
+	onMutated?: (id: string) => void;
 	/** 다른 조각을 열기 전에 저장하지 않은 변경을 버려도 되는지 묻는 함수를 여기에 둔다. */
 	leave: RefObject<() => Promise<boolean>>;
 }
@@ -202,13 +204,16 @@ function useBlockOuterFileDrop() {
 }
 
 /** 조각 하나를 읽고 고치는 하단 푸터 없는 문서형 모달. */
-export function DetailDialog({ id, onClosed, leave }: DetailDialogProps) {
+export function DetailDialog({ id, onClosed, onMutated, leave }: DetailDialogProps) {
 	useBlockOuterFileDrop();
 	const { api, m } = useInboxUi();
 	const query = useQuery(itemOptions(api, id));
 	const { session, state, revision, reset } = useItemSession(query.data);
 	const { confirmDiscard } = useUnsavedGuard(state !== undefined && state.draft !== state.saved);
-	const actions = useItemActions(id, session, () => onClosed());
+	const actions = useItemActions(id, session, () => {
+		onMutated?.(id);
+		onClosed();
+	});
 	const { promotion, asking, setAsking } = actions;
 	const item = query.data;
 	const askLeave = useCallback(async () => {

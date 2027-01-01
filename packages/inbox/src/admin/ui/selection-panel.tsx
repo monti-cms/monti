@@ -44,6 +44,7 @@ export function SelectionPanel({
 	picks,
 	promotion,
 	status,
+	externalBusy = false,
 	onOpenPromote,
 	onBusyChange,
 	onError,
@@ -51,6 +52,8 @@ export function SelectionPanel({
 	picks: PickedItems;
 	promotion: Promotion;
 	status: InboxStatus;
+	/** 단건 우클릭 작업 등 외부에서 진행 중인 요청이 있으면 일괄 작업도 잠근다. */
+	externalBusy?: boolean;
 	onOpenPromote: () => void;
 	onBusyChange?: (busy: boolean) => void;
 	onError: (message: string | undefined) => void;
@@ -58,7 +61,7 @@ export function SelectionPanel({
 	const { m } = useInboxUi();
 	const bulk = useBulkActions(picks, onError);
 	const [asking, setAsking] = useState(false);
-	const busy = bulk.pending !== undefined || promotion.pending;
+	const busy = bulk.pending !== undefined || promotion.pending || externalBusy;
 	useEffect(() => {
 		onBusyChange?.(bulk.pending !== undefined);
 		return () => onBusyChange?.(false);

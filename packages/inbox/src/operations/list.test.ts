@@ -131,6 +131,7 @@ it("INB-LST-3 상태·태그·링크 유무·미디어 유무·연결된 글 조
 	const filtered = {
 		status: await found({ status: "archived" }),
 		tag: await found({ tag: "설계" }),
+		tags: await found({ tags: ["AI", "설계안"] }),
 		withLink: await found({ has_link: true }),
 		withoutLink: await found({ has_link: false }),
 		entry: await found({ ...entry, entry_id: entry.entry_id.toUpperCase() }),
@@ -142,6 +143,7 @@ it("INB-LST-3 상태·태그·링크 유무·미디어 유무·연결된 글 조
 	expect(filtered).toEqual({
 		status: only("보관 링크"),
 		tag: only("보관 링크", "글 연결"),
+		tags: only("보관 링크", "다른 글 연결"),
 		withLink: only("보관 링크"),
 		withoutLink: only(
 			"글 연결",

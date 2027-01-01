@@ -12,8 +12,9 @@ export interface ItemsViewProps {
 	menuActions?: ItemMenuActions;
 	menuDisabled?: boolean;
 	status?: InboxStatus;
-	tag?: string;
-	onTagChange?: (tag: string | undefined) => void;
+	selectedTags?: readonly string[];
+	onToggleTag?: (tag: string) => void;
+	onClearTags?: () => void;
 }
 
 /** 조각을 눌렀을 때: 고르는 중이거나 Cmd/Ctrl을 누르고 있으면 고르고, 아니면 연다. Shift · Alt 누름은 브라우저에 맡긴다. */

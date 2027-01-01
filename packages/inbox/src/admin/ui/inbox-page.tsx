@@ -1,5 +1,5 @@
 import type { AdminPluginPageProps } from "@monti-cms/admin";
-import { Chip, FileDropOverlay, Icon, PageHeader, PageShell, SegmentedControl, Toast } from "@monti-cms/ui";
+import { Button, Chip, FileDropOverlay, Icon, PageHeader, PageShell, SegmentedControl, Toast } from "@monti-cms/ui";
 import { Archive, Inbox, LayoutGrid, List, Tag } from "lucide-react";
 import { type DragEvent, useEffect, useRef, useState } from "react";
 import type { InboxListItem } from "./client.ts";
@@ -74,7 +74,7 @@ interface PromoteTarget {
 export function InboxPage({ search = "" }: Pick<AdminPluginPageProps, "search">) {
 	const { api, m } = useInboxUi();
 	const [view, setView] = useViewMode();
-	const { text, setText, filters, filtered, setTag, setStatus, clear } = useFilters();
+	const { text, setText, tags, filters, filtered, toggleTag, clearTags, setStatus, clear } = useFilters();
 	const list = useInboxList(api, filters);
 	const capture = useCapture();
 	const hasStorage = useHasStorage(api);
@@ -102,7 +102,7 @@ export function InboxPage({ search = "" }: Pick<AdminPluginPageProps, "search">)
 			promotion.reset();
 			setPromoteTarget({ items: [target], fromPicks: false });
 		},
-		onRemoved: () => picks.reset(),
+		onMutated: (id) => picks.drop(id),
 		onError: setActionError,
 	});
 	const picks = usePicks(bulkBusy || promotion.pending || contextMenu.busy || switching);
@@ -135,6 +135,7 @@ export function InboxPage({ search = "" }: Pick<AdminPluginPageProps, "search">)
 								picks={picks}
 								promotion={promotion}
 								status={filters.status}
+								externalBusy={contextMenu.busy}
 								onOpenPromote={() => {
 									promotion.reset();
 									setPromoteTarget({ items: picks.items, fromPicks: true });
@@ -175,7 +176,14 @@ export function InboxPage({ search = "" }: Pick<AdminPluginPageProps, "search">)
 								<ComposerCard capture={capture} hasStorage={hasStorage} onCreated={notifyArchivedCapture} />
 							</div>
 							<div className="flex flex-none items-center gap-1.5 pt-1.5">
-								<TagFilterButton status={filters.status} tag={filters.tag} onTagChange={setTag} />
+								{view === "masonry" ? (
+									<TagFilterButton
+										status={filters.status}
+										selectedTags={tags}
+										onToggleTag={toggleTag}
+										onClearTags={clearTags}
+									/>
+								) : null}
 								<SegmentedControl
 									iconOnly
 									aria-label={m.view}
@@ -188,11 +196,23 @@ export function InboxPage({ search = "" }: Pick<AdminPluginPageProps, "search">)
 								/>
 							</div>
 						</div>
-						{filters.tag ? (
-							<div className="flex flex-wrap items-center gap-2">
-								<Chip icon={Tag} onRemove={() => setTag(undefined)} removeLabel={m.removeTag(filters.tag)}>
-									{filters.tag}
-								</Chip>
+						{tags.length > 0 ? (
+							<div className="flex flex-wrap items-center gap-1.5">
+								{tags.map((activeTag) => (
+									<Chip
+										key={activeTag}
+										icon={Tag}
+										onRemove={() => toggleTag(activeTag)}
+										removeLabel={m.removeTag(activeTag)}
+									>
+										{activeTag}
+									</Chip>
+								))}
+								{tags.length > 1 ? (
+									<Button variant="quiet" size="xs" onClick={clearTags}>
+										{m.clearFilters}
+									</Button>
+								) : null}
 							</div>
 						) : null}
 						<InboxItems
@@ -202,8 +222,9 @@ export function InboxPage({ search = "" }: Pick<AdminPluginPageProps, "search">)
 							view={view}
 							picks={picks}
 							status={filters.status}
-							tag={filters.tag}
-							onTagChange={setTag}
+							selectedTags={tags}
+							onToggleTag={toggleTag}
+							onClearTags={clearTags}
 							menuActions={contextMenu.actions}
 							menuDisabled={switching || busy}
 							onOpen={(id) => {
@@ -241,7 +262,13 @@ export function InboxPage({ search = "" }: Pick<AdminPluginPageProps, "search">)
 				/>
 			</section>
 			{item.openId !== null ? (
-				<DetailDialog key={item.openId} id={item.openId} onClosed={item.close} leave={item.leave} />
+				<DetailDialog
+					key={item.openId}
+					id={item.openId}
+					onClosed={item.close}
+					onMutated={picks.drop}
+					leave={item.leave}
+				/>
 			) : null}
 		</>
 	);

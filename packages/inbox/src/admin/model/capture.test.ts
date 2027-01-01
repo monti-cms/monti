@@ -55,8 +55,8 @@ it("INB-ADM-25 캡처 입력 · 외부 URL · 목록 요청 · 다음 오프셋 
 	expect(buildInboxListInput({ status: "inbox", search: "   ", ...page })).toStrictEqual({ status: "inbox", ...page });
 	// INB-ADM-25.2
 	expect(
-		buildInboxListInput({ status: "archived", tag: "설계", search: ` ${"가".repeat(205)} `, ...page }),
-	).toStrictEqual({ status: "archived", tag: "설계", search: "가".repeat(200), ...page });
+		buildInboxListInput({ status: "archived", tags: ["설계", "AI"], search: ` ${"가".repeat(205)} `, ...page }),
+	).toStrictEqual({ status: "archived", tags: ["설계", "AI"], search: "가".repeat(200), ...page });
 	const pageOf = (count: number, total: number) => ({ items: Array.from({ length: count }), total });
 	// INB-ADM-25.2
 	expect([

@@ -18,7 +18,7 @@ const PAGE_SIZE = 20;
 
 export interface InboxFilters {
 	status: InboxStatus;
-	tag?: string;
+	tags?: readonly string[];
 	search: string;
 }
 
@@ -47,12 +47,14 @@ export function useInboxTotal(api: AdminPluginApi): number | undefined {
 	return query.data?.total || undefined;
 }
 
-export const useInboxTags = (api: AdminPluginApi, status: InboxStatus) =>
-	useQuery({
+export const useInboxTags = (api: AdminPluginApi, status: InboxStatus) => {
+	const query = useQuery({
 		queryKey: ["inbox", "tags", status],
 		queryFn: ({ signal }) => inboxOf(api).tags({ status }, { signal }),
 		placeholderData: keepPreviousData,
-	}).data ?? [];
+	});
+	return { ...query, tags: query.data ?? [] };
+};
 
 /** 조각 하나. 고치는 동안 쓰는 값은 화면이 따로 쥐므로, 닫으면 버리고 열 때마다 새로 읽는다. */
 export const itemOptions = (api: AdminPluginApi, id: string) =>

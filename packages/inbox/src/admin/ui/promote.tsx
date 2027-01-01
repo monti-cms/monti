@@ -199,7 +199,7 @@ export function PromoteDialog({
 				if (!promotion.pending) onClose();
 			}}
 			title={m.promote}
-			description={m.promoteHint(count)}
+			description={canIncludeBody && includeBody ? m.promoteHintWithBody : m.promoteHint(count)}
 			closeLabel={m.close}
 			actions={
 				<Button

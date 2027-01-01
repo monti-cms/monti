@@ -1,5 +1,5 @@
 import { isComposingKey, useUnsavedGuard } from "@monti-cms/admin";
-import { Banner, BlockBox, Button, FloatingCard, Icon, Skeleton, Textarea, Thumbnail, Tooltip } from "@monti-cms/ui";
+import { Banner, BlockBox, Button, Icon, Skeleton, Textarea, Thumbnail, Tooltip } from "@monti-cms/ui";
 import { type QueryClient, useQueryClient } from "@tanstack/react-query";
 import { Link2, Tag, Upload } from "lucide-react";
 import { type KeyboardEvent, useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
@@ -275,11 +275,11 @@ export function ComposerCard({ capture, hasStorage, onCreated }: ComposerCardPro
 	return (
 		<div ref={cardRef} className="mx-auto flex w-full max-w-xl flex-col gap-2">
 			{open ? (
-				<FloatingCard>
+				<BlockBox surface="block" corner="block">
 					<form
 						onSubmit={(event) => event.preventDefault()}
 						onKeyDown={onCardKeyDown}
-						className="flex flex-col gap-2.5 px-2.5 pt-2 pb-1"
+						className="flex flex-col gap-2.5 px-4 pt-3.5 pb-2.5"
 					>
 						<Textarea
 							variant="heading"
@@ -341,7 +341,7 @@ export function ComposerCard({ capture, hasStorage, onCreated }: ComposerCardPro
 							</Button>
 						</div>
 					</form>
-				</FloatingCard>
+				</BlockBox>
 			) : (
 				<>
 					<BlockBox surface="fill" pointable corner="block" onClick={() => setOpen(true)}>
