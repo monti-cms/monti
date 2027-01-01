@@ -241,3 +241,18 @@ export const AdmSet129: Story = {
 		expect(editing.getByRole("textbox", { name: "이름" })).toHaveValue("제목");
 	},
 };
+
+export const PreviewButtonComesLast: Story = {
+	name: "회귀: 미리보기를 눌러 줄이 왼쪽으로 밀려도 누른 자리에 기본 단추가 오지 않는다",
+	// 패널이 서면 줄이 조금만 밀리는 너비라, 미리보기가 앞에 서 있으면 그 자리에 `기본`이 온다.
+	...windowOf(1200, 720),
+	render: fieldsAt(),
+	play: async ({ canvas }) => {
+		const button = await previewButton(canvas);
+		const pressed = button.getBoundingClientRect();
+		await openPreview(canvas);
+		await waitFor(() => expect(button.getBoundingClientRect().left).toBeLessThan(pressed.left));
+		const info = canvas.getByRole("radio", { name: "기본" }).getBoundingClientRect();
+		expect(info.right).toBeLessThanOrEqual(pressed.left);
+	},
+};

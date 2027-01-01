@@ -151,6 +151,15 @@ function CollectionsView({ location, onNavigate, work, panelSlot, confirmLeave }
 							}
 							actions={
 								<>
+									<SegmentedControl
+										aria-label={t.view.label}
+										value={screen.kind === "info" ? "info" : "fields"}
+										options={[
+											{ value: "info", label: t.view.info },
+											{ value: "fields", label: t.view.fields },
+										]}
+										onValueChange={(view) => onNavigate({ collection, view: view === "fields" ? "fields" : undefined })}
+									/>
 									{screen.kind === "fields" ? (
 										<ToggleButton
 											ref={previewButton}
@@ -162,15 +171,6 @@ function CollectionsView({ location, onNavigate, work, panelSlot, confirmLeave }
 											{t.preview.open}
 										</ToggleButton>
 									) : null}
-									<SegmentedControl
-										aria-label={t.view.label}
-										value={screen.kind === "info" ? "info" : "fields"}
-										options={[
-											{ value: "info", label: t.view.info },
-											{ value: "fields", label: t.view.fields },
-										]}
-										onValueChange={(view) => onNavigate({ collection, view: view === "fields" ? "fields" : undefined })}
-									/>
 								</>
 							}
 						>

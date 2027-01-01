@@ -77,6 +77,7 @@ function rejectStaleSchema(
 		throw new AdminClientError("BAD_REQUEST", "기준 스키마에는 locales 또는 collections 중 하나 이상이 있어야 한다");
 	}
 	if (expected.locales !== undefined) rejectInvalidLocales(expected.locales);
+	if (expected.collections !== undefined) rejectInvalidIcons(expected.collections);
 	if (expected.locales !== undefined && canonical(expected.locales) !== canonical(current.locales)) {
 		throw new AdminClientError("CONFLICT", "읽어 둔 뒤 다른 수정이 먼저 저장되었다");
 	}

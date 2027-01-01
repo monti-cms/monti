@@ -121,13 +121,14 @@ function SchemaField({
 	switch (field.type) {
 		case "boolean":
 			return (
-				<Field help={help}>
+				<Field error={error} help={help}>
 					<Switch
 						layout="row"
 						label={label}
 						source={source}
 						checked={Boolean(value)}
 						disabled={disabled}
+						aria-invalid={Boolean(error) || undefined}
 						onCheckedChange={onChange}
 					/>
 				</Field>
@@ -135,7 +136,11 @@ function SchemaField({
 		case "text": {
 			const text = typeof value === "string" ? value : "";
 			return (
-				<Field {...frame} trail={field.max === undefined ? undefined : `${text.length} / ${field.max}`}>
+				<Field
+					{...frame}
+					trail={field.max === undefined ? undefined : `${text.length} / ${field.max}`}
+					trailTone={field.max !== undefined && text.length > field.max ? "danger" : undefined}
+				>
 					<Input
 						size="md"
 						value={text}
