@@ -9,6 +9,9 @@ import { type BodyHost, editBody } from "./body-host.tsx";
 import { detectSlash, type SlashCommand } from "./floating-position.ts";
 import type { SlashItem } from "./slash-items.ts";
 
+/** 사람이 친 글이 아닌 트랜잭션의 표시. 넣은 글이 `/`로 끝나도 메뉴를 열지 않는다. */
+export const NOT_TYPED = "montiNotTyped";
+
 /** 맞는 항목이 없을 때 이만큼보다 더 치면 명령이 아니라 글로 본다. */
 const MISSED_MAX = 2;
 
@@ -54,6 +57,12 @@ export function useSlashMenu(allItems: readonly SlashItem[], host: BodyHost) {
 	/** 본문이 바뀔 때마다 부른다. 메뉴는 글을 칠 때만 열리고, 커서를 옮겨서는 열리지 않는다. */
 	const track = (editor: Editor, tr: Transaction) => {
 		if (!tr.docChanged && !tr.selectionSet) return;
+		if (tr.getMeta(NOT_TYPED)) {
+			// 넣은 글의 `/`는 이어서 글자를 쳐도 명령이 아니다.
+			closed.current = detectSlash(editor.state)?.from ?? null;
+			line.current = null;
+			return show(null);
+		}
 		const lined = line.current === null ? null : detectLine(editor, line.current);
 		if (!lined) line.current = null;
 		const found = lined ?? detectSlash(editor.state);

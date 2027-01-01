@@ -8,6 +8,7 @@ import { docToTiptap } from "../../model/doc-adapter.ts";
 import { bodyEnd } from "./block-edits.ts";
 import { blockIdsIn, newBlockId } from "./block-id.ts";
 import { restoreFootnotes } from "./footnote-tree.ts";
+import { NOT_TYPED } from "./use-slash-menu.ts";
 
 // 플러그인(`api.insertBodyBlocks` · `/인박스` 등)이 건넨 블록들을 현재 커서 자리에 단일 되돌리기 단위로 넣는다.
 
@@ -153,7 +154,7 @@ export function insertBodyBlocks(editor: Editor, registry: SiteRegistry, blocks:
 	if (footnotes.length > 0) restoreFootnotes(tr, footnotes);
 	if (!tr.docChanged) return false;
 
-	editor.view.dispatch(tr.scrollIntoView());
+	editor.view.dispatch(tr.setMeta(NOT_TYPED, true).scrollIntoView());
 	editor.view.dispatch(closeHistory(editor.state.tr));
 	editor.view.focus();
 	return true;
