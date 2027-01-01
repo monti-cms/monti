@@ -145,7 +145,9 @@ function insertFragmentAtSelection(tr: Editor["state"]["tr"], fragment: Fragment
 
 /** 블록들을 현재 커서 자리(빈 문단이면 교체, 문단·인용문 중간이면 나누어 사이에 삽입)에 되돌리기 한 번으로 넣는다. */
 export function insertBodyBlocks(editor: Editor, registry: SiteRegistry, blocks: readonly Block[]): boolean {
-	if (editor.isDestroyed || !editor.isEditable || blocks.length === 0) return false;
+	// 화면을 떠난 편집기는 조금 뒤에 정리되므로, 화면에서 빠졌는지도 함께 본다.
+	if (editor.isDestroyed || !editor.view.dom.isConnected) return false;
+	if (!editor.isEditable || blocks.length === 0) return false;
 	const { bodyNodes, footnotes } = nodesOf(editor, registry, blocks);
 	if (bodyNodes.length === 0 && footnotes.length === 0) return false;
 

@@ -3,6 +3,7 @@ export { MontiAdmin, type MontiAdminProps } from "./app/monti-admin.tsx";
 export {
 	type AdminDiagnoseContext,
 	type AdminDiagnostic,
+	type AdminEditorSessionEndEvent,
 	type AdminEditorSlashItem,
 	type AdminEditorSlashPickerProps,
 	type AdminEntryCreatedEvent,
@@ -22,6 +23,7 @@ export {
 	defineAdminPlugin,
 	type PluginCallOptions,
 	type PluginEntryWrite,
+	type PluginInsertOptions,
 	type PluginInvalidateScope,
 	type PluginResource,
 	type PluginUploadOptions,

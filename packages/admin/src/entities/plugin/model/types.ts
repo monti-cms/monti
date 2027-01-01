@@ -33,6 +33,18 @@ export interface AdminEntryCreatedEvent {
 	editorSessionId: string;
 }
 
+/** 글 하나를 연 편집 화면이 끝났다(`onEditorSessionEnd`). */
+export interface AdminEditorSessionEndEvent {
+	/** 끝난 편집 화면의 `AdminPluginContext.editorSessionId`. */
+	editorSessionId: string;
+}
+
+/** 본문에 블록을 넣을 때 넘기는 선택 옵션. */
+export interface PluginInsertOptions {
+	/** 넣으려던 편집 화면의 `AdminPluginContext.editorSessionId`. 그사이 다른 글을 열었으면 넣지 않고 `false`를 돌려준다. */
+	editorSessionId?: string;
+}
+
 /** 글쓰기 진단(`diagnoseEntry`)이 받는 지금 초안. */
 export interface AdminDiagnoseContext {
 	collection: string;
@@ -107,9 +119,10 @@ export interface AdminPluginApi {
 	replaceEntry(write: PluginEntryWrite): Promise<Entry>;
 	/**
 	 * 편집 중인 초안 본문의 현재 커서 자리에 블록들을 단일 되돌리기 단위로 넣는다. 편집 화면이 아니거나 읽기 전용이거나
-	 * 넣을 블록이 비어 있으면 `false`를 돌려준다.
+	 * 넣을 블록이 비어 있으면 `false`를 돌려준다. 서버 답을 기다린 뒤에 넣는다면 기다리기 전의 `editorSessionId`를 함께 넘겨, 그사이 연
+	 * 다른 글에 들어가지 않게 한다.
 	 */
-	insertBodyBlocks(blocks: readonly Block[]): boolean;
+	insertBodyBlocks(blocks: readonly Block[], options?: PluginInsertOptions): boolean;
 	/**
 	 * 지정한 상태 줄 팝업(`"<플러그인 이름>:<항목 id>"`)을 연다. 이미 열려 있으면 그대로 두고, 화면 전환 직후라 아직 항목이
 	 * 나타나기 전이면 대상 화면에 항목이 서는 순간 연다.
@@ -183,4 +196,9 @@ export interface PluginSpec<
 	 * 관계 칸에서 만든 글에는 부르지 않는다. 오류를 내도 저장과 다른 플러그인에 번지지 않는다.
 	 */
 	onEntryCreated?: (api: AdminPluginApi, event: AdminEntryCreatedEvent) => void;
+	/**
+	 * 편집 화면을 떠나고 그 화면이 보내던 저장까지 모두 끝나면 한 번 부른다. 이 뒤로 그 `editorSessionId`의 `onEntryCreated`는 오지 않으므로,
+	 * 그 이름으로 담아 둔 것을 버려도 된다. 오류를 내도 다른 플러그인에 번지지 않는다.
+	 */
+	onEditorSessionEnd?: (api: AdminPluginApi, event: AdminEditorSessionEndEvent) => void;
 }

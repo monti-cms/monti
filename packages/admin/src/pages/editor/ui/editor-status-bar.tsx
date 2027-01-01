@@ -61,6 +61,7 @@ export function useEditorStatusBar(input: UseEditorStatusBarInput): EditorIssues
 	usePluginEntry(session, ctrl.showDraft, {
 		bodyEditorRef: input.bodyEditorRef,
 		canInsertBody: Boolean(session && state && data.collection) && !isPublishedView,
+		editorSessionId: ctrl.editorSessionId,
 	});
 	const editing = Boolean(session && state && data.collection) && !isPublishedView && editorView === null;
 	const entry = state?.entry;

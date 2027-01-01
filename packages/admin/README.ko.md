@@ -333,6 +333,8 @@ export const Admin = () => <MontiAdmin baseUrl="/admin/api" basePath="/admin" pl
 - `useUnsavedGuard(dirty)`: `dirty`가 참인 동안 라우트 이동과 창 닫기를 호스트 이탈 확인 창으로 막고, 페이지 내부 확인용 `confirmDiscard()`를 함께 제공한다. 확인 창이 열린 사이 저장이 끝나 남은 변경이 없으면 창이 닫히고 하려던 이동을 이어 간다.
 - `AdminPlugin.mediaUses`: 미디어 라이브러리 상세 패널의 `쓰는 곳`에서 `"entry"`·`"template"` 외 플러그인 `source_kind` 항목의 제목과 안전한 이동 링크를 표시한다.
 - `AdminPlugin.onEntryCreated(api, { collection, entryId, editorSessionId })`: 편집 화면의 첫 저장으로 글이 생기면 한 번 부른다. 이미 화면을 떠났어도 부른다. 저장하지 않은 새 글(`context.entryId === "new"`)에 딸린 것은 `context.editorSessionId`로 담아 두었다가 여기서 새 글에 적는다. 이 이름은 첫 저장을 지나도 같고 다시 쓰이지 않아, 저장하지 않고 떠난 새 글의 것이 다음 새 글에 섞이지 않는다.
+- `AdminPlugin.onEditorSessionEnd(api, { editorSessionId })`: 편집 화면을 떠나고 그 화면이 보내던 저장까지 끝나면 한 번 부른다. 이 뒤로 그 이름의 `onEntryCreated`는 오지 않으므로, 그 이름으로 담아 둔 것을 여기서 버린다.
+- `api.insertBodyBlocks(blocks, { editorSessionId? })`: 열린 초안의 커서 자리에 블록들을 넣는다. 서버 답을 기다린 뒤에 넣는다면 기다리기 전의 `context.editorSessionId`를 함께 넘긴다. 그사이 다른 글을 열었으면 넣지 않고 `false`를 돌려준다.
 
 ## 구성
 

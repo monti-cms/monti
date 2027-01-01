@@ -11,7 +11,12 @@ import type { BodyEditorHandle } from "./engine/use-body-handle.ts";
 export function usePluginEntry(
 	session: EditorSession | null,
 	showDraft: () => void,
-	options?: { bodyEditorRef?: RefObject<BodyEditorHandle | null>; canInsertBody?: boolean },
+	options?: {
+		bodyEditorRef?: RefObject<BodyEditorHandle | null>;
+		canInsertBody?: boolean;
+		/** 지금 편집 화면의 이름. 다른 이름으로 온 본문 삽입은 떠난 글의 것이라 받지 않는다. */
+		editorSessionId?: string;
+	},
 ) {
 	const replacer = useEntryReplacer();
 	const inserter = useBodyInserter();
@@ -23,14 +28,16 @@ export function usePluginEntry(
 	});
 	const bodyEditorRef = options?.bodyEditorRef;
 	const canInsertBody = options?.canInsertBody ?? false;
+	const editorSessionId = options?.editorSessionId;
 
 	useLayoutEffect(() => {
 		if (!inserter || !bodyEditorRef || !canInsertBody || viewOpen) return;
-		inserter.current = (blocks) => bodyEditorRef.current?.insertBlocks(blocks) ?? false;
+		inserter.current = (blocks, { editorSessionId: wanted = editorSessionId } = {}) =>
+			wanted === editorSessionId && (bodyEditorRef.current?.insertBlocks(blocks) ?? false);
 		return () => {
 			inserter.current = null;
 		};
-	}, [inserter, bodyEditorRef, canInsertBody, viewOpen]);
+	}, [inserter, bodyEditorRef, canInsertBody, viewOpen, editorSessionId]);
 
 	useLayoutEffect(() => {
 		if (!session || !replacer) return;

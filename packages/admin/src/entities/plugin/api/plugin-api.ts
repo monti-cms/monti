@@ -132,7 +132,7 @@ export function usePluginApi(): AdminPluginApi {
 			createPluginApi(connection?.call ?? NO_CALL, queryClient, {
 				language,
 				replaceEntry: (write) => (replacer?.current ?? rejectReplaceEntry)(write),
-				insertBodyBlocks: (blocks) => (inserter?.current ?? rejectInsertBodyBlocks)(blocks),
+				insertBodyBlocks: (blocks, options) => (inserter?.current ?? rejectInsertBodyBlocks)(blocks, options),
 				openStatusBar: (key) => (opener?.current ?? noopOpenStatusBar)(key),
 				address,
 				upload:

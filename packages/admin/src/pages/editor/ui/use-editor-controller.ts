@@ -2,7 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useState } from "reac
 import type { Entry } from "../../../data/types.ts";
 import { entryHasPublished } from "../../../entities/entry/model/entry.ts";
 import { usePluginApi } from "../../../entities/plugin/api/plugin-api.ts";
-import { notifyEntryCreated } from "../../../entities/plugin/model/entry-created.ts";
+import { notifyEditorSessionEnd, notifyEntryCreated } from "../../../entities/plugin/model/entry-created.ts";
 import { usePlugins } from "../../../entities/plugin/ui/plugins-provider.tsx";
 import { usePublishCopy } from "../../../entities/schema/ui/publish-copy.tsx";
 import { errorMessage, useMessages } from "../../../shared/i18n/i18n.tsx";
@@ -87,6 +87,7 @@ export function useEditorController({
 			},
 			entryCreated: ({ collection, id: entryId }) =>
 				notifyEntryCreated(plugins, pluginApi, { collection, entryId, editorSessionId }),
+			ended: () => notifyEditorSessionEnd(plugins, pluginApi, { editorSessionId }),
 			openSettings: onOpenSettings,
 			notice: (notice, current) => {
 				if (data.collection) pushToast(noticeText(m, copy, notice, data.collection, current.draft));
