@@ -186,7 +186,7 @@ export const AdmSet122: Story = {
 		await userEvent.keyboard("{Escape}");
 
 		await userEvent.click(rail.getByRole("button", { name: /^메모/ }));
-		const empty = await openPreview(canvas);
+		const empty = await findPanel(canvas, "폼 미리보기");
 		// ADM-SET-122.4
 		expect(await empty.findByText("필드가 없어요")).toBeVisible();
 		// ADM-SET-122.3

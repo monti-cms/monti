@@ -115,7 +115,11 @@ function CollectionsView({ location, onNavigate, work, panelSlot, confirmLeave }
 									count={Object.keys(fields).length}
 									onClick={() => {
 										if (key !== collection)
-											onNavigate({ collection: key, view: screen.kind === "fields" ? "fields" : undefined });
+											onNavigate(
+												screen.kind === "fields"
+													? fieldsLocation({ collection: key, preview: screen.preview })
+													: { collection: key },
+											);
 									}}
 								>
 									{label || key}

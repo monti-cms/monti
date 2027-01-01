@@ -1,5 +1,5 @@
 import { Eye, X } from "lucide-react";
-import { type ReactNode, useId, useRef } from "react";
+import { type ReactNode, useEffect, useId, useRef, useState } from "react";
 import { Button, Icon } from "../foundation.ts";
 import { closeOnEscape } from "../lib/escape-close.ts";
 import { cn } from "../lib/utils.ts";
@@ -44,13 +44,24 @@ export function SplitPreview({
 	const titleId = useId();
 	const root = useRef<HTMLDivElement>(null);
 	const toggle = useRef<HTMLButtonElement>(null);
-	const change = (next: boolean) =>
-		onOpenChange(next, { roomy: (root.current?.getBoundingClientRect().width ?? 0) >= ROOMY });
+	const [roomy, setRoomy] = useState(true);
+	useEffect(() => {
+		const el = root.current;
+		if (!el) return;
+		const measure = () => setRoomy(el.getBoundingClientRect().width >= ROOMY);
+		measure();
+		const observer = new ResizeObserver(measure);
+		observer.observe(el);
+		return () => observer.disconnect();
+	}, []);
+	const isRoomy = () => (root.current?.getBoundingClientRect().width ?? 0) >= ROOMY;
+	const shown = open && (!sidePanelOpen || roomy);
+	const change = (next: boolean) => onOpenChange(next, { roomy: isRoomy() });
 	const toggleClick = () => {
-		const roomy = (root.current?.getBoundingClientRect().width ?? 0) >= ROOMY;
+		const fits = isRoomy();
 		// 미리보기가 켜져 있지만 오른쪽 패널 때문에 숨어 있으면, 첫 클릭으로 패널을 닫고 바로 보여 준다.
-		const hiddenBySidePanel = open && sidePanelOpen && !roomy;
-		onOpenChange(hiddenBySidePanel ? true : !open, { roomy });
+		const hiddenBySidePanel = open && sidePanelOpen && !fits;
+		onOpenChange(hiddenBySidePanel ? true : !open, { roomy: fits });
 	};
 	const close = () => {
 		change(false);
@@ -59,7 +70,7 @@ export function SplitPreview({
 	return (
 		<div ref={root} data-slot="split-preview" className="@container flex flex-col gap-2">
 			<div className="flex justify-end">
-				<ToggleButton ref={toggle} pressed={open} onClick={toggleClick}>
+				<ToggleButton ref={toggle} pressed={shown} onClick={toggleClick}>
 					<Icon icon={Eye} size="sm" />
 					{label}
 				</ToggleButton>

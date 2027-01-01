@@ -110,6 +110,7 @@ export const YieldsToSidePanel: Story = {
 	args: { width: 559, sidePanelOpen: true },
 	play: async ({ args, canvas, canvasElement, userEvent }) => {
 		await expect(queryPanel(canvas)).toBeNull();
+		await waitFor(() => expect(toggleOf(canvas)).toHaveAttribute("aria-pressed", "false"));
 		await expect(slotBox(canvasElement, "split-preview-content").width).toBe(559);
 		await userEvent.click(toggleOf(canvas));
 		await expect(args.onOpenChange).toHaveBeenLastCalledWith(true, { roomy: false });
