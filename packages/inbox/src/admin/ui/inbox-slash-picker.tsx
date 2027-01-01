@@ -87,6 +87,7 @@ export function InboxSlashPicker({ context, insert, onClose }: InboxSlashPickerP
 			const detail = cached ?? (await inboxOf(api).get({ id }));
 			const already = detail.entries.some((link) => link.collection === collection && link.entry_id === entryId);
 			if (already) {
+				void api.invalidate("inbox");
 				setPendingLinkId(null);
 				onClose();
 				return;
@@ -172,39 +173,39 @@ export function InboxSlashPicker({ context, insert, onClose }: InboxSlashPickerP
 			id={listId}
 			label={m.slashLabel}
 			search={
-				<Input
-					ref={inputRef}
-					size="sm"
-					role="combobox"
-					aria-expanded="true"
-					aria-controls={listId}
-					aria-activedescendant={activeItem ? `${listId}-${activeItem.id}` : undefined}
-					aria-label={m.slashSearch}
-					placeholder={m.slashSearch}
-					value={search}
-					onValueChange={(next) => {
-						setSearch(next);
-						setIndex(0);
-						if (!pendingLinkId) setError(undefined);
-					}}
-					onKeyDown={onKeyDown}
-				/>
+				<div className="flex flex-col gap-1.5">
+					<Input
+						ref={inputRef}
+						size="sm"
+						role="combobox"
+						aria-expanded="true"
+						aria-controls={listId}
+						aria-activedescendant={activeItem ? `${listId}-${activeItem.id}` : undefined}
+						aria-label={m.slashSearch}
+						placeholder={m.slashSearch}
+						value={search}
+						onValueChange={(next) => {
+							setSearch(next);
+							setIndex(0);
+							if (!pendingLinkId) setError(undefined);
+						}}
+						onKeyDown={onKeyDown}
+					/>
+					{error ? (
+						<Banner tone="error">
+							<span className="flex items-center justify-between gap-2">
+								<span>{error}</span>
+								{pendingLinkId ? (
+									<Button size="xs" onClick={() => void retryPendingLink()}>
+										{m.retry}
+									</Button>
+								) : null}
+							</span>
+						</Banner>
+					) : null}
+				</div>
 			}
 		>
-			{error ? (
-				<div className="p-1">
-					<Banner tone="error">
-						<span className="flex items-center justify-between gap-2">
-							<span>{error}</span>
-							{pendingLinkId ? (
-								<Button size="xs" onClick={() => void retryPendingLink()}>
-									{m.retry}
-								</Button>
-							) : null}
-						</span>
-					</Banner>
-				</div>
-			) : null}
 			{flat.length === 0 ? <CommandListEmpty>{searching ? m.loading : m.noResult}</CommandListEmpty> : null}
 			{linkedItems.length > 0 ? (
 				<CommandListGroup heading={m.slashGroupLinked}>
