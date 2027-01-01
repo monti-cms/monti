@@ -1,13 +1,15 @@
 import { type AdminPluginApi, type AdminPluginContext, ReadingDoc, type ReadingDocProps } from "@monti-cms/admin";
 import type { Block, Doc } from "@monti-cms/core";
-import { Banner, Button, LoadMore, SearchInput, Skeleton, Tab, TabList, TabPanel, Tabs } from "@monti-cms/ui";
+import { Banner, Button, FloatingPanel, Icon, ItemLink, LoadMore, SearchInput, Skeleton } from "@monti-cms/ui";
 import { useQueries, useQuery } from "@tanstack/react-query";
+import { ArrowDownToLine, ArrowLeft, ArrowUpRight, Check, Copy, ExternalLink, Plus } from "lucide-react";
 import { type ReactNode, useRef, useState } from "react";
-import { codeOf, type InboxListItem, updateItem } from "./client.ts";
+import { blocksForInsert, copyTextOf } from "../model/insert.ts";
+import { codeOf, type InboxDetail, type InboxListItem, inboxOf, updateItem } from "./client.ts";
 import { useInboxUi } from "./inbox-context.tsx";
-import { ItemSummary } from "./item-summary.tsx";
-import { nameOf } from "./item-text.ts";
+import { itemPath, nameOf, safeUrl, siteOf } from "./item-text.ts";
 import { itemOptions, useInboxSearch, useLinkedItems } from "./queries.ts";
+import { ReferenceCard, UnlinkButton, useFlashFlag } from "./reference-card.tsx";
 
 type MediaFile = NonNullable<ReadingDocProps["media"]>[number];
 
@@ -65,31 +67,81 @@ function useLinking({ collection = "", entryId = "" }: AdminPluginContext) {
 	return { pending, error, setLinked };
 }
 
-/** 펼친 조각의 본문. 글을 쓰면서 가벼운 읽기 본문(`ReadingDoc`)으로 바로 읽는다. */
-function ItemBody({ id }: { id: string }) {
+/** 패널 안에서 조각 하나를 전문 읽기(`ReadingDoc`)로 본다. 편집기를 떠나지 않고 참고·삽입·복사한다. */
+function ReferenceReader({
+	item,
+	onInsert,
+	onCopy,
+}: {
+	item: InboxListItem;
+	onInsert: (detail: InboxDetail) => boolean;
+	onCopy: (detail: InboxDetail) => Promise<void>;
+}) {
 	const { api, m } = useInboxUi();
-	const { data, isError } = useQuery(itemOptions(api, id));
-	const media = useBodyMedia(api, data?.body);
-	if (isError) return <Banner tone="error">{m.detailError}</Banner>;
-	if (!data?.body) return <Skeleton height="line" motion="delayed" />;
-	return <ReadingDoc doc={data.body} media={media} idPrefix={`inbox-${id}-`} />;
-}
-
-function LinkedItem({ item, children }: { item: InboxListItem; children: ReactNode }) {
-	const { m } = useInboxUi();
-	const [open, setOpen] = useState(false);
-	return (
-		<li className="flex flex-col gap-2">
-			<ItemSummary item={item} short={open}>
-				{item.has_body ? (
-					<Button variant="quiet" size="xs" aria-expanded={open} onClick={() => setOpen((was) => !was)}>
-						{open ? m.fold : m.read}
+	const inserted = useFlashFlag();
+	const copied = useFlashFlag();
+	const { data, isError, refetch } = useQuery(itemOptions(api, item.id));
+	const media = useBodyMedia(api, data?.body ?? undefined);
+	if (isError) {
+		return (
+			<Banner tone="error">
+				<span className="flex items-center justify-between gap-2">
+					<span>{m.detailError}</span>
+					<Button size="xs" onClick={() => void refetch()}>
+						{m.retry}
 					</Button>
+				</span>
+			</Banner>
+		);
+	}
+	if (!data) return <Skeleton height="line" motion="delayed" />;
+	const source = safeUrl(data.link?.url);
+	return (
+		<div className="flex flex-col gap-3">
+			<div className="flex flex-col gap-1">
+				<h3 className="m-0 text-type-heading">{nameOf(item, m)}</h3>
+				{data.link && source ? (
+					<ItemLink href={source} target="_blank" rel="noopener noreferrer">
+						<span className="inline-flex items-center gap-1 text-type-caption">
+							<span className="truncate">{siteOf(data.link)}</span>
+							<Icon icon={ArrowUpRight} size="sm" soft />
+						</span>
+					</ItemLink>
 				) : null}
-				{children}
-			</ItemSummary>
-			{open ? <ItemBody id={item.id} /> : null}
-		</li>
+			</div>
+			<div className="flex flex-wrap items-center gap-1.5">
+				<Button
+					size="xs"
+					onClick={() => {
+						if (onInsert(data)) inserted.flash();
+					}}
+				>
+					<Icon icon={inserted.active ? Check : ArrowDownToLine} size="sm" />
+					{inserted.active ? m.inserted : m.insertToBody}
+				</Button>
+				<Button
+					variant="quiet"
+					size="xs"
+					onClick={() =>
+						void onCopy(data).then(() => {
+							copied.flash();
+						})
+					}
+				>
+					<Icon icon={copied.active ? Check : Copy} size="sm" />
+					{copied.active ? m.copied : m.copy}
+				</Button>
+				<Button variant="quiet" size="xs" onClick={() => api.navigate(itemPath(data.id))}>
+					<Icon icon={ExternalLink} size="sm" />
+					{m.openItem}
+				</Button>
+			</div>
+			{data.body && data.body.blocks.length > 0 ? (
+				<ReadingDoc doc={data.body} media={media} idPrefix={`inbox-${data.id}-`} />
+			) : data.link?.description ? (
+				<p className="m-0 text-ink-soft text-type-body">{data.link.description}</p>
+			) : null}
+		</div>
 	);
 }
 
@@ -123,95 +175,155 @@ function Results({
 	}
 	if (isPending || items === undefined) {
 		return (
-			<div role="status" aria-label={m.loading}>
+			<div role="status" aria-label={m.loading} className="flex flex-col gap-3">
+				<Skeleton height="control" motion="delayed" />
 				<Skeleton height="control" motion="delayed" />
 			</div>
 		);
 	}
 	if (items.length === 0) return <p className="m-0 text-ink-soft text-type-menu">{empty}</p>;
-	return <ul className="m-0 flex list-none flex-col gap-4 p-0">{items.map(children)}</ul>;
+	return <ul className="m-0 flex list-none flex-col gap-3 p-0">{items.map(children)}</ul>;
 }
 
-/** 글을 쓰면서 꺼내 보는 `자료`: 이 글에 연결한 조각을 읽고, 인박스에서 더 찾아 잇는다. */
-export function ReferencesPopup({ context }: { context: AdminPluginContext }) {
+/** 글을 쓰면서 꺼내 보는 `자료` 데스크(`frame: "none"`): 단일 헤더 · 참고 카드 · 패널 내 전문 읽기 · 본문에 넣기 · 찾기. */
+export function ReferencesPopup({ context, onClose }: { context: AdminPluginContext; onClose: () => void }) {
 	const { api, m } = useInboxUi();
+	const [mode, setMode] = useState<"list" | "find">("list");
+	const [reading, setReading] = useState<InboxListItem | null>(null);
 	const [search, setSearch] = useState("");
 	const { pending, error, setLinked } = useLinking(context);
 	const linked = useLinkedItems(api, context);
 	const found = useInboxSearch(api, search);
 	const linkedIds = new Set(linked.data?.items.map((item) => item.id));
 	const candidates = found.query.data ? found.items.filter((item) => !linkedIds.has(item.id)) : undefined;
+
+	const insertDetail = (detail: InboxDetail) => api.insertBodyBlocks(blocksForInsert(detail));
+	const insertItem = async (item: InboxListItem): Promise<boolean> => {
+		try {
+			const detail = await inboxOf(api).get({ id: item.id });
+			return insertDetail(detail);
+		} catch {
+			return false;
+		}
+	};
+	const copyText = async (text: string) => {
+		if (!text) return;
+		try {
+			await navigator.clipboard.writeText(text);
+		} catch {
+			// 권한이 없는 환경에서는 조용히 무시한다.
+		}
+	};
+
+	const isSubView = reading !== null || mode === "find";
+	const total = linked.data?.total ?? 0;
+	const title = isSubView ? (
+		<Button
+			variant="quiet"
+			size="sm"
+			aria-label={m.backToRefs}
+			onClick={() => {
+				setReading(null);
+				setMode("list");
+			}}
+		>
+			<Icon icon={ArrowLeft} size="sm" />
+			{m.references}
+		</Button>
+	) : (
+		m.referencesCount(total)
+	);
+
 	return (
-		<Tabs defaultValue="linked">
-			<TabList>
-				<Tab value="linked" count={linked.data?.total}>
-					{m.linked}
-				</Tab>
-				<Tab value="find">{m.find}</Tab>
-			</TabList>
-			{error ? <Banner tone="error">{error}</Banner> : null}
-			<TabPanel value="linked">
-				<Results
-					items={linked.data?.items}
-					isPending={linked.isPending}
-					isError={linked.isError}
-					onRetry={() => void linked.refetch()}
-					empty={m.noLinked}
-				>
-					{(item) => (
-						<LinkedItem key={item.id} item={item}>
-							<Button
-								size="xs"
-								aria-label={m.unlinkItem(nameOf(item, m))}
-								loading={pending === item.id}
-								disabled={pending !== undefined}
-								onClick={() => void setLinked(item, false)}
-							>
-								{m.unlink}
-							</Button>
-						</LinkedItem>
-					)}
-				</Results>
-			</TabPanel>
-			<TabPanel value="find">
-				<div className="flex flex-col gap-4">
-					<SearchInput value={search} onValueChange={setSearch} placeholder={m.search} clearLabel={m.clear} />
+		<FloatingPanel
+			surface="floating"
+			height="fill"
+			title={title}
+			closeLabel={m.close}
+			onClose={onClose}
+			headerActions={
+				!isSubView ? (
+					<Button variant="quiet" size="sm" onClick={() => setMode("find")}>
+						<Icon icon={Plus} size="sm" />
+						{m.find}
+					</Button>
+				) : undefined
+			}
+		>
+			<div className="flex flex-col gap-3">
+				{error ? <Banner tone="error">{error}</Banner> : null}
+				{reading ? (
+					<ReferenceReader item={reading} onInsert={insertDetail} onCopy={(detail) => copyText(copyTextOf(detail))} />
+				) : mode === "find" ? (
+					<>
+						<SearchInput value={search} onValueChange={setSearch} placeholder={m.search} clearLabel={m.clear} />
+						<Results
+							items={candidates}
+							isPending={found.query.isPending}
+							isError={found.query.isError}
+							onRetry={() => void found.query.refetch()}
+							empty={m.noResult}
+						>
+							{(item) => (
+								<li key={item.id}>
+									<ReferenceCard
+										item={item}
+										trailing={
+											<Button
+												size="xs"
+												aria-label={m.linkItem(nameOf(item, m))}
+												loading={pending === item.id}
+												disabled={pending !== undefined}
+												onClick={() => void setLinked(item, true)}
+											>
+												{m.link}
+											</Button>
+										}
+									/>
+								</li>
+							)}
+						</Results>
+						{found.query.hasNextPage ? (
+							<LoadMore
+								label={m.loadMore}
+								retryLabel={m.retry}
+								loading={found.query.isFetchingNextPage}
+								paused={found.query.isFetching}
+								error={found.query.isFetchNextPageError ? m.listError : undefined}
+								loaded={found.items.length}
+								onLoadMore={() => void found.query.fetchNextPage()}
+							/>
+						) : null}
+					</>
+				) : (
 					<Results
-						items={candidates}
-						isPending={found.query.isPending}
-						isError={found.query.isError}
-						onRetry={() => void found.query.refetch()}
-						empty={m.noResult}
+						items={linked.data?.items}
+						isPending={linked.isPending}
+						isError={linked.isError}
+						onRetry={() => void linked.refetch()}
+						empty={m.noLinked}
 					>
 						{(item) => (
 							<li key={item.id}>
-								<ItemSummary item={item}>
-									<Button
-										size="xs"
-										aria-label={m.linkItem(nameOf(item, m))}
-										loading={pending === item.id}
-										disabled={pending !== undefined}
-										onClick={() => void setLinked(item, true)}
-									>
-										{m.link}
-									</Button>
-								</ItemSummary>
+								<ReferenceCard
+									item={item}
+									onRead={setReading}
+									onInsert={insertItem}
+									onCopy={(target) => copyText(copyTextOf(target))}
+									trailing={
+										<UnlinkButton
+											item={item}
+											loading={pending === item.id}
+											disabled={pending !== undefined}
+											onClick={() => void setLinked(item, false)}
+										/>
+									}
+								/>
 							</li>
 						)}
 					</Results>
-					{found.query.hasNextPage ? (
-						<LoadMore
-							label={m.loadMore}
-							retryLabel={m.retry}
-							loading={found.query.isFetchingNextPage}
-							paused={found.query.isFetching}
-							error={found.query.isFetchNextPageError ? m.listError : undefined}
-							loaded={found.items.length}
-							onLoadMore={() => void found.query.fetchNextPage()}
-						/>
-					) : null}
-				</div>
-			</TabPanel>
-		</Tabs>
+				)}
+			</div>
+		</FloatingPanel>
 	);
 }

@@ -5,11 +5,11 @@
 | 영역 | 하는 일 | 주요 경계 · 거절 |
 |---|---|---|
 | 인박스 목록 · 배지 · 필터 | 사이드바 `인박스` 페이지(`id: "inbox"`, `useBadge`로 `status: "inbox"` 건수 표시)에서 `inbox.list` · `inbox.tags`를 불러와 메이슨리(기본) · 리스트 보기를 전환(보기 전환 순서: 좌측 리스트 · 우측 메이슨리, `localStorage` 저장)하고, 상단 헤더 검색(`search`) · 태그 필터 · `인박스`/`보관됨` 상태 전환 · 이어 불러오기를 제공한다. `api.language`에 따라 한국어·영어를 전환한다 | `inbox` 0건 시 배지 숨김, 인박스 빈 상태와 검색/필터 결과 없음 구분, 목록 조회 실패 시 오류 안내와 `다시 시도` 복구 |
-| 빠른 캡처 바 · 미디어 폴더 | 검색과 분리된 빠른 캡처 입력창에서 메모 저장(`inbox.create({ body })`), `http://`·`https://` URL 입력 시 `inbox.fetchLink` 미리보기 후 저장(`inbox.create({ link })`, `link.title`을 최상위 `title`에 중복 복사하지 않음), 이미지·일반 파일 선택/드롭 시 루트 `mediaFolder`(기본 `"inbox"`, 옵션 변경 가능) 폴더를 찾아(없으면 생성, `CONFLICT` 시 재조회) `api.uploadMedia` → `inbox.create`로 `image`/`file` 블록 조각을 만든다 | `fetchLink` 실패 시에도 URL만으로 저장, `storage` 미설정 사이트에서는 파일 선택·드롭 비활성화 및 안내, 빈 입력·중복 제출·한글 IME 조합 중(`isComposingKey`) `Enter` 오동작 차단, 업로드·생성 실패 시 오류 안내 |
-| 단일 컬럼 상세 모달 · 미디어 사용처 | 카드 클릭(또는 `?item=<id>` 쿼리)으로 단일 컬럼 모달을 열어 제목 · 정돈된 메타 구역(`출처` 링크 · `태그` 및 `+ 태그` 인라인 입력 · `연결된 글`, 있을 때만) · `DocEditor`(`uploadFolderId` → `mediaFolder`)를 편집·저장(명시적 `저장` 단추 + 자동 저장, 최신 `expected_updated_at` 반영)하고, 보관/복원(`status: "archived" \| "inbox"`) · 확인 창을 거친 삭제 · 단건 초안 승격(`api.navigate`)을 수행한다. `mediaUses`(`kind: "inbox"`)로 미디어 상세 패널 `쓰는 곳`에 조각 제목(무제 이미지 조각 포함)과 `/p/inbox/inbox?item=<id>` 링크를 제공한다 | 안전하지 않은 `link.url`·`link.image` 차단, 상세 조회 실패(`INTERNAL_ERROR` 재시도 · `NOT_FOUND` 닫기), 미저장 변경 중 닫기·이탈 시 `useUnsavedGuard` 확인 창으로 보호, 동시 수정 `CONFLICT` 안내, 삭제 확인 창 필수 |
-| 다중 선택 · 하단 `BulkActionBar` · 승격 순서 | 메이슨리 카드 좌상단 둥근 `Checkbox` · 리스트 좌측 `Checkbox` · `Cmd/Ctrl+클릭`으로 여러 조각을 선택하면 하단 `BulkActionBar`가 열려 `초안으로 만들기` · `일괄 보관`/`일괄 복원`(`inbox.update`) · 확인 창을 거친 `일괄 삭제`(`inbox.delete`)를 실행한다. `초안으로 만들기` 모달에서 대상 컬렉션·언어와 함께 2개 이상일 때 드래그 앤 드롭 또는 `↑`/`↓` 단추로 병합 순서를 바꾼 뒤 `inbox.promote`로 초안을 만든다(경고가 없으면 즉시 이동, 경고가 있으면 경고 확인 창에서 `초안 열기` 후 이동) | `Escape`로 선택 해제, 승격·보관·삭제 진행 중 선택 변경 및 중복 클릭 차단, 실패 시 오류 안내 및 선택 유지 |
-| 글 편집기 `자료` 패널 | 저장된 글 편집 화면(`screen === "editor"`, `entryId !== "new"`)에서만 상태 줄 `자료` 단추와 연결 조각 수 배지를 표시하고, 팝업의 `연결됨` 탭에서 연결 조각을 읽고 해제하며 `찾기` 탭에서 인박스를 검색해 현재 글에 연결한다. 열린 채 다른 글로 옮기면 새 글의 연결 자료로 갱신한다 | 새 글·다른 화면 숨김, 연결 0건 시 배지 숨김, 연결·해제 진행 중 중복 클릭 차단 및 실패(`CONFLICT` 등) 시 오류 안내 |
-| 순수 계산 규칙 (`src/admin/model/`) | `mediaFolder` 옵션 정규화·검증, 옴니바 URL/검색 판별, 안전 외부 URL 판별, 목록 요청(`search`) 조립, 다음 오프셋, 업로드 파일 블록 생성(`image`/`file`), 다중 선택 토글·순서 이동, 루트 미디어 폴더 찾기(정확 일치 우선), 승격 경고 3종 문구 변환, 편집기 `자료` 표시 조건, `localStorage` 보기 모드 복원을 순수 함수로 제공한다 | 빈 `mediaFolder` 거절, 비정상 URL·제어 문자 차단, 범위 밖 이동·하위 폴더 제외, 손상된 저장소 값 기본값 복구 |
+| Keep식 확장 캡처 카드 · 미디어 폴더 | 가운데 정렬된 1줄 캡처 카드를 눌러 펼치면 제목(선택) · 여러 줄 메모 · `http://`·`https://` URL 입력 시 `inbox.fetchLink` 인라인 미리보기(메모·태그 함께 입력 가능, `link.title`을 최상위 `title`에 중복 복사하지 않음) · `+ 태그` · 파일 업로드를 입력하고, 별도 제출 단추 없이 `닫기` · 바깥 클릭 · `Cmd/Ctrl+Enter` · `Esc`로 자동 저장한다. 이미지·일반 파일 선택/드롭 시 루트 `mediaFolder`(기본 `"inbox"`, 옵션 변경 가능) 폴더를 찾아(없으면 생성, `CONFLICT` 시 재조회) `api.uploadMedia` → `inbox.create`로 `image`/`file` 블록 조각을 만든다 | `fetchLink` 실패 시에도 URL만으로 저장, `storage` 미설정 사이트에서는 파일 선택·드롭 비활성화 및 안내, 빈 입력·중복 제출·한글 IME 조합 중(`isComposingKey`) `Enter`/`Esc` 오동작 차단, 업로드·생성 실패 시 입력을 유지한 채 오류 안내 |
+| 상단바 중심 상세 모달 · 미디어 사용처 | 카드 클릭(또는 `?item=<id>` 쿼리)으로 하단 푸터 없는 단일 컬럼 모달을 열어 상단바(좌측 저장 상태 · 변경 시 `저장`, 우측 `새 글 쓰기` · `보관`/`복원` · `삭제` · `×`)와 본문 영역(제목 · 슬림한 `DetailList` 메타(`출처` 1줄 링크 · `태그` · `연결된 글` · `모은 날`) · `DocEditor`(`uploadFolderId` → `mediaFolder`, 왼쪽 블록 손잡이 여백 확보))을 편집·저장하고, 확인 창을 거친 삭제 · 단건 `새 글 쓰기`(기본 빈 초안 + 참고 자료 연결 + `자료` 패널 자동 열기, 본문 있을 때만 `"본문 내용을 초안에 담아 시작"` 선택 가능)를 수행한다. `mediaUses`(`kind: "inbox"`)로 미디어 상세 패널 `쓰는 곳`에 조각 제목과 `/p/inbox/inbox?item=<id>` 링크를 제공한다 | 안전하지 않은 `link.url`·`link.image` 차단, 상세 조회 실패(`INTERNAL_ERROR` 재시도 · `NOT_FOUND` 닫기), 미저장 변경 중 닫기·이탈 시 `useUnsavedGuard` 확인 창으로 보호, 동시 수정 `CONFLICT` 안내, 삭제 확인 창 필수 |
+| 다중 선택 · 하단 `BulkActionBar` · 참고 자료 기반 `새 글 쓰기` | 메이슨리 카드 외곽 좌상단 둥근 `Checkbox` · 리스트 좌측 `Checkbox` · `Cmd/Ctrl+클릭`으로 여러 조각을 선택하면 하단 `BulkActionBar`가 열려 `새 글 쓰기` · `일괄 보관`/`일괄 복원`(`inbox.update`) · 확인 창을 거친 `일괄 삭제`(`inbox.delete`)를 실행한다. 다중 `새 글 쓰기`는 대상 컬렉션·언어를 골라 빈 초안(`body: { blocks: [] }`)을 만들고 선택한 조각을 모두 참고 자료로 연결한 뒤 새 글 편집기로 이동하며 우하단 `자료` 패널을 자동으로 연다(경고가 있으면 경고 확인 창에서 `초안 열기` 후 이동·열기) | `Escape`로 선택 해제, 승격·보관·삭제 진행 중 선택 변경 및 중복 클릭 차단, 실패 시 오류 안내 및 선택 유지 |
+| 글 편집기 `자료` 패널 · `/인박스` 슬래시 명령 | 저장된 글 편집 화면(`screen === "editor"`, `entryId !== "new"`)에서만 상태 줄 `자료` 단추와 연결 조각 수 배지를 표시하고, `frame: "none"` 전용 `FloatingPanel`의 단일 헤더(`자료 N` / `← 자료` + `+ 찾기` 토글 + `×`) 아래 읽기 좋은 참고 카드(이미지 미리보기 · 메모/링크 요약 · 패널 내 전문 읽기 · `본문에 넣기` · `복사` · `연결 해제`)와 찾기 화면을 제공한다. 본문 `/` 메뉴의 `/인박스`(별칭 `자료`·`inbox`)로 커서 아래에서 연결/검색 조각을 바로 본문에 넣고 미연결 조각은 자동 연결한다 | 새 글·다른 화면 숨김, 연결 0건 시 배지 숨김, 연결·해제 진행 중 중복 클릭 차단 및 실패(`CONFLICT` 등) 시 오류 안내 |
+| 순수 계산 규칙 (`src/admin/model/`) | `mediaFolder` 옵션 정규화·검증, 캡처 입력(제목·메모·URL·태그) 파싱, 안전 외부 URL 판별, 목록 요청(`search`) 조립, 다음 오프셋, 업로드 파일 블록 생성(`image`/`file`), 다중 선택 토글, 조각→삽입용 블록 변환, 루트 미디어 폴더 찾기(정확 일치 우선), 승격 경고 3종 문구 변환, 편집기 `자료` 표시 조건, `localStorage` 보기 모드 복원을 순수 함수로 제공한다 | 빈 `mediaFolder` 거절, 비정상 URL·제어 문자 차단, 하위 폴더 제외, 손상된 저장소 값 기본값 복구 |
 
 ---
 
@@ -88,26 +88,26 @@
 
 ---
 
-## 2. 빠른 캡처 바 · 미디어 폴더 흐름
+## 2. Keep식 확장 캡처 카드 · 미디어 폴더 흐름
 
 ### 핵심 요구사항
 
 <details>
-<summary><strong><code>INB-ADM-7</code></strong> 빠른 캡처 바에 메모를 입력해 저장하면 문단 본문 조각을 만들고 목록과 배지를 갱신한다</summary>
+<summary><strong><code>INB-ADM-7</code></strong> 확장 캡처 카드에 제목·메모·태그를 입력하고 닫으면 조각을 자동 저장하고 목록과 배지를 갱신한다</summary>
 
-- **전제**: 인박스 화면이 열려 있다
-- **행동**: 빠른 캡처 입력창에 `"새 아이디어 메모"`를 입력하고 `남기기` 단추(또는 `Enter`)로 저장한다
+- **전제**: 인박스 화면이 열려 있고 캡처 카드는 1줄로 접혀 있다
+- **행동**: 캡처 카드를 클릭해 펼친 뒤 메모 칸에 `"새 아이디어 메모"`를 입력하고 `닫기` 단추(또는 `Cmd/Ctrl+Enter`)로 닫는다
 - **결과**:
   - `INB-ADM-7.1` `inbox.create`가 `"새 아이디어 메모"` 문단 블록을 담은 `body`로 호출된다(`title`은 생략)
-  - `INB-ADM-7.2` 입력창이 비워지고 `inbox` 쿼리 캐시가 무효화되어 새 조각이 목록에 나타난다
+  - `INB-ADM-7.2` 입력이 비워지고 카드가 접히며 `inbox` 쿼리 캐시가 무효화되어 새 조각이 목록에 나타난다
 
 </details>
 
 <details>
-<summary><strong><code>INB-ADM-8</code></strong> 빠른 캡처 바에 URL을 입력하면 링크 미리보기를 불러와 보여 주고 저장하며 조회 실패 시에도 URL만으로 저장한다</summary>
+<summary><strong><code>INB-ADM-8</code></strong> 확장 캡처 카드에 URL을 입력하면 링크 미리보기를 불러와 보여 주고 저장하며 조회 실패 시에도 URL만으로 저장한다</summary>
 
 - **전제**: ① `inbox.fetchLink`가 `{ url, title: "로컬 퍼스트", description: "요약", image: null, site_name: "inkandswitch.com" }`를 돌려주는 URL과, ② `inbox.fetchLink`가 `BAD_REQUEST`로 실패하는 URL이 준비되어 있다
-- **행동**: ①을 빠른 캡처 입력창에 입력해 미리보기 표시를 확인한 뒤 저장하고, 이어 ②를 입력해 실패 상태를 확인한 뒤 저장한다
+- **행동**: ①을 펼친 캡처 카드에 입력해 미리보기 표시를 확인한 뒤 `닫기`로 저장하고, 이어 ②를 입력해 실패 상태를 확인한 뒤 `닫기`로 저장한다
 - **결과**:
   - `INB-ADM-8.1` ①에서 `inbox.fetchLink`로 제목·도메인 미리보기가 표시되고, 저장 시 `inbox.create`가 채워진 `link`로 호출되며 `link.title`을 최상위 `title`에 중복 복사하지 않는다
   - `INB-ADM-8.2` ②에서 `fetchLink`가 실패해도 막히지 않고 `{ link: { url } }`로 `inbox.create`가 정상 호출된다
@@ -139,13 +139,13 @@
 </details>
 
 <details>
-<summary><strong><code>INB-ADM-11</code></strong> 빈 입력·한글 조합 중 Enter·저장 진행 중 중복 제출을 막고 생성이나 업로드 실패 시 오류를 안내한다</summary>
+<summary><strong><code>INB-ADM-11</code></strong> 빈 입력·한글 조합 중 단축키·저장 진행 중 중복 제출을 막고 생성이나 업로드 실패 시 입력을 유지한 채 오류를 안내한다</summary>
 
 - **전제**: `inbox.create`가 첫 호출에서 지연 뒤 `INTERNAL_ERROR`로 실패하도록 설정된 인박스 화면이 열려 있다
-- **행동**: ① 공백만 입력해 저장 가능 여부를 확인하고, ② 텍스트를 입력한 상태에서 IME 조합 중(`isComposing: true`) `Enter`를 누른 뒤, ③ 정상 저장을 연속 두 번 클릭해 실패 응답을 기다린다
+- **행동**: ① 카드를 펼쳐 공백만 입력하고 `닫기`를 누르고, ② 다시 펼쳐 텍스트를 입력한 상태에서 IME 조합 중(`isComposing: true`) `Escape`를 누른 뒤, ③ `닫기`를 연속 두 번 클릭해 실패 응답을 기다린다
 - **결과**:
-  - `INB-ADM-11.1` 공백 입력과 IME 조합 중 `Enter`에서는 `inbox.create`가 호출되지 않는다
-  - `INB-ADM-11.2` 저장 진행 중 중복 제출이 차단되어 `inbox.create`가 1회만 호출되고, 실패 후 오류 안내가 표시되며 입력 내용이 유지된다
+  - `INB-ADM-11.1` 공백 입력 닫기와 IME 조합 중 `Escape`에서는 `inbox.create`가 호출되지 않는다
+  - `INB-ADM-11.2` 저장 진행 중 중복 제출이 차단되어 `inbox.create`가 1회만 호출되고, 실패 후 카드가 열린 채 오류 안내가 표시되며 입력 내용이 유지된다
 
 </details>
 
@@ -190,13 +190,13 @@
 </details>
 
 <details>
-<summary><strong><code>INB-ADM-15</code></strong> 상세 모달에서 삭제는 확인 창을 거쳐 실행하고 단건 초안 승격은 새 글 편집기로 이동한다</summary>
+<summary><strong><code>INB-ADM-15</code></strong> 상세 모달에서 삭제는 확인 창을 거쳐 실행하고 단건 새 글 쓰기는 새 초안 편집기로 이동하며 자료 패널을 연다</summary>
 
 - **전제**: 조각 둘과 `posts`(`ko`) 컬렉션이 있고, 단건 `inbox.promote`가 경고 없이 새 글 초안을 돌려준다
-- **행동**: ① 첫 조각 모달에서 `삭제`를 눌러 열린 확인 창에서 삭제를 확정하고, ② 둘째 조각 모달에서 `초안으로 만들기`로 `posts`·`ko`를 골라 실행한다
+- **행동**: ① 첫 조각 모달 상단바에서 `삭제`를 눌러 열린 확인 창에서 삭제를 확정하고, ② 둘째 조각 모달 상단바에서 `새 글 쓰기`로 `posts`·`ko`를 골라 실행한다
 - **결과**:
   - `INB-ADM-15.1` `삭제` 확인 창 확정 전에는 `inbox.delete`가 호출되지 않고 확정 뒤에만 `inbox.delete({ id })`가 호출되어 모달이 닫힌다
-  - `INB-ADM-15.2` 단건 승격 시 `inbox.promote({ ids: [둘째 조각 ID], collection: "posts", locale: "ko" })`가 호출되고 `api.navigate("/c/posts/<entryId>?locale=ko")`로 이동한다
+  - `INB-ADM-15.2` 단건 `새 글 쓰기` 시 기본 빈 본문(`body: { blocks: [] }`)으로 `inbox.promote`가 호출되고 `api.navigate("/c/posts/<entryId>?locale=ko")`와 `api.openStatusBar("inbox:references")`가 호출된다
 
 </details>
 
@@ -237,19 +237,19 @@
 
 ---
 
-## 4. 다중 선택 · 하단 일괄 작업 막대 · 승격 순서 흐름
+## 4. 다중 선택 · 하단 일괄 작업 막대 · 참고 자료 기반 `새 글 쓰기` 흐름
 
 ### 핵심 요구사항
 
 <details>
-<summary><strong><code>INB-ADM-19</code></strong> 체크박스로 여러 카드를 골라 하단 막대에서 초안으로 만들기를 열고 병합 순서를 바꾼 뒤 경고 확인을 거쳐 초안으로 이동한다</summary>
+<summary><strong><code>INB-ADM-19</code></strong> 체크박스로 여러 카드를 골라 하단 막대에서 새 글 쓰기를 실행하면 빈 초안을 만들고 선택한 조각을 연결한 뒤 자료 패널을 연다</summary>
 
 - **전제**: `inbox` 상태 조각 셋과 `posts`(`ko`) 컬렉션이 있고, `inbox.promote`가 새 글 초안과 `dropped_reference` 경고 1건을 돌려준다
-- **행동**: ① 첫 카드의 체크박스를 눌러 선택 모드에 들어간 뒤 둘째 카드 본체를 클릭해 추가 선택하고, ② 하단 `BulkActionBar`에서 `초안으로 만들기`를 눌러 열린 승격 창에서 둘째 카드를 위로 올려 순서를 뒤바꾼 다음, ③ `posts`·`ko`로 `만들기`를 클릭하고 열린 경고 안내에서 `초안 열기`를 누른다
+- **행동**: ① 첫 카드의 체크박스를 눌러 선택 모드에 들어간 뒤 둘째 카드 본체를 클릭해 추가 선택하고, ② 하단 `BulkActionBar`에서 `새 글 쓰기`를 눌러 열린 창에서 `posts`·`ko`로 `만들기`를 클릭하고, ③ 열린 경고 안내에서 `초안 열기`를 누른다
 - **결과**:
   - `INB-ADM-19.1` 선택 모드 진입 뒤 둘째 카드 본체 클릭만으로 모달이 열리지 않고 선택 목록에 2건이 쌓이며 하단 `BulkActionBar`가 열린다
-  - `INB-ADM-19.2` 승격 창에서 순서 변경 후 `만들기` 클릭 시 `inbox.promote`가 바뀐 `[둘째, 첫째]` 순서대로 호출된다
-  - `INB-ADM-19.3` 경고가 있을 때는 즉시 언마운트하지 않고 경고 문구를 먼저 표시하며, `초안 열기` 클릭 시 `api.navigate("/c/posts/<entryId>?locale=ko")`로 이동한다
+  - `INB-ADM-19.2` `만들기` 클릭 시 `inbox.promote`가 선택한 `ids`와 빈 본문(`body: { blocks: [] }`)으로 호출된다
+  - `INB-ADM-19.3` 경고가 있을 때는 즉시 언마운트하지 않고 경고 문구를 먼저 표시하며, `초안 열기` 클릭 시 `api.navigate("/c/posts/<entryId>?locale=ko")`와 `api.openStatusBar("inbox:references")`가 호출된다
 
 </details>
 
@@ -268,10 +268,10 @@
 ### 경계 · 방어 검증
 
 <details>
-<summary><strong><code>INB-ADM-21</code></strong> 일괄 승격·보관·삭제가 진행 중일 때 중복 클릭과 선택 변경을 차단하고 실패 시 오류를 알리며 선택을 유지한다</summary>
+<summary><strong><code>INB-ADM-21</code></strong> 일괄 새 글 쓰기·보관·삭제가 진행 중일 때 중복 클릭과 선택 변경을 차단하고 실패 시 오류를 알리며 선택을 유지한다</summary>
 
 - **전제**: 조각 둘이 선택된 상태에서 `inbox.promote`가 지연 뒤 `INTERNAL_ERROR`로 실패한다
-- **행동**: `초안으로 만들기` 승격 창에서 `만들기` 단추를 연속으로 두 번 클릭하고 실패 응답을 기다린다
+- **행동**: `새 글 쓰기` 창에서 `만들기` 단추를 연속으로 두 번 클릭하고 실패 응답을 기다린다
 - **결과**:
   - `INB-ADM-21.1` 진행 중 단추가 비활성화되어 `inbox.promote`가 1회만 호출된다
   - `INB-ADM-21.2` 실패 후 오류 안내가 표시되고 선택 상태가 유지된다
@@ -280,7 +280,7 @@
 
 ---
 
-## 5. 글 편집기 하단 상태 줄 `자료` 패널 흐름
+## 5. 글 편집기 하단 상태 줄 `자료` 패널 · `/인박스` 슬래시 흐름
 
 ### 핵심 요구사항
 
@@ -296,22 +296,33 @@
 </details>
 
 <details>
-<summary><strong><code>INB-ADM-23</code></strong> 자료 팝업의 연결됨 탭에서 연결을 해제하고 찾기 탭에서 인박스를 검색해 현재 글에 연결한다</summary>
+<summary><strong><code>INB-ADM-23</code></strong> 자료 패널에서 연결을 해제하고 찾기 화면에서 인박스를 검색해 현재 글에 연결하며 카드의 본문에 넣기로 편집기에 삽입한다</summary>
 
-- **전제**: 현재 글에 연결된 조각 1건과 미연결 조각 1건이 있다
-- **행동**: ① `연결됨` 탭에서 연결된 조각의 `연결 해제`를 클릭하고, ② `찾기` 탭에서 미연결 조각을 검색해 `연결`을 클릭한다
+- **전제**: 현재 글에 연결된 조각 1건과 미연결 조각 1건이 있고 `api.insertBodyBlocks` 스파이가 연결되어 있다
+- **행동**: ① 연결된 조각의 `본문에 넣기`와 `연결 해제`를 차례로 클릭하고, ② 헤더의 `찾기`를 열어 미연결 조각을 검색해 `연결`을 클릭한다
 - **결과**:
-  - `INB-ADM-23.1` `연결 해제` 시 현재 글이 빠진 `entries`와 `expected_updated_at`으로 `inbox.update`가 호출된다
+  - `INB-ADM-23.1` `본문에 넣기` 시 조각의 블록으로 `api.insertBodyBlocks`가 호출되고, `연결 해제` 시 현재 글이 빠진 `entries`와 `expected_updated_at`으로 `inbox.update`가 호출된다
   - `INB-ADM-23.2` `연결` 시 `{ collection, entry_id }`가 추가된 `entries`와 `expected_updated_at`으로 `inbox.update`가 호출되고 `inbox` 쿼리 캐시가 무효화된다
+
+</details>
+
+<details>
+<summary><strong><code>INB-ADM-28</code></strong> 편집기 슬래시 명령 <code>/인박스</code>로 조각을 고르면 본문에 블록을 삽입하고 미연결 조각은 현재 글에 자동 연결한다</summary>
+
+- **전제**: 현재 글(`posts`)에 연결된 조각 1건과 미연결 조각 1건이 있고, `inboxAdmin.editorSlash`의 `Picker`에 `insert` 스파이가 연결되어 있다
+- **행동**: ① `editorSlash` 항목의 `when` 조건을 저장된 글과 일반 화면에서 확인하고, ② 열린 `Picker`에서 미연결 조각을 검색해 선택한다
+- **결과**:
+  - `INB-ADM-28.1` `when`은 저장된 글 편집 화면에서만 참이고, `Picker` 목록에는 연결된 조각이 상단에 먼저 표시된다
+  - `INB-ADM-28.2` 미연결 조각 선택 시 `insert`가 조각의 블록 배열로 호출되고, 해당 조각을 현재 글에 연결하는 `inbox.update`가 호출된 뒤 선택 창이 닫힌다
 
 </details>
 
 ### 경계 · 방어 검증
 
 <details>
-<summary><strong><code>INB-ADM-24</code></strong> 자료 팝업에서 연결·해제 진행 중 중복 클릭을 막고 실패 시 오류를 안내한다</summary>
+<summary><strong><code>INB-ADM-24</code></strong> 자료 패널에서 연결·해제 진행 중 중복 클릭을 막고 실패 시 오류를 안내한다</summary>
 
-- **전제**: `자료` 팝업의 `연결` 요청이 지연 뒤 `CONFLICT`로 실패한다
+- **전제**: `자료` 패널의 `연결` 요청이 지연 뒤 `CONFLICT`로 실패한다
 - **행동**: 미연결 조각의 `연결` 단추를 연속으로 두 번 클릭하고 실패 응답을 기다린다
 - **결과**:
   - `INB-ADM-24.1` 진행 중 단추가 비활성화되어 `inbox.update`가 1회만 호출된다
@@ -326,24 +337,24 @@
 ### 핵심 요구사항
 
 <details>
-<summary><strong><code>INB-ADM-25</code></strong> 옴니바 입력·안전 외부 URL·목록 요청 조립·다음 오프셋·업로드 블록 생성이 정확히 동작한다</summary>
+<summary><strong><code>INB-ADM-25</code></strong> 캡처 입력 파싱·안전 외부 URL·목록 요청 조립·다음 오프셋·업로드 블록 생성이 정확히 동작한다</summary>
 
-- **전제**: `http://`·`https://` URL, 일반 메모, `javascript:`·제어 문자 URL, 205자 검색어, 이미지/PDF 파일 메타, 목록 페이징 인자가 주어진다
-- **행동**: `parseOmniInput`, `isSafeExternalUrl`, `buildInboxListInput`, `nextInboxOffset`, `mediaBlockForUpload`를 호출한다
+- **전제**: `http://`·`https://` URL, URL + 코멘트, 여러 줄 메모, `javascript:`·제어 문자 URL, 205자 검색어, 이미지/PDF 파일 메타, 목록 페이징 인자가 주어진다
+- **행동**: `parseOmniInput`, `extractLinkUrl`, `isSafeExternalUrl`, `buildInboxListInput`, `nextInboxOffset`, `mediaBlockForUpload`를 호출한다
 - **결과**:
-  - `INB-ADM-25.1` `parseOmniInput`과 `isSafeExternalUrl`은 제어 문자 없는 `http:`·`https:`만 허용하고 `javascript:`·`data:`·일반 텍스트를 거절한다
+  - `INB-ADM-25.1` `parseOmniInput`, `extractLinkUrl`, `isSafeExternalUrl`은 제어 문자 없는 `http:`·`https:`만 허용하고 `javascript:`·`data:`·일반 텍스트를 거절한다
   - `INB-ADM-25.2` `buildInboxListInput`은 공백 검색어를 제외하고 200자를 넘는 검색어를 자른 `search`와 `status`·`tag`·`limit`·`offset`을 조립하며, `nextInboxOffset`은 마지막 페이지에서 `undefined`를 돌려준다
   - `INB-ADM-25.3` `mediaBlockForUpload`는 `image/*`에 `image` 블록을, 그 외 MIME에 `file` 블록을 만든다
 
 </details>
 
 <details>
-<summary><strong><code>INB-ADM-26</code></strong> 다중 선택 순번 토글·순서 이동·루트 미디어 폴더 찾기·승격 경고 문구·자료 표시 조건이 정확히 동작한다</summary>
+<summary><strong><code>INB-ADM-26</code></strong> 다중 선택 토글·조각 삽입 블록 변환·루트 미디어 폴더 찾기·승격 경고 문구·자료 표시 조건이 정확히 동작한다</summary>
 
-- **전제**: 선택 ID 배열, 루트/하위 미디어 폴더 목록(정확 일치 `"inbox"`와 대소문자 다른 `"Inbox"` 공존 포함), 승격 경고 3종, `AdminPluginContext` 조합이 주어진다
-- **행동**: `togglePickedId`, `reorderPickedIds`, `findRootFolderByName`, `formatPromoteWarning`, `canShowEntryReferences`를 호출한다
+- **전제**: 선택 ID 배열, 제목·링크·본문·안전하지 않은 링크를 가진 조각 상세, 루트/하위 미디어 폴더 목록(정확 일치 `"inbox"`와 대소문자 다른 `"Inbox"` 공존 포함), 승격 경고 3종, `AdminPluginContext` 조합이 주어진다
+- **행동**: `togglePickedId`, `blocksForInsert`, `findRootFolderByName`, `formatPromoteWarning`, `canShowEntryReferences`를 호출한다
 - **결과**:
-  - `INB-ADM-26.1` `togglePickedId`는 추가·제거 시 나머지 순서를 유지하고, `reorderPickedIds`는 유효한 이동만 반영하고 범위 밖·동일 인덱스는 기존 배열을 반환한다
+  - `INB-ADM-26.1` `togglePickedId`는 추가·제거 시 나머지 순서를 유지하고, `blocksForInsert`는 안전한 링크와 본문 블록을 새 ID로 변환하며 안전하지 않은 링크 주소는 제외한다
   - `INB-ADM-26.2` `findRootFolderByName`은 `parent_id === null`인 루트 폴더 중 정확 일치를 우선 반환하고 하위 폴더는 무시한다
   - `INB-ADM-26.3` `formatPromoteWarning`은 3종 경고를 `"ko"`·`"en"` 문구로 변환하고, `canShowEntryReferences`는 저장된 글 편집 화면에서만 `true`를 돌려준다
 

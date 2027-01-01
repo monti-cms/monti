@@ -1,8 +1,8 @@
 import { expect, it } from "vitest";
-import { isSafeExternalUrl, mediaBlockForUpload, parseOmniInput } from "./capture.ts";
+import { extractLinkUrl, isSafeExternalUrl, mediaBlockForUpload, memoParagraphsOf, parseOmniInput } from "./capture.ts";
 import { buildInboxListInput, nextInboxOffset } from "./list.ts";
 
-it("INB-ADM-25 옴니바 입력 · 외부 URL · 목록 요청 · 다음 오프셋 · 업로드 블록을 계산한다", () => {
+it("INB-ADM-25 캡처 입력 · 외부 URL · 목록 요청 · 다음 오프셋 · 업로드 블록을 계산한다", () => {
 	const unsafe = [
 		"javascript:alert(1)",
 		"javascript:alert('https://example.com')",
@@ -43,6 +43,12 @@ it("INB-ADM-25 옴니바 입력 · 외부 URL · 목록 요청 · 다음 오프�
 		{ kind: "memo", text: "일반 메모" },
 		{ kind: "empty" },
 	]);
+	// INB-ADM-25.1
+	expect([
+		extractLinkUrl("https://example.com/a\n코멘트 줄"),
+		extractLinkUrl("javascript:alert(1)\n메모"),
+		memoParagraphsOf("https://example.com/a\n코멘트 줄", "https://example.com/a"),
+	]).toEqual(["https://example.com/a", null, ["코멘트 줄"]]);
 
 	const page = { limit: 20, offset: 40 };
 	// INB-ADM-25.2

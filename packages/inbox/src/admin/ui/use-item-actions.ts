@@ -4,7 +4,7 @@ import { useInboxUi } from "./inbox-context.tsx";
 import type { ItemSession } from "./item-session.ts";
 import { usePromote } from "./promote.tsx";
 
-/** 상세 창의 바닥 단추들이 하는 일. 하나가 끝날 때까지 다른 하나도 받지 않는다. */
+/** 상세 창의 상단 단추들이 하는 일. 하나가 끝날 때까지 다른 하나도 받지 않는다. */
 export function useItemActions(id: string, session: ItemSession | undefined, onClosed: () => void) {
 	const { api, m } = useInboxUi();
 	const promotion = usePromote();
@@ -45,10 +45,10 @@ export function useItemActions(id: string, session: ItemSession | undefined, onC
 				await inboxOf(api).delete({ id });
 				void api.invalidate("inbox");
 			}, onClosed),
-		promote: () =>
+		promote: (includeBody = false) =>
 			run(async () => {
 				await session?.save();
-				await promotion.promote([id]);
+				await promotion.promote([id], { includeBody });
 			}),
 	};
 }

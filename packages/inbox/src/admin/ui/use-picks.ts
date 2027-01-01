@@ -1,6 +1,6 @@
 import { isComposingKey } from "@monti-cms/admin";
 import { useEffect, useMemo, useState } from "react";
-import { reorderPickedIds, togglePickedId } from "../model/pick.ts";
+import { togglePickedId } from "../model/pick.ts";
 import type { InboxListItem } from "./client.ts";
 
 interface Picks {
@@ -14,7 +14,7 @@ const NONE: Picks = { ids: [], known: new Map() };
 /** 창이나 목록이 열려 있으면 Escape는 그것을 닫는 데 쓴다. */
 const OWN_ESCAPE = "[role=dialog], [role=alertdialog], [role=listbox], [role=searchbox], input, textarea";
 
-/** 고른 조각들. 고른 순서가 초안으로 합치는 순서다. `locked`가 참이면 진행 중인 일괄 작업이 끝나기 전까지 선택 변경을 막는다. */
+/** 고른 조각들. `locked`가 참이면 진행 중인 일괄 작업이 끝나기 전까지 선택 변경을 막는다. */
 export function usePicks(locked = false) {
 	const [{ ids, known }, setPicks] = useState(NONE);
 	const picking = ids.length > 0;
@@ -37,10 +37,6 @@ export function usePicks(locked = false) {
 		toggle: (item: InboxListItem) => {
 			if (locked) return;
 			setPicks((was) => ({ ids: togglePickedId(was.ids, item.id), known: new Map(was.known).set(item.id, item) }));
-		},
-		move: (from: number, to: number) => {
-			if (locked) return;
-			setPicks((was) => ({ ...was, ids: reorderPickedIds(was.ids, from, to) }));
 		},
 		clear: () => {
 			if (!locked) setPicks(NONE);

@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
 import { page } from "vitest/browser";
-import { stored } from "../../../dev/memory-store.ts";
+import { doc, stored } from "../../../dev/memory-store.ts";
 import inboxAdmin from "../index.ts";
 import {
 	button,
@@ -9,14 +9,15 @@ import {
 	heldFailure,
 	listAnswered,
 	openReferences,
+	openSlashPicker,
 	readHook,
 	shown,
 } from "./__test__/harness.tsx";
 
-// 글을 쓰면서 꺼내 보는 상태 줄의 `자료`.
+// 글을 쓰면서 꺼내 보는 상태 줄의 `자료`와 본문 `/인박스` 슬래시 명령.
 
 const to = (entry_id: string) => ({ collection: "posts", entry_id });
-/** 연결됨 탭에 선 조각들의 이름. */
+/** 연결됨 목록에 선 조각들의 이름. */
 const linked = () =>
 	page
 		.getByRole("button", { name: / 연결 해제$/ })
@@ -54,11 +55,22 @@ it("INB-ADM-22 저장된 글에서만 연결한 조각 수를 보이고 글을 �
 	await expect.poll(() => linked().sort()).toEqual(["둘째 글 자료 가", "둘째 글 자료 나"]);
 });
 
-it("INB-ADM-23 연결을 풀고 인박스에서 찾아 지금 글에 잇는다", async () => {
-	const near = stored({ id: "near", title: "이은 조각", entries: [to("entry-1"), to("entry-2")] });
+it("INB-ADM-23 자료 패널에서 본문에 넣고 연결을 풀며 인박스에서 찾아 지금 글에 잇는다", async () => {
+	const near = stored({
+		id: "near",
+		title: "이은 조각",
+		body: doc("참고 문장"),
+		entries: [to("entry-1"), to("entry-2")],
+	});
 	const far = stored({ id: "far", title: "먼 조각", entries: [to("entry-2")] });
 	const inbox = fakeInbox([near, far]);
-	const { invalidate } = openReferences(inbox, editorContext("entry-1"));
+	const { invalidate, insertBodyBlocks } = openReferences(inbox, editorContext("entry-1"));
+	await button("본문에 넣기").click();
+	// INB-ADM-23.1
+	await expect
+		.poll(() => insertBodyBlocks.mock.calls[0]?.[0])
+		.toEqual([{ id: expect.any(String), type: "paragraph", content: [{ type: "text", text: "참고 문장" }] }]);
+
 	const before = near.updated_at.toISOString();
 	await button("이은 조각 연결 해제").click();
 	// INB-ADM-23.1
@@ -66,7 +78,7 @@ it("INB-ADM-23 연결을 풀고 인박스에서 찾아 지금 글에 잇는다",
 		.poll(() => inbox.update.mock.calls[0]?.[0])
 		.toEqual({ id: "near", entries: [to("entry-2")], expected_updated_at: before });
 
-	await page.getByRole("tab", { name: "찾기" }).click();
+	await button("찾기").click();
 	await page.getByRole("searchbox").fill("먼 조각");
 	await listAnswered(inbox, 3);
 	invalidate.mockClear();
@@ -88,7 +100,7 @@ it("INB-ADM-24 잇는 동안 다시 누를 수 없고 실패하면 알린다", a
 	const held = heldFailure("CONFLICT");
 	inbox.update.mockImplementationOnce(held.answer);
 	openReferences(inbox, editorContext("entry-1"));
-	await page.getByRole("tab", { name: "찾기" }).click();
+	await button("찾기").click();
 	await button("먼 조각 연결").hover();
 	const link = button("먼 조각 연결").element() as HTMLButtonElement;
 	link.click();
@@ -100,4 +112,39 @@ it("INB-ADM-24 잇는 동안 다시 누를 수 없고 실패하면 알린다", a
 	await expect.poll(() => shown(page.getByText("다른 곳에서 먼저 고쳤어요"))).toBe(true);
 	// INB-ADM-24.1
 	expect(inbox.update).toHaveBeenCalledOnce();
+});
+
+it("INB-ADM-28 편집기 슬래시 명령 /인박스로 조각을 고르면 본문에 블록을 삽입하고 미연결 조각을 자동 연결한다", async () => {
+	const slash = inboxAdmin.editorSlash?.[0];
+	if (!slash?.when) throw new Error("슬래시 항목이 등록되어 있지 않다");
+	// INB-ADM-28.1
+	expect([
+		slash.when(editorContext("entry-1")),
+		slash.when(editorContext("new")),
+		slash.when({ screen: "other" }),
+	]).toEqual([true, false, false]);
+
+	const linkedItem = stored({ id: "l1", title: "먼저 보이는 자료", entries: [to("entry-1")] });
+	const freeItem = stored({ id: "f1", title: "검색할 조각", body: doc("슬래시로 넣을 문장") });
+	const inbox = fakeInbox([linkedItem, freeItem]);
+	const { insert, onClose } = openSlashPicker(inbox, editorContext("entry-1"));
+	// INB-ADM-28.1
+	await expect
+		.poll(() =>
+			page
+				.getByRole("option")
+				.elements()
+				.map((el) => el.textContent),
+		)
+		.toEqual(["먼저 보이는 자료", "검색할 조각"]);
+
+	await page.getByRole("option", { name: "검색할 조각" }).click();
+	// INB-ADM-28.2
+	await expect
+		.poll(() => insert.mock.calls[0]?.[0])
+		.toEqual([{ id: expect.any(String), type: "paragraph", content: [{ type: "text", text: "슬래시로 넣을 문장" }] }]);
+	// INB-ADM-28.2
+	await expect.poll(() => inbox.update.mock.calls[0]?.[0]).toMatchObject({ id: "f1", entries: [to("entry-1")] });
+	// INB-ADM-28.2
+	await expect.poll(() => onClose.mock.calls.length).toBe(1);
 });

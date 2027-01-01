@@ -147,9 +147,9 @@ it("INB-ADM-14 상세 창에서 조각을 보관하고 보관한 조각을 되�
 		.toEqual({ id: "old", status: "inbox", expected_updated_at: at });
 });
 
-it("INB-ADM-15 삭제는 확인한 뒤에만 하고 조각 하나로 만든 초안은 바로 연다", async () => {
+it("INB-ADM-15 삭제는 확인한 뒤에만 하고 조각 하나로 만든 새 글은 바로 열며 자료 패널을 띄운다", async () => {
 	const inbox = fakeInbox(notes("버릴 조각", "쓸 조각"));
-	const { navigate } = openInbox(inbox);
+	const { navigate, openStatusBar } = openInbox(inbox);
 	await card("버릴 조각").click();
 	await button("삭제").click();
 	await confirmation().getByText("이 조각을 삭제할까요?").hover();
@@ -162,8 +162,8 @@ it("INB-ADM-15 삭제는 확인한 뒤에만 하고 조각 하나로 만든 초�
 	await expect.poll(() => detail().query()).toBeNull();
 
 	await card("쓸 조각").click();
-	await button("초안으로 만들기").click();
-	const asking = page.getByRole("dialog", { name: "초안으로 만들기" });
+	await button("새 글 쓰기").click();
+	const asking = page.getByRole("dialog", { name: "새 글 쓰기" });
 	await asking.getByRole("combobox", { name: "컬렉션" }).click();
 	await page.getByRole("option", { name: "글", exact: true }).click();
 	await asking.getByRole("combobox", { name: "언어" }).click();
@@ -172,9 +172,11 @@ it("INB-ADM-15 삭제는 확인한 뒤에만 하고 조각 하나로 만든 초�
 	// INB-ADM-15.2
 	await expect
 		.poll(() => inbox.promote.mock.calls.map(([input]) => input))
-		.toEqual([{ ids: ["item-2"], collection: "posts", locale: "ko" }]);
+		.toEqual([{ ids: ["item-2"], collection: "posts", locale: "ko", body: { blocks: [] } }]);
 	// INB-ADM-15.2
 	await expect.poll(() => navigate.mock.lastCall).toEqual([`/c/posts/${DRAFT_ENTRY}?locale=ko`]);
+	// INB-ADM-15.2
+	expect(openStatusBar).toHaveBeenCalledWith("inbox:references");
 });
 
 it("INB-ADM-16 주소로 조각을 바로 열고 미디어의 쓰는 곳에 이름과 자리를 준다", async () => {

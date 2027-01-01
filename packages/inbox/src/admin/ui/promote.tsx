@@ -1,16 +1,16 @@
-import { Banner, Button, ConfirmDialog, Dialog, Field, Select } from "@monti-cms/ui";
-import { useCallback, useRef, useState } from "react";
+import { Banner, Button, Checkbox, ConfirmDialog, Dialog, Field, Select } from "@monti-cms/ui";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { formatPromoteWarning } from "../model/warning.ts";
 import { inboxOf } from "./client.ts";
 import { useInboxUi } from "./inbox-context.tsx";
-import { PickList } from "./pick-list.tsx";
 import { useSchema } from "./queries.ts";
-import type { PickedItems } from "./use-picks.ts";
 
 /** 서버가 한 번에 승격하는 조각의 최대 개수. */
 const MAX_PROMOTE = 50;
+const EMPTY_BODY = { blocks: [] };
+const REFERENCES_KEY = "inbox:references";
 
-// 조각을 글 초안으로 만드는 일. 상세 창과 여러 조각 패널이 함께 쓴다.
+// 조각을 참고 자료로 연결한 새 글 초안을 만든다. 상세 창과 일괄 막대가 함께 쓴다.
 
 /** 언어 코드를 사람이 읽기 쉬운 이름으로 바꾼다(`"ko"` → `"한국어 (ko)"`). */
 function localeLabel(code: string, language: string): string {
@@ -72,7 +72,7 @@ interface Made {
 	warnings: string[];
 }
 
-/** 초안을 만든다. 옮기지 못한 것이 없으면 바로 새 글로 가고, 있으면 `made`에 담아 먼저 알린다. */
+/** 초안을 만들고 새 글 편집기로 이동하며 우하단 `자료` 패널을 자동으로 연다. */
 export function usePromote() {
 	const { api, m } = useInboxUi();
 	const target = usePromoteTarget();
@@ -82,16 +82,29 @@ export function usePromote() {
 	const [made, setMade] = useState<Made>();
 	const running = useRef(false);
 
-	const promote = async (ids: readonly string[]) => {
+	const openDraft = useCallback(
+		(path: string) => {
+			api.openStatusBar(REFERENCES_KEY);
+			api.navigate(path);
+		},
+		[api],
+	);
+
+	const promote = async (ids: readonly string[], options?: { includeBody?: boolean }) => {
 		if (running.current) return;
 		running.current = true;
 		setPending(true);
 		setError(undefined);
 		try {
-			const { entry, warnings } = await inboxOf(api).promote({ ids: [...ids], collection, locale });
+			const { entry, warnings } = await inboxOf(api).promote({
+				ids: [...ids],
+				collection,
+				locale,
+				...(options?.includeBody ? {} : { body: EMPTY_BODY }),
+			});
 			void api.invalidate("inbox", "entries");
 			const path = `/c/${encodeURIComponent(collection)}/${encodeURIComponent(entry.id)}?locale=${encodeURIComponent(locale)}`;
-			if (warnings.length === 0) api.navigate(path);
+			if (warnings.length === 0) openDraft(path);
 			else setMade({ path, warnings: warnings.map((warning) => formatPromoteWarning(warning, api.language)) });
 		} catch {
 			setError(m.promoteError);
@@ -109,6 +122,7 @@ export function usePromote() {
 		error,
 		made,
 		promote,
+		openDraft,
 		close,
 		reset,
 	};
@@ -124,8 +138,8 @@ export function PromoteWarnings({
 	promotion: Promotion;
 	onClose?: (options?: { navigated?: boolean }) => void;
 }) {
-	const { api, m } = useInboxUi();
-	const { made, close } = promotion;
+	const { m } = useInboxUi();
+	const { made, close, openDraft } = promotion;
 	const finish = (navigated = false) => {
 		close();
 		onClose?.({ navigated });
@@ -138,7 +152,7 @@ export function PromoteWarnings({
 			confirmLabel={m.openDraft}
 			cancelLabel={m.close}
 			onConfirm={() => {
-				if (made) api.navigate(made.path);
+				if (made) openDraft(made.path);
 				finish(made !== undefined);
 			}}
 		>
@@ -151,23 +165,30 @@ export function PromoteWarnings({
 	);
 }
 
-/** 조각 하나 또는 여러 조각을 초안으로 만들 자리와 합칠 순서를 정하는 창. */
+/** 새 글 초안을 만들 컬렉션과 언어를 고르는 창. */
 export function PromoteDialog({
 	open,
 	promotion,
-	picks,
+	count,
+	showIncludeBody = false,
 	onClose,
 	onPromote,
 }: {
 	open: boolean;
 	promotion: Promotion;
-	/** 여러 조각을 합칠 때만 전달해 순서 바꾸기 목록을 보인다. */
-	picks?: PickedItems;
+	/** 연결할 조각 수. */
+	count: number;
+	/** 단건 승격이고 조각에 본문/링크가 있을 때 본문 복사 시작 옵션을 보인다. */
+	showIncludeBody?: boolean;
 	onClose: () => void;
-	onPromote: () => void;
+	onPromote: (includeBody: boolean) => void;
 }) {
 	const { m } = useInboxUi();
-	const overLimit = picks !== undefined && picks.ids.length > MAX_PROMOTE;
+	const [includeBody, setIncludeBody] = useState(false);
+	useEffect(() => {
+		if (!open) setIncludeBody(false);
+	}, [open]);
+	const overLimit = count > MAX_PROMOTE;
 	return (
 		<Dialog
 			open={open}
@@ -175,13 +196,14 @@ export function PromoteDialog({
 				if (!promotion.pending) onClose();
 			}}
 			title={m.promote}
+			description={m.promoteHint(count)}
 			closeLabel={m.close}
 			actions={
 				<Button
 					variant="primary"
 					loading={promotion.pending}
 					disabled={!promotion.ready || overLimit}
-					onClick={onPromote}
+					onClick={() => onPromote(showIncludeBody && includeBody)}
 				>
 					{m.make}
 				</Button>
@@ -191,14 +213,8 @@ export function PromoteDialog({
 				{promotion.error ? <Banner tone="error">{promotion.error}</Banner> : null}
 				{overLimit ? <Banner tone="info">{m.promoteLimit}</Banner> : null}
 				<PromoteFields {...promotion.target} />
-				{picks && picks.items.length > 1 ? (
-					<div className="flex flex-col gap-1.5">
-						<span className="font-medium text-ink-soft text-type-label">{m.mergeOrder}</span>
-						{/* 목록이 길어도 위의 오류 배너와 컬렉션·언어 선택이 화면 밖으로 밀리지 않게 이 영역만 스크롤한다. */}
-						<div className="max-h-52 overflow-y-auto">
-							<PickList picks={picks} />
-						</div>
-					</div>
+				{showIncludeBody ? (
+					<Checkbox label={m.includeBody} checked={includeBody} onCheckedChange={setIncludeBody} />
 				) : null}
 			</div>
 		</Dialog>

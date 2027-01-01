@@ -7,6 +7,7 @@ import { normalizeMediaFolder } from "./model/folder.ts";
 import { codeOf } from "./ui/client.ts";
 import { InboxProvider } from "./ui/inbox-context.tsx";
 import { InboxPage } from "./ui/inbox-page.tsx";
+import { InboxSlashPicker } from "./ui/inbox-slash-picker.tsx";
 import { itemPath, nameOf } from "./ui/item-text.ts";
 import { itemOptions, useInboxTotal, useLinkedItems } from "./ui/queries.ts";
 import { ReferencesPopup } from "./ui/references-popup.tsx";
@@ -24,7 +25,7 @@ function useItemUse(id: string, api: AdminPluginApi) {
 	return data ? { label: nameOf(data, MESSAGES[api.language]), to: itemPath(id) } : undefined;
 }
 
-/** 인박스 화면: 사이드바의 `인박스`, 편집기 상태 줄의 `자료`, 미디어의 `쓰는 곳`. */
+/** 인박스 화면: 사이드바의 `인박스`, 편집기 상태 줄의 `자료`, 본문 `/인박스` 슬래시 명령, 미디어의 `쓰는 곳`. */
 export function createInboxAdminPlugin(options: InboxAdminPluginOptions = {}): AdminPlugin {
 	const mediaFolder = normalizeMediaFolder(options.mediaFolder);
 	return defineAdminPlugin({
@@ -47,11 +48,26 @@ export function createInboxAdminPlugin(options: InboxAdminPluginOptions = {}): A
 				id: "references",
 				label: ({ language = "ko" }) => MESSAGES[language].references,
 				icon: Paperclip,
+				frame: "none",
 				when: canShowEntryReferences,
 				useBadge: (api, context) => useLinkedItems(api, context).data?.total || undefined,
-				Popup: ({ api, context }) => (
+				Popup: ({ api, context, onClose }) => (
 					<InboxProvider api={api} mediaFolder={mediaFolder}>
-						<ReferencesPopup key={`${context.collection}:${context.entryId}`} context={context} />
+						<ReferencesPopup key={`${context.collection}:${context.entryId}`} context={context} onClose={onClose} />
+					</InboxProvider>
+				),
+			},
+		],
+		editorSlash: [
+			{
+				id: "inbox",
+				label: (language) => MESSAGES[language].slashLabel,
+				keywords: MESSAGES.ko.slashKeywords,
+				icon: Inbox,
+				when: canShowEntryReferences,
+				Picker: ({ api, context, insert, onClose }) => (
+					<InboxProvider api={api} mediaFolder={mediaFolder}>
+						<InboxSlashPicker context={context} insert={insert} onClose={onClose} />
 					</InboxProvider>
 				),
 			},

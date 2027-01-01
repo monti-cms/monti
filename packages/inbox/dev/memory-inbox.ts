@@ -219,15 +219,22 @@ export function createDemoClient({
 }): MemoryClient {
 	const rows: StoredItem[] = [];
 	const store = createInboxStore(rows);
-	const promote = (state: Fixtures, { ids, collection, locale }: InboxPromoteInput) => {
+	const promote = (state: Fixtures, { ids, collection, locale, body }: InboxPromoteInput) => {
 		const items = ids.map(store.find);
 		const hasBody = state.schema.collections[collection]?.body === true;
-		// `자료` 태그가 붙은 조각은 파일이 휴지통에 있다고 쳐서, 경고가 있는 승격을 볼 수 있게 한다.
+		// 본문을 직접 넘기지 않았을 때만 `자료` 태그 조각의 휴지통 경고를 보여 준다.
 		const warnings: PromoteWarning[] = [
 			...(hasBody ? [] : [{ kind: "dropped_body" as const }]),
-			...items
-				.filter((item) => item.tags.includes("자료"))
-				.map(({ id }) => ({ kind: "dropped_reference" as const, item_id: id, path: "body" as const, refId: "gone" })),
+			...(body !== undefined
+				? []
+				: items
+						.filter((item) => item.tags.includes("자료"))
+						.map(({ id }) => ({
+							kind: "dropped_reference" as const,
+							item_id: id,
+							path: "body" as const,
+							refId: "gone",
+						}))),
 		];
 		const { out, next } = entries.create(state, {
 			collection,
@@ -235,7 +242,7 @@ export function createDemoClient({
 			slug: null,
 			folder_id: null,
 			fields: items[0]?.title ? { title: items[0].title } : {},
-			...(hasBody && { body: { blocks: items.flatMap(blocksOf) } }),
+			...(hasBody && { body: body ?? { blocks: items.flatMap(blocksOf) } }),
 		});
 		return {
 			out: { entry: out, items: [], warnings } satisfies PromoteResult,

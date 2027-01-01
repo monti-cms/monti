@@ -8,21 +8,24 @@ import {
 	Dialog,
 	Divider,
 	EmptyState,
+	Icon,
+	ItemLink,
 	MontiMotion,
 	ScrollArea,
 	Skeleton,
 	Textarea,
 } from "@monti-cms/ui";
 import { useQuery } from "@tanstack/react-query";
+import { ArrowUpRight, Link2 } from "lucide-react";
 import { type RefObject, useCallback, useEffect, useRef } from "react";
+import type { InboxLink } from "../../types.ts";
 import { codeOf, ensureUploadFolder, type InboxDetail } from "./client.ts";
-import { DetailFooter } from "./detail-footer.tsx";
 import { useInboxUi } from "./inbox-context.tsx";
 import type { ItemSession, ItemState } from "./item-session.ts";
+import { nameOf, safeUrl, siteOf } from "./item-text.ts";
 import { LinkedEntries } from "./linked-entries.tsx";
 import { PromoteDialog, PromoteWarnings } from "./promote.tsx";
 import { itemOptions } from "./queries.ts";
-import { SourceCard } from "./source-card.tsx";
 import { TagEditor } from "./tag-editor.tsx";
 import { useItemActions } from "./use-item-actions.ts";
 import { useItemSession } from "./use-item-session.ts";
@@ -44,7 +47,37 @@ function LoadFailure({ error, onRetry }: { error: unknown; onRetry: () => void }
 	);
 }
 
-/** 한 열로 이어지는 조각의 내용: 제목 → 정돈된 메타 구역(출처 · 태그 · 연결된 글) → 구분선 → 본문. */
+/** 메타 구역의 슬림한 1줄 출처 링크. */
+function SourceLine({ link }: { link: InboxLink }) {
+	const { m } = useInboxUi();
+	const source = safeUrl(link.url);
+	const site = siteOf(link);
+	const label = link.title ? `${link.title} · ${site}` : site;
+	if (!source) {
+		return (
+			<span className="inline-flex min-w-0 items-center gap-1.5 text-ink-soft text-type-menu">
+				<Icon icon={Link2} size="sm" soft />
+				<span className="truncate">{link.title || m.source}</span>
+			</span>
+		);
+	}
+	return (
+		<ItemLink
+			href={source}
+			target="_blank"
+			rel="noopener noreferrer"
+			aria-label={`${m.openSource}: ${link.title || site}`}
+		>
+			<span className="inline-flex min-w-0 max-w-full items-center gap-1.5 text-type-menu">
+				<Icon icon={Link2} size="sm" soft />
+				<span className="truncate">{label}</span>
+				<Icon icon={ArrowUpRight} size="sm" soft />
+			</span>
+		</ItemLink>
+	);
+}
+
+/** 한 열로 이어지는 조각의 내용: 제목 → 슬림한 메타 구역(출처 · 태그 · 연결된 글 · 모은 날) → 구분선 → 본문. */
 function Editor({
 	item,
 	state,
@@ -65,8 +98,12 @@ function Editor({
 	const { api, m, mediaFolder } = useInboxUi();
 	const { draft, failure } = state;
 	const message = failure === undefined ? error : failure === "conflict" ? m.conflict : m.saveError;
+	const createdText = `${new Intl.DateTimeFormat(api.language, { dateStyle: "medium" }).format(
+		new Date(item.created_at),
+	)} · ${item.status === "inbox" ? m.title : m.archived}`;
 	return (
-		<div className="flex w-full flex-col gap-4 px-6 py-4">
+		// 왼쪽 56px(`ps-14`)을 비워 `DocEditor`의 `[+][⋮⋮]` 블록 손잡이가 스크롤 영역에서 잘리지 않게 한다.
+		<div className="flex w-full flex-col gap-4 ps-14 pe-6 pt-2 pb-8">
 			{message ? (
 				<Banner tone="error">
 					<span className="flex items-center justify-between gap-2">
@@ -91,7 +128,7 @@ function Editor({
 			<DetailList>
 				{item.link ? (
 					<DetailItem label={m.source}>
-						<SourceCard link={item.link} />
+						<SourceLine link={item.link} />
 					</DetailItem>
 				) : null}
 				<DetailItem label={m.tags}>
@@ -102,6 +139,9 @@ function Editor({
 						<LinkedEntries entries={item.entries} />
 					</DetailItem>
 				) : null}
+				<DetailItem label={m.created}>
+					<span className="text-ink-soft text-type-menu">{createdText}</span>
+				</DetailItem>
 			</DetailList>
 			<Divider />
 			<DocEditor
@@ -115,14 +155,23 @@ function Editor({
 	);
 }
 
-function SaveStatus({ state }: { state: ItemState }) {
+/** 상단바 왼쪽: 조용한 저장 상태와, 수정 내용이 있을 때만 드러나는 명시적 저장 단추. */
+function SaveControl({ state, busy, onSave }: { state: ItemState; busy: boolean; onSave: () => void }) {
 	const { m } = useInboxUi();
 	const { draft, saved, saving, stored, failure } = state;
-	const done = stored && draft === saved && failure === undefined;
+	const dirty = draft !== saved || failure !== undefined;
+	const done = stored && !dirty;
 	return (
-		<span role="status" className="text-ink-soft text-type-label">
-			{saving ? m.saving : done ? m.saved : ""}
-		</span>
+		<>
+			{dirty ? (
+				<Button size="xs" loading={saving} disabled={busy} onClick={onSave}>
+					{m.save}
+				</Button>
+			) : null}
+			<span role="status" className="text-ink-soft text-type-label">
+				{saving ? m.saving : done ? m.saved : ""}
+			</span>
+		</>
 	);
 }
 
@@ -134,7 +183,7 @@ export interface DetailDialogProps {
 	leave: RefObject<() => Promise<boolean>>;
 }
 
-/** 모달이 열린 동안 본문 편집기 바깥(헤더 · 푸터 · 배경 포함)에 파일을 놓아도 브라우저가 파일을 열어 화면을 떠나지 않게 막는다. */
+/** 모달이 열린 동안 본문 편집기 바깥(헤더 · 배경 포함)에 파일을 놓아도 브라우저가 파일을 열어 화면을 떠나지 않게 막는다. */
 function useBlockOuterFileDrop() {
 	useEffect(() => {
 		const block = (event: DragEvent) => {
@@ -151,7 +200,7 @@ function useBlockOuterFileDrop() {
 	}, []);
 }
 
-/** 조각 하나를 읽고 고치는 한 열짜리 창. */
+/** 조각 하나를 읽고 고치는 하단 푸터 없는 문서형 모달. */
 export function DetailDialog({ id, onClosed, leave }: DetailDialogProps) {
 	useBlockOuterFileDrop();
 	const { api, m } = useInboxUi();
@@ -168,7 +217,6 @@ export function DetailDialog({ id, onClosed, leave }: DetailDialogProps) {
 		else session?.resume();
 		return left;
 	}, [confirmDiscard, session]);
-	// 확인 창을 누르는 것이 이 창의 바깥을 누른 것으로 다시 들어와도 한 번만 묻는다.
 	const closing = useRef(false);
 	const close = async () => {
 		if (closing.current || actions.busy) return;
@@ -184,43 +232,54 @@ export function DetailDialog({ id, onClosed, leave }: DetailDialogProps) {
 	}, [leave, askLeave]);
 	const reload = async () => {
 		const result = await query.refetch();
-		// 재조회가 실패하면 캐시의 옛 `data`로 로컬 수정을 덮어쓰지 않고 유지한다.
 		if (!result.isError && result.data) reset(result.data);
 	};
-	const heading = item
-		? `${new Intl.DateTimeFormat(api.language, { dateStyle: "medium" }).format(new Date(item.created_at))} · ${
-				item.status === "inbox" ? m.title : m.archived
-			}`
-		: m.detail;
+	const accessibleTitle = item ? nameOf(item, m) : m.detail;
+	const hasContent = Boolean(item && ((state?.draft.body?.blocks.length ?? 0) > 0 || item.link !== null));
 
 	return (
 		<Dialog
 			open
 			size="reading"
+			hideTitle
 			onOpenChange={() => void close()}
-			title={heading}
+			title={accessibleTitle}
 			closeLabel={m.close}
-			headerActions={state ? <SaveStatus state={state} /> : undefined}
-			actions={
+			headerStart={
+				state && session ? (
+					<SaveControl state={state} busy={actions.busy} onSave={() => void session.save().catch(() => {})} />
+				) : undefined
+			}
+			headerActions={
 				item && session && state ? (
-					<DetailFooter
-						status={item.status}
-						busy={actions.busy}
-						saving={state.saving}
-						dirty={state.draft !== state.saved || state.failure !== undefined}
-						onStatus={() => void actions.toggleStatus(item.status)}
-						onRemove={() => setAsking("remove")}
-						onSave={() => void session.save().catch(() => {})}
-						onPromote={() => {
-							promotion.reset();
-							setAsking("promote");
-						}}
-					/>
+					<>
+						<Button
+							variant="primary"
+							size="sm"
+							disabled={actions.busy}
+							onClick={() => {
+								promotion.reset();
+								setAsking("promote");
+							}}
+						>
+							{m.promote}
+						</Button>
+						<Button
+							variant="quiet"
+							size="sm"
+							disabled={actions.busy}
+							onClick={() => void actions.toggleStatus(item.status)}
+						>
+							{item.status === "inbox" ? m.archive : m.restore}
+						</Button>
+						<Button variant="danger" size="sm" disabled={actions.busy} onClick={() => setAsking("remove")}>
+							{m.remove}
+						</Button>
+					</>
 				) : undefined
 			}
 		>
 			{item && session && state ? (
-				// 본문 손잡이가 글과 함께 스크롤되고 잘리게, 스크롤은 창이 아니라 모달 끝에 붙은 이 칸이 한다.
 				<ScrollArea corner="none">
 					<Editor
 						item={item}
@@ -235,7 +294,7 @@ export function DetailDialog({ id, onClosed, leave }: DetailDialogProps) {
 			) : query.isError ? (
 				<LoadFailure error={query.error} onRetry={() => void query.refetch()} />
 			) : (
-				<div role="status" aria-label={m.loading} className="flex w-full flex-col gap-5 px-6 py-4">
+				<div role="status" aria-label={m.loading} className="flex w-full flex-col gap-5 px-14 py-4">
 					<Skeleton corner="control" height="control" motion="delayed" />
 					<Skeleton height="line" motion="delayed" />
 				</div>
@@ -254,11 +313,13 @@ export function DetailDialog({ id, onClosed, leave }: DetailDialogProps) {
 			<PromoteDialog
 				open={asking === "promote" && promotion.made === undefined}
 				promotion={promotion}
+				count={1}
+				showIncludeBody={hasContent}
 				onClose={() => {
 					promotion.reset();
 					setAsking(undefined);
 				}}
-				onPromote={() => void actions.promote()}
+				onPromote={(includeBody) => void actions.promote(includeBody)}
 			/>
 			<PromoteWarnings promotion={promotion} onClose={onClosed} />
 		</Dialog>

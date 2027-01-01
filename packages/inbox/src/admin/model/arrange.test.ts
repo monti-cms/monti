@@ -2,10 +2,11 @@ import { expect, it } from "vitest";
 import type { PromoteWarning } from "../../types.ts";
 import { canShowEntryReferences } from "./context.ts";
 import { findRootFolderByName } from "./folder.ts";
-import { reorderPickedIds, togglePickedId } from "./pick.ts";
+import { blocksForInsert, copyTextOf } from "./insert.ts";
+import { togglePickedId } from "./pick.ts";
 import { formatPromoteWarning } from "./warning.ts";
 
-it("INB-ADM-26 선택 순번 · 순서 이동 · 루트 폴더 찾기 · 경고 문구 · 자료 표시 조건을 계산한다", () => {
+it("INB-ADM-26 다중 선택 토글 · 조각 삽입 블록 변환 · 루트 폴더 찾기 · 경고 문구 · 자료 표시 조건을 계산한다", () => {
 	const ids = ["a", "b", "c"];
 	// INB-ADM-26.1
 	expect([togglePickedId(ids, "d"), togglePickedId(ids, "b"), togglePickedId([], "a")]).toEqual([
@@ -13,21 +14,45 @@ it("INB-ADM-26 선택 순번 · 순서 이동 · 루트 폴더 찾기 · 경고 
 		["a", "c"],
 		["a"],
 	]);
+	const safeBlocks = blocksForInsert({
+		title: "제목",
+		link: {
+			url: "https://example.com/post",
+			title: "원문 제목",
+			description: null,
+			image: null,
+			site_name: "example.com",
+		},
+		body: { blocks: [{ id: "old-id", type: "paragraph", content: [{ type: "text", text: "메모 본문" }] }] },
+	});
 	// INB-ADM-26.1
-	expect([reorderPickedIds(ids, 1, 0), reorderPickedIds(ids, 0, 2), reorderPickedIds(ids, 2, 0)]).toEqual([
-		["b", "a", "c"],
-		["b", "c", "a"],
-		["c", "a", "b"],
+	expect(safeBlocks).toEqual([
+		{
+			id: expect.any(String),
+			type: "paragraph",
+			content: [{ type: "text", text: "원문 제목", marks: [{ type: "link", href: "https://example.com/post" }] }],
+		},
+		{ id: expect.any(String), type: "paragraph", content: [{ type: "text", text: "메모 본문" }] },
 	]);
-	const refused = [
-		[1, 1],
-		[0, 3],
-		[3, 0],
-		[-1, 0],
-		[0, -1],
-	] as const;
 	// INB-ADM-26.1
-	expect(refused.map(([from, to]) => reorderPickedIds(ids, from, to) === ids)).toEqual(refused.map(() => true));
+	expect(safeBlocks[1]?.id).not.toBe("old-id");
+	const unsafeBlocks = blocksForInsert({
+		title: "수상한 링크",
+		link: { url: "javascript:alert(1)", title: "위험", description: null, image: null, site_name: null },
+		body: null,
+	});
+	// INB-ADM-26.1
+	expect(unsafeBlocks).toEqual([
+		{ id: expect.any(String), type: "paragraph", content: [{ type: "text", text: "수상한 링크" }] },
+	]);
+	// INB-ADM-26.1
+	expect(
+		copyTextOf({
+			title: "제목",
+			link: { url: "https://example.com/post", title: "원문", description: null, image: null, site_name: null },
+			excerpt: "본문 요약",
+		}),
+	).toBe("제목\nhttps://example.com/post\n본문 요약");
 
 	const folder = (id: string, name: string, parent_id: string | null) => ({ id, name, parent_id });
 	const loose = folder("loose", "Inbox", null);

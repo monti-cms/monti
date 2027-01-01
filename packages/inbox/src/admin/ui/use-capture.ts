@@ -1,23 +1,29 @@
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 import type { InboxCreateInput } from "../../types.ts";
-import { mediaBlockForUpload, type OmniInput } from "../model/capture.ts";
+import { extractLinkUrl, mediaBlockForUpload, memoParagraphsOf } from "../model/capture.ts";
 import { ensureUploadFolder, inboxOf } from "./client.ts";
 import { useInboxUi } from "./inbox-context.tsx";
 
-// 옴니바에 적거나 올린 것을 조각으로 저장한다.
+// Keep식 캡처 카드에 적거나 올린 것을 조각으로 저장한다.
 
 /** URL을 치는 동안 글자마다 미리보기를 묻지 않도록 기다리는 시간(ms). */
 const LINK_DEBOUNCE = 250;
 
-const memoBody = (text: string): InboxCreateInput["body"] => ({
-	blocks: [{ id: crypto.randomUUID(), type: "paragraph", content: [{ type: "text", text }] }],
+const memoBody = (lines: readonly string[]): InboxCreateInput["body"] => ({
+	blocks: lines.map((text) => ({ id: crypto.randomUUID(), type: "paragraph", content: [{ type: "text", text }] })),
 });
 
+export interface ComposerDraft {
+	title: string;
+	text: string;
+	tags: readonly string[];
+}
+
 /** 주소의 미리보기. 입력이 잠시 멈춘 뒤 한 번만 묻고, 조각을 고칠 때 다시 읽지 않도록 `inbox` 밖의 키를 쓴다. */
-export function useLinkPreview(input: OmniInput) {
+export function useLinkPreview(rawUrl: string | null) {
 	const { api } = useInboxUi();
-	const raw = input.kind === "link" ? input.url : "";
+	const raw = rawUrl ?? "";
 	const [url, setUrl] = useState("");
 	useEffect(() => {
 		if (raw === "") {
@@ -85,18 +91,30 @@ export function useCapture() {
 		saving,
 		uploading,
 		error,
-		/** 메모나 링크를 저장하고, 끝나면 `done`을 부른다. 미리보기가 없으면 주소만 저장한다. */
-		save: async (input: OmniInput, preview: InboxCreateInput["link"], done: () => void) => {
-			if (savingRef.current) return;
+		clearError: () => setError(undefined),
+		/** 제목 · 메모 · 링크 · 태그를 조각 하나로 저장한다. 성공하면 `true`다. */
+		save: async (draft: ComposerDraft, preview: InboxCreateInput["link"], done?: () => void): Promise<boolean> => {
+			const title = draft.title.trim();
+			const url = extractLinkUrl(draft.text);
+			const lines = memoParagraphsOf(draft.text, url);
+			if (title === "" && url === null && lines.length === 0) return false;
+			if (savingRef.current) return false;
 			savingRef.current = true;
 			setSaving(true);
 			setError(undefined);
 			try {
-				if (input.kind === "memo") await create({ body: memoBody(input.text) });
-				if (input.kind === "link") await create({ link: preview ?? { url: input.url } });
-				done();
+				const input: InboxCreateInput = {
+					...(title !== "" && { title }),
+					...(url !== null && { link: preview ?? { url } }),
+					...(lines.length > 0 && { body: memoBody(lines) }),
+					...(draft.tags.length > 0 && { tags: [...draft.tags] }),
+				};
+				await create(input);
+				done?.();
+				return true;
 			} catch {
 				setError(m.createError);
+				return false;
 			} finally {
 				savingRef.current = false;
 				setSaving(false);

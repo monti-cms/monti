@@ -12,13 +12,13 @@ import {
 	Toast,
 } from "@monti-cms/ui";
 import { type DragEvent, type KeyboardEvent, type ReactNode, useEffect, useRef, useState } from "react";
+import { ComposerCard } from "./composer-card.tsx";
 import { DetailDialog } from "./detail-dialog.tsx";
 import { FilterBar } from "./filter-bar.tsx";
 import { useInboxUi } from "./inbox-context.tsx";
 import type { ItemsViewProps } from "./item-view.ts";
 import { ListView } from "./list-view.tsx";
 import { MasonryView } from "./masonry-view.tsx";
-import { Omnibar } from "./omnibar.tsx";
 import { PromoteDialog, PromoteWarnings, usePromote } from "./promote.tsx";
 import { useHasStorage, useInboxList } from "./queries.ts";
 import { SelectionPanel } from "./selection-panel.tsx";
@@ -257,7 +257,7 @@ export function InboxPage({ search = "" }: Pick<AdminPluginPageProps, "search">)
 				>
 					{/* 끊기지 않는 긴 글이 화면을 옆으로 밀지 않게, 너비는 담긴 것이 아니라 화면이 정한다. */}
 					<div className="flex flex-1 flex-col gap-4 contain-inline-size">
-						<Omnibar capture={capture} hasStorage={hasStorage} onCreated={notifyArchivedCapture} />
+						<ComposerCard capture={capture} hasStorage={hasStorage} onCreated={notifyArchivedCapture} />
 						<FilterBar
 							status={filters.status}
 							onStatusChange={(next) => {
@@ -287,7 +287,7 @@ export function InboxPage({ search = "" }: Pick<AdminPluginPageProps, "search">)
 				<PromoteDialog
 					open={askingPromote && promotion.made === undefined}
 					promotion={promotion}
-					picks={picks}
+					count={picks.ids.length}
 					onClose={() => {
 						promotion.reset();
 						setAskingPromote(false);

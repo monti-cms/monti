@@ -17,13 +17,19 @@ import {
 	typedIn,
 } from "./__test__/harness.tsx";
 
-// 상단 통합 입력창으로 메모 · 링크 · 파일을 남긴다.
+// Keep식 확장 캡처 카드로 메모 · 링크 · 파일을 남긴다.
 
-it("INB-ADM-7 적은 메모를 문단 하나짜리 조각으로 저장하고 목록에 보인다", async () => {
+async function openComposer() {
+	await omnibar().click();
+	await button("닫기").hover();
+}
+
+it("INB-ADM-7 확장 캡처 카드에 메모를 적고 닫으면 문단 조각으로 자동 저장되고 목록에 보인다", async () => {
 	const inbox = fakeInbox([]);
 	const { invalidate } = openInbox(inbox);
+	await openComposer();
 	await omnibar().fill("새 아이디어 메모");
-	await button("남기기").click();
+	await button("닫기").click();
 	// INB-ADM-7.1
 	await expect
 		.poll(() => inbox.create.mock.calls.map(([input]) => input))
@@ -37,7 +43,7 @@ it("INB-ADM-7 적은 메모를 문단 하나짜리 조각으로 저장하고 목
 			},
 		]);
 	// INB-ADM-7.2
-	await expect.poll(() => typedIn(omnibar())).toBe("");
+	await expect.poll(() => button("닫기").query()).toBeNull();
 	// INB-ADM-7.2
 	expect(invalidate).toHaveBeenCalledWith("inbox");
 	// INB-ADM-7.2
@@ -58,18 +64,20 @@ it("INB-ADM-8 주소를 적으면 미리보기와 함께, 미리보기를 못 �
 		return link;
 	});
 	openInbox(inbox);
+	await openComposer();
 	await omnibar().fill(link.url);
 	// INB-ADM-8.1
 	await expect.poll(() => shown(page.getByText("로컬 퍼스트"))).toBe(true);
 	// INB-ADM-8.1
 	await expect.poll(() => shown(page.getByText("inkandswitch.com", { exact: true }))).toBe(true);
-	await button("링크 저장").click();
+	await button("닫기").click();
 	// INB-ADM-8.1
 	await expect.poll(() => inbox.create.mock.calls.map(([input]) => input)).toStrictEqual([{ link }]);
 
+	await openComposer();
 	await omnibar().fill("https://closed.example/post");
 	await page.getByText("미리보기가 없어요").hover();
-	await button("링크 저장").click();
+	await button("닫기").click();
 	// INB-ADM-8.2
 	await expect
 		.poll(() => inbox.create.mock.calls[1]?.[0])
@@ -125,8 +133,9 @@ it("INB-ADM-10 저장소가 없는 사이트에서는 파일을 받지 않고 �
 
 	dropFile(page.getByRole("region", { name: "인박스" }).element(), sampleFile("shot.png", "image/png"));
 	// 놓은 파일을 올렸다면 먼저 시작했을 저장까지 끝낸 뒤에 센다.
+	await openComposer();
 	await omnibar().fill("뒤이은 메모");
-	await button("남기기").click();
+	await button("닫기").click();
 	await card("뒤이은 메모").hover();
 	// INB-ADM-10.2
 	expect(uploadMedia).not.toHaveBeenCalled();
@@ -134,25 +143,30 @@ it("INB-ADM-10 저장소가 없는 사이트에서는 파일을 받지 않고 �
 	expect(inbox.create).toHaveBeenCalledOnce();
 });
 
-it("INB-ADM-11 빈 입력 · 조합 중 Enter · 두 번 누름은 저장하지 않고 실패하면 적은 것을 남긴다", async () => {
+it("INB-ADM-11 빈 입력 · 조합 중 Escape · 두 번 누름은 저장하지 않고 실패하면 적은 것을 남긴다", async () => {
 	const inbox = fakeInbox([]);
 	const held = heldFailure("INTERNAL_ERROR");
 	inbox.create.mockImplementationOnce(held.answer);
 	openInbox(inbox);
+	await openComposer();
 	await omnibar().fill("   ");
-	await userEvent.keyboard("{Enter}");
+	await button("닫기").click();
 	// INB-ADM-11.1
-	await expect.poll(() => button("남기기").query()).toBeNull();
-	await omnibar().fill("조합 중인 글");
-	omnibar()
-		.element()
-		.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", isComposing: true, bubbles: true, cancelable: true }));
+	await expect.poll(() => button("닫기").query()).toBeNull();
 	// INB-ADM-11.1
 	expect(inbox.create).not.toHaveBeenCalled();
 
-	const save = button("남기기").element() as HTMLButtonElement;
-	save.click();
-	save.click();
+	await openComposer();
+	await omnibar().fill("조합 중인 글");
+	omnibar()
+		.element()
+		.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", isComposing: true, bubbles: true, cancelable: true }));
+	// INB-ADM-11.1
+	expect(inbox.create).not.toHaveBeenCalled();
+
+	const closeBtn = button("닫기").element() as HTMLButtonElement;
+	closeBtn.click();
+	closeBtn.click();
 	held.fail();
 	// INB-ADM-11.2
 	await expect.poll(() => shown(page.getByText("저장하지 못했어요"))).toBe(true);

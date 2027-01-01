@@ -48,7 +48,7 @@ export function fakeInbox(rows: StoredItem[], warnings: PromoteResult["warnings"
 		update: wire(store.update),
 		delete: wire(store.delete),
 		fetchLink: wire(store.fetchLink),
-		promote: wire((input: { ids: string[]; collection: string; locale: string }) => ({
+		promote: wire((input: { ids: string[]; collection: string; locale: string; body?: unknown }) => ({
 			entry: { id: DRAFT_ENTRY, collection: input.collection },
 			items: [],
 			warnings,
@@ -97,6 +97,8 @@ function mount(
 	const queryClient = createAdminQueryClient();
 	queryClient.setDefaultOptions({ queries: { retry: false } });
 	const navigate = vi.fn<AdminPluginApi["navigate"]>();
+	const insertBodyBlocks = vi.fn<AdminPluginApi["insertBodyBlocks"]>(() => true);
+	const openStatusBar = vi.fn<AdminPluginApi["openStatusBar"]>();
 	const uploadMedia = vi.fn(async (file: File, _options?: { folderId?: string | null }) => ({
 		id: `media-${file.name}`,
 		filename: file.name,
@@ -109,6 +111,8 @@ function mount(
 	const api = {
 		language,
 		navigate,
+		insertBodyBlocks,
+		openStatusBar,
 		uploadMedia,
 		invalidate,
 		replaceEntry: vi.fn(),
@@ -133,7 +137,7 @@ function mount(
 		container.remove();
 	});
 	render();
-	return { api, navigate, uploadMedia, invalidate, render };
+	return { api, navigate, insertBodyBlocks, openStatusBar, uploadMedia, invalidate, render };
 }
 
 /** 인박스 페이지를 연다. `search`는 주소의 쿼리 문자열이고, `visit`은 페이지를 연 채 그것만 바꾼다. */
@@ -164,6 +168,16 @@ export function openReferences(inbox: Partial<FakeInbox>, context: AdminPluginCo
 			opened.render();
 		},
 	};
+}
+
+/** 편집기 `/인박스` 슬래시 선택 창을 연다. */
+export function openSlashPicker(inbox: Partial<FakeInbox>, context: AdminPluginContext) {
+	const Picker = inboxAdmin.editorSlash?.[0]?.Picker;
+	if (!Picker) throw new Error("슬래시 항목이 등록되어 있지 않다");
+	const insert = vi.fn<AdminPluginApi["insertBodyBlocks"]>(() => true);
+	const onClose = vi.fn();
+	const opened = mount(inbox, {}, (api) => <Picker api={api} context={context} insert={insert} onClose={onClose} />);
+	return { ...opened, insert, onClose };
 }
 
 /** 훅 하나의 값을 화면 없이 읽는다. */
@@ -206,7 +220,7 @@ export const confirmation = () => page.getByRole("alertdialog");
 /** 조각 카드(목록 보기에서는 줄)의 이름 링크. */
 export const card = (title: string) => page.getByRole("link", { name: title, exact: true });
 /** 빠른 캡처 입력창. */
-export const omnibar = () => page.getByRole("textbox", { name: "메모 남기거나 링크 붙여넣기" });
+export const omnibar = () => page.getByRole("textbox", { name: "메모 작성하거나 링크 붙여넣기…" });
 /** 상단 헤더 검색창. */
 export const searchBox = () => page.getByRole("searchbox", { name: "인박스 검색" });
 
