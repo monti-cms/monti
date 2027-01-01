@@ -332,6 +332,7 @@ export const Admin = () => <MontiAdmin baseUrl="/admin/api" basePath="/admin" pl
 - `api.uploadMedia(file, { folderId?, onProgress?, signal? })`: 호스트의 `UploadTransport`로 파일을 올리고 미디어를 등록한 뒤 `["media"]` 쿼리 캐시를 무효화한다.
 - `useUnsavedGuard(dirty)`: `dirty`가 참인 동안 라우트 이동과 창 닫기를 호스트 이탈 확인 창으로 막고, 페이지 내부 확인용 `confirmDiscard()`를 함께 제공한다. 확인 창이 열린 사이 저장이 끝나 남은 변경이 없으면 창이 닫히고 하려던 이동을 이어 간다.
 - `AdminPlugin.mediaUses`: 미디어 라이브러리 상세 패널의 `쓰는 곳`에서 `"entry"`·`"template"` 외 플러그인 `source_kind` 항목의 제목과 안전한 이동 링크를 표시한다.
+- `AdminPlugin.onEntryCreated(api, { collection, entryId, editorSessionId })`: 편집 화면의 첫 저장으로 글이 생기면 한 번 부른다. 이미 화면을 떠났어도 부른다. 저장하지 않은 새 글(`context.entryId === "new"`)에 딸린 것은 `context.editorSessionId`로 담아 두었다가 여기서 새 글에 적는다. 이 이름은 첫 저장을 지나도 같고 다시 쓰이지 않아, 저장하지 않고 떠난 새 글의 것이 다음 새 글에 섞이지 않는다.
 
 ## 구성
 

@@ -5,6 +5,7 @@ export {
 	type AdminDiagnostic,
 	type AdminEditorSlashItem,
 	type AdminEditorSlashPickerProps,
+	type AdminEntryCreatedEvent,
 	type AdminPlugin,
 	type AdminPluginApi,
 	type AdminPluginContext,

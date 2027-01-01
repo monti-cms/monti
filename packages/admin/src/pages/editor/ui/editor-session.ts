@@ -30,10 +30,12 @@ import { type SessionCore, type SessionTasks, sessionTasks, singleEntry } from "
 // 글 하나를 여는 동안 사는 편집 세션의 실행기. 그 글의 서버 쓰기는 모두 줄 하나에 서서 차례로 나간다.
 // React를 쓰지 않는다. 화면은 `use-editor-session.ts`가 붙인다.
 
-/** 세션이 스스로 부르는 화면 쪽 처리기. 붙어 있을 때만 부른다. */
+/** 세션이 스스로 부르는 화면 쪽 처리기. `entryCreated` 말고는 붙어 있을 때만 부른다. */
 export interface SessionHandlers {
 	/** 새 글이 첫 저장으로 글이 되었다. */
 	created: (entry: Entry) => void;
+	/** 새 글이 서버에 만들어졌다. 화면을 떠난 뒤에 답이 와도 부른다. */
+	entryCreated?: (entry: Entry) => void;
 	/** 글 설정 패널을 열어 안내한다(주소 중복, 빠진 칸). */
 	openSettings: () => void;
 	/** 알림. 말을 만들 때 쓰도록 그때의 상태를 함께 준다. */
@@ -171,7 +173,10 @@ export function createEditorSession(input: EditorSessionInput): EditorSession {
 					: singleEntry(await client.entries.update(request.update), state.entry);
 			update((s) => afterSave(s, sent, entry));
 			invalidate();
-			if ("create" in request && attached) handlers.current.created(entry);
+			if ("create" in request) {
+				handlers.current.entryCreated?.(entry);
+				if (attached) handlers.current.created(entry);
+			}
 			return entry;
 		} catch (error) {
 			return await rejected(error, "update" in request ? (expected ?? state.entry.updated_at) : null);

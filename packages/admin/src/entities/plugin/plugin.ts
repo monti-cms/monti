@@ -4,6 +4,7 @@ import type { Block } from "../../data/types.ts";
 import type {
 	AdminDiagnoseContext,
 	AdminDiagnostic,
+	AdminEntryCreatedEvent,
 	AdminPluginApi,
 	AdminPluginContext,
 	EditorSlashItemSpec,
@@ -24,6 +25,7 @@ import type {
 export type {
 	AdminDiagnoseContext,
 	AdminDiagnostic,
+	AdminEntryCreatedEvent,
 	AdminPluginApi,
 	AdminPluginContext,
 	PluginCallOptions,
@@ -156,6 +158,7 @@ export interface AdminPlugin
 	mediaUses?: readonly AdminPluginMediaUse[];
 	editorSlash?: readonly AdminEditorSlashItem[];
 	diagnoseEntry?: (context: AdminDiagnoseContext) => readonly AdminDiagnostic[];
+	onEntryCreated?: (api: AdminPluginApi, event: AdminEntryCreatedEvent) => void;
 }
 
 /** 플러그인을 적을 때 모양을 맞춰 보게 하는 도우미. 받은 것을 그대로 돌려준다. */

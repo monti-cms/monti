@@ -332,6 +332,7 @@ Plugins can also reuse the host's editor, upload transport, leave guard, and med
 - `api.uploadMedia(file, { folderId?, onProgress?, signal? })`: uploads through the host's `UploadTransport`, registers the media item, and invalidates `["media"]` queries.
 - `useUnsavedGuard(dirty)`: blocks route navigation and browser unload with the host's confirmation dialog while `dirty` is `true`, and exposes `confirmDiscard()` for in-page checks. If a save finishes while the dialog is open and nothing is left unsaved, the dialog closes and the move goes on.
 - `AdminPlugin.mediaUses`: resolves plugin `media_uses` rows (`source_kind` other than `"entry"` / `"template"`) in the Media Library detail panel with titles and safe admin links.
+- `AdminPlugin.onEntryCreated(api, { collection, entryId, editorSessionId })`: runs once when an editor's first save creates the entry, even if the person already left the screen. Keep what belongs to an unsaved entry (`context.entryId === "new"`) under `context.editorSessionId`, then write it to the new entry here. The session id stays the same through the first save and is never reused, so an abandoned new entry can't leak into the next one.
 
 ## Layout
 

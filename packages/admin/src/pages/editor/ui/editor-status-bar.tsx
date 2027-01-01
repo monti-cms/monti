@@ -35,14 +35,15 @@ interface UseEditorStatusBarInput {
 
 /** 지금 글의 맥락. 글을 읽는 동안이나 미번역 화면에서는 주소의 글 · 언어만 알린다. */
 function editorContext({ ctrl, collection, id, locale }: UseEditorStatusBarInput): AdminPluginContext {
-	const { state } = ctrl;
-	if (!state) return { screen: "editor", collection, entryId: id, locale };
+	const { state, editorSessionId } = ctrl;
+	if (!state) return { screen: "editor", collection, entryId: id, editorSessionId, locale };
 	const { slug, fields, body } = state.draft;
 	return {
 		screen: "editor",
 		collection,
 		collectionSchema: ctrl.data.collection,
 		entryId: state.entry.id,
+		editorSessionId,
 		locale: state.entry.locale,
 		entry: isNewEntry(state) ? undefined : state.entry,
 		isDirty: isDirty(state),

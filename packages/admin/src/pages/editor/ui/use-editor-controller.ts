@@ -1,6 +1,9 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useState } from "react";
 import type { Entry } from "../../../data/types.ts";
 import { entryHasPublished } from "../../../entities/entry/model/entry.ts";
+import { usePluginApi } from "../../../entities/plugin/api/plugin-api.ts";
+import { notifyEntryCreated } from "../../../entities/plugin/model/entry-created.ts";
+import { usePlugins } from "../../../entities/plugin/ui/plugins-provider.tsx";
 import { usePublishCopy } from "../../../entities/schema/ui/publish-copy.tsx";
 import { errorMessage, useMessages } from "../../../shared/i18n/i18n.tsx";
 import type { EditorDraft } from "../model/editor-model.ts";
@@ -57,6 +60,10 @@ export function useEditorController({
 	const [revertConfirmOpen, setRevertConfirmOpen] = useState(false);
 	const [trashConfirmOpen, setTrashConfirmOpen] = useState(false);
 	const isPublishedView = version === "published";
+	const plugins = usePlugins();
+	const pluginApi = usePluginApi();
+	// 이 훅은 글 하나를 여는 동안 산다(`useSessionKey`). 새 글이 글이 되어도 이어지고, 다른 글을 열면 새로 마운트되어 바뀐다.
+	const [editorSessionId] = useState(() => crypto.randomUUID());
 
 	const data = useEditorData({
 		collectionKey,
@@ -78,6 +85,8 @@ export function useEditorController({
 				adopt(entry);
 				onOpenEntry({ id: entry.id, locale: entry.locale, replace: true });
 			},
+			entryCreated: ({ collection, id: entryId }) =>
+				notifyEntryCreated(plugins, pluginApi, { collection, entryId, editorSessionId }),
 			openSettings: onOpenSettings,
 			notice: (notice, current) => {
 				if (data.collection) pushToast(noticeText(m, copy, notice, data.collection, current.draft));
@@ -226,6 +235,7 @@ export function useEditorController({
 	};
 
 	return {
+		editorSessionId,
 		version,
 		setVersion,
 		showDraft,

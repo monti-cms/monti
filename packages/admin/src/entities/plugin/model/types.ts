@@ -10,7 +10,12 @@ export interface AdminPluginContext {
 	collection?: string;
 	/** 편집 화면에 열린 컬렉션의 스키마. */
 	collectionSchema?: Collection;
+	/** 편집 화면에 열린 글의 id. 아직 저장하지 않은 새 글은 `"new"`다. */
 	entryId?: string;
+	/**
+	 * 편집 화면에서 글 하나를 연 동안의 이름. 새 글이 첫 저장으로 글이 되어도 그대로이고, 다른 글이나 다른 새 글을 열면 바뀌며 다시 쓰이지 않는다.
+	 */
+	editorSessionId?: string;
 	locale?: string;
 	/** 편집 화면에 열린 글의 마지막 서버 상태(발행 상태 · `updated_at` · `published_at`). */
 	entry?: Entry;
@@ -18,6 +23,14 @@ export interface AdminPluginContext {
 	isDirty?: boolean;
 	/** 편집 화면에서 글을 연 동안의 지금 초안(저장 전 값 포함). */
 	draft?: { slug: string | null; fields: Record<string, unknown>; body?: Doc };
+}
+
+/** 편집 중이던 새 글이 첫 저장으로 글이 되었다(`onEntryCreated`). */
+export interface AdminEntryCreatedEvent {
+	collection: string;
+	entryId: string;
+	/** 새 글을 쓰던 편집 화면의 `AdminPluginContext.editorSessionId`. */
+	editorSessionId: string;
 }
 
 /** 글쓰기 진단(`diagnoseEntry`)이 받는 지금 초안. */
@@ -165,4 +178,9 @@ export interface PluginSpec<
 	mediaUses?: readonly U[];
 	editorSlash?: readonly E[];
 	diagnoseEntry?: (context: AdminDiagnoseContext) => readonly AdminDiagnostic[];
+	/**
+	 * 편집 중이던 새 글이 서버에 만들어진 직후 한 번 부른다. 저장하는 사이 편집 화면을 떠났어도 글이 만들어졌으면 부른다. 복제하거나
+	 * 관계 칸에서 만든 글에는 부르지 않는다. 오류를 내도 저장과 다른 플러그인에 번지지 않는다.
+	 */
+	onEntryCreated?: (api: AdminPluginApi, event: AdminEntryCreatedEvent) => void;
 }
