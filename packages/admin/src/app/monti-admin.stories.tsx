@@ -237,6 +237,37 @@ export const RegressionSidePanelKeepsListSearch: Story = {
 	},
 };
 
+export const RegressionSidePanelEscapeReturnsToRow: Story = {
+	name: "회귀: 키보드로 연 태그 옆 패널을 Escape로 닫으면, 저장하지 않고 나가도 열었던 태그로 초점이 돌아온다",
+	args: { hash: "#/c/tags" },
+	play: async ({ canvas, canvasElement, userEvent }) => {
+		const firstTag = () => canvasElement.querySelector<HTMLElement>('tbody a[href^="#/c/tags/"]');
+		await waitFor(() => expect(firstTag()).toBeVisible(), { timeout: 5000 });
+		const row = firstTag();
+		const open = async () => {
+			row?.focus();
+			await userEvent.keyboard("{Enter}");
+			const name = await canvas.findByRole("textbox", { name: "이름" }, { timeout: 5000 });
+			name.focus();
+			return name;
+		};
+		const gone = () => waitFor(() => expect(canvas.queryByRole("textbox", { name: "이름" })).toBeNull());
+		await open();
+		await userEvent.keyboard("{Escape}");
+		await gone();
+		expect(document.activeElement).toBe(row);
+
+		await userEvent.type(await open(), "!");
+		await userEvent.keyboard("{Escape}");
+		await userEvent.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: "나가기" }));
+		await gone();
+		await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
+		// 확인 창이 제 초점까지 돌려줄 만큼 기다린다.
+		await new Promise((resolve) => setTimeout(resolve, 200));
+		expect(document.activeElement).toBe(row);
+	},
+};
+
 export const RegressionNewEntryLeaveAsksOnce: Story = {
 	name: "회귀: 새 글의 첫 저장은 주소를 막지 않고, 고친 채 사이드바로 나가면 편집기 창 하나로 한 번만 묻는다",
 	args: { hash: "#/c/posts/new" },

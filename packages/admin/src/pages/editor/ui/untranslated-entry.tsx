@@ -108,6 +108,7 @@ export function UntranslatedSidePanel({
 	);
 	return (
 		<FloatingPanel
+			takesFocus
 			width="md"
 			title={title}
 			closeLabel={m.editor.panel.closeDetail}
