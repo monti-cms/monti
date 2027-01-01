@@ -131,6 +131,12 @@ export {
 	type FootnoteListProps,
 } from "./patterns/footnote-list.tsx";
 export { IconPicker, type IconPickerGroup, type IconPickerProps } from "./patterns/icon-picker.tsx";
+export {
+	ImpactItem,
+	type ImpactItemProps,
+	ImpactList,
+	type ImpactListProps,
+} from "./patterns/impact-list.tsx";
 export { LoadMore, type LoadMoreProps } from "./patterns/load-more.tsx";
 export {
 	LocaleMenu,

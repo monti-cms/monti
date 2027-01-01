@@ -10,6 +10,7 @@ import type { CollectionDraft, FieldDraft } from "../model/schema-draft.ts";
 import { type FieldPlace, own, placeId } from "../model/schema-edit.ts";
 import { isDeletionWidened } from "../model/schema-merge.ts";
 import { type DraftErrors, problemsLeft } from "../model/schema-save.ts";
+import { type ChangeTarget, dirtyTabsOf, settingsChangesOf } from "../model/settings-changes.ts";
 import {
 	type CollectionsEdit,
 	collectionsEditOf,
@@ -211,6 +212,11 @@ export function useSettingsWork({ activeTab, location, onSelectTab, onNavigate, 
 		isDev,
 		isReadOnly,
 		isDirty,
+		dirtyTabs: dirtyTabsOf(state.draft),
+		/** 저장하지 않은 변경들과, 그 하나의 자리로 옮기기. 적던 새 폼이 있으면 여느 이동처럼 먼저 묻는다. */
+		changes: settingsChangesOf(state.draft),
+		goToChange: (target: ChangeTarget) =>
+			target.tab === "collections" ? onNavigate(target.location) : onSelectTab({ kind: "builtin", tab: target.tab }),
 		pending,
 		/** 로그인 세션마다 다른 수. 새로 만드는 폼을 여기에 묶는다. */
 		epoch,

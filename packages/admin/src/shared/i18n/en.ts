@@ -197,7 +197,6 @@ export const en: Messages = {
 		saving: "Saving",
 		saved: "Saved",
 		savedShort: "Saved",
-		unsaved: "Unsaved changes",
 		unsavedShort: "Unsaved",
 		leaveTitle: "Leave without saving?",
 		leaveNote: "Your unsaved changes will be lost.",
@@ -527,36 +526,55 @@ export const en: Messages = {
 		loadErrorTitle: "Could not load settings",
 		readOnly: "Read only",
 		devOnlyNote: "Editable on the development server only.",
+		changes: {
+			label: "Unsaved changes",
+			count: (count) => `${count.toLocaleString("en")} ${count === 1 ? "change" : "changes"}`,
+			kinds: {
+				siteName: "Edited",
+				localeSource: "Source changed",
+				localeAdded: "Added",
+				localeRemoved: "Deleted",
+				localeReordered: "Reordered",
+				collectionAdded: "Added",
+				collectionEdited: "Edited",
+				collectionBodyOff: "Body off",
+				collectionRemoved: "Deleted",
+				collectionsReordered: "Reordered",
+				fieldAdded: "Added",
+				fieldEdited: "Edited",
+				fieldRemoved: "Deleted",
+				branchRemoved: "Branch deleted",
+				fieldsReordered: "Fields reordered",
+			},
+		},
 		confirm: {
 			title: "Save these changes?",
-			note: "The changes below take effect as soon as you save.",
 			impacts: {
 				source: {
-					title: (name) => `Make “${name}” the source language`,
-					note: () => "New entries will default to this language. Existing entries keep their current source language.",
+					action: "Make source",
+					note: () => "New entries default to this language; existing entries stay unchanged.",
 				},
 				locale: {
-					title: (name) => `Remove the “${name}” language`,
-					note: () =>
-						"It will be hidden from the editor and list language selectors. Existing translated entries are not deleted.",
+					action: "Delete language",
+					note: () => "Hidden from language pickers; existing translations are kept.",
 				},
 				collection: {
-					title: (name) => `Delete the “${name}” collection`,
-					note: () => "Its entries, including those in the trash, are erased and can't be restored.",
+					action: "Delete collection",
+					note: () => "Deletes all entries including trash. This cannot be undone.",
 				},
 				body: {
-					title: (name) => `Turn off the body of “${name}”`,
-					note: () => "Every entry's body is erased and can't be restored.",
+					action: "Turn off body",
+					note: () => "Deletes body content from all entries. This cannot be undone.",
 				},
 				field: {
-					title: (name) => `Delete the “${name}” field`,
-					note: () => "Its value is erased from every entry and can't be restored.",
+					action: "Delete field",
+					note: () => "Deletes this field's values from all entries. This cannot be undone.",
 				},
 				branch: {
-					title: (name) => `Delete the “${name}” branch`,
+					action: "Delete branch",
 					note: (fields) =>
 						fields > 0
-							? `${fields} ${fields === 1 ? "sub-field" : "sub-fields"} and all saved values are erased and can't be restored.`
+							? `Deletes ${fields} ${fields === 1 ? "sub-field" : "sub-fields"} and values. This cannot be undone.`
 							: "Entries using this branch need a new choice before publishing.",
 				},
 			},
@@ -574,7 +592,7 @@ export const en: Messages = {
 			down: "Move down",
 			makeSource: "Make source",
 			sourceKept: (name) => `The source stays “${name}”, which was saved first.`,
-			remove: (name) => `Remove ${name}`,
+			remove: (name) => `Delete ${name}`,
 			add: "Add language",
 			search: "Search by name or code",
 			searchEmpty: "No matching languages",

@@ -86,14 +86,14 @@ export type ImpactKind = "source" | "locale" | "collection" | "body" | "field" |
 /** 저장된 데이터가 지워지거나 크게 달라지는 변경 하나. `name`은 겹치지 않는 자리 이름, `fields`는 함께 지워지는 필드들이다. */
 export interface Impact extends DeletedBranch {
 	kind: ImpactKind;
-	/** 화면에 보일 이름(`글 › 머리 › 영상`). */
-	label: string;
+	/** 화면에 보일 경로 조각(`["글", "머리", "영상"]`). 언어는 `[code]`다. */
+	path: readonly string[];
 }
 
-const impact = (kind: ImpactKind, id: string, label: string, fields: readonly string[] = []): Impact => ({
+const impact = (kind: ImpactKind, id: string, path: readonly string[], fields: readonly string[] = []): Impact => ({
 	kind,
 	name: `${kind}:${id}`,
-	label,
+	path,
 	fields,
 });
 
@@ -101,32 +101,35 @@ function localeImpacts({ locales }: SettingsDraft): Impact[] {
 	if (locales === undefined) return [];
 	const { base, mine } = locales;
 	const [source = ""] = mine;
-	const removed = base.filter((code) => !mine.includes(code)).map((code) => impact("locale", code, code));
-	return source === base[0] ? removed : [impact("source", source, source), ...removed];
+	const removed = base.filter((code) => !mine.includes(code)).map((code) => impact("locale", code, [code]));
+	return source === base[0] ? removed : [impact("source", source, [source]), ...removed];
 }
 
 /** 조건부 필드에서 지워지는 분기와, 남은 분기에서 지워지는 하위 필드. */
-function branchImpacts(place: FieldPlace, label: string, base: Field, mine: Field): Impact[] {
+function branchImpacts(place: FieldPlace, trail: readonly string[], base: Field, mine: Field): Impact[] {
 	if (base.type !== "conditional" || mine.type !== "conditional") return [];
 	return Object.entries(base.options).flatMap(([name, { fields }]) => {
 		const at = { collection: place.collection, path: pathIn(place.path, name) };
 		const kept = own(mine.options, name);
-		if (kept !== undefined) return fieldImpacts(at, `${label} › ${name}`, fields, kept.fields);
-		return deletedBranches(base, [name]).map((gone) =>
-			impact("branch", placeId(at), `${label} › ${name}`, gone.fields),
-		);
+		if (kept !== undefined) return fieldImpacts(at, [...trail, name], fields, kept.fields);
+		return deletedBranches(base, [name]).map((gone) => impact("branch", placeId(at), [...trail, name], gone.fields));
 	});
 }
 
 /** 모인 곳 하나에서 지워지는 필드와 분기. `at.path`가 없으면 컬렉션의 최상위다. */
-function fieldImpacts(at: { collection: string; path?: string }, label: string, base: Fields, mine: Fields): Impact[] {
+function fieldImpacts(
+	at: { collection: string; path?: string },
+	trail: readonly string[],
+	base: Fields,
+	mine: Fields,
+): Impact[] {
 	return Object.entries(base).flatMap(([key, field]) => {
 		const place = { collection: at.collection, path: pathIn(at.path, key) };
-		const name = `${label} › ${field.label || key}`;
+		const nextTrail = [...trail, field.label || key];
 		const next = own(mine, key);
-		if (next !== undefined) return branchImpacts(place, name, field, next);
+		if (next !== undefined) return branchImpacts(place, nextTrail, field, next);
 		const [, ...inner] = placesIn(at.collection, { [key]: field }).map(({ path }) => path);
-		return [impact("field", placeId(place), name, inner)];
+		return [impact("field", placeId(place), nextTrail, inner)];
 	});
 }
 
@@ -137,12 +140,12 @@ function collectionImpacts(key: string, base: Collection, mine: Collection | und
 			impact(
 				"collection",
 				key,
-				label,
+				[label],
 				placesIn(key, base.fields).map(({ path }) => path),
 			),
 		];
-	const body = base.body === true && mine.body !== true ? [impact("body", key, label)] : [];
-	return [...body, ...fieldImpacts({ collection: key }, label, base.fields, mine.fields)];
+	const body = base.body === true && mine.body !== true ? [impact("body", key, [label])] : [];
+	return [...body, ...fieldImpacts({ collection: key }, [label], base.fields, mine.fields)];
 }
 
 /** 저장하기 전에 물어야 하는 변경 모두. 아직 저장하지 않은 것을 지운 것은 담지 않는다. */

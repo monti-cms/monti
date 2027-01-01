@@ -333,7 +333,7 @@ export const AdmSet7: Story = {
 		await saveAll(canvas);
 		const dialog = await findDialog();
 		// ADM-SET-7.1
-		await waitFor(() => expect(dialog.getByText(/기본 언어로 선택돼요/)).toBeVisible());
+		await waitFor(() => expect(dialog.getByText(/기본 언어가 바뀌고/)).toBeVisible());
 		// ADM-SET-7.1
 		expect(languageCalls).toEqual([]);
 		await answerDialog("저장");
@@ -363,7 +363,7 @@ export const AdmSet8: Story = {
 	name: "ADM-SET-8 개발 서버의 언어 탭에서 언어를 뺀 뒤 상단 저장 확인 대화창에서 취소하면 서버에 반영되지 않고 되돌리기로 복원할 수 있다",
 	render: () => <LanguagesStory createClient={createTwoLocaleClient} />,
 	play: async ({ canvas }) => {
-		await chooseMenu(canvas, "en", "en 빼기");
+		await chooseMenu(canvas, "en", "en 삭제");
 		await cancelSaveAndRevert(canvas);
 		// ADM-SET-8.2
 		await waitFor(() => expect(localeRows()).toEqual(["ko", "en"]));
@@ -376,7 +376,7 @@ export const AdmSet9: Story = {
 	name: "ADM-SET-9 개발 서버의 언어 탭에서 언어를 뺀 뒤 상단 저장 확인 대화창에서 승인하면 해당 언어가 제외된다",
 	render: () => <LanguagesStory createClient={createTwoLocaleClient} />,
 	play: async ({ canvas }) => {
-		await chooseMenu(canvas, "en", "en 빼기");
+		await chooseMenu(canvas, "en", "en 삭제");
 		await saveAll(canvas);
 		await answerDialog("저장");
 		// ADM-SET-9.1
@@ -681,7 +681,7 @@ export const AdmSet22: Story = {
 	},
 	play: async ({ canvas }) => {
 		await userEvent.click(await canvas.findByRole("button", { name: "ko 더 보기" }));
-		const removeItem = await screen.findByRole("menuitem", { name: "ko 빼기" });
+		const removeItem = await screen.findByRole("menuitem", { name: "ko 삭제" });
 		// ADM-SET-22.1
 		expect(removeItem).toHaveAttribute("aria-disabled", "true");
 	},

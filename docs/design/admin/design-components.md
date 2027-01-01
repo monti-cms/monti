@@ -227,7 +227,7 @@ Lucide 아이콘을 한 굵기(1.75)와 세 크기(`sm` 14 · `md` 16 · `lg` 20
 
 이름 옆의 작은 표시다. 스토리: `badge.stories.tsx`.
 
-- `Badge`는 한두 낱말의 상태 말(`원문 바뀜`)이다. `fill` 바탕에 `control` 모서리, `caption` 500 글자, 좌우 안쪽 여백 6px이고 좁은 자리에서도 줄지 않는다. `tone="warning"`이면 글자가 `status-changed`, 기본은 흐린 글자다.
+- `Badge`는 한두 낱말의 상태 말(`원문 바뀜`)이나 언어 코드(`en`, `mono`)다. `fill` 바탕에 `control` 모서리, `caption` 500(또는 `mono` 고정폭) 글자, 좌우 안쪽 여백 6px이고 좁은 자리에서도 줄지 않는다. `tone="warning"`이면 글자가 `status-changed`, 기본은 흐린 글자다.
 - `CountBadge`는 참 원 모양의 개수, `FieldAffix`는 입력칸 옆에 같은 높이(32px)로 붙는 고정 글자(`.png`)다.
 - `IconHint`는 이름 옆에 글자·바탕 없이 붙는 옅은 12px 상태 아이콘(`Lock` 등)이다. 가리키거나 키보드 초점이 닿으면 `Tooltip`으로 이유를 알리고 접근성 이름(`role="img"`, `aria-label`)을 제공한다.
 
@@ -435,6 +435,12 @@ Bear · Obsidian처럼 기호까지 모두 보이는 마크다운 · MDX 원문�
 - `onOpenChange`는 폭이 560px 이상인지(`roomy`)를 함께 알린다. 좁은데 패널이 열려 있으면 부르는 쪽이 패널을 닫고 미리보기를 보인다.
 - 닫기나 판 안의 Escape로 닫으면 초점이 `미리보기` 버튼으로 돌아온다. 열 때는 초점을 옮기지 않는다.
 
+#### ImpactList · ImpactItem
+
+확인 대화상자(`ConfirmDialog`) 본문 구획 안에서 저장·삭제 시 함께 적용되는 영향 항목을 구조화해 보여 주는 목록이다. 항목 사이는 14px 여백으로 띄우고 바깥 3구획 경계선과 경쟁하는 내부 선은 두지 않는다. 스토리: `impact-list.stories.tsx`.
+
+- 각 `ImpactItem`은 왼쪽에 대상 이름(`wrap-anywhere font-medium text-ink`), 오른쪽에 뱃지 모양의 짧은 작업 태그(`danger` `danger-soft` 바탕 + 빨간 글자 · `neutral` `fill` 바탕 + 흐린 글자), 아래에 1줄 결과 설명(`text-ink-soft text-type-caption`)을 둔다.
+
 #### SwitchBar · SwitchBarItem
 
 탭 아래에서 볼 대상을 가로 한 줄로 고르는 줄이다. 지금 보는 항목은 바탕 없이 굵은 글자로만 서서 위의 `Tabs`와 겹쳐 보이지 않으며, 글자 크기는 부모 `Tab`(`control`, 13px)을 넘지 않는다(`control` 13px). 스토리: `switch-bar.stories.tsx`.
@@ -480,7 +486,7 @@ Bear · Obsidian처럼 기호까지 모두 보이는 마크다운 · MDX 원문�
 - 떠 있는 판이고 `rounded-block` 모서리, 안쪽 여백 20px, 폭 최대 384px, 사이 16px, `shadow-float`이며 뒤에 `overlay` 막이 깔린다. 제목은 한 줄 `heading`, 설명은 흐린 `menu`다. 본문은 넘치면 제 안에서 스크롤하고, `actions`는 오른쪽 아래에 8px 사이로 선다.
 - `Dialog`의 제목 줄(최소 32px) 오른쪽 끝에는 닫기 버튼(28px 투명 아이콘 버튼, 이름 `닫기`)이 늘 서고, 그 왼쪽에 `headerActions`(검색칸 · `올리기`)가 8px 사이로 선다.
 - `Dialog`의 `size`는 `md`(기본, 폭 384px)와 `lg`다. `lg`는 미디어 고르기처럼 격자를 담는 자리이고 폭 864 · 높이 592px로 고정되어, 찾은 개수가 달라져도 창 크기가 그대로다. 버튼 줄 위에 판 끝까지 닿는 `line` 윗선이 서고 본문은 그 선까지 스크롤된다. 창이 작으면 둘레에 16px를 남기고 줄어든다.
-- `Dialog`는 닫기 버튼 · Escape · 바깥 클릭으로 닫힌다. `ConfirmDialog`는 바깥을 눌러도 닫히지 않고 `취소`(투명 버튼)와 확인으로만 끝난다. 확인 버튼은 `primary`이고, `danger`면 빨간 글자 버튼이다. 설명 아래에 `children`으로 목록이나 실패한 까닭을 덧붙일 수 있고, 넘치면 그 칸만 스크롤된다. `pending`이면 확인 버튼이 도는 표시로 바뀌고 두 버튼과 Escape가 모두 막힌다.
+- `Dialog`는 닫기 버튼 · Escape · 바깥 클릭으로 닫힌다. `ConfirmDialog`는 바깥을 눌러도 닫히지 않고 `취소`(투명 버튼)와 확인으로만 끝난다. 확인 버튼은 `primary`이고, `danger`면 빨간 글자 버튼이다. `children`으로 목록이나 상세 내용을 덧붙이면 머리 · 본문 · 버튼 줄을 판 끝까지 닿는 1px 선(`border-line dark:border-line-soft`)으로 3구획 분리하고 본문만 스크롤된다. `pending`이면 확인 버튼이 도는 표시로 바뀌고 두 버튼과 Escape가 모두 막힌다.
 
 #### Banner
 
