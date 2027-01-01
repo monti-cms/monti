@@ -1122,7 +1122,7 @@ export const RegressionLanguageUpdatePreservesServerAddedCollection: Story = {
 		return <PluginAppHost initialEntries={["/settings/languages"]} plugins={[]} client={client} />;
 	},
 	play: async ({ canvas, canvasElement }) => {
-		await canvas.findByRole("button", { name: "ko 더 보기" });
+		await canvas.findByRole("button", { name: "한국어 더 보기" });
 		regPreserveServerCollection?.updateSnapshot((prev) => ({
 			...prev,
 			schema: {

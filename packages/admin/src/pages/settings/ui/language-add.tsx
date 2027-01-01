@@ -1,9 +1,10 @@
 import { Button, Divider, Field, Icon, Input, Popover, PopoverItem, SearchInput } from "@monti-cms/ui";
-import { Plus } from "lucide-react";
+import { ArrowLeft, Plus } from "lucide-react";
 import { type FormEvent, type KeyboardEvent, useState } from "react";
 import { useMessages } from "../../../shared/i18n/i18n.tsx";
 import { isComposingKey } from "../../../shared/lib/keyboard.ts";
 import { filterLanguageOptions, validateNewLocale } from "../model/language-options.ts";
+import { LocaleName } from "./locale-name.tsx";
 
 export interface LanguageAddProps {
 	locales: readonly string[];
@@ -23,8 +24,7 @@ export function LanguageAdd({ open, onOpenChange, disabled, ...props }: Language
 	return (
 		<Popover
 			align="start"
-			// 찾는 동안은 버튼이 이미 말한 `언어 추가`를 되풀이하지 않는다.
-			title={typing ? m.typeCode : undefined}
+			// 버튼이 이미 말한 `언어 추가`도, 코드 칸의 이름이 말하는 것도 제목으로 되풀이하지 않는다.
 			label={m.add}
 			open={open}
 			onOpenChange={(next) => {
@@ -82,12 +82,11 @@ function LanguageSearch({ locales, uiLocale, onAdd, onType }: StepProps & { onTy
 		>
 			<SearchInput size="sm" autoFocus value={query} onValueChange={setQuery} placeholder={m.search} />
 			<div className="flex max-h-52 flex-col overflow-y-auto">
-				{options.map(({ code, name }, index) => (
+				{options.map(({ code }, index) => (
 					<div key={code} className="shrink-0">
 						{/* Tab은 목록을 한 번에 지나 `직접 코드 입력`으로 간다. 목록 안은 화살표로 옮긴다. */}
 						<PopoverItem tabIndex={index === 0 ? undefined : -1} onClick={() => onAdd(code)}>
-							<span className="min-w-0 flex-1 truncate">{name}</span>
-							<span className="font-mono text-ink-soft text-type-caption">{code}</span>
+							<LocaleName code={code} />
 						</PopoverItem>
 					</div>
 				))}
@@ -130,6 +129,7 @@ function CodeForm({ locales, onAdd, onSearch }: StepProps & { onSearch: () => vo
 			</Field>
 			<div className="flex items-center justify-between gap-2">
 				<Button variant="quiet" size="sm" onClick={onSearch}>
+					<Icon icon={ArrowLeft} size="sm" />
 					{m.backToSearch}
 				</Button>
 				<Button type="submit" variant="primary" size="sm">

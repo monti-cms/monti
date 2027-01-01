@@ -255,7 +255,7 @@ export const AdmSet5: Story = {
 		return <SettingsStoryHost initialTab={{ kind: "builtin", tab: "languages" }} client={client} />;
 	},
 	play: async ({ canvas, canvasElement }) => {
-		await canvas.findByRole("button", { name: "ko 더 보기" });
+		await canvas.findByRole("button", { name: "한국어 더 보기" });
 		const koRow = canvasElement.querySelector('[data-locale="ko"]') as HTMLElement;
 		await pickLanguage(canvas, "일본", "일본어 ja");
 		await waitFor(() =>
@@ -314,7 +314,7 @@ export const AdmSet6: Story = {
 	name: "ADM-SET-6 개발 서버의 언어 탭에서 보조 언어 순서를 옮겨 상단 저장으로 저장하고 첫 번째 원문 언어 자리는 고정한다",
 	render: () => <LanguagesStory createClient={createThreeLocaleClient} />,
 	play: async ({ canvas }) => {
-		await chooseMenu(canvas, "ja", "위로");
+		await chooseMenu(canvas, "일본어", "위로");
 		await saveAll(canvas);
 		// ADM-SET-6.1
 		await waitFor(() =>
@@ -329,7 +329,7 @@ export const AdmSet7: Story = {
 	name: "ADM-SET-7 개발 서버의 언어 탭에서 원문으로 정한 뒤 상단 저장 확인 대화창에서 승인하면 첫 번째 언어로 반영된다",
 	render: () => <LanguagesStory createClient={createTwoLocaleClient} />,
 	play: async ({ canvas }) => {
-		await chooseMenu(canvas, "en", "원문으로 정하기");
+		await chooseMenu(canvas, "영어", "원문으로 정하기");
 		await saveAll(canvas);
 		const dialog = await findDialog();
 		// ADM-SET-7.1
@@ -350,7 +350,7 @@ export const AdmSet34: Story = {
 	name: "ADM-SET-34 개발 서버의 언어 탭에서 원문으로 정한 뒤 상단 저장 확인 대화창에서 취소하면 서버에 반영되지 않고 되돌리기로 복원할 수 있다",
 	render: () => <LanguagesStory createClient={createTwoLocaleClient} />,
 	play: async ({ canvas }) => {
-		await chooseMenu(canvas, "en", "원문으로 정하기");
+		await chooseMenu(canvas, "영어", "원문으로 정하기");
 		await cancelSaveAndRevert(canvas);
 		// ADM-SET-34.2
 		await waitFor(() => expect([localeRows(), sourceRow(canvas)]).toEqual([["ko", "en"], "ko"]));
@@ -363,7 +363,7 @@ export const AdmSet8: Story = {
 	name: "ADM-SET-8 개발 서버의 언어 탭에서 언어를 뺀 뒤 상단 저장 확인 대화창에서 취소하면 서버에 반영되지 않고 되돌리기로 복원할 수 있다",
 	render: () => <LanguagesStory createClient={createTwoLocaleClient} />,
 	play: async ({ canvas }) => {
-		await chooseMenu(canvas, "en", "en 삭제");
+		await chooseMenu(canvas, "영어", "영어 삭제");
 		await cancelSaveAndRevert(canvas);
 		// ADM-SET-8.2
 		await waitFor(() => expect(localeRows()).toEqual(["ko", "en"]));
@@ -376,7 +376,7 @@ export const AdmSet9: Story = {
 	name: "ADM-SET-9 개발 서버의 언어 탭에서 언어를 뺀 뒤 상단 저장 확인 대화창에서 승인하면 해당 언어가 제외된다",
 	render: () => <LanguagesStory createClient={createTwoLocaleClient} />,
 	play: async ({ canvas }) => {
-		await chooseMenu(canvas, "en", "en 삭제");
+		await chooseMenu(canvas, "영어", "영어 삭제");
 		await saveAll(canvas);
 		await answerDialog("저장");
 		// ADM-SET-9.1
@@ -446,7 +446,7 @@ export const AdmSet10: Story = {
 		// ADM-SET-10.2
 		expect([
 			canvas.queryByRole("button", { name: "언어 추가" }),
-			canvas.queryByRole("button", { name: "en 더 보기" }),
+			canvas.queryByRole("button", { name: "영어 더 보기" }),
 		]).toEqual([null, null]);
 	},
 };
@@ -680,8 +680,8 @@ export const AdmSet22: Story = {
 		return <SettingsStoryHost initialTab={{ kind: "builtin", tab: "languages" }} client={client} />;
 	},
 	play: async ({ canvas }) => {
-		await userEvent.click(await canvas.findByRole("button", { name: "ko 더 보기" }));
-		const removeItem = await screen.findByRole("menuitem", { name: "ko 삭제" });
+		await userEvent.click(await canvas.findByRole("button", { name: "한국어 더 보기" }));
+		const removeItem = await screen.findByRole("menuitem", { name: "한국어 삭제" });
 		// ADM-SET-22.1
 		expect(removeItem).toHaveAttribute("aria-disabled", "true");
 	},
@@ -821,6 +821,51 @@ export const RegressionLanguageArrows: Story = {
 		await popover.findByRole("status");
 		await userEvent.keyboard("{ArrowDown}");
 		expect(typeCode).toHaveFocus();
+	},
+};
+
+export const RegressionLanguageCodeForm: Story = {
+	name: "회귀: 직접 코드 입력은 칸 이름을 한 번만 말하고, 언어 검색으로 돌아가는 화살표 단추가 입력칸 왼쪽 끝에 맞춰 선다",
+	render: () => <SettingsStoryHost initialTab={{ kind: "builtin", tab: "languages" }} />,
+	play: async ({ canvas }) => {
+		const popover = await openLanguageAdd(canvas);
+		await press(popover, "직접 코드 입력");
+		const input = await popover.findByRole("textbox", { name: "새 언어 코드" });
+		const panel = document.querySelector('[data-slot="popover-content"]') as HTMLElement;
+		await Promise.all(panel.getAnimations().map((animation) => animation.finished));
+		expect([popover.queryByRole("heading"), popover.queryByText("직접 코드 입력")]).toEqual([null, null]);
+		const back = popover.getByRole("button", { name: "언어 검색" });
+		expect(back.querySelector("svg")).not.toBeNull();
+		const box = input.getBoundingClientRect();
+		expect(Math.abs(back.getBoundingClientRect().left - box.left)).toBeLessThanOrEqual(1);
+		const submit = popover.getByRole("button", { name: "언어 추가" }).getBoundingClientRect();
+		expect(Math.abs(submit.right - box.right)).toBeLessThanOrEqual(1);
+		await userEvent.click(back);
+		expect(await popover.findByRole("searchbox")).toBeVisible();
+	},
+};
+
+export const RegressionLanguageNames: Story = {
+	name: "회귀: 언어는 이름 뒤에 상자 없는 코드로 보이고, 메뉴는 이름으로 부르며 이름을 모르는 코드만 코드로 부른다",
+	render: () => {
+		const [client] = useState(() => {
+			const base = createMemoryClient({ dev: true });
+			base.updateSnapshot((prev) => ({ ...prev, schema: { ...prev.schema, locales: ["ko", "en", "ko_KR"] } }));
+			return base;
+		});
+		return <SettingsStoryHost initialTab={{ kind: "builtin", tab: "languages" }} client={client} />;
+	},
+	play: async ({ canvas }) => {
+		await canvas.findByRole("button", { name: "영어 더 보기" });
+		const rows = [...document.querySelectorAll<HTMLElement>('[data-slot="settings-locale-row"]')];
+		expect(rows.map((row) => row.textContent)).toEqual(["한국어 ko원문", "영어 en", "ko_KR"]);
+		// 상자가 있는 것은 `원문`뿐이다.
+		expect(rows.map((row) => row.querySelectorAll('[data-slot="badge"]').length)).toEqual([1, 0, 0]);
+		const code = within(rows[1] as HTMLElement).getByText("en");
+		const { backgroundColor, paddingLeft, fontFamily } = getComputedStyle(code);
+		expect([backgroundColor, paddingLeft, /mono/i.test(fontFamily)]).toEqual(["rgba(0, 0, 0, 0)", "0px", true]);
+		await userEvent.click(canvas.getByRole("button", { name: "ko_KR 더 보기" }));
+		expect(await screen.findByRole("menuitem", { name: "ko_KR 삭제" })).toBeEnabled();
 	},
 };
 
