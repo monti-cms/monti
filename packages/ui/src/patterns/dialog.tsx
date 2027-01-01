@@ -37,6 +37,10 @@ export interface DialogProps {
 	/** 너비. 기본 `"md"`(384px), `"reading"`(672px, 본문 읽기 · 편집용), `"lg"`(864px, 높이 고정 격자용). */
 	size?: "md" | "reading" | "lg";
 	title: ReactNode;
+	/** 제목을 시각적으로 감추고 화면 읽기 프로그램에만 남긴다. 본문 안에 직접 편집하는 제목이 있을 때 쓴다. */
+	hideTitle?: boolean;
+	/** `hideTitle`일 때 상단바 왼쪽에 놓는 보조 내용(저장 상태 등). */
+	headerStart?: ReactNode;
 	description?: ReactNode;
 	/** 닫기 버튼의 접근성 이름(`닫기`). */
 	closeLabel?: string;
@@ -66,6 +70,8 @@ export function Dialog({
 	onOpenChange,
 	size = "md",
 	title,
+	hideTitle = false,
+	headerStart,
 	description,
 	closeLabel = "닫기",
 	headerActions,
@@ -100,9 +106,10 @@ export function Dialog({
 				>
 					<div data-slot="dialog-header" className={HEADER}>
 						<div className={HEADER_ROW}>
-							<DialogPrimitive.Title data-slot="dialog-title" className={TITLE}>
+							<DialogPrimitive.Title data-slot="dialog-title" className={hideTitle ? "sr-only" : TITLE}>
 								{title}
 							</DialogPrimitive.Title>
+							{hideTitle ? <div className="flex min-w-0 flex-1 items-center gap-2">{headerStart}</div> : null}
 							<div className={HEADER_END}>
 								{headerActions}
 								<DialogPrimitive.Close
@@ -127,6 +134,7 @@ export function Dialog({
 									? "-mx-5 flex min-h-0 flex-1 flex-col overflow-hidden"
 									: "-m-1 min-h-0 flex-1 overflow-y-auto p-1",
 								flushFooter && actions && (reading ? "-mb-4" : "-mb-4 pb-4"),
+								reading && !actions && "-mb-5",
 							)}
 						>
 							{/* 앱 화면의 층은 이 창 아래에 깔린다. 안의 편집기가 띄우는 메뉴 · 막대가 그 층에 붙어 창 뒤로 숨지 않게 끊는다. */}

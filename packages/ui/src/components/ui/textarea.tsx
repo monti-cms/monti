@@ -7,8 +7,8 @@ import { behindDiff, DiffFrame } from "./proposal.tsx";
 // Base UI Field 부품으로 그려, Field 안에 두면 라벨 · 도움말 · 오류가 이 칸에 이어진다.
 
 export interface TextareaProps extends Omit<ComponentProps<"textarea">, "className" | "style"> {
-	/** 모양. 기본 `"filled"`. 본문 위에 바로 쓰는 칸은 면이 없다: 글 제목은 `"title"`, 이미지 설명은 `"caption"`. */
-	variant?: "filled" | "title" | "caption";
+	/** 모양. 기본 `"filled"`. 본문 위에 바로 쓰는 칸은 면이 없다: 글 제목은 `"title"`, 카드 제목은 `"heading"`, 일반 줄글은 `"plain"`, 이미지 설명은 `"caption"`. */
+	variant?: "filled" | "title" | "heading" | "plain" | "caption";
 	/** Monti의 제안: 지금 값과 다른 곳(`DiffRemoved` · `DiffAdded`). Input의 `diff`와 같고, 칸은 이 글이 다 보이게 자란다. */
 	diff?: ReactNode;
 	/** 내용만큼 자랄지. 기본 `true`. `"filled"`에 `false`를 주면 `rows`가 높이를 정하고 긴 글은 칸 안에서 스크롤된다. 다 보여야 하는 `diff`와는 함께 쓰지 않는다. */
@@ -19,6 +19,8 @@ export interface TextareaProps extends Omit<ComponentProps<"textarea">, "classNa
 const DIFF = {
 	filled: "border border-transparent px-3.5 py-2.5 text-type-body",
 	title: "break-keep text-type-prose-h1",
+	heading: "text-type-heading",
+	plain: "text-type-body",
 	caption: "text-type-menu",
 };
 
@@ -38,6 +40,8 @@ export function Textarea({ variant = "filled", diff, grow = true, ...props }: Te
 				data-variant={variant}
 				className={cn(
 					variant === "title" && cn(BARE, "break-keep text-ink text-type-prose-h1"),
+					variant === "heading" && cn(BARE, "text-ink text-type-heading"),
+					variant === "plain" && cn(BARE, "min-h-6 text-ink text-type-body"),
 					variant === "caption" && cn(BARE, "min-h-6 text-ink-soft text-type-menu"),
 					variant === "filled" &&
 						cn(
