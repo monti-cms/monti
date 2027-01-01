@@ -46,6 +46,12 @@ export function SplitPreview({
 	const toggle = useRef<HTMLButtonElement>(null);
 	const change = (next: boolean) =>
 		onOpenChange(next, { roomy: (root.current?.getBoundingClientRect().width ?? 0) >= ROOMY });
+	const toggleClick = () => {
+		const roomy = (root.current?.getBoundingClientRect().width ?? 0) >= ROOMY;
+		// 미리보기가 켜져 있지만 오른쪽 패널 때문에 숨어 있으면, 첫 클릭으로 패널을 닫고 바로 보여 준다.
+		const hiddenBySidePanel = open && sidePanelOpen && !roomy;
+		onOpenChange(hiddenBySidePanel ? true : !open, { roomy });
+	};
 	const close = () => {
 		change(false);
 		toggle.current?.focus();
@@ -53,7 +59,7 @@ export function SplitPreview({
 	return (
 		<div ref={root} data-slot="split-preview" className="@container flex flex-col gap-2">
 			<div className="flex justify-end">
-				<ToggleButton ref={toggle} pressed={open} onClick={() => change(!open)}>
+				<ToggleButton ref={toggle} pressed={open} onClick={toggleClick}>
 					<Icon icon={Eye} size="sm" />
 					{label}
 				</ToggleButton>

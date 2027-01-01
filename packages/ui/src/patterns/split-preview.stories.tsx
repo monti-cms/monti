@@ -112,7 +112,6 @@ export const YieldsToSidePanel: Story = {
 		await expect(queryPanel(canvas)).toBeNull();
 		await expect(slotBox(canvasElement, "split-preview-content").width).toBe(559);
 		await userEvent.click(toggleOf(canvas));
-		await userEvent.click(toggleOf(canvas));
 		await expect(args.onOpenChange).toHaveBeenLastCalledWith(true, { roomy: false });
 	},
 };
