@@ -45,7 +45,11 @@ export interface DialogProps {
 	children?: ReactNode;
 }
 
-/** 가운데 뜨는 대화상자. 닫기 버튼 · Escape · 바깥 클릭으로 닫힌다. */
+/** 안의 편집기가 이미 썼거나, 편집기가 띄운 판(`Anchored`)이 저를 닫는 데 쓸 Escape인지. */
+const isHandledInside = ({ defaultPrevented, target }: Event): boolean =>
+	defaultPrevented || (target instanceof Element && target.closest('[data-slot="anchored"]') !== null);
+
+/** 가운데 뜨는 대화상자. 닫기 버튼 · Escape · 바깥 클릭으로 닫힌다. 안의 편집기가 쓴 Escape로는 닫히지 않는다. */
 export function Dialog({
 	open,
 	defaultOpen,
@@ -66,7 +70,13 @@ export function Dialog({
 			open={open}
 			defaultOpen={defaultOpen}
 			modal={host.open ? false : undefined}
-			onOpenChange={(next) => onOpenChange?.(next)}
+			onOpenChange={(next, details) => {
+				if (details.reason === "escape-key" && isHandledInside(details.event)) {
+					details.cancel();
+					// 띄운 판이 `window`에서 듣는 Escape까지 가야 그 판이 닫힌다.
+					details.allowPropagation();
+				} else onOpenChange?.(next);
+			}}
 		>
 			<DialogPrimitive.Portal data-slot="dialog-portal" container={host.container}>
 				<DialogPrimitive.Backdrop data-slot="dialog-overlay" forceRender={host.open} className={OVERLAY} />

@@ -243,3 +243,34 @@ export const AnchoredInside: Story = {
 		});
 	},
 };
+
+/** 안에 편집기를 둔 대화상자. 편집기는 메뉴를 닫은 Escape에 `preventDefault()`를 부르고, 링크 칸은 편집기가 띄운 판에 선다. */
+function DialogWithEditor({ onOpenChange }: { onOpenChange?: (open: boolean) => void }) {
+	const [line, setLine] = useState<HTMLElement | null>(null);
+	return (
+		<Dialog defaultOpen title="조각" onOpenChange={onOpenChange}>
+			<div ref={setLine}>
+				<Input aria-label="본문" onKeyDown={(event) => event.key === "Escape" && event.preventDefault()} />
+			</div>
+			<Anchored anchor={line} place="below-start">
+				<Input aria-label="링크" />
+			</Anchored>
+		</Dialog>
+	);
+}
+
+export const HandledEscape: Story = {
+	name: "안의 편집기가 쓴 Escape로는 닫히지 않는다",
+	args: { onOpenChange: fn() },
+	render: ({ onOpenChange }) => <DialogWithEditor onOpenChange={onOpenChange} />,
+	play: async ({ args, userEvent }) => {
+		await userEvent.click(await screen.findByRole("textbox", { name: "본문" }));
+		await userEvent.keyboard("{Escape}");
+		await userEvent.click(screen.getByRole("textbox", { name: "링크" }));
+		await userEvent.keyboard("{Escape}");
+		await expect(args.onOpenChange).not.toHaveBeenCalled();
+		screen.getByRole("button", { name: "닫기" }).focus();
+		await userEvent.keyboard("{Escape}");
+		await expect(args.onOpenChange).toHaveBeenCalledWith(false);
+	},
+};
