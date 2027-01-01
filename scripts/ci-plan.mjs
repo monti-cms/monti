@@ -10,16 +10,19 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 /** PostgreSQL 없이 순수 Node(또는 Playwright만)로 끝나는 단위 테스트 패키지. 여기에 없는 새 테스트 패키지는 안전하게 DB 잡으로 보낸다. */
-const NON_DB_TEST_PACKAGES = new Set(["admin", "blocks", "mdx", "render", "seo", "storage-s3"]);
+const NON_DB_TEST_PACKAGES = new Set(["admin", "blocks", "render", "seo", "storage-s3"]);
 
-/** 단위 테스트(`scripts.test`)에서 Playwright Chromium을 띄우는 패키지(`ADM-NXT-76`). */
+/** 단위 테스트(`scripts.test`)에서 Playwright Chromium을 띄우는 패키지(`ADM-NXT-76`, `ADM-NXT-78`). */
 const UNIT_PLAYWRIGHT_PACKAGES = new Set(["admin"]);
+
+/** manifest에는 없지만 통합 테스트가 다른 패키지 소스를 직접 읽는 경우(`ADM-NXT-78`: `admin` 테스트가 `blocks` 소스를 복사). */
+const EXTRA_TEST_TRIGGERS = { blocks: ["admin"] };
 
 /** `stories`를 여러 러너로 나누어 돌릴 패키지별 샤드 수. */
 const STORY_SHARDS = { admin: 4 };
 
-/** `core`는 보통 타입 전용으로만 쓰이지만, 아래 파일은 브라우저(admin)가 실행 중에 직접 import한다. */
-const CORE_RUNTIME_BROWSER_FILES = new Set(["packages/core/src/icons.ts"]);
+/** `core`는 보통 타입 전용으로만 쓰이지만, 아래 파일은 브라우저(admin) 런타임 계약이다. */
+const CORE_RUNTIME_BROWSER_FILES = new Set(["packages/core/src/icons.ts", "packages/core/package.json"]);
 
 /** 바뀌면 전체 테스트·스토리를 모두 돌려야 하는 공용 파일. */
 const GLOBAL_PATTERNS = [
@@ -119,7 +122,14 @@ const toFilters = (packages) => packages.map(({ name }) => `--filter ${name}`).j
 /** 변경 파일 목록과 워크스페이스 메타데이터로 CI 실행 계획을 계산한다. */
 export function computeCiPlan({ packages, changedFiles = [], runAll = false }) {
 	const knownDirs = new Set(packages.map(({ dir }) => dir));
-	const isGlobal = runAll || changedFiles.some((file) => GLOBAL_PATTERNS.some((pattern) => pattern.test(file)));
+	const hasDeletedOrUnknownPackage = changedFiles.some((file) => {
+		const match = PACKAGE_FILE.exec(file);
+		return match !== null && !knownDirs.has(match[1]);
+	});
+	const isGlobal =
+		runAll ||
+		hasDeletedOrUnknownPackage ||
+		changedFiles.some((file) => GLOBAL_PATTERNS.some((pattern) => pattern.test(file)));
 
 	let testAffected;
 	let storyAffected;
@@ -137,11 +147,16 @@ export function computeCiPlan({ packages, changedFiles = [], runAll = false }) {
 			const match = PACKAGE_FILE.exec(file);
 			if (!match) continue;
 			const dir = match[1];
-			if (!knownDirs.has(dir)) continue;
 			testSeeds.add(dir);
 			if (dir !== "core") storySeeds.add(dir);
 		}
 		testAffected = expandDependents(testSeeds, packages);
+		for (const [source, extras] of Object.entries(EXTRA_TEST_TRIGGERS)) {
+			if (!testAffected.has(source)) continue;
+			for (const target of extras) {
+				if (knownDirs.has(target)) testAffected.add(target);
+			}
+		}
 		storyAffected = expandDependents(storySeeds, packages, { ignoreCoreEdges: true });
 	}
 
@@ -169,15 +184,17 @@ export function computeCiPlan({ packages, changedFiles = [], runAll = false }) {
 	};
 }
 
+/** `-z --no-renames`로 한글 경로 따옴표 이스케이프와 패키지 간 이동 누락을 막는다. */
+export function parseNulPaths(output) {
+	return output.split("\0").filter(Boolean);
+}
+
 function readChangedFiles(rootDir, base, head) {
-	const output = execFileSync("git", ["diff", "--name-only", base, head], {
+	const output = execFileSync("git", ["diff", "--name-only", "--no-renames", "-z", base, head], {
 		cwd: rootDir,
 		encoding: "utf8",
 	});
-	return output
-		.split("\n")
-		.map((line) => line.trim())
-		.filter(Boolean);
+	return parseNulPaths(output);
 }
 
 function parseArgs(argv) {
