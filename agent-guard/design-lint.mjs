@@ -193,8 +193,9 @@ const ADMIN_ENTRY_CSS_FILES = new Set([
 const COMPOSING_COPY = /keyCode\s*===?\s*229/;
 const COMPOSING_HOME = "packages/admin/src/shared/lib/keyboard.ts";
 
-// 음수 마진(`-ms-2`, `-mx-1.5`, `-mt-1` 등)은 `overflow-hidden` 경계에서 잘림을 일으키므로 차단한다.
+// 음수 마진(`-ms-2`, `-mx-1.5`, `-mt-1` 등)과 음수 위치 오프셋(`-start-2`, `-top-2`, `-inset-1` 등)은 `overflow-hidden` 경계에서 잘림·삐져나옴을 일으키므로 차단한다.
 const NEGATIVE_MARGIN = /^-m[trblxyse]?-(?!0(?:\.0+)?$)/;
+const NEGATIVE_INSET = /^-(?:top|right|bottom|left|start|end|inset(?:-[xy])?)-(?!0(?:\.0+)?$)/;
 const CSS_MARGIN_DECL =
 	/(?<![\w-])(margin(?:-(?:top|right|bottom|left|inline(?:-start|-end)?|block(?:-start|-end)?))?)\s*:\s*([^;}]+)/g;
 const CSS_NEGATIVE_LENGTH = /(?:^|[\s,(])-(?!0(?:\.0+)?(?![0-9.]))(?:\d|\.\d)|\b0(?:[a-z%]+)?\s+-\s+(?:\d|\.\d)/i;
@@ -402,6 +403,12 @@ function checkClassString(text, relative, line, inClassAttr, problems) {
 		if (inClassAttr && NEGATIVE_MARGIN.test(base)) {
 			problems.push(
 				`${relative}:${line}: 음수 마진 \`${rawToken}\`을 금지합니다. \`overflow-hidden\` 경계에서 잘림을 유발하므로 부모 패딩·갭으로 정렬하세요.`,
+			);
+			continue;
+		}
+		if (inClassAttr && NEGATIVE_INSET.test(base)) {
+			problems.push(
+				`${relative}:${line}: 음수 위치 오프셋 \`${rawToken}\`을 금지합니다. 모서리 바깥 삐져나옴·잘림을 유발하므로 컨테이너 안쪽 좌표(\`start-*\`, \`top-*\`)나 \`@monti-cms/ui\` 부품을 사용하세요.`,
 			);
 			continue;
 		}
