@@ -36,8 +36,8 @@ export function ItemSummary({
 						<MediaImage id={preview_media_id} cover />
 					</Thumbnail>
 				) : null}
-				<span className={`min-w-0 flex-1 truncate text-type-control ${fallback ? "font-normal text-ink-soft" : ""}`}>
-					<ItemLink href={api.href(to)} onClick={openItem}>
+				<span className="min-w-0 flex-1 truncate text-type-control">
+					<ItemLink tone={fallback ? "soft" : "strong"} href={api.href(to)} onClick={openItem}>
 						{name}
 					</ItemLink>
 				</span>

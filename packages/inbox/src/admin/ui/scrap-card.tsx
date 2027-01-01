@@ -10,11 +10,18 @@ import { MediaImage } from "./media-image.tsx";
 type CardProps = Omit<ItemsViewProps, "items"> & { item: InboxListItem };
 
 /** 카드를 덮는 이름 링크. 카드 어디를 눌러도 이 링크를 누른 것이다. */
-function CardLink({ item, picks, onOpen, children }: CardProps & { children: ReactNode }) {
+function CardLink({
+	item,
+	picks,
+	onOpen,
+	tone = "strong",
+	children,
+}: CardProps & { tone?: "strong" | "soft"; children: ReactNode }) {
 	const { api } = useInboxUi();
 	return (
 		<ItemLink
 			fit="cover"
+			tone={tone}
 			href={api.href(itemPath(item.id))}
 			draggable={false}
 			onClick={(event) => activateItem(event, item, { picks, onOpen })}
@@ -50,10 +57,10 @@ function CardText(card: CardProps) {
 	return (
 		<span className="flex w-full min-w-0 flex-col gap-1.5 p-4 text-left">
 			{link ? <span className="truncate pe-10 text-ink-soft text-type-caption">{siteOf(link)}</span> : null}
-			<CardLink {...card}>
+			<CardLink {...card} tone={fallback ? "soft" : "strong"}>
 				<span
 					className={`whitespace-normal break-words ${link ? "" : "pe-10"} ${
-						fallback ? "font-normal text-ink-soft" : heading ? "line-clamp-3" : "line-clamp-8 font-normal"
+						fallback ? "" : heading ? "line-clamp-3" : "line-clamp-8 font-normal"
 					}`}
 				>
 					{name}

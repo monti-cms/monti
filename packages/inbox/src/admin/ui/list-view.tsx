@@ -47,8 +47,8 @@ function Row({ item, picks, onOpen }: Omit<ItemsViewProps, "items"> & { item: In
 							<Icon icon={kindIcon} size="sm" />
 						)}
 					</Thumbnail>
-					<span className={`min-w-0 flex-1 truncate ${fallback ? "font-normal text-ink-soft" : ""}`}>
-						<ItemLink href={api.href(itemPath(item.id))} draggable={false}>
+					<span className="min-w-0 flex-1 truncate">
+						<ItemLink tone={fallback ? "soft" : "strong"} href={api.href(itemPath(item.id))} draggable={false}>
 							{nameOf(item, m)}
 						</ItemLink>
 					</span>
