@@ -86,6 +86,8 @@ export interface ReadingDocProps {
 	idPrefix?: string;
 	/** 각주에서 본문으로 돌아가는 링크의 이름. */
 	backLabel?: string;
+	/** 좁은 패널(288~340px)에서 읽을 때. 글자를 화면 본문 단계(14px)로 줄이고 한글 낱말 가운데에서 줄을 바꾸지 않는다. */
+	compact?: boolean;
 	/** 문단을 다르게 그릴 때(편집 화면의 고칠 수 있는 문단). 모듈 밖에서 한 번 만든 것을 준다. */
 	paragraph?: RenderComponents["paragraph"];
 	/** 제목을 다르게 그릴 때(편집 화면의 고칠 수 있는 제목). */
@@ -105,6 +107,7 @@ export function ReadingDoc({
 	media,
 	idPrefix,
 	backLabel,
+	compact = false,
 	paragraph,
 	heading,
 	codeBlock,
@@ -124,7 +127,7 @@ export function ReadingDoc({
 		[site, paragraph, heading, codeBlock, extra],
 	);
 	return (
-		<div className="ma-reading">
+		<div className="ma-reading" data-compact={compact || undefined}>
 			<MontiDoc
 				doc={doc}
 				media={media === undefined ? undefined : [...media]}

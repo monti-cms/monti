@@ -327,6 +327,7 @@ A plugin screen gets `api` (and `search` on sidebar pages, the current query str
 
 Plugins can also reuse the host's editor, upload transport, leave guard, and media usage list:
 
+- `ReadingDoc` (`{ doc, media?, compact?, … }`): the read-only body with the admin's reading typography; `compact` fits narrow panels (288–340px) with 14px text and Korean words kept whole.
 - `DocEditor` (`{ doc, readOnly?, onChange?, uploadFolderId? }`): the same rich-text editor with `MediaWorkspace` and media picker included; `uploadFolderId` accepts a folder ID or async resolver for pasted/dropped files.
 - `api.uploadMedia(file, { folderId?, onProgress?, signal? })`: uploads through the host's `UploadTransport`, registers the media item, and invalidates `["media"]` queries.
 - `useUnsavedGuard(dirty)`: blocks route navigation and browser unload with the host's confirmation dialog while `dirty` is `true`, and exposes `confirmDiscard()` for in-page checks. If a save finishes while the dialog is open and nothing is left unsaved, the dialog closes and the move goes on.

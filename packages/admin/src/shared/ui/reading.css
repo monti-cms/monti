@@ -30,3 +30,23 @@
 	font-size: var(--monti-text-caption-size);
 	line-height: var(--monti-text-caption-line);
 }
+
+/*
+ * 좁은 패널(`compact`): 글자는 화면 본문 단계(14px), 제목은 화면 제목 단계로 줄인다. prose.css의 규칙이 읽는 값(`--monti-text-prose-*`)만
+ * 바꾸므로 글 모양은 그대로다. 한글은 낱말 단위로 줄을 바꾸고, 그래도 넘치는 긴 주소만 가운데에서 끊는다(`overflow-wrap`은 prose.css).
+ */
+.ma-reading[data-compact] {
+	--monti-text-prose-size: var(--monti-text-body-size);
+	--monti-text-prose-line: var(--monti-text-body-line);
+	--monti-text-prose-h1-size: var(--monti-text-heading-lg-size);
+	--monti-text-prose-h1-line: var(--monti-text-heading-lg-line);
+	--monti-text-prose-h1-tracking: var(--monti-text-heading-lg-tracking);
+	--monti-text-prose-h2-size: var(--monti-text-heading-lg-size);
+	--monti-text-prose-h2-line: var(--monti-text-heading-lg-line);
+	--monti-text-prose-h3-size: var(--monti-text-heading-size);
+	--monti-text-prose-h3-line: var(--monti-text-heading-line);
+	word-break: keep-all;
+}
+.ma-reading[data-compact] > :last-child {
+	margin-bottom: 0;
+}

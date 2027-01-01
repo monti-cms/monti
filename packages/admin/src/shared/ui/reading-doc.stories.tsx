@@ -31,6 +31,22 @@ export const AllBlocks: StoryObj<typeof meta> = {
 	},
 };
 
+/** 플러그인의 좁은 패널(340px)에서 읽는 본문. */
+export const Compact: StoryObj<typeof meta> = {
+	args: { compact: true },
+	render: (args) => (
+		<div className="w-85 p-4">
+			<ReadingDoc {...args} />
+		</div>
+	),
+	play: async ({ canvas, canvasElement }) => {
+		await expect(canvas.getByRole("heading", { name: "들어가며" })).toBeVisible();
+		const body = canvasElement.querySelector(".ma-reading");
+		const { fontSize, wordBreak } = getComputedStyle(body ?? canvasElement);
+		await expect([fontSize, wordBreak]).toEqual(["14px", "keep-all"]);
+	},
+};
+
 const broken = () => {
 	throw new Error("직접 준 컴포넌트의 오류");
 };

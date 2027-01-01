@@ -327,6 +327,7 @@ export const Admin = () => <MontiAdmin baseUrl="/admin/api" basePath="/admin" pl
 
 플러그인은 호스트의 본문 편집기, 파일 업로드 전송기, 이탈 보호, 미디어 사용처 표시도 그대로 재사용할 수 있다.
 
+- `ReadingDoc`(`{ doc, media?, compact?, … }`): 관리자의 읽기 타이포를 입힌 읽기 전용 본문이다. `compact`는 좁은 패널(288~340px)에 맞춰 글자를 14px로 줄이고 한글 낱말을 중간에서 끊지 않는다.
 - `DocEditor`(`{ doc, readOnly?, onChange?, uploadFolderId? }`): `MediaWorkspace`와 미디어 피커가 포함된 본문 리치 텍스트 편집기다. `uploadFolderId`에 폴더 ID나 비동기 조회 함수를 주면 붙여넣기·드롭 파일을 해당 폴더로 올린다.
 - `api.uploadMedia(file, { folderId?, onProgress?, signal? })`: 호스트의 `UploadTransport`로 파일을 올리고 미디어를 등록한 뒤 `["media"]` 쿼리 캐시를 무효화한다.
 - `useUnsavedGuard(dirty)`: `dirty`가 참인 동안 라우트 이동과 창 닫기를 호스트 이탈 확인 창으로 막고, 페이지 내부 확인용 `confirmDiscard()`를 함께 제공한다. 확인 창이 열린 사이 저장이 끝나 남은 변경이 없으면 창이 닫히고 하려던 이동을 이어 간다.
