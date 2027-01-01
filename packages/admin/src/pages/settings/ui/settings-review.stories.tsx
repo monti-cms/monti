@@ -241,7 +241,7 @@ export const AdmSet134: Story = {
 	play: async ({ canvas }) => {
 		await press(await openField(canvas, "머리"), "영상 빼기");
 		await goTo(canvas, "언어");
-		await chooseMenu(canvas, "en", "en 삭제");
+		await chooseMenu(canvas, "영어", "영어 삭제");
 		await saveAll(canvas);
 		const dialog = await findDialog();
 		const list = dialog.getByRole("list");
@@ -278,7 +278,7 @@ export const GroupedChangesPopover: Story = {
 	play: async ({ canvas }) => {
 		await fill(canvas, "사이트 이름", "Monti 저널");
 		await goTo(canvas, "언어");
-		await chooseMenu(canvas, "en", "en 삭제");
+		await chooseMenu(canvas, "영어", "영어 삭제");
 		await goTo(canvas, "컬렉션");
 		await userEvent.click(await canvas.findByRole("radio", { name: "필드" }));
 		await fill(await openField(canvas, "제목"), "이름", "글 제목");

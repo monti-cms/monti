@@ -128,7 +128,7 @@ export const AdmSet112: Story = {
 	play: async ({ canvas }) => {
 		await openTab(canvas, "언어");
 		await pickLanguage(canvas, "일본", "일본어 ja");
-		await chooseMenu(canvas, "ja", "ja 삭제");
+		await chooseMenu(canvas, "일본어", "일본어 삭제");
 		await openTab(canvas, "컬렉션");
 		await press(canvas, "필드 추가");
 		const creating = await findPanel(canvas, "새 필드");
@@ -144,7 +144,7 @@ export const AdmSet112: Story = {
 
 		await press(await openField(canvas, "머리"), "영상 빼기");
 		await openTab(canvas, "언어");
-		await chooseMenu(canvas, "en", "en 삭제");
+		await chooseMenu(canvas, "영어", "영어 삭제");
 		await saveAll(canvas);
 		const dialog = await findDialog();
 		const impacts = dialog.getAllByRole("listitem").map(impactOf);

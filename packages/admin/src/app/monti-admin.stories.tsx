@@ -17,6 +17,12 @@ export default meta;
 
 type Story = StoryObj<typeof meta>;
 
+/** 1024px보다 좁아 오른쪽 패널이 목록을 덮는 창. */
+const NARROW_WINDOW = {
+	globals: { viewport: { value: "narrow" } },
+	parameters: { viewport: { options: { narrow: { name: "900×800", styles: { width: "900px", height: "800px" } } } } },
+} satisfies Partial<Story>;
+
 export const AppShell: Story = {
 	name: "앱 껍데기 · 사이드바 토글",
 	args: { hash: "#/c/posts" },
@@ -237,6 +243,92 @@ export const RegressionSidePanelKeepsListSearch: Story = {
 	},
 };
 
+export const RegressionSidePanelEscapeReturnsToRow: Story = {
+	name: "회귀: 태그를 키보드로 열든 행의 이름 아닌 칸이나 메뉴로 열든, 옆 패널을 Escape로 닫거나 저장하지 않고 나가면 그 태그로 초점이 돌아온다",
+	args: { hash: "#/c/tags" },
+	play: async ({ canvas, userEvent }) => {
+		const row = await canvas.findByRole("link", { name: "소식" }, { timeout: 5000 });
+		const byKeyboard = async () => {
+			row.focus();
+			await userEvent.keyboard("{Enter}");
+		};
+		const bySlugCell = async () => {
+			row.blur();
+			await userEvent.click(canvas.getByText("tag-2"));
+		};
+		const byMenu = async () => {
+			await userEvent.click(canvas.getByRole("button", { name: "소식 더보기" }));
+			await userEvent.click(await screen.findByRole("menuitem", { name: "열기" }));
+			// 소프트웨어로 그리는 시험용 브라우저에서는 메뉴가 늦게 닫혀, 이어지는 Escape나 다음 누름이 닫히는 메뉴에 닿는다.
+			await waitFor(() => expect(document.querySelector('[role="menu"]')).toBeNull(), { timeout: 5000 });
+		};
+		const gone = () => waitFor(() => expect(canvas.queryByRole("textbox", { name: "이름" })).toBeNull());
+		for (const press of [byKeyboard, bySlugCell, byMenu]) {
+			const open = async () => {
+				await press();
+				const name = await canvas.findByRole("textbox", { name: "이름" }, { timeout: 5000 });
+				// 좁은 창에서는 패널이 목록을 덮어 목록이 꺼진다.
+				expect(row.closest("main")?.inert).toBe(window.innerWidth < 1024);
+				name.focus();
+				return name;
+			};
+			await open();
+			await userEvent.keyboard("{Escape}");
+			await gone();
+			expect(document.activeElement).toBe(row);
+
+			await userEvent.type(await open(), "!");
+			await userEvent.keyboard("{Escape}");
+			await userEvent.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: "나가기" }));
+			await gone();
+			await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
+			// 확인 창이 제 초점까지 돌려줄 만큼 기다린다.
+			await new Promise((resolve) => setTimeout(resolve, 200));
+			expect(document.activeElement).toBe(row);
+		}
+	},
+};
+
+export const RegressionCoveringPanelEscapeReturnsToRow: Story = {
+	...NARROW_WINDOW,
+	name: "회귀: 900×800에서 목록을 덮은 태그 패널도 어떻게 열었든 Escape로 닫거나 저장하지 않고 나가면 그 태그로 초점이 돌아온다",
+	args: { hash: "#/c/tags" },
+	play: async (context) => {
+		expect(window.innerWidth).toBe(900);
+		await RegressionSidePanelEscapeReturnsToRow.play?.(context);
+	},
+};
+
+export const RegressionCoveringPanelLeavesMovedFocus: Story = {
+	...NARROW_WINDOW,
+	name: "회귀: 900×800에서 목록을 덮은 태그 패널을 사이드바 단추를 눌러 닫으면 초점이 누른 단추에 남는다",
+	args: { hash: "#/c/tags" },
+	play: async ({ canvas, canvasElement, userEvent }) => {
+		await canvas.findByRole("link", { name: "소식" }, { timeout: 5000 });
+		await userEvent.click(canvas.getByText("tag-2"));
+		await canvas.findByRole("textbox", { name: "이름" }, { timeout: 5000 });
+		const sidebar = canvasElement.querySelector('[data-slot="sidebar"]') as HTMLElement;
+		const tags = within(sidebar).getByRole("button", { name: /^태그/ });
+		await userEvent.click(tags);
+		await waitFor(() => expect(canvas.queryByRole("textbox", { name: "이름" })).toBeNull());
+		expect(canvas.getByRole("link", { name: "소식" })).toBeVisible();
+		expect(document.activeElement).toBe(tags);
+	},
+};
+
+export const RegressionSidePanelCancelSwitchKeepsFocus: Story = {
+	name: "회귀: 고친 태그를 두고 다른 태그의 행을 눌렀다가 취소하면 초점이 열려 있던 옆 패널에 남는다",
+	args: { hash: "#/c/tags" },
+	play: async ({ canvas, userEvent }) => {
+		await userEvent.click(await canvas.findByRole("link", { name: "소식" }, { timeout: 5000 }));
+		await userEvent.type(await canvas.findByRole("textbox", { name: "이름" }, { timeout: 5000 }), "!");
+		await userEvent.click(canvas.getByText("tag-1"));
+		await userEvent.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: "취소" }));
+		await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
+		expect(document.activeElement?.getAttribute("data-slot")).toBe("floating-panel");
+	},
+};
+
 export const RegressionNewEntryLeaveAsksOnce: Story = {
 	name: "회귀: 새 글의 첫 저장은 주소를 막지 않고, 고친 채 사이드바로 나가면 편집기 창 하나로 한 번만 묻는다",
 	args: { hash: "#/c/posts/new" },
@@ -385,8 +477,7 @@ export const RegressionEscapeClosesOneLayer: Story = {
 export const RegressionPopupClearsBars: Story = {
 	name: "회귀: 900×800에서 글을 고른 채 배포 팝업을 열어도 사이드바와 일괄 작업 막대를 가리지 않는다",
 	args: { hash: "#/c/posts", plugins: [deployPlugin] },
-	globals: { viewport: { value: "narrow" } },
-	parameters: { viewport: { options: { narrow: { name: "900×800", styles: { width: "900px", height: "800px" } } } } },
+	...NARROW_WINDOW,
 	play: async ({ canvas, canvasElement, userEvent }) => {
 		await userEvent.click(await canvas.findByRole("button", { name: /^배포/ }, { timeout: 5000 }));
 		await screen.findByRole("region", { name: "배포" });
@@ -432,8 +523,7 @@ const pickerPlugin = defineAdminPlugin({
 export const RegressionSlashOverPopup: Story = {
 	name: "회귀: 900×800에서 배포 팝업과 겹친 자리에 슬래시 메뉴와 플러그인 선택 창을 열어도 팝업에 가리지 않는다",
 	args: { hash: "#/c/posts", plugins: [deployPlugin, pickerPlugin] },
-	globals: { viewport: { value: "narrow" } },
-	parameters: { viewport: { options: { narrow: { name: "900×800", styles: { width: "900px", height: "800px" } } } } },
+	...NARROW_WINDOW,
 	play: async ({ canvas, userEvent }) => {
 		await userEvent.click(await canvas.findByRole("link", { name: "초안과 발행본" }, { timeout: 5000 }));
 		const body = await canvas.findByRole("textbox", { name: "본문" }, { timeout: 5000 });

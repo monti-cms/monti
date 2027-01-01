@@ -4,8 +4,7 @@ import { useDragSize } from "../lib/use-drag-size.ts";
 import { cn, focusRing } from "../lib/utils.ts";
 import { CORNER_CAPSULE, cornerSurface, isScrolled, useEditorCorners } from "./editor-corners.ts";
 
-// 편집 판 안을 원문 칸과 번역 칸으로 나누는 틀. 두 칸과 경계선이 모두 판의 맨 위에서 시작하고, `sourceHeader`(원문 언어와 칸을 다루는
-// 단추)는 원문 칸 우상단 모서리에 `EditorTopbar`와 같은 캡슐로 겹쳐 선다.
+// 편집 판 안을 원문 칸과 번역 칸으로 나누는 틀. 두 칸과 경계선이 모두 판의 맨 위에서 시작하고, `sourceHeader`(칸을 다루는 단추)는 원문 칸 우상단 모서리에 `EditorTopbar`와 같은 캡슐로 겹쳐 선다.
 // 닫힌 원문 칸을 여는 단추는 부르는 쪽 상단 막대에, 언어 메뉴 · 바로 가기는 하단 상태 줄에 둔다.
 // 두 칸은 같은 `block` 바탕을 쓰고, 사이의 1px `line` 경계선으로만 나뉜다.
 // `floatingBar`(잇는 중 안내 같은 ModeBar)는 두 칸을 밀지 않고 판 아래 가운데에 뜬다.
@@ -24,7 +23,7 @@ export interface SourceSplitProps {
 	open: boolean;
 	/** 읽기 전용 원문(`DocumentCanvas`에 세운 원문 글). 없으면(원문 언어로 볼 때) 원문 칸이 서지 않는다. */
 	source?: ReactNode;
-	/** 원문 칸 우상단 모서리의 캡슐에 담을 것(원문 언어, `행 맞춤` · 닫기 28px 단추). 어느 칸을 스크롤해도 그 자리에 남는다. */
+	/** 원문 칸 우상단 모서리의 캡슐에 담을 28px 단추(`행 맞춤` · 닫기). 원문 언어는 `source`의 제목 위 메타 줄(`DocumentCanvas`의 `meta`)에 둔다. 어느 칸을 스크롤해도 그 자리에 남는다. */
 	sourceHeader?: ReactNode;
 	/** 판 아래 가운데에 뜨는 막대(ModeBar — 블록 잇는 중 안내). 두 칸을 밀지 않고 경계 손잡이 위에 뜬다. */
 	floatingBar?: ReactNode;
@@ -154,8 +153,8 @@ export function SourceSplit({
 }
 
 /**
- * 원문 칸 우상단 모서리에 뜬 머리. 분할선에서 10px 떨어지고, `EditorShell` 안에서 칸이 좁아지면 상단 막대의 두 묶음을 비켜 서며
- * 원문 언어를 말줄임한다. 둘레의 빈 곳은 아래의 글을 그대로 누를 수 있다.
+ * 원문 칸 우상단 모서리에 뜬 머리. 분할선에서 10px 떨어지고, `EditorShell` 안에서 칸이 좁아지면 상단 막대의 두 묶음을 비켜 선다.
+ * 둘레의 빈 곳은 아래의 글을 그대로 누를 수 있다.
  */
 function SourceHeaderCapsule({
 	split,
@@ -178,7 +177,7 @@ function SourceHeaderCapsule({
 			<div
 				data-slot="source-split-header"
 				{...cornerSurface(corners?.floating ?? scrolled)}
-				className={cn(CORNER_CAPSULE, "min-w-0 max-w-full gap-1 ps-3 text-ink-soft text-type-label")}
+				className={cn(CORNER_CAPSULE, "flex-none gap-1")}
 			>
 				{children}
 			</div>

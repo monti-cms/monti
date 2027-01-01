@@ -41,7 +41,7 @@ describe("설정 언어 목록 계산", () => {
 		expect(locales).toEqual(["ko", "en", "ja"]);
 	});
 
-	it("ADM-SET-42 언어를 빼면 해당 언어만 제외한 새 목록을 돌려준다", () => {
+	it("ADM-SET-42 언어를 삭제하면 해당 언어만 제외한 새 목록을 돌려준다", () => {
 		const locales = ["ko", "en", "ja"];
 		const next = removeLocale(locales, "en");
 		// ADM-SET-42.1
@@ -139,7 +139,7 @@ describe("설정 언어 목록 계산", () => {
 		]);
 	});
 
-	it("ADM-SET-33 언어가 하나뿐이면 빼기 요청을 무시하고 첫 언어 이동이나 범위 밖 이동도 기존 목록을 유지한다", () => {
+	it("ADM-SET-33 언어가 하나뿐이면 삭제 요청을 무시하고 첫 언어 이동이나 범위 밖 이동도 기존 목록을 유지한다", () => {
 		// ADM-SET-33.1
 		expect(removeLocale(["ko"], "ko")).toEqual(["ko"]);
 		// ADM-SET-33.2
@@ -156,7 +156,7 @@ describe("설정 언어 목록 계산", () => {
 		]);
 	});
 
-	it("회귀: 제어 문자 경계(0x1f·0x7f·0x9f)와 없는 언어의 원문·빼기 요청을 안전하게 처리한다", () => {
+	it("회귀: 제어 문자 경계(0x1f·0x7f·0x9f)와 없는 언어의 원문·삭제 요청을 안전하게 처리한다", () => {
 		expect([
 			validateNewLocale("ko\u001f", ["ko"]),
 			validateNewLocale("ko\u007f", ["ko"]),

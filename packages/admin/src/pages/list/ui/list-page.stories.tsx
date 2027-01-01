@@ -431,7 +431,7 @@ export const LocaleSwitchAndUntranslated: Story = {
 			expect(within(untrRow).getByText("미번역")).toBeVisible();
 		});
 		// ADM-LST-3.1
-		expect(within(untrRow).getByText("KO")).toBeVisible();
+		expect(within(untrRow).getByText("ko")).toBeVisible();
 		const pubRow = canvas.getByRole("link", { name: "영문 발행 글" }).closest("tr") as HTMLElement;
 		const draftRow = canvas.getByRole("link", { name: "영문 초안 글" }).closest("tr") as HTMLElement;
 		// ADM-LST-3.1

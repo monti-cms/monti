@@ -6,12 +6,13 @@ import { usePref } from "../../../shared/settings/prefs.ts";
 import { localeDisplayName } from "../model/language-options.ts";
 import { addLocale, makeSourceLocale, moveLocale, removeLocale } from "../model/settings-model.ts";
 import { LanguageAdd } from "./language-add.tsx";
+import { LocaleName } from "./locale-name.tsx";
 import { DevOnlyTitle } from "./read-only-badge.tsx";
 import { ConfigLoadBanner, SettingsLoadError } from "./settings-load-error.tsx";
 import { SettingsTabBody } from "./settings-tab-body.tsx";
 import type { SettingsWork } from "./use-settings-work.ts";
 
-/** 설정 > 언어 탭. 개발 서버(`config.dev === true`)에서만 언어 추가 · 보조 언어 순서 이동 · 원문 지정 · 빼기를 제공한다. */
+/** 설정 > 언어 탭. 개발 서버(`config.dev === true`)에서만 언어 추가 · 보조 언어 순서 이동 · 원문 지정 · 삭제를 제공한다. */
 export function LanguagesTab({ work }: { work: SettingsWork }) {
 	const m = useMessages().settings.languages;
 	const { config, schema, isDev, isReadOnly, pending, locales, changeLocales } = work;
@@ -39,6 +40,7 @@ export function LanguagesTab({ work }: { work: SettingsWork }) {
 				<div className="flex flex-col">
 					{locales.map((code, index) => {
 						const isSource = index === 0;
+						const name = localeDisplayName(code, uiLocale) ?? code;
 						return (
 							<Fragment key={code}>
 								{index > 0 ? <Divider /> : null}
@@ -48,17 +50,16 @@ export function LanguagesTab({ work }: { work: SettingsWork }) {
 									className={`flex items-center justify-between gap-3 first:pt-0 ${isDev ? "py-2.5" : "py-3"}`}
 								>
 									<div className="flex min-w-0 items-center gap-2">
-										<span className="truncate font-medium text-ink text-type-control">
-											{localeDisplayName(code, uiLocale) ?? code}
+										<span className="min-w-0 truncate font-medium text-ink text-type-control">
+											<LocaleName code={code} />
 										</span>
-										<span className="font-mono text-ink-soft text-type-caption">{code}</span>
 										{isSource ? <Badge>{m.source}</Badge> : null}
 									</div>
 									{isDev ? (
 										<Menu
 											align="end"
 											trigger={
-												<Button variant="quiet" size="xs" iconOnly disabled={pending} aria-label={m.more(code)}>
+												<Button variant="quiet" size="xs" iconOnly disabled={pending} aria-label={m.more(name)}>
 													<Icon icon={Ellipsis} size="sm" />
 												</Button>
 											}
@@ -86,7 +87,7 @@ export function LanguagesTab({ work }: { work: SettingsWork }) {
 												disabled={isSource || locales.length <= 1}
 												onClick={() => changeLocales((prev) => removeLocale(prev, code))}
 											>
-												{m.remove(code)}
+												{m.remove(name)}
 											</MenuItem>
 										</Menu>
 									) : null}

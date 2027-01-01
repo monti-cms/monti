@@ -450,6 +450,8 @@ export const SplitNotice: Story = {
 		const dialog = await screen.findByRole("dialog");
 		await userEvent.click(screen.getByRole("button", { name: "다음 조각" }));
 		const alert = screen.getByRole("alert");
+		// 창이 커지며 열리는 동안에는 자리를 잴 수 없다.
+		await Promise.all(dialog.getAnimations().map((animation) => animation.finished));
 		const before = alert.getBoundingClientRect().top;
 		const [main] = scrollers(dialog);
 		main.scrollTop = main.scrollHeight;

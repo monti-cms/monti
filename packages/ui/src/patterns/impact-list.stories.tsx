@@ -1,6 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect } from "storybook/test";
-import { Badge } from "../foundation.ts";
 import { ImpactItem, ImpactList } from "./impact-list.tsx";
 
 const LONG_NAME = "WithoutAnySpacesSoItCannotBeBrokenAtAWordBoundaryAndKeepsRunning › 아주 긴 이름을 가진 하위 필드";
@@ -21,8 +20,8 @@ const meta = {
 			<>
 				<ImpactItem
 					name={
-						<span className="inline-flex items-center gap-1.5">
-							<span>영어</span> <Badge mono>en</Badge>
+						<span className="inline-flex items-baseline gap-2">
+							<span>영어</span> <span className="font-mono text-ink-soft text-type-caption">en</span>
 						</span>
 					}
 					tag="원문으로 정하기"

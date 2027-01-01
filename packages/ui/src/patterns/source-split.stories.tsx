@@ -2,7 +2,7 @@ import type { Meta, StoryObj } from "@storybook/react-vite";
 import { Languages, Link2, PanelRight, Rows2, X } from "lucide-react";
 import { type ReactNode, useState } from "react";
 import { expect, fn, waitFor } from "storybook/test";
-import { Button, Icon, ScrollArea, StatusDot, Textarea, Tooltip } from "../foundation.ts";
+import { Button, Icon, ScrollArea, StatusDot, StatusLine, Textarea, Tooltip } from "../foundation.ts";
 import { FreshSourcePane, MixedSourcePane, ProseFace } from "../stories/translation-demo.tsx";
 import { ToggleButton } from "./controls.tsx";
 import { DocumentCanvas } from "./document-canvas.tsx";
@@ -32,7 +32,10 @@ const ACTIVE = 1;
 function TargetPane({ scroll = true }: { scroll?: boolean }) {
 	return (
 		<ScrollArea scroll={scroll}>
-			<DocumentCanvas title={<Textarea variant="title" rows={1} defaultValue="Adding an API key" aria-label="제목" />}>
+			<DocumentCanvas
+				meta={<StatusLine status="draft" />}
+				title={<Textarea variant="title" rows={1} defaultValue="Adding an API key" aria-label="제목" />}
+			>
 				<div className="flex flex-col gap-4 text-ink text-type-body">
 					{TRANSLATED.map((text, index) => (
 						<p key={text} className="relative isolate">
@@ -122,23 +125,20 @@ function Demo({
 						source={source}
 						sourceHeader={
 							<>
-								<span className="min-w-0 truncate">원문 · 한국어</span>
-								<span className="flex flex-none items-center gap-1">
-									<Tooltip label="행 맞춤">
-										<ToggleButton
-											size="sm"
-											iconOnly
-											pressed={aligned}
-											aria-label="행 맞춤"
-											onClick={() => setAligned(!aligned)}
-										>
-											<Icon icon={Rows2} size="sm" />
-										</ToggleButton>
-									</Tooltip>
-									<Button variant="quiet" size="sm" iconOnly aria-label="원문 닫기" onClick={() => setOpen(false)}>
-										<Icon icon={X} size="sm" />
-									</Button>
-								</span>
+								<Tooltip label="행 맞춤">
+									<ToggleButton
+										size="sm"
+										iconOnly
+										pressed={aligned}
+										aria-label="행 맞춤"
+										onClick={() => setAligned(!aligned)}
+									>
+										<Icon icon={Rows2} size="sm" />
+									</ToggleButton>
+								</Tooltip>
+								<Button variant="quiet" size="sm" iconOnly aria-label="원문 닫기" onClick={() => setOpen(false)}>
+									<Icon icon={X} size="sm" />
+								</Button>
 							</>
 						}
 						floatingBar={floatingBar}
@@ -214,6 +214,32 @@ export const Mixed: Story = {
 export const Fresh: Story = {
 	name: "열림 · 방금 더한 언어",
 	render: () => <Demo source={<FreshSourcePane />} outdated={0} unseen={5} />,
+};
+
+/** 원문 언어는 번역 칸의 상태 줄과 같은 높이에, 두 칸의 제목도 같은 높이에 선다. 모서리에는 단추만 남는다. */
+async function titlesLevel(canvasElement: HTMLElement) {
+	const panes = ["source-split-source", "source-split-target"].map((name) => slot(canvasElement, name));
+	const tops = (selector: string) =>
+		panes.map((pane) => (pane.querySelector(selector) as HTMLElement).getBoundingClientRect().top);
+	const [sourceMeta, targetMeta] = tops('[data-slot="document-canvas-meta"]');
+	await expect(sourceMeta).toBe(targetMeta);
+	const [sourceTitle, targetTitle] = tops("h1, textarea");
+	await expect(sourceTitle).toBe(targetTitle);
+	await expect(slot(panes[0] as HTMLElement, "document-canvas-meta")).toHaveTextContent("원문 · 한국어");
+	await expect(slot(canvasElement, "source-split-header").textContent).toBe("");
+}
+
+export const TitlesLevel: Story = {
+	name: "두 칸의 제목 높이 · 밝게",
+	globals: { theme: "light" },
+	play: async ({ canvasElement }) => titlesLevel(canvasElement),
+};
+
+export const TitlesLevelAligned: Story = {
+	name: "행 맞춤 · 두 칸의 제목 높이 · 어둡게",
+	globals: { theme: "dark" },
+	render: () => <Demo initialAligned />,
+	play: async ({ canvasElement }) => titlesLevel(canvasElement),
 };
 
 /** 좁은 칸에서 번역 글은 좌우 56px로 칸 가운데에 서고, 원문 글은 왼쪽에 상태 · 단추 자리(96px)를 비운다. */
@@ -440,12 +466,9 @@ export const HeaderOnItsOwn: Story = {
 				open
 				source={<MixedSourcePane />}
 				sourceHeader={
-					<>
-						<span className="min-w-0 truncate">원문 · 한국어</span>
-						<Button variant="quiet" size="sm" iconOnly aria-label="원문 닫기">
-							<Icon icon={X} size="sm" />
-						</Button>
-					</>
+					<Button variant="quiet" size="sm" iconOnly aria-label="원문 닫기">
+						<Icon icon={X} size="sm" />
+					</Button>
 				}
 			>
 				<TargetPane />

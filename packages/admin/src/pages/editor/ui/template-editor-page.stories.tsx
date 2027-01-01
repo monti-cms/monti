@@ -116,6 +116,24 @@ export default meta;
 
 type Story = StoryObj<typeof meta>;
 
+export const RegressionCollectionLabelOneLine: Story = {
+	name: "회귀: 새 템플릿의 컬렉션 라벨은 넓은 판에서도 좁은 판에서도 한 줄로 선다",
+	render: () => {
+		const [client] = useState(() => createTemplateStoryClient([]));
+		return <TemplateEditorHost id="new" client={client} />;
+	},
+	play: async ({ canvas, canvasElement }) => {
+		const select = await canvas.findByRole("combobox", { name: "컬렉션" });
+		const label = canvas.getByText("컬렉션", { selector: "span" });
+		for (const width of ["", "40rem", "24rem"]) {
+			canvasElement.style.width = width;
+			const [text, box] = [label.getBoundingClientRect(), select.getBoundingClientRect()];
+			expect([text.height < 20, text.right <= box.left]).toEqual([true, true]);
+		}
+		canvasElement.style.width = "";
+	},
+};
+
 export const AdmTpl1: Story = {
 	name: "ADM-TPL-1 새 템플릿 편집 화면에서 컬렉션과 이름과 본문을 입력해 저장한다",
 	render: () => {

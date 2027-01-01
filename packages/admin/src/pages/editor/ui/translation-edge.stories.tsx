@@ -893,6 +893,39 @@ const longAlignScene = translationScene({
 		}),
 });
 
+/** 원문 칸과 번역 칸의 제목 위 메타 줄 글자와, 그 줄과 제목의 높이. */
+const paneHeads = (root: HTMLElement) =>
+	["source-split-source", "source-split-target"].map((slot) => {
+		const pane = root.querySelector(`[data-slot="${slot}"]`);
+		const meta = pane?.querySelector('[data-slot="document-canvas-meta"]');
+		return {
+			label: meta?.textContent,
+			metaTop: meta?.getBoundingClientRect().top,
+			titleTop: pane?.querySelector("[data-align-key]")?.getBoundingClientRect().top,
+		};
+	});
+
+export const TitlesLevel: Story = {
+	name: "회귀: 원문 언어는 번역의 상태 줄과, 원문 제목은 번역 제목과 같은 높이에 선다",
+	render: longAlignScene.render,
+	play: async ({ canvas, canvasElement }) => {
+		await loadedTitle("Long aligned regression");
+		const toggle = await canvas.findByRole("button", { name: "행 맞춤" });
+		// 모서리 묶음에는 단추만 남는다.
+		expect(toggle.closest('[data-slot="source-split-header"]')?.textContent).toBe("");
+		expect(paneHeads(canvasElement).map(({ label }) => label)).toEqual(["원문 · 한국어", "초안"]);
+		// `행 맞춤`은 브라우저에 기억되므로 처음 값(켜짐)으로 끝낸다.
+		for (const aligned of ["false", "true"]) {
+			if (toggle.getAttribute("aria-pressed") !== aligned) await userEvent.click(toggle);
+			await waitFor(() => expect(toggle).toHaveAttribute("aria-pressed", aligned));
+			await waitFor(() => {
+				const [source, target] = paneHeads(canvasElement);
+				expect([source?.metaTop, source?.titleTop]).toEqual([target?.metaTop, target?.titleTop]);
+			});
+		}
+	},
+};
+
 export const AlignedScrollStaysPut: Story = {
 	name: "회귀: 행 맞춤 글 하단에서 타이핑하거나 행 맞춤을 꺼도 스크롤이 맨 위로 튀지 않는다",
 	render: longAlignScene.render,
