@@ -35,6 +35,11 @@ export function ReferencesPopup({ context, onClose }: { context: AdminPluginCont
 	const linking = useLinking(context);
 	const { error, setLinked } = linking;
 	const references = useReferences(api, pending, context);
+	// 접어 둔 사이에 새 글의 자료를 적지 못했으면 안내와 `다시 시도`가 보이게 편다. 그 뒤에 접는 것은 막지 않는다.
+	const isSyncFailed = references.failed && !references.syncing;
+	useEffect(() => {
+		if (isSyncFailed) setCollapsed(false);
+	}, [isSyncFailed]);
 
 	const isSubView = !collapsed && (reading !== null || finding);
 	// 읽는 사이에 목록을 다시 읽었으면 그 값을 쓴다. 이름 · 사용 표시 · 수정 시각이 낡지 않는다.
