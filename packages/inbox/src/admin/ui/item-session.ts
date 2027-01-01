@@ -1,0 +1,97 @@
+import type { Doc } from "@monti-cms/core";
+import type { InboxUpdateInput } from "../../types.ts";
+import { codeOf, type InboxDetail } from "./client.ts";
+
+// 상세 창에서 조각 하나를 고치는 동안의 값과 저장. 쓰기는 한 줄로 서서, 뒤의 쓰기가 늘 앞의 쓰기가 돌려준 수정 시각으로 나간다.
+
+export interface ItemDraft {
+	title: string;
+	tags: readonly string[];
+	body?: Doc;
+}
+
+export interface ItemState {
+	draft: ItemDraft;
+	/** 마지막으로 서버에 있는 것으로 확인한 값. `draft`와 같은 객체면 저장할 것이 없다. */
+	saved: ItemDraft;
+	saving: boolean;
+	/** 창을 연 뒤 한 번이라도 저장했는지. */
+	stored?: boolean;
+	/** 마지막 저장이 실패한 까닭. */
+	failure?: "conflict" | "error";
+}
+
+type ItemChange = Extract<InboxUpdateInput, { id: string }>;
+
+/** 적기를 멈춘 뒤 저절로 저장하기까지의 시간. */
+const AUTOSAVE_DELAY = 1500;
+
+function changesOf({ title, tags, body }: ItemDraft, saved: ItemDraft): Omit<ItemChange, "id"> {
+	return {
+		...(title !== saved.title && { title: title.trim() || null }),
+		...(tags !== saved.tags && { tags: [...tags] }),
+		...(body !== saved.body && { body }),
+	};
+}
+
+export function createItemSession(item: InboxDetail, update: (change: ItemChange) => Promise<InboxDetail>) {
+	const { id, title, tags, body } = item;
+	const first: ItemDraft = { title: title ?? "", tags, body };
+	let state: ItemState = { draft: first, saved: first, saving: false };
+	let updatedAt = item.updated_at;
+	let queue: Promise<unknown> = Promise.resolve();
+	let timer: ReturnType<typeof setTimeout> | undefined;
+	const listeners = new Set<() => void>();
+
+	const set = (change: Partial<ItemState>) => {
+		state = { ...state, ...change };
+		for (const listener of listeners) listener();
+	};
+	const inLine = (write: () => Promise<void>): Promise<void> => {
+		const done = queue.then(write);
+		queue = done.catch(() => {});
+		return done;
+	};
+	const send = async (change: Omit<ItemChange, "id">) => {
+		updatedAt = (await update({ id, ...change, expected_updated_at: updatedAt })).updated_at;
+	};
+	const flush = async () => {
+		clearTimeout(timer);
+		const { draft, saved } = state;
+		if (draft === saved) return;
+		set({ saving: true, failure: undefined });
+		try {
+			await send(changesOf(draft, saved));
+			set({ saving: false, stored: true, saved: draft });
+		} catch (error) {
+			set({ saving: false, failure: codeOf(error) === "CONFLICT" ? "conflict" : "error" });
+			throw error;
+		}
+	};
+	const save = () => inLine(flush);
+	return {
+		getState: () => state,
+		subscribe: (listener: () => void) => {
+			listeners.add(listener);
+			return () => listeners.delete(listener);
+		},
+		change: (change: Partial<ItemDraft>) => {
+			set({ draft: { ...state.draft, ...change } });
+			clearTimeout(timer);
+			// 다른 곳에서 먼저 고쳤으면 다시 보내도 거절될 뿐이다.
+			if (state.failure !== "conflict") timer = setTimeout(() => void save().catch(() => {}), AUTOSAVE_DELAY);
+		},
+		/** 저장할 것이 있으면 지금 저장한다. 실패하면 거절하고, 까닭은 `failure`에 남는다. */
+		save,
+		/** 남은 변경을 먼저 저장하고 상태를 바꾼다. */
+		setStatus: (status: "inbox" | "archived") =>
+			inLine(async () => {
+				await flush();
+				await send({ status });
+			}),
+		/** 저절로 저장하기를 그만둔다. */
+		stop: () => clearTimeout(timer),
+	};
+}
+
+export type ItemSession = ReturnType<typeof createItemSession>;

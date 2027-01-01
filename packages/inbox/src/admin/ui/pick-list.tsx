@@ -1,0 +1,84 @@
+import { Button, CountBadge, type DropEdge, FieldList, FieldListItem, Icon, RowGrip } from "@monti-cms/ui";
+import { ArrowDown, ArrowUp } from "lucide-react";
+import { type DragEvent, useState } from "react";
+import { useInboxUi } from "./inbox-context.tsx";
+import { nameOf } from "./item-text.ts";
+import type { PickedItems } from "./use-picks.ts";
+
+const edgeOf = (event: DragEvent): DropEdge => {
+	const { top, height } = event.currentTarget.getBoundingClientRect();
+	return event.clientY < top + height / 2 ? "before" : "after";
+};
+
+/** 합칠 차례대로 선 조각들. 끌거나 위아래 단추로 차례를 바꾼다. */
+export function PickList({ picks }: { picks: PickedItems }) {
+	const { m } = useInboxUi();
+	const [from, setFrom] = useState<number>();
+	const [over, setOver] = useState<{ index: number; edge: DropEdge }>();
+	const end = () => {
+		setFrom(undefined);
+		setOver(undefined);
+	};
+	const drop = () => {
+		if (from !== undefined && over) {
+			const slot = over.edge === "after" ? over.index + 1 : over.index;
+			// 끌던 것이 빠지면 그 뒤의 자리는 하나씩 당겨진다.
+			picks.move(from, slot > from ? slot - 1 : slot);
+		}
+		end();
+	};
+	return (
+		<FieldList>
+			{picks.items.map((item, index) => {
+				const name = nameOf(item, m);
+				return (
+					<FieldListItem
+						key={item.id}
+						draggable
+						dragging={from === index}
+						drop={from !== undefined && over?.index === index ? over.edge : undefined}
+						onDragStart={(event) => {
+							event.dataTransfer.effectAllowed = "move";
+							setFrom(index);
+						}}
+						onDragOver={(event) => {
+							if (from === undefined) return;
+							event.preventDefault();
+							setOver({ index, edge: edgeOf(event) });
+						}}
+						onDrop={drop}
+						onDragEnd={end}
+					>
+						<span className="flex h-10 min-w-0 items-center gap-2.5">
+							<RowGrip place="inline" label={m.reorder(name)} tabIndex={-1} />
+							<CountBadge>{index + 1}</CountBadge>
+							<span className="min-w-0 flex-1 truncate text-type-control">{name}</span>
+							<span className="flex flex-none">
+								<Button
+									variant="quiet"
+									size="xs"
+									iconOnly
+									aria-label={m.moveUp(name)}
+									disabled={index === 0}
+									onClick={() => picks.move(index, index - 1)}
+								>
+									<Icon icon={ArrowUp} size="sm" />
+								</Button>
+								<Button
+									variant="quiet"
+									size="xs"
+									iconOnly
+									aria-label={m.moveDown(name)}
+									disabled={index === picks.items.length - 1}
+									onClick={() => picks.move(index, index + 1)}
+								>
+									<Icon icon={ArrowDown} size="sm" />
+								</Button>
+							</span>
+						</span>
+					</FieldListItem>
+				);
+			})}
+		</FieldList>
+	);
+}

@@ -1,0 +1,103 @@
+import { expect, it } from "vitest";
+import { page } from "vitest/browser";
+import { stored } from "../../../dev/memory-store.ts";
+import inboxAdmin from "../index.ts";
+import {
+	button,
+	editorContext,
+	fakeInbox,
+	heldFailure,
+	listAnswered,
+	openReferences,
+	readHook,
+	shown,
+} from "./__test__/harness.tsx";
+
+// 글을 쓰면서 꺼내 보는 상태 줄의 `자료`.
+
+const to = (entry_id: string) => ({ collection: "posts", entry_id });
+/** 연결됨 탭에 선 조각들의 이름. */
+const linked = () =>
+	page
+		.getByRole("button", { name: / 연결 해제$/ })
+		.elements()
+		.map((element) => element.getAttribute("aria-label")?.replace(" 연결 해제", ""));
+
+it("INB-ADM-22 저장된 글에서만 연결한 조각 수를 보이고 글을 옮기면 그 글의 자료로 바뀐다", async () => {
+	const item = inboxAdmin.statusBar?.[0];
+	if (!item?.useBadge || !item.when) throw new Error("자료 단추가 등록되어 있지 않다");
+	const { useBadge, when } = item;
+	const inbox = fakeInbox([
+		stored({ title: "첫 글 자료", entries: [to("entry-1")] }),
+		stored({ title: "둘째 글 자료 가", entries: [to("entry-2")] }),
+		stored({ title: "둘째 글 자료 나", entries: [to("entry-2")] }),
+	]);
+	// INB-ADM-22.1
+	expect([
+		when(editorContext("entry-1")),
+		when(editorContext("new")),
+		when({ screen: "list", collection: "posts" }),
+	]).toEqual([true, false, false]);
+	const badge = readHook(inbox, (api) => useBadge(api, editorContext("entry-1")));
+	// INB-ADM-22.1
+	await expect.poll(badge.value).toBe(1);
+	const none = readHook(inbox, (api) => [useBadge(api, editorContext("entry-9"))]);
+	await listAnswered(inbox, 2);
+	// INB-ADM-22.1
+	expect(none.value()).toEqual([undefined]);
+
+	const { move } = openReferences(inbox, editorContext("entry-1"));
+	// INB-ADM-22.2
+	await expect.poll(linked).toEqual(["첫 글 자료"]);
+	move(editorContext("entry-2"));
+	// INB-ADM-22.2
+	await expect.poll(() => linked().sort()).toEqual(["둘째 글 자료 가", "둘째 글 자료 나"]);
+});
+
+it("INB-ADM-23 연결을 풀고 인박스에서 찾아 지금 글에 잇는다", async () => {
+	const near = stored({ id: "near", title: "이은 조각", entries: [to("entry-1"), to("entry-2")] });
+	const far = stored({ id: "far", title: "먼 조각", entries: [to("entry-2")] });
+	const inbox = fakeInbox([near, far]);
+	const { invalidate } = openReferences(inbox, editorContext("entry-1"));
+	const before = near.updated_at.toISOString();
+	await button("이은 조각 연결 해제").click();
+	// INB-ADM-23.1
+	await expect
+		.poll(() => inbox.update.mock.calls[0]?.[0])
+		.toEqual({ id: "near", entries: [to("entry-2")], expected_updated_at: before });
+
+	await page.getByRole("tab", { name: "찾기" }).click();
+	await page.getByRole("searchbox").fill("먼 조각");
+	await listAnswered(inbox, 3);
+	invalidate.mockClear();
+	await button("먼 조각 연결").click();
+	// INB-ADM-23.2
+	await expect
+		.poll(() => inbox.update.mock.calls[1]?.[0])
+		.toEqual({
+			id: "far",
+			entries: [to("entry-2"), to("entry-1")],
+			expected_updated_at: new Date(Date.UTC(2027, 0, 1)).toISOString(),
+		});
+	// INB-ADM-23.2
+	await expect.poll(() => invalidate.mock.calls).toContainEqual(["inbox"]);
+});
+
+it("INB-ADM-24 잇는 동안 다시 누를 수 없고 실패하면 알린다", async () => {
+	const inbox = fakeInbox([stored({ id: "far", title: "먼 조각" })]);
+	const held = heldFailure("CONFLICT");
+	inbox.update.mockImplementationOnce(held.answer);
+	openReferences(inbox, editorContext("entry-1"));
+	await page.getByRole("tab", { name: "찾기" }).click();
+	await button("먼 조각 연결").hover();
+	const link = button("먼 조각 연결").element() as HTMLButtonElement;
+	link.click();
+	link.click();
+	// INB-ADM-24.1
+	await expect.poll(() => link?.matches(":disabled")).toBe(true);
+	held.fail();
+	// INB-ADM-24.2
+	await expect.poll(() => shown(page.getByText("다른 곳에서 먼저 고쳤어요"))).toBe(true);
+	// INB-ADM-24.1
+	expect(inbox.update).toHaveBeenCalledOnce();
+});

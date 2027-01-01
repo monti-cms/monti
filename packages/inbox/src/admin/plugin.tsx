@@ -1,0 +1,68 @@
+import { type AdminPlugin, type AdminPluginApi, defineAdminPlugin } from "@monti-cms/admin";
+import { useQuery } from "@tanstack/react-query";
+import { Inbox, Paperclip } from "lucide-react";
+import { MESSAGES } from "./messages.ts";
+import { canShowEntryReferences } from "./model/context.ts";
+import { normalizeMediaFolder } from "./model/folder.ts";
+import { codeOf } from "./ui/client.ts";
+import { InboxProvider } from "./ui/inbox-context.tsx";
+import { InboxPage } from "./ui/inbox-page.tsx";
+import { itemPath, nameOf } from "./ui/item-text.ts";
+import { itemOptions, useInboxTotal, useLinkedItems } from "./ui/queries.ts";
+import { ReferencesPopup } from "./ui/references-popup.tsx";
+
+export interface InboxAdminPluginOptions {
+	/** 인박스에서 올린 파일을 모을 최상위 미디어 폴더의 이름(기본 `"inbox"`). 없으면 처음 올릴 때 만든다. */
+	mediaFolder?: string;
+}
+
+/** 미디어 상세의 `쓰는 곳`에 보일 조각의 이름과 자리. */
+function useItemUse(id: string, api: AdminPluginApi) {
+	const { data, error } = useQuery(itemOptions(api, id));
+	// 제목 없는 조각도 `null`이면 링크까지 사라지므로 대신할 이름을 준다.
+	if (data) return { label: nameOf(data, MESSAGES[api.language]), to: itemPath(id) };
+	return codeOf(error) === "NOT_FOUND" ? null : undefined;
+}
+
+/** 인박스 화면: 사이드바의 `인박스`, 편집기 상태 줄의 `자료`, 미디어의 `쓰는 곳`. */
+export function createInboxAdminPlugin(options: InboxAdminPluginOptions = {}): AdminPlugin {
+	const mediaFolder = normalizeMediaFolder(options.mediaFolder);
+	return defineAdminPlugin({
+		name: "inbox",
+		pages: [
+			{
+				id: "inbox",
+				label: "인박스",
+				icon: Inbox,
+				useBadge: useInboxTotal,
+				Component: ({ api, search }) => (
+					<InboxProvider api={api} mediaFolder={mediaFolder}>
+						<InboxPage search={search} />
+					</InboxProvider>
+				),
+			},
+		],
+		statusBar: [
+			{
+				id: "references",
+				label: "자료",
+				icon: Paperclip,
+				when: canShowEntryReferences,
+				useBadge: (api, context) => useLinkedItems(api, context).data?.total || undefined,
+				Popup: ({ api, context }) => (
+					<InboxProvider api={api} mediaFolder={mediaFolder}>
+						<ReferencesPopup key={`${context.collection}:${context.entryId}`} context={context} />
+					</InboxProvider>
+				),
+			},
+		],
+		mediaUses: [
+			{
+				kind: "inbox",
+				icon: Inbox,
+				fallbackLabel: (language) => MESSAGES[language].detail,
+				useResolve: useItemUse,
+			},
+		],
+	});
+}

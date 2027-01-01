@@ -1,0 +1,215 @@
+import type { Block } from "@monti-cms/core";
+import type { Fixtures } from "../../admin/src/fixtures/scenarios.ts";
+import { AdminClientError } from "../../admin/src/shared/api/client.ts";
+import { entries } from "../../admin/src/shared/api/memory/entries.ts";
+import { createMemoryClient, type MemoryClient } from "../../admin/src/shared/api/memory-client.ts";
+import type { InboxPromoteInput, PromoteResult, PromoteWarning, StoredItem } from "../src/types.ts";
+import { createInboxStore, doc, stored } from "./memory-store.ts";
+
+// 서버 없이 도는 `inbox` 작업들과 데모 조각. 미디어 · 글은 관리자 데모의 것을 그대로 가리킨다.
+
+const HOUR = 3_600_000;
+
+type Scenario = "default" | "extreme" | "empty";
+
+const link = (url: string, title: string, description: string, site: string, image: string | null = null) => ({
+	link_url: url,
+	link_title: title,
+	link_description: description,
+	link_site_name: site,
+	link_image: image,
+});
+
+const media = (type: "image" | "file", mediaId: string | undefined): Block => ({
+	id: crypto.randomUUID(),
+	type,
+	attrs: { mediaId },
+});
+
+/** 링크 · 메모 · 그림 · 파일이 섞인 조각들. */
+function pieces({ media: files, entries: posts }: Fixtures): Partial<StoredItem>[] {
+	const images = files.filter((file) => file.mime_type.startsWith("image/"));
+	const pdf = files.find((file) => !file.mime_type.startsWith("image/"));
+	const linked = posts
+		.filter((entry) => entry.collection === "posts")
+		.slice(0, 2)
+		.map((entry) => ({ collection: "posts", entry_id: entry.id }));
+	return [
+		{
+			...link(
+				"https://www.inkandswitch.com/essay/local-first/",
+				"로컬 퍼스트 소프트웨어",
+				"클라우드가 아니라 내 기기에 있는 데이터를 기준으로 삼는 앱 설계 원칙 일곱 가지.",
+				"inkandswitch.com",
+				images[0]?.url ? `${location.origin}${images[0].url}` : null,
+			),
+			tags: ["설계", "읽을거리"],
+			entries: linked.slice(0, 1),
+		},
+		{ body: doc("초안은 완성된 생각이 아니라 생각을 시작하는 자리다."), tags: ["글감"] },
+		{ body: { blocks: [media("image", images[1]?.id)] }, tags: ["무드보드"] },
+		{
+			title: "인박스와 초안의 경계",
+			body: doc(
+				"발행을 전제로 한 칸(슬러그 · 언어)을 빼야 조각이 모인다.",
+				"모은 다음에 고르고, 고른 다음에 쓴다. 순서를 거꾸로 하면 아무것도 모이지 않는다.",
+			),
+			tags: ["설계", "글감"],
+			entries: linked,
+		},
+		{
+			...link(
+				"https://typesafe.ai/jev",
+				"타입으로 읽는 이벤트 버스",
+				"이벤트 이름과 페이로드를 한 타입에서 끌어내는 방법.",
+				"typesafe.ai",
+			),
+			title: "이벤트 버스 글에 인용하기",
+			body: doc("세 번째 예제가 지금 코드와 같다."),
+			tags: ["개발"],
+		},
+		{ body: { blocks: [media("image", images[2]?.id)] }, title: "표지 후보" },
+		{ body: doc("검색창과 메모창이 하나면 무엇을 먼저 할지 정하지 않아도 된다.") },
+		{ body: { blocks: [media("file", pdf?.id)] }, tags: ["자료"] },
+		{
+			...link(
+				"https://every-layout.dev",
+				"Every Layout",
+				"CSS 레이아웃을 작은 부품으로 나눠 다시 쓰는 법.",
+				"every-layout.dev",
+			),
+			tags: ["개발", "읽을거리"],
+		},
+		{ body: { blocks: [media("image", images[3]?.id), ...doc("벽돌색과 먹색의 대비.").blocks] }, tags: ["무드보드"] },
+		{ title: "다음 달에 쓸 것", body: doc("저장소를 바꾸며 배운 것", "혼자 쓰는 CMS의 동시 수정") },
+		{ body: doc("좋은 도구는 쓰는 동안 잊힌다."), tags: ["글감"] },
+	];
+}
+
+const LONG = "끝나지않는긴단어".repeat(12);
+
+function seed(state: Fixtures, scenario: Scenario): StoredItem[] {
+	if (scenario === "empty") return [];
+	const base = pieces(state);
+	const extreme: Partial<StoredItem>[] = [
+		{
+			title: LONG,
+			body: doc(`https://example.com/${"path".repeat(60)}`),
+			tags: Array.from({ length: 30 }, (_, index) => `태그-${index}-${LONG}`.slice(0, 50)),
+		},
+		{ ...link(`https://example.com/${"a".repeat(400)}`, LONG, LONG, LONG) },
+		{
+			...link(
+				"javascript:alert(1)",
+				"안전하지 않은 주소",
+				"눌러도 열리지 않아야 한다.",
+				"example.com",
+				"javascript:alert(2)",
+			),
+		},
+		...Array.from({ length: 60 }, (_, index) => ({
+			body: doc(`메모 ${index + 1}. ${"이어지는 말 ".repeat(index % 9)}`),
+		})),
+	];
+	const now = Date.now();
+	const rows = [...(scenario === "extreme" ? extreme : []), ...base, ...base].map((piece, index) => {
+		const at = new Date(now - index * 7 * HOUR);
+		// 뒤의 절반은 보관한 조각이다.
+		const archived = scenario === "default" && index >= base.length;
+		return stored({ ...piece, status: archived ? "archived" : "inbox", created_at: at, updated_at: at });
+	});
+	return rows;
+}
+
+/** 조각 하나를 글의 블록들로 옮긴다: 제목 · 링크 · 본문. */
+function blocksOf({ title, link_url, link_title, body }: StoredItem): Block[] {
+	const id = () => crypto.randomUUID();
+	return [
+		...(title
+			? [{ id: id(), type: "heading", attrs: { level: 2 }, content: [{ type: "text" as const, text: title }] }]
+			: []),
+		...(link_url
+			? [
+					{
+						id: id(),
+						type: "paragraph",
+						content: [
+							{ type: "text" as const, text: link_title ?? link_url, marks: [{ type: "link", href: link_url }] },
+						],
+					},
+				]
+			: []),
+		...(body?.blocks ?? []).map((block) => ({ ...block, id: id() })),
+	];
+}
+
+export function createDemoClient({
+	scenario,
+	fail,
+	storage,
+}: {
+	scenario: Scenario;
+	/** 일부러 실패시킬 작업(`inbox.get`). 비우면 모두 답한다. */
+	fail: string | null;
+	storage: boolean;
+}): MemoryClient {
+	const rows: StoredItem[] = [];
+	const store = createInboxStore(rows);
+	const promote = (state: Fixtures, { ids, collection, locale }: InboxPromoteInput) => {
+		const items = ids.map(store.find);
+		const hasBody = state.schema.collections[collection]?.body === true;
+		// `자료` 태그가 붙은 조각은 파일이 휴지통에 있다고 쳐서, 경고가 있는 승격을 볼 수 있게 한다.
+		const warnings: PromoteWarning[] = [
+			...(hasBody ? [] : [{ kind: "dropped_body" as const }]),
+			...items
+				.filter((item) => item.tags.includes("자료"))
+				.map(({ id }) => ({ kind: "dropped_reference" as const, item_id: id, path: "body" as const, refId: "gone" })),
+		];
+		const { out, next } = entries.create(state, {
+			collection,
+			locale,
+			slug: null,
+			folder_id: null,
+			fields: items[0]?.title ? { title: items[0].title } : {},
+			...(hasBody && { body: { blocks: items.flatMap(blocksOf) } }),
+		});
+		return {
+			out: { entry: out, items: [], warnings } satisfies PromoteResult,
+			next,
+			commit: () => {
+				for (const item of items) {
+					store.write(item, { status: "archived", entries: [...item.entries, { collection, entry_id: out.id }] });
+				}
+			},
+		};
+	};
+	const on = <I>(kind: "read" | "write" | "effect", run: (input: I) => unknown) => ({
+		kind,
+		handle: (_state: Fixtures, input: unknown) => ({ out: run(input as I) }),
+	});
+	const client = createMemoryClient({
+		scenario,
+		storage,
+		delayMs: 120,
+		failOn: {
+			// 미리보기를 읽지 못하는 주소도 볼 수 있게 한다.
+			"inbox.fetchLink": (input) =>
+				JSON.stringify(input).includes("fail") ? new AdminClientError("BAD_REQUEST", "읽지 못했다") : undefined,
+			...(fail && { [fail]: "INTERNAL_ERROR" as const }),
+		},
+		pluginHandlers: {
+			inbox: {
+				list: on("read", store.list),
+				get: on("read", store.get),
+				tags: on("read", store.tags),
+				create: on("write", store.create),
+				update: on("write", store.update),
+				delete: on("write", store.delete),
+				fetchLink: on("effect", store.fetchLink),
+				promote: { kind: "write", handle: (state, input) => promote(state, input as InboxPromoteInput) },
+			},
+		},
+	});
+	rows.push(...seed(client.getSnapshot(), scenario));
+	return client;
+}
