@@ -27,6 +27,7 @@ import {
 	EditorHarness,
 	EditorProviders,
 	findBody,
+	isPanelSaved,
 	isSaved,
 	pressSave,
 	SideEditorHarness,
@@ -1549,7 +1550,7 @@ export const SideEditorKeepsMovedFolder: Story = {
 		await pressSave(canvasElement);
 		const saves = () => updates.filter((input) => "fields" in input);
 		await waitFor(() => {
-			expect(saves().length === 1 && isSaved(canvasElement)).toBe(true);
+			expect(saves().length === 1 && isPanelSaved(canvasElement)).toBe(true);
 		});
 		const stored = await client.entries.get({ id: TAG_ID, locale: "ko", draft: true });
 		expect({ sentFolder: "folder_id" in (saves()[0] ?? {}), folder: stored.folder_id }).toEqual({
