@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { reorderStatusBarKeys, resolveEditorViews, resolveStatusBarItems } from "./status-bar.ts";
+import {
+	reorderStatusBarKeys,
+	resolveEditorSlashItems,
+	resolveEditorViews,
+	resolveStatusBarItems,
+} from "./status-bar.ts";
 import type { AdminPluginContext, PluginSpec } from "./types.ts";
 
 const context: AdminPluginContext = { screen: "list", collection: "posts", locale: "ko" };
@@ -162,5 +167,31 @@ describe("상태 줄 단추 옮기기", () => {
 		expect(reorderStatusBarKeys(keys, "seo:main", "seo:main")).toEqual(keys);
 		expect(reorderStatusBarKeys(keys, "gone:main", "seo:main")).toEqual(keys);
 		expect(reorderStatusBarKeys(keys, "deploy:main", "gone:main")).toEqual(keys);
+	});
+});
+
+describe("편집기 슬래시 플러그인 항목", () => {
+	const editor: AdminPluginContext = { screen: "editor", collection: "posts", entryId: "e1", locale: "ko" };
+
+	it("ADM-PLG-43 등록된 플러그인의 편집기 슬래시 항목은 when 조건과 중복·예외를 걸러 추린다", () => {
+		const plugins: PluginSpec[] = [
+			{
+				name: "inbox",
+				editorSlash: [
+					{ id: "broken", label: "오류", when: fail },
+					{ id: "hidden", label: "숨김", when: () => false },
+					{ id: "pick", label: (lang) => (lang === "en" ? "Inbox" : "인박스"), keywords: "자료", when: () => true },
+					{ id: "pick", label: "중복" },
+				],
+			},
+			{
+				name: "inbox",
+				editorSlash: [{ id: "other", label: "중복 플러그인" }],
+			},
+		];
+		// ADM-PLG-43.1
+		expect(resolveEditorSlashItems(plugins, editor).map(({ key, label, keywords }) => [key, label, keywords])).toEqual([
+			["inbox:pick", "인박스", "자료"],
+		]);
 	});
 });

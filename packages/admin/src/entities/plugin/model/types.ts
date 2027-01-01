@@ -1,4 +1,4 @@
-import type { Collection, Doc, Entry, Jsonified, MediaItem } from "../../../data/types.ts";
+import type { Block, Collection, Doc, Entry, Jsonified, MediaItem } from "../../../data/types.ts";
 
 // 화면 확장 플러그인이 받는 순수 데이터: 지금 화면의 맥락, 글쓰기 진단이 받는 초안, 진단 결과, 플러그인 API 계약.
 
@@ -93,6 +93,16 @@ export interface AdminPluginApi {
 	 */
 	replaceEntry(write: PluginEntryWrite): Promise<Entry>;
 	/**
+	 * 편집 중인 초안 본문의 현재 커서 자리에 블록들을 단일 되돌리기 단위로 넣는다. 편집 화면이 아니거나 읽기 전용이거나
+	 * 넣을 블록이 비어 있으면 `false`를 돌려준다.
+	 */
+	insertBodyBlocks(blocks: readonly Block[]): boolean;
+	/**
+	 * 지정한 상태 줄 팝업(`"<플러그인 이름>:<항목 id>"`)을 연다. 이미 열려 있으면 그대로 두고, 화면 전환 직후라 아직 항목이
+	 * 나타나기 전이면 대상 화면에 항목이 서는 순간 연다.
+	 */
+	openStatusBar(key: string): void;
+	/**
 	 * 관리자 안의 자리(`"/tools/keys"`, `"/c/posts/1?locale=ko"`)를 `<a href>`에 적을 주소로 바꾼다. 관리자가 놓인 경로를 앞에 붙인다.
 	 * 다른 사이트나 `#`, `..`처럼 안전하지 않은 값이면 관리자의 첫 화면 주소다.
 	 */
@@ -127,6 +137,15 @@ export interface MediaUseSpec {
 	kind: string;
 }
 
+/** 편집기 `/` 슬래시 메뉴 플러그인 항목에서 순수 계산이 읽는 부분. */
+export interface EditorSlashItemSpec {
+	id: string;
+	label: string | ((language: "ko" | "en") => string);
+	/** 슬래시 메뉴에서 찾을 낱말들(공백 구분). */
+	keywords?: string;
+	when?: (context: AdminPluginContext) => boolean;
+}
+
 /** 순수 계산이 읽는 플러그인의 부분. */
 export interface PluginSpec<
 	I extends StatusBarItemSpec = StatusBarItemSpec,
@@ -135,6 +154,7 @@ export interface PluginSpec<
 	S extends PluginPageSpec = PluginPageSpec,
 	V extends EditorViewSpec = EditorViewSpec,
 	U extends MediaUseSpec = MediaUseSpec,
+	E extends EditorSlashItemSpec = EditorSlashItemSpec,
 > {
 	name: string;
 	statusBar?: readonly I[];
@@ -143,5 +163,6 @@ export interface PluginSpec<
 	settingsTabs?: readonly S[];
 	editorViews?: readonly V[];
 	mediaUses?: readonly U[];
+	editorSlash?: readonly E[];
 	diagnoseEntry?: (context: AdminDiagnoseContext) => readonly AdminDiagnostic[];
 }

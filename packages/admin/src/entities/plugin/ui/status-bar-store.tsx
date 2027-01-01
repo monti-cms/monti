@@ -1,7 +1,9 @@
 import { createContext, type ReactNode, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { useLanguage } from "../../../shared/i18n/i18n.tsx";
 import { usePref } from "../../../shared/settings/prefs.ts";
+import { BodyInserterProvider } from "../api/body-inserter.tsx";
 import { EntryReplacerProvider } from "../api/entry-replacer.tsx";
+import { StatusBarOpenerProvider } from "../api/status-bar-opener.tsx";
 import {
 	type ResolvedEditorView,
 	type ResolvedStatusBarItem,
@@ -51,6 +53,8 @@ interface StatusBarActions {
 	setFloatingBarOpen: (open: boolean) => void;
 	/** 그 창을 열거나(다른 창은 닫힌다) 이미 열려 있으면 닫는다. */
 	toggle: (popup: StatusBarPopup) => void;
+	/** 그 창을 연다(이미 열려 있으면 유지). 아직 상태 줄에 없으면 대상 화면에 나타날 때 연다. */
+	open: (popup: StatusBarPopup) => void;
 	close: () => void;
 	/** 전체 화면 모드를 열거나, 이미 열려 있으면 닫는다. 열면 우하단 창은 닫힌다. */
 	toggleEditorView: (key: string) => void;
@@ -78,6 +82,7 @@ export function StatusBarProvider({ children }: { children: ReactNode }) {
 	const context = useMemo<AdminPluginContext>(() => ({ ...rawContext, language }), [rawContext, language]);
 	const [issues, setIssues] = useState<StatusBarIssues | null>(null);
 	const [panel, setPanel] = useState<{ popup: StatusBarPopup; seq: number } | null>(null);
+	const [queued, setQueued] = useState<StatusBarPopup | null>(null);
 	const nextSeqRef = useRef(1);
 	const [viewKey, setViewKey] = useState<string | null>(null);
 	const [floatingBarOpen, setFloatingBarOpen] = useState(false);
@@ -87,11 +92,24 @@ export function StatusBarProvider({ children }: { children: ReactNode }) {
 	const editorViews = useMemo(() => resolveEditorViews(plugins, context), [plugins, context]);
 	const editorView = editorViews.find((view) => view.key === viewKey) ?? null;
 	const shown = stillShown(panel?.popup ?? null, items, issues);
+	const live = useRef({ items, issues });
+	live.current = { items, issues };
 
 	// 숨은 항목의 창은 닫아 다시 보여도 저절로 열리지 않게 한다.
 	useEffect(() => {
 		if (!shown) setPanel(null);
 	}, [shown]);
+
+	// 화면 전환 직후 요청한 팝업이 대상 화면에 나타나면 열고, 다른 화면에 안착했는데도 없으면 대기를 비운다.
+	useEffect(() => {
+		if (queued === null) return;
+		if (stillShown(queued, items, issues)) {
+			setQueued(null);
+			setPanel((open) => (open?.popup === queued ? open : { popup: queued, seq: nextSeqRef.current++ }));
+		} else if (context.screen !== "other") {
+			setQueued(null);
+		}
+	}, [queued, items, issues, context.screen]);
 
 	// 편집 화면을 떠나거나 조건이 거짓이 된 모드는 닫아, 다시 설 수 있게 되어도 저절로 열리지 않게 한다.
 	useEffect(() => {
@@ -105,9 +123,24 @@ export function StatusBarProvider({ children }: { children: ReactNode }) {
 			setFloatingBarOpen,
 			setStartSlot,
 			setIssuesSlot,
-			toggle: (popup) => setPanel((open) => (open?.popup === popup ? null : { popup, seq: nextSeqRef.current++ })),
-			close: () => setPanel(null),
+			toggle: (popup) => {
+				setQueued(null);
+				setPanel((open) => (open?.popup === popup ? null : { popup, seq: nextSeqRef.current++ }));
+			},
+			open: (popup) => {
+				if (stillShown(popup, live.current.items, live.current.issues)) {
+					setQueued(null);
+					setPanel((open) => (open?.popup === popup ? open : { popup, seq: nextSeqRef.current++ }));
+				} else {
+					setQueued(popup);
+				}
+			},
+			close: () => {
+				setQueued(null);
+				setPanel(null);
+			},
 			toggleEditorView: (key) => {
+				setQueued(null);
 				setPanel(null);
 				setViewKey((open) => (open === key ? null : key));
 			},
@@ -133,13 +166,26 @@ export function StatusBarProvider({ children }: { children: ReactNode }) {
 		}),
 		[context, items, editorViews, editorView, issues, popup, popupSeq, floatingBarOpen, startSlot, issuesSlot],
 	);
+	const openerRef = useRef<((key: string) => void) | null>(null);
+	openerRef.current = (key) => {
+		if (key !== "") actions.open(`plugin:${key}`);
+	};
 	return (
 		<ActionsContext value={actions}>
 			<StateContext value={state}>
-				<EntryReplacerProvider>{children}</EntryReplacerProvider>
+				<StatusBarOpenerProvider opener={openerRef}>
+					<EntryReplacerProvider>
+						<BodyInserterProvider>{children}</BodyInserterProvider>
+					</EntryReplacerProvider>
+				</StatusBarOpenerProvider>
 			</StateContext>
 		</ActionsContext>
 	);
+}
+
+/** 상태 줄의 지금 맥락. 공급자 밖이면 `{ screen: "other" }`다. */
+export function useOptionalStatusBarContext(): AdminPluginContext {
+	return useContext(StateContext)?.context ?? OTHER;
 }
 
 /** 상태 줄의 상태. `StatusBarProvider` 안에서만 쓴다. */

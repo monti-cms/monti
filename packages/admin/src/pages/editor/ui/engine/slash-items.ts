@@ -1,6 +1,8 @@
 import { TextSelection, type Transaction } from "@tiptap/pm/state";
 import type { Editor } from "@tiptap/react";
-import { Asterisk, Blocks, Image, type LucideIcon, Minus, Paperclip, Table } from "lucide-react";
+import { Asterisk, Blocks, Image, type LucideIcon, Minus, Paperclip, Plug, Table } from "lucide-react";
+import type { ResolvedEditorSlashItem } from "../../../../entities/plugin/model/status-bar.ts";
+import type { AdminEditorSlashItem } from "../../../../entities/plugin/plugin.ts";
 import type { Messages } from "../../../../shared/i18n/ko.ts";
 import { type BlockRegistry, NO_CUSTOM_BLOCKS } from "../../model/block-registry.ts";
 import { SLASH_GROUPS, type SlashEntry, type SlashGroup } from "../../model/slash-filter.ts";
@@ -79,10 +81,28 @@ function customItems(registry: BlockRegistry): SlashItem[] {
 	});
 }
 
+/** 플러그인이 등록한 `/` 슬래시 항목. 고르면 커서 아래에 플러그인 선택 창을 연다. */
+function pluginSlashItems(items: readonly ResolvedEditorSlashItem<AdminEditorSlashItem>[]): SlashItem[] {
+	return items.map(({ key, item, label, keywords }) => ({
+		id: `plugin-${key}`,
+		group: "plugin",
+		label,
+		keywords,
+		icon: item.icon ?? Plug,
+		after: (editor, host) =>
+			host.openPluginSlash({
+				key,
+				item,
+				anchor: textAnchor(editor.view, editor.state.selection.from),
+			}),
+	}));
+}
+
 /** `/` 메뉴의 항목. 묶음 순서대로다. */
 export function buildSlashItems(
 	labels: Messages["editor"]["slash"]["items"],
 	registry: BlockRegistry = NO_CUSTOM_BLOCKS,
+	plugins: readonly ResolvedEditorSlashItem<AdminEditorSlashItem>[] = [],
 ): SlashItem[] {
 	const turns = TURN_KINDS.map(({ kind, icon, hint }): SlashItem => {
 		const group: SlashGroup = kind === "codeBlock" ? "advanced" : "basic";
@@ -96,6 +116,11 @@ export function buildSlashItems(
 		{ id: "table", group: "advanced", keywords: "table grid", icon: Table, edit: insertTable },
 		{ id: "footnote", group: "advanced", keywords: "footnote note", icon: Asterisk, edit: insertFootnote },
 	];
-	const all = [...turns, ...inserts.map((item) => ({ ...item, label: labels[item.id] })), ...customItems(registry)];
+	const all = [
+		...turns,
+		...inserts.map((item) => ({ ...item, label: labels[item.id] })),
+		...customItems(registry),
+		...pluginSlashItems(plugins),
+	];
 	return SLASH_GROUPS.flatMap((group) => all.filter((item) => item.group === group));
 }

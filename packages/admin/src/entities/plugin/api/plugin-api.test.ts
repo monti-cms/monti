@@ -315,4 +315,23 @@ describe("플러그인 데이터 API", () => {
 		// ADM-PLG-41.2
 		expect(queryClient.getQueryState(["media", "batches"])?.isInvalidated).toBe(true);
 	});
+
+	it("ADM-PLG-42 AdminPluginApi의 insertBodyBlocks와 openStatusBar는 연결된 핸들러로 위임하고 미연결 시 안전하게 기본 동작한다", () => {
+		const blocks = [{ id: "b1", type: "paragraph", content: [{ type: "text" as const, text: "안녕" }] }];
+		const insertBodyBlocks = vi.fn(() => true);
+		const openStatusBar = vi.fn();
+		const connected = createPluginApi(vi.fn<AdminCall>(), new QueryClient(), { insertBodyBlocks, openStatusBar });
+		const inserted = connected.insertBodyBlocks(blocks);
+		connected.openStatusBar("inbox:references");
+		// ADM-PLG-42.1
+		expect([inserted, insertBodyBlocks.mock.calls, openStatusBar.mock.calls]).toEqual([
+			true,
+			[[blocks]],
+			[["inbox:references"]],
+		]);
+
+		const fallback = createPluginApi(vi.fn<AdminCall>(), new QueryClient());
+		// ADM-PLG-42.2
+		expect([fallback.insertBodyBlocks(blocks), fallback.openStatusBar("inbox:references")]).toEqual([false, undefined]);
+	});
 });

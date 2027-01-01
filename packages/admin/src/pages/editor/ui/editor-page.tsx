@@ -152,7 +152,15 @@ function EditorScreen({
 	const { data, session, state, version, setVersion, isPublishedView } = ctrl;
 	const publishCheck = usePublishCheck({ ctrl, translation });
 	const bodyDiagnostics = publishCheck.diagnostics;
-	const issues = useEditorStatusBar({ ctrl, translation, collection: collectionKey, id, locale, bodyDiagnostics });
+	const issues = useEditorStatusBar({
+		ctrl,
+		translation,
+		collection: collectionKey,
+		id,
+		locale,
+		bodyDiagnostics,
+		bodyEditorRef,
+	});
 	const { isTranslation, jump } = translation;
 	const pane = useSourcePane(translation.entry?.source_locale ?? "", jump.setPaneOpen);
 

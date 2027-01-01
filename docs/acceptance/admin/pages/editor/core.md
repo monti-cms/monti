@@ -563,6 +563,17 @@
 
 </details>
 
+<details>
+<summary><strong><code>ADM-EDT-55</code></strong> <code>[story]</code> 편집기 슬래시 메뉴에서 플러그인 항목을 고르면 커서 아래 선택 창에서 본문에 블록을 삽입하고 <code>api.openStatusBar</code>는 전환된 화면에서 팝업을 연다</summary>
+
+- **전제**: `editorSlash` 항목과 `statusBar` 팝업을 등록한 플러그인이 연결된 편집기가 열려 있다
+- **행동**: ① 상태 줄 맥락 전환과 함께 `api.openStatusBar`로 등록된 팝업을 열고, ② 본문에서 `/`를 쳐 플러그인 슬래시 항목을 고른 뒤 커서 아래 열린 선택 창에서 블록을 삽입한다
+- **결과**:
+  - `ADM-EDT-55.1` 입력한 `/…` 텍스트가 지워지고 선택 창이 넘긴 블록이 본문에 삽입된다
+  - `ADM-EDT-55.2` `api.openStatusBar` 호출로 대상 상태 줄 팝업이 열린다
+
+</details>
+
 ---
 
 ## 2. 순수 계산 규칙 (`[unit]`)

@@ -1,10 +1,12 @@
 import type { LucideIcon } from "lucide-react";
 import type { ComponentType } from "react";
+import type { Block } from "../../data/types.ts";
 import type {
 	AdminDiagnoseContext,
 	AdminDiagnostic,
 	AdminPluginApi,
 	AdminPluginContext,
+	EditorSlashItemSpec,
 	EditorViewSpec,
 	MediaUseSpec,
 	PluginCallOptions,
@@ -117,6 +119,23 @@ export interface AdminPluginMediaUse extends MediaUseSpec {
 	useResolve: (sourceId: string, api: AdminPluginApi) => AdminPluginMediaUseResolved | null | undefined;
 }
 
+/** 편집기 `/` 슬래시 메뉴에서 플러그인 항목을 골랐을 때 띄우는 선택 창이 받는 것. */
+export interface AdminEditorSlashPickerProps {
+	api: AdminPluginApi;
+	context: AdminPluginContext;
+	/** 본문의 현재 커서 자리에 블록들을 넣는다. 넣으면 `true`. */
+	insert: (blocks: readonly Block[]) => boolean;
+	/** 선택 창을 닫고 본문 초점으로 돌아간다. */
+	onClose: () => void;
+}
+
+/** 편집기 `/` 슬래시 메뉴에 플러그인이 더하는 항목 하나. */
+export interface AdminEditorSlashItem extends EditorSlashItemSpec {
+	icon?: LucideIcon;
+	/** 항목을 고르면 커서 아래에 띄울 선택 창. */
+	Picker: ComponentType<AdminEditorSlashPickerProps>;
+}
+
 /** 화면 확장 플러그인. `name`이 겹치면 먼저 등록한 것만 쓴다. */
 export interface AdminPlugin
 	extends PluginSpec<
@@ -125,7 +144,8 @@ export interface AdminPlugin
 		AdminPluginToolsTab,
 		AdminPluginSettingsTab,
 		AdminPluginEditorView,
-		AdminPluginMediaUse
+		AdminPluginMediaUse,
+		AdminEditorSlashItem
 	> {
 	name: string;
 	pages?: readonly AdminPluginPage[];
@@ -134,6 +154,7 @@ export interface AdminPlugin
 	statusBar?: readonly AdminStatusBarItem[];
 	editorViews?: readonly AdminPluginEditorView[];
 	mediaUses?: readonly AdminPluginMediaUse[];
+	editorSlash?: readonly AdminEditorSlashItem[];
 	diagnoseEntry?: (context: AdminDiagnoseContext) => readonly AdminDiagnostic[];
 }
 

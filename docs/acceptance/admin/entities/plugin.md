@@ -474,3 +474,24 @@
   - `ADM-PLG-41.2` 뒤늦은 등록 완료 뒤 `["media", "batches"]` 쿼리가 무효화된다
 
 </details>
+
+<details>
+<summary><strong><code>ADM-PLG-42</code></strong> <code>[unit]</code> <code>AdminPluginApi</code>의 <code>insertBodyBlocks</code>와 <code>openStatusBar</code>는 연결된 핸들러로 위임하고 미연결 시 안전하게 기본 동작한다</summary>
+
+- **전제**: ① `insertBodyBlocks` 스파이와 `openStatusBar` 스파이가 연결된 `AdminPluginApi`와, ② 기본 옵션만으로 만든 `AdminPluginApi`가 있다
+- **행동**: 블록 배열로 `api.insertBodyBlocks(blocks)`를 호출하고 `"inbox:references"`로 `api.openStatusBar("inbox:references")`를 호출한다
+- **결과**:
+  - `ADM-PLG-42.1` 연결된 API에서는 두 스파이가 정확한 인자로 호출되고 `insertBodyBlocks`의 반환값이 그대로 전달된다
+  - `ADM-PLG-42.2` 기본 API에서는 `insertBodyBlocks`가 예외 없이 `false`를 반환하고 `openStatusBar`는 예외 없이 무시된다
+
+</details>
+
+<details>
+<summary><strong><code>ADM-PLG-43</code></strong> <code>[unit]</code> 등록된 플러그인의 편집기 슬래시 항목은 <code>when</code> 조건과 중복·예외를 걸러 추린다</summary>
+
+- **전제**: `when`이 참인 항목, `when`이 거짓인 항목, `when`에서 오류를 던지는 항목, 같은 `id`로 중복 등록된 항목을 가진 플러그인 목록과 편집 맥락이 있다
+- **행동**: `resolveEditorSlashItems(plugins, context)`를 호출한다
+- **결과**:
+  - `ADM-PLG-43.1` 예외를 던지지 않고 조건이 참인 첫 번째 정상 항목 1개만 반환한다
+
+</details>

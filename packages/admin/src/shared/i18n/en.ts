@@ -381,7 +381,7 @@ export const en: Messages = {
 		slash: {
 			label: "Insert block",
 			empty: "No matching block",
-			groups: { basic: "Basic", media: "Media", advanced: "Advanced", custom: "Custom blocks" },
+			groups: { basic: "Basic", media: "Media", advanced: "Advanced", custom: "Custom blocks", plugin: "Plugins" },
 			items: {
 				paragraph: "Paragraph",
 				h1: "Heading 1",

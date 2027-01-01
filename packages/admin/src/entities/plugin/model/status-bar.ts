@@ -1,4 +1,12 @@
-import type { AdminPluginContext, EditorViewSpec, PluginPageSpec, PluginSpec, StatusBarItemSpec } from "./types.ts";
+import type {
+	AdminPluginContext,
+	EditorSlashItemSpec,
+	EditorViewSpec,
+	MediaUseSpec,
+	PluginPageSpec,
+	PluginSpec,
+	StatusBarItemSpec,
+} from "./types.ts";
 import { firstOfEach } from "./unique.ts";
 
 // 상태 줄 플러그인 단추와 편집기 전체 화면 모드: 표시할 항목과 차례, 끌어 놓은 뒤의 새 차례.
@@ -102,4 +110,47 @@ export function reorderStatusBarKeys(keys: readonly string[], activeKey: string,
 	const next = keys.filter((key) => key !== activeKey);
 	next.splice(to, 0, activeKey);
 	return next;
+}
+
+/** 지금 편집 화면의 `/` 슬래시 메뉴에 설 플러그인 항목 하나. */
+export interface ResolvedEditorSlashItem<E extends EditorSlashItemSpec> {
+	key: string;
+	plugin: string;
+	item: E;
+	label: string;
+	keywords: string;
+}
+
+function resolveSlashItem<E extends EditorSlashItemSpec>(
+	plugin: string,
+	item: E,
+	context: AdminPluginContext,
+): ResolvedEditorSlashItem<E> | null {
+	try {
+		if (item.when && !item.when(context)) return null;
+		const label = typeof item.label === "function" ? item.label(context.language ?? "ko") : item.label;
+		return { key: `${plugin}:${item.id}`, plugin, item, label, keywords: item.keywords ?? "" };
+	} catch {
+		return null;
+	}
+}
+
+type EditorSlashSource<E extends EditorSlashItemSpec> = PluginSpec<
+	StatusBarItemSpec,
+	PluginPageSpec,
+	PluginPageSpec,
+	PluginPageSpec,
+	EditorViewSpec,
+	MediaUseSpec,
+	E
+>;
+
+/** 등록된 플러그인의 편집기 `/` 슬래시 항목을 조건 · 중복 · 예외를 걸러 등록 차례로 추린다. */
+export function resolveEditorSlashItems<E extends EditorSlashItemSpec>(
+	plugins: readonly EditorSlashSource<E>[],
+	context: AdminPluginContext,
+): ResolvedEditorSlashItem<E>[] {
+	return firstOfEach(plugins, (plugin) => plugin.name).flatMap(({ name, editorSlash = [] }) =>
+		firstOfEach(editorSlash, (item) => item.id).flatMap((item) => resolveSlashItem(name, item, context) ?? []),
+	);
 }

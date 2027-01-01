@@ -16,7 +16,7 @@ import { BodyLinkCard } from "./body-link-card.tsx";
 import { BodyMarkCard } from "./body-mark-card.tsx";
 import { markView } from "./custom-mark.ts";
 import { BlockTools } from "./engine/block-tools.tsx";
-import { type AttrRequest, type BodyHost, BodyHostProvider } from "./engine/body-host.tsx";
+import { type AttrRequest, type BodyHost, BodyHostProvider, type PluginSlashRequest } from "./engine/body-host.tsx";
 import { BodySessionProvider, docOf, useOpenSession } from "./engine/body-session.tsx";
 import { CustomTools } from "./engine/custom-tools.tsx";
 import { createEditorExtensions } from "./engine/extensions.ts";
@@ -40,6 +40,7 @@ import { FormattingToolbar } from "./formatting-toolbar.tsx";
 import { LinkTargetMark, useLinkPress, useLinkTarget } from "./link-target.tsx";
 import { DockedModeBar } from "./mode-dock.tsx";
 import { OrphanTools } from "./orphan-tools.tsx";
+import { PluginSlashPopover, usePluginSlashItems } from "./plugin-slash-popover.tsx";
 import { SlashMenu } from "./slash-menu.tsx";
 
 export interface BodyEditorProps {
@@ -123,16 +124,22 @@ function BodySurface({
 	const m = useMessages();
 	const pick = usePickMedia();
 	const [asked, setAsked] = useState<AttrRequest | null>(null);
+	const [pluginSlash, setPluginSlash] = useState<PluginSlashRequest | null>(null);
 	const { blocks: registry, marks } = site;
 	const host: BodyHost = {
 		readOnly,
 		registry,
 		marks,
 		askAttrs: setAsked,
+		openPluginSlash: setPluginSlash,
 		pickMedia: ({ kind, ...request }) => pick({ imageOnly: kind === "image", ...request }),
 	};
 	const { uploads, start, retry, dismiss } = useBodyUploads(uploadTracker, uploadFolder);
-	const slashItems = useMemo(() => buildSlashItems(m.editor.slash.items, registry), [m.editor.slash.items, registry]);
+	const pluginSlashItems = usePluginSlashItems();
+	const slashItems = useMemo(
+		() => buildSlashItems(m.editor.slash.items, registry, pluginSlashItems),
+		[m.editor.slash.items, registry, pluginSlashItems],
+	);
 	const slash = useSlashMenu(slashItems, host);
 
 	const opened = useRef(site);
@@ -185,6 +192,7 @@ function BodySurface({
 		if (readOnly) {
 			slash.close();
 			setAsked(null);
+			setPluginSlash(null);
 		}
 	}, [editor, readOnly, slash.close]);
 
@@ -258,6 +266,14 @@ function BodySurface({
 					) : null}
 					{editor && !readOnly && asked ? (
 						<AttrRequestCard editor={editor} request={asked} onClose={() => setAsked(null)} />
+					) : null}
+					{editor && !readOnly && pluginSlash ? (
+						<PluginSlashPopover
+							editor={editor}
+							site={site}
+							request={pluginSlash}
+							onClose={() => setPluginSlash(null)}
+						/>
 					) : null}
 					{editor && picking.mode ? (
 						<DockedModeBar editor={editor} mode={picking.mode} onConfirm={picking.confirm} onLeave={picking.leave} />

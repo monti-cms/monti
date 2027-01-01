@@ -22,7 +22,9 @@ import type {
 	PluginResource,
 	PluginUploadOptions,
 } from "../model/types.ts";
+import { rejectInsertBodyBlocks, useBodyInserter } from "./body-inserter.tsx";
 import { rejectReplaceEntry, useEntryReplacer } from "./entry-replacer.tsx";
+import { noopOpenStatusBar, useStatusBarOpener } from "./status-bar-opener.tsx";
 
 // 플러그인 UI에 건네는 안전한 데이터 · 이동 API: 인증 리소스·잘못된 이름·예약 속성·관리자 밖의 주소를 차단하고 오류를 정규화한다.
 
@@ -47,9 +49,11 @@ export function createPluginApi(
 	{
 		language = "ko",
 		replaceEntry = rejectReplaceEntry,
+		insertBodyBlocks = rejectInsertBodyBlocks,
+		openStatusBar = () => {},
 		address = NO_ROUTER,
 		upload = NO_UPLOAD,
-	}: Partial<Pick<AdminPluginApi, "language" | "replaceEntry">> & {
+	}: Partial<Pick<AdminPluginApi, "language" | "replaceEntry" | "insertBodyBlocks" | "openStatusBar">> & {
 		address?: AdminAddress;
 		upload?: UploadHandler;
 	} = {},
@@ -58,6 +62,8 @@ export function createPluginApi(
 	return {
 		language,
 		replaceEntry,
+		insertBodyBlocks,
+		openStatusBar,
 		href: (to) => address.hrefOf(isPluginDestination(to) ? to : "/"),
 		navigate: (to, options) => {
 			if (isPluginDestination(to)) address.navigate(to, options);
@@ -118,12 +124,16 @@ export function usePluginApi(): AdminPluginApi {
 	const queryClient = useQueryClient();
 	const language = useLanguage();
 	const replacer = useEntryReplacer();
+	const inserter = useBodyInserter();
+	const opener = useStatusBarOpener();
 	const address = useContext(AdminAddressContext) ?? undefined;
 	return useMemo(
 		() =>
 			createPluginApi(connection?.call ?? NO_CALL, queryClient, {
 				language,
 				replaceEntry: (write) => (replacer?.current ?? rejectReplaceEntry)(write),
+				insertBodyBlocks: (blocks) => (inserter?.current ?? rejectInsertBodyBlocks)(blocks),
+				openStatusBar: (key) => (opener?.current ?? noopOpenStatusBar)(key),
 				address,
 				upload:
 					connection === null
@@ -137,6 +147,6 @@ export function usePluginApi(): AdminPluginApi {
 									onRegistered,
 								}),
 			}),
-		[connection, queryClient, language, replacer, address],
+		[connection, queryClient, language, replacer, inserter, opener, address],
 	);
 }

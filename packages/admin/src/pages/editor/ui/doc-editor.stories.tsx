@@ -1,8 +1,13 @@
-import { Button } from "@monti-cms/ui";
+import { Button, CommandList, CommandListItem } from "@monti-cms/ui";
 import type { Meta, StoryObj } from "@storybook/react-vite";
+import { Inbox } from "lucide-react";
 import { useState } from "react";
-import { expect, fn, userEvent, waitFor, within } from "storybook/test";
+import { expect, fn, screen, userEvent, waitFor, within } from "storybook/test";
 import type { Doc } from "../../../data/types.ts";
+import { usePluginApi } from "../../../entities/plugin/api/plugin-api.ts";
+import { defineAdminPlugin } from "../../../entities/plugin/plugin.ts";
+import { PluginsProvider } from "../../../entities/plugin/ui/plugins-provider.tsx";
+import { StatusBarScope, useStatusBarContext } from "../../../entities/plugin/ui/status-bar-scope.tsx";
 import { DocEditor, type DocEditorProps } from "./doc-editor.tsx";
 import { makeDoc, recordCalls, seedFixtures } from "./story-fixtures.ts";
 import { dropFile, EditorProviders, findBody, press, putCaret } from "./story-harness.tsx";
@@ -199,5 +204,87 @@ export const RegressionHungLookupFreesQueue: Story = {
 		(await lookupAt(1)).resolve(FOLDER);
 		await imageShown(body);
 		expect(finding.folders()).toEqual([FOLDER]);
+	},
+};
+
+const slashAndPopupPlugin = defineAdminPlugin({
+	name: "inbox",
+	statusBar: [
+		{
+			id: "references",
+			label: "자료",
+			when: (ctx) => ctx.screen === "editor",
+			Popup: () => <p className="m-0">연결된 자료 목록</p>,
+		},
+	],
+	editorSlash: [
+		{
+			id: "pick",
+			label: "인박스",
+			keywords: "inbox 자료",
+			icon: Inbox,
+			when: (ctx) => ctx.screen === "editor",
+			Picker: ({ insert, onClose }) => (
+				<CommandList label="인박스 자료">
+					<CommandListItem
+						label="로컬 퍼스트 메모"
+						active
+						onSelect={() => {
+							insert([{ id: "s1", type: "paragraph", content: [{ type: "text", text: "삽입한 참고 문장" }] }]);
+							onClose();
+						}}
+					/>
+				</CommandList>
+			),
+		},
+	],
+});
+
+function SlashAndStatusBarScene() {
+	const [editorScreen, setEditorScreen] = useState(false);
+	const api = usePluginApi();
+	useStatusBarContext(editorScreen ? { screen: "editor", collection: "posts", entryId: "p1" } : { screen: "other" });
+	return (
+		<div className="flex h-full flex-col gap-3 px-16 py-6">
+			<div className="flex gap-2">
+				<Button
+					onClick={() => {
+						api.openStatusBar("inbox:references");
+						setEditorScreen(true);
+					}}
+				>
+					편집 화면으로 이동
+				</Button>
+			</div>
+			<DocEditor doc={makeDoc("")} />
+		</div>
+	);
+}
+
+export const PluginSlashAndOpenStatusBar: Story = {
+	name: "ADM-EDT-55 편집기 슬래시 메뉴에서 플러그인 항목을 고르면 커서 아래 선택 창에서 본문에 블록을 삽입하고 api.openStatusBar는 전환된 화면에서 팝업을 연다",
+	render: () => (
+		<EditorProviders client={seedFixtures()}>
+			<PluginsProvider plugins={[slashAndPopupPlugin]}>
+				<StatusBarScope>
+					<SlashAndStatusBarScene />
+				</StatusBarScope>
+			</PluginsProvider>
+		</EditorProviders>
+	),
+	play: async ({ canvasElement }) => {
+		const canvas = within(canvasElement);
+		await userEvent.click(canvas.getByRole("button", { name: "편집 화면으로 이동" }));
+		// ADM-EDT-55.2
+		expect(await screen.findByText("연결된 자료 목록")).toBeVisible();
+		const body = await findBody(canvasElement);
+		await putCaret(body.querySelector("p") as Element);
+		await userEvent.keyboard("/자료");
+		const option = await screen.findByRole("option", { name: "인박스" });
+		await userEvent.click(option);
+		const scrap = await screen.findByRole("option", { name: "로컬 퍼스트 메모" });
+		await userEvent.click(scrap);
+		// ADM-EDT-55.1
+		await waitFor(() => expect(body.textContent).toContain("삽입한 참고 문장"));
 	},
 };

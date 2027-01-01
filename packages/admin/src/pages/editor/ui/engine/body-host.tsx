@@ -4,6 +4,7 @@ import type { Transaction } from "@tiptap/pm/state";
 import type { Editor } from "@tiptap/react";
 import { createContext, useContext } from "react";
 import type { MediaItem } from "../../../../data/types.ts";
+import type { AdminEditorSlashItem } from "../../../../entities/plugin/plugin.ts";
 import type { BlockRegistry, CustomBlock } from "../../model/block-registry.ts";
 import type { MarkRegistry } from "../../model/mark-registry.ts";
 
@@ -25,6 +26,13 @@ export interface AttrRequest {
 	onSubmit: (attrs: Record<string, unknown>) => void;
 }
 
+/** 플러그인 `/` 슬래시 항목이 연 선택 창 요청. */
+export interface PluginSlashRequest {
+	key: string;
+	item: AdminEditorSlashItem;
+	anchor: Anchor;
+}
+
 /** 본문 블록이 편집 화면에 부탁하는 것. */
 export interface BodyHost {
 	readOnly: boolean;
@@ -36,6 +44,8 @@ export interface BodyHost {
 	marks: MarkRegistry;
 	/** 넣기 전에 속성을 받아야 하는 맞춤 블록의 입력 창을 연다. */
 	askAttrs: (request: AttrRequest) => void;
+	/** 플러그인 `/` 슬래시 항목의 선택 창을 연다. */
+	openPluginSlash: (request: PluginSlashRequest) => void;
 }
 
 const BodyHostContext = createContext<BodyHost | null>(null);

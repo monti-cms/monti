@@ -1,8 +1,10 @@
 import { redoDepth, undoDepth } from "@tiptap/pm/history";
 import type { Editor } from "@tiptap/react";
 import { type RefObject, useEffect, useImperativeHandle } from "react";
+import type { Block } from "../../../../data/types.ts";
 import type { SiteRegistry } from "../../model/block-registry.ts";
 import { deleteBlock } from "./block-transforms.ts";
+import { insertBodyBlocks } from "./insert-body-blocks.ts";
 import { type PutSource, putSourceBlock } from "./put-source-block.ts";
 import { useOverwriteUndo } from "./use-overwrite-undo.ts";
 
@@ -15,6 +17,8 @@ export interface BodyEditorHandle {
 	deleteBlock: (blockId: string) => boolean;
 	/** 원문 블록을 그대로 넣거나 번역 블록을 덮어쓰고, 그 번역 블록 `id`를 돌려준다. 덮어쓴 것을 되돌리면 `onUndone`을 부른다. */
 	putSourceBlock: (input: PutSource, onUndone: () => void) => string | null;
+	/** 플러그인이 건넨 블록들을 현재 커서 자리에 단일 되돌리기 단위로 넣는다. */
+	insertBlocks: (blocks: readonly Block[]) => boolean;
 }
 
 /** 본문에서 되돌리거나 다시 실행할 것이 있는지. */
@@ -77,6 +81,7 @@ export function useBodyHandle(
 				if (put !== null && put === input.targetId) onOverwriteUndone(onUndone);
 				return put;
 			},
+			insertBlocks: (blocks) => (editor ? insertBodyBlocks(editor, site, blocks) : false),
 		}),
 		[editor, site, onOverwriteUndone],
 	);

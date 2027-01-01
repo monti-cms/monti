@@ -1,5 +1,5 @@
 import { PopupList, PopupListItem, PopupListSeparator } from "@monti-cms/ui";
-import { Fragment, useMemo } from "react";
+import { Fragment, type RefObject, useMemo } from "react";
 import { collectPluginDiagnostics } from "../../../entities/plugin/model/diagnostics.ts";
 import type { AdminPluginContext } from "../../../entities/plugin/model/types.ts";
 import { usePlugins } from "../../../entities/plugin/ui/plugins-provider.tsx";
@@ -14,6 +14,7 @@ import { describeBodyBlock, placedBlocks } from "../model/body-block-label.ts";
 import type { MarkDiagnostic } from "../model/body-diagnostics.ts";
 import { buildEditorIssues, type EditorIssue, type EditorIssues, issueGroup } from "../model/editor-issues.ts";
 import { isDirty, isNewEntry } from "../model/editor-session.ts";
+import type { BodyEditorHandle } from "./engine/use-body-handle.ts";
 import type { useEditorController } from "./use-editor-controller.ts";
 import type { EditorTranslation } from "./use-editor-translation.ts";
 import { usePluginEntry } from "./use-plugin-entry.ts";
@@ -28,6 +29,8 @@ interface UseEditorStatusBarInput {
 	locale?: string;
 	/** 초안 본문에서 맞춤 마크가 찾은 것. */
 	bodyDiagnostics: readonly MarkDiagnostic[];
+	/** 본문 편집기 손잡이(`api.insertBodyBlocks` 연결용). */
+	bodyEditorRef?: RefObject<BodyEditorHandle | null>;
 }
 
 /** 지금 글의 맥락. 글을 읽는 동안이나 미번역 화면에서는 주소의 글 · 언어만 알린다. */
@@ -54,7 +57,10 @@ export function useEditorStatusBar(input: UseEditorStatusBarInput): EditorIssues
 	useStatusBarContext(editorContext(input));
 	const { state, data, session, isPublishedView } = ctrl;
 	const { editorView } = useStatusBarState();
-	usePluginEntry(session, ctrl.showDraft);
+	usePluginEntry(session, ctrl.showDraft, {
+		bodyEditorRef: input.bodyEditorRef,
+		canInsertBody: Boolean(session && state && data.collection) && !isPublishedView,
+	});
 	const editing = Boolean(session && state && data.collection) && !isPublishedView && editorView === null;
 	const entry = state?.entry;
 	const draft = state?.draft;
