@@ -283,9 +283,7 @@ function PostRow({ row, picked, onPick }: { row: Row; picked: boolean; onPick: (
 								{row.title}
 							</strong>
 							{row.fallbackLocale ? (
-								<span className="shrink-0 rounded-mark bg-fill px-1.5 py-0.5 font-mono text-ink-soft text-type-caption">
-									{row.fallbackLocale}
-								</span>
+								<span className="shrink-0 font-mono text-ink-soft text-type-caption">{row.fallbackLocale}</span>
 							) : null}
 						</span>
 					</TableCell>
@@ -424,9 +422,7 @@ function PostSheetTile({ row, picked, onPick }: { row: Row; picked: boolean; onP
 								{row.title}
 							</strong>
 							{row.fallbackLocale ? (
-								<span className="shrink-0 rounded-mark bg-fill px-1 py-0.5 font-mono text-ink-soft text-type-caption">
-									{row.fallbackLocale}
-								</span>
+								<span className="shrink-0 font-mono text-ink-soft text-type-caption">{row.fallbackLocale}</span>
 							) : null}
 						</div>
 						<span className="shrink-0 text-ink-soft text-type-caption tabular-nums">{row.date}</span>
