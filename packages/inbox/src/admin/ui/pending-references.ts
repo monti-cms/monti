@@ -1,6 +1,11 @@
-import type { AdminEntryCreatedEvent, AdminPluginApi, AdminPluginContext } from "@monti-cms/admin";
+import type {
+	AdminEditorSessionEndEvent,
+	AdminEntryCreatedEvent,
+	AdminPluginApi,
+	AdminPluginContext,
+} from "@monti-cms/admin";
 import { useSyncExternalStore } from "react";
-import { NEW_ENTRY } from "../model/context.ts";
+import { NEW_ENTRY, REFERENCES_KEY } from "../model/context.ts";
 import {
 	type EntryRef,
 	isLinkedTo,
@@ -26,9 +31,15 @@ interface PendingRecord {
 	syncing: boolean;
 	/** 마지막으로 적어 본 것 가운데 적지 못한 것이 있다. */
 	failed: boolean;
+	/** 그 새 글을 쓰던 편집 화면이 끝났다. */
+	ended: boolean;
 }
 
-const NOTHING: PendingRecord = { links: [], syncing: false, failed: false };
+const NOTHING: PendingRecord = { links: [], syncing: false, failed: false, ended: false };
+
+/** 더 쓸 일이 없는 기록인지: 편집 화면이 끝났고, 글이 되지 못했거나 서버에 적을 것이 남지 않았다. */
+const isSpent = ({ entry, links, syncing, ended }: PendingRecord) =>
+	ended && !syncing && (entry === undefined || links.length === 0);
 
 /** 연결 하나를 서버에 적는다. 조각의 지금 값을 읽어 다른 글의 연결과 그사이 켠 사용 표시를 지킨다. */
 async function attach(api: AdminPluginApi, entry: EntryRef, { item: { id }, used_at }: PendingLink<InboxListItem>) {
@@ -51,12 +62,15 @@ async function attach(api: AdminPluginApi, entry: EntryRef, { item: { id }, used
 
 export function createPendingReferences() {
 	// 편집 화면에서 글 하나를 연 동안의 이름(`editorSessionId`)마다 하나. 이름은 다시 쓰이지 않으므로 저장하지 않고 떠난 새 글의 자료는
-	// 어느 글에도 나타나지 않는다. 저장이 나가 있는 동안 떠난 글은 뒤늦게 만들어지므로 떠날 때 지우지 않는다.
+	// 어느 글에도 나타나지 않는다. 연결을 다 적었어도 편집 화면이 끝날 때까지는 둔다: 첫 저장 전에 시작한 일은 맥락이 아직 `"new"`라
+	// 만들어진 글을 여기서 안다. 저장이 나가 있는 동안 떠난 글은 뒤늦게 만들어지므로 떠난 것만으로는 지우지 않는다(`ended`).
 	const records = new Map<string, PendingRecord>();
 	const listeners = new Set<() => void>();
 
 	const patch = (key: string, change: Partial<PendingRecord>) => {
-		records.set(key, { ...(records.get(key) ?? NOTHING), ...change });
+		const next = { ...(records.get(key) ?? NOTHING), ...change };
+		if (isSpent(next)) records.delete(key);
+		else records.set(key, next);
 		for (const listener of listeners) listener();
 	};
 	const drop = (key: string, ids: readonly string[]) => {
@@ -80,10 +94,10 @@ export function createPendingReferences() {
 		return entryId === NEW_ENTRY ? read(context).entry : { collection, entry_id: entryId };
 	};
 
-	/** 남은 연결을 차례로 서버에 적는다. 적지 못한 것은 남긴다. */
-	const sync = async (api: AdminPluginApi, key: string) => {
+	/** 남은 연결을 차례로 서버에 적는다. 적지 못한 것은 남기고, 남은 것이 있는지를 돌려준다. */
+	const sync = async (api: AdminPluginApi, key: string): Promise<boolean> => {
 		const { entry, links, syncing } = records.get(key) ?? NOTHING;
-		if (!entry || syncing || links.length === 0) return;
+		if (!entry || syncing || links.length === 0) return false;
 		patch(key, { syncing: true });
 		const done: string[] = [];
 		for (const link of links) {
@@ -94,8 +108,9 @@ export function createPendingReferences() {
 		}
 		// 서버의 목록에 나타난 뒤에 빼, 줄이 사라졌다 돌아오지 않게 한다.
 		await api.invalidate("inbox").catch(() => undefined);
-		patch(key, { syncing: false, failed: done.length < links.length });
-		drop(key, done);
+		const rest = withoutPending(records.get(key)?.links ?? [], done);
+		patch(key, { syncing: false, links: rest, failed: rest.length > 0 });
+		return rest.length > 0;
 	};
 
 	return {
@@ -106,7 +121,8 @@ export function createPendingReferences() {
 		read,
 		entryOf,
 		/** 새 글이 첫 저장으로 글이 되어도 이어지는 지금 글의 이름. 패널이 읽던 자리를 지키는 데 쓴다. */
-		nameOf: (context: AdminPluginContext) => keyOf(context) ?? `${context.collection}:${context.entryId}`,
+		nameOf: ({ collection, entryId, editorSessionId = "" }: AdminPluginContext) =>
+			entryId === NEW_ENTRY || records.has(editorSessionId) ? editorSessionId : `${collection}:${entryId}`,
 		/** 조각과 지금 글의 연결을 바꾼다(`null`이면 푼다). 아직 저장하지 않은 새 글이면 서버에 적지 않고 담아 둔다. */
 		change: async (
 			api: AdminPluginApi,
@@ -135,10 +151,16 @@ export function createPendingReferences() {
 			await api.invalidate("inbox");
 			drop(key, [item.id]);
 		},
-		/** 새 글이 글이 되었다. 담아 둔 연결을 그 글에 적는다. */
-		created: (api: AdminPluginApi, { collection, entryId, editorSessionId }: AdminEntryCreatedEvent) => {
+		/** 새 글이 글이 되었다. 담아 둔 연결을 그 글에 적고, 적지 못한 것이 있으면 안내와 `다시 시도`가 선 `자료` 패널을 연다. */
+		created: async (api: AdminPluginApi, { collection, entryId, editorSessionId }: AdminEntryCreatedEvent) => {
 			patch(editorSessionId, { entry: { collection, entry_id: entryId } });
-			return sync(api, editorSessionId);
+			const failed = await sync(api, editorSessionId);
+			// 그사이 떠났으면 지금 화면은 다른 글이라 그 글의 패널을 열지 않는다.
+			if (failed && !records.get(editorSessionId)?.ended) api.openStatusBar(REFERENCES_KEY);
+		},
+		/** 편집 화면이 끝났다. 적는 중이거나 적지 못한 연결이 있을 때만 남긴다. */
+		ended: ({ editorSessionId }: AdminEditorSessionEndEvent) => {
+			if (records.has(editorSessionId)) patch(editorSessionId, { ended: true });
 		},
 		/** 적지 못한 연결만 다시 적는다. */
 		retry: (api: AdminPluginApi, context: AdminPluginContext) => sync(api, keyOf(context) ?? ""),

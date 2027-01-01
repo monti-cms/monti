@@ -1,12 +1,12 @@
 import { Banner, Button, Checkbox, ConfirmDialog, Dialog, Field, Select } from "@monti-cms/ui";
 import { useEffect, useRef, useState } from "react";
+import { REFERENCES_KEY } from "../model/context.ts";
 import { formatPromoteWarning } from "../model/warning.ts";
 import { inboxOf } from "./client.ts";
 import { useInboxUi } from "./inbox-context.tsx";
 import { useSchema } from "./queries.ts";
 
 const EMPTY_BODY = { blocks: [] };
-const REFERENCES_KEY = "inbox:references";
 
 // 조각을 참고 자료로 연결한 새 글 초안을 만든다. 초안 바구니가 쓴다.
 

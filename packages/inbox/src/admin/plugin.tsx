@@ -74,6 +74,7 @@ export function createInboxAdminPlugin(options: InboxAdminPluginOptions = {}): A
 			},
 		],
 		onEntryCreated: (api, event) => void shared.pending.created(api, event),
+		onEditorSessionEnd: (_api, event) => shared.pending.ended(event),
 		mediaUses: [
 			{
 				kind: "inbox",
