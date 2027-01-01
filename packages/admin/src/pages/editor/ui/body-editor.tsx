@@ -51,6 +51,8 @@ export interface BodyEditorProps {
 	 */
 	doc: Doc;
 	readOnly?: boolean;
+	/** 모달 · 카드 안의 컴팩트 모드: 왼쪽 블록 손잡이(`+ · ⋮⋮`) 여백을 없애고 최소 높이를 줄인다. */
+	compact?: boolean;
 	handleRef?: RefObject<BodyEditorHandle | null>;
 	onChange?: (next: Doc) => void;
 	onHistoryChange?: (next: BodyHistory) => void;
@@ -101,6 +103,7 @@ export function BodyEditor(props: BodyEditorProps) {
 function BodySurface({
 	doc,
 	readOnly = false,
+	compact = false,
 	handleRef,
 	onChange,
 	onHistoryChange,
@@ -225,7 +228,11 @@ function BodySurface({
 		<BodyHostProvider value={host}>
 			<BodySessionProvider value={body}>
 				<div
-					className="ma-editor-canvas relative [[data-slot=dialog-body]_&:not([data-readonly])_.ProseMirror]:min-h-32"
+					className={
+						compact
+							? "ma-editor-canvas relative [[data-slot=dialog-body]_&:not([data-readonly])_.ProseMirror]:min-h-14"
+							: "ma-editor-canvas relative [[data-slot=dialog-body]_&:not([data-readonly])_.ProseMirror]:min-h-32"
+					}
 					data-code-scope={body.scope}
 					data-readonly={readOnly || undefined}
 					data-linking={linking || undefined}
@@ -235,7 +242,7 @@ function BodySurface({
 					<EditorContent editor={editor} />
 					{editor && !readOnly && !linking && !isPicking ? (
 						<>
-							<BlockTools editor={editor} onAdded={() => slash.openLine(editor)} />
+							{compact ? null : <BlockTools editor={editor} onAdded={() => slash.openLine(editor)} />}
 							<TableTools editor={editor} />
 							<CustomTools editor={editor} />
 						</>

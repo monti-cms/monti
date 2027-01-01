@@ -8,6 +8,8 @@ export interface DocEditorProps {
 	doc: Doc;
 	/** 읽기만 하게 한다. 모습은 같고 고치는 것만 빠진다. */
 	readOnly?: boolean;
+	/** 좁은 모달 · 카드 안에서 왼쪽 블록 손잡이 여백 없이 컴팩트한 높이로 쓴다(`/` 메뉴와 서식 막대는 그대로 동작). */
+	compact?: boolean;
 	onChange?: (next: Doc) => void;
 	/**
 	 * 본문에 붙여넣거나 끌어 놓은 파일을 둘 미디어 폴더의 id, 또는 올릴 때마다 그 id를 찾아 주는 함수. 없으면 최상위에 둔다. 찾기가 실패하면
