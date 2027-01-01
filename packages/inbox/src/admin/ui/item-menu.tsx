@@ -20,10 +20,11 @@ import {
 } from "lucide-react";
 import { useRef, useState } from "react";
 import type { InboxStatus } from "../../types.ts";
-import { type InboxListItem, inboxOf, updateItem } from "./client.ts";
+import { type InboxListItem, inboxOf } from "./client.ts";
 import { useInboxUi } from "./inbox-context.tsx";
 import { nameOf, safeUrl } from "./item-text.ts";
 import { useDraftTray } from "./use-draft-tray.ts";
+import { useItemWrites } from "./use-item-writes.ts";
 import { useRemoveItems } from "./use-remove-items.ts";
 
 export interface ItemMenuActions {
@@ -102,7 +103,7 @@ export function useItemContextActions({
 	onError: (message: string | undefined) => void;
 }) {
 	const { api, m } = useInboxUi();
-	const tray = useDraftTray();
+	const { write } = useItemWrites();
 	const removeItems = useRemoveItems();
 	const [busy, setBusy] = useState(false);
 	const [removing, setRemoving] = useState<InboxListItem | null>(null);
@@ -131,9 +132,7 @@ export function useItemContextActions({
 		pinning.current.add(id);
 		onError(undefined);
 		try {
-			const updated = await updateItem(api, { id, pinned: pinned_at === null });
-			tray.refresh(updated);
-			onSaved(updated);
+			onSaved(await write({ id, pinned: pinned_at === null }));
 			await api.invalidate("inbox");
 		} catch {
 			onError(m.actionError);

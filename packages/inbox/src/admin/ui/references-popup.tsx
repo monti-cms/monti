@@ -11,50 +11,15 @@ import {
 	Tooltip,
 } from "@monti-cms/ui";
 import { ArrowLeft, ChevronDown, ChevronUp, Plus } from "lucide-react";
-import { type ReactNode, useRef, useState } from "react";
+import { type ReactNode, useState } from "react";
 import { blocksForInsert, copyTextOf } from "../model/insert.ts";
-import { codeOf, type InboxDetail, type InboxListItem, inboxOf, updateItem } from "./client.ts";
+import { type InboxDetail, type InboxListItem, inboxOf } from "./client.ts";
 import { useInboxUi } from "./inbox-context.tsx";
 import { nameOf } from "./item-text.ts";
 import { useInboxSearch, useLinkedItems } from "./queries.ts";
 import { ReferenceCard, UnlinkButton, useNarrowPanel } from "./reference-card.tsx";
-import { ReferenceReader } from "./reference-reader.tsx";
-
-/** 조각과 지금 글의 연결을 바꾼다. 하나가 끝날 때까지 다른 하나도 받지 않는다. */
-function useLinking({ collection = "", entryId = "" }: AdminPluginContext) {
-	const { api, m } = useInboxUi();
-	const [pending, setPending] = useState<string>();
-	const [error, setError] = useState<string>();
-	const running = useRef(false);
-	const setLinked = async (item: InboxListItem, linked: boolean): Promise<boolean> => {
-		if (running.current) return false;
-		running.current = true;
-		setPending(item.id);
-		setError(undefined);
-		const others = item.entries.filter((link) => link.entry_id !== entryId || link.collection !== collection);
-		let ok = false;
-		try {
-			await updateItem(api, {
-				id: item.id,
-				entries: linked ? [...others, { collection, entry_id: entryId }] : others,
-				expected_updated_at: item.updated_at,
-			});
-			ok = true;
-		} catch (failure) {
-			setError(codeOf(failure) === "CONFLICT" ? m.conflict : m.linkError);
-		} finally {
-			// 새 수정 시각이 목록에 반영된 뒤에 단추를 풀어 바로 다시 눌러도 가짜 충돌이 나지 않게 한다.
-			try {
-				await api.invalidate("inbox");
-			} finally {
-				running.current = false;
-				setPending(undefined);
-			}
-		}
-		return ok;
-	};
-	return { pending, error, setLinked };
-}
+import { ReferenceReader, ReferenceReaderFooter } from "./reference-reader.tsx";
+import { useLinking } from "./use-linking.ts";
 
 function Results({
 	items,
@@ -137,6 +102,9 @@ export function ReferencesPopup({ context, onClose }: { context: AdminPluginCont
 
 	const isSubView = !collapsed && (reading !== null || mode === "find");
 	const total = linked.data?.total ?? 0;
+	// 읽는 사이에 목록을 다시 읽었으면 그 값을 쓴다. 이름과 수정 시각이 낡지 않는다.
+	const read = collapsed || !reading ? undefined : (linked.data?.items.find(({ id }) => id === reading.id) ?? reading);
+	const readName = read && nameOf(read, m);
 
 	return (
 		<FloatingPanel
@@ -144,6 +112,7 @@ export function ReferencesPopup({ context, onClose }: { context: AdminPluginCont
 			width={narrow ? "sm" : "md"}
 			height={collapsed ? "auto" : "fill"}
 			scroll="none"
+			body={read ? "paper" : "ground"}
 			leadingAction={
 				isSubView ? (
 					<Tooltip label={m.backToRefs}>
@@ -162,7 +131,7 @@ export function ReferencesPopup({ context, onClose }: { context: AdminPluginCont
 					</Tooltip>
 				) : undefined
 			}
-			title={isSubView ? (reading ? m.detail : m.find) : m.referencesCount(total)}
+			title={readName ? <span title={readName}>{readName}</span> : isSubView ? m.find : m.referencesCount(total)}
 			closeLabel={m.close}
 			onClose={onClose}
 			headerActions={
@@ -186,23 +155,34 @@ export function ReferencesPopup({ context, onClose }: { context: AdminPluginCont
 					</Tooltip>
 				</>
 			}
+			footer={
+				read ? (
+					<ReferenceReaderFooter
+						key={read.id}
+						item={read}
+						unlinking={pending === read.id}
+						onInsert={insertDetail}
+						onCopy={(detail) => copyText(copyTextOf(detail))}
+						onUnlink={() =>
+							void setLinked(read, false).then((ok) => {
+								if (ok) setReading(null);
+							})
+						}
+					/>
+				) : undefined
+			}
 		>
+			{/* 글을 내려 읽는 중에 연결 해제가 실패해도 보이게 스크롤 밖에 세운다. */}
+			{error && !collapsed ? (
+				<div className="flex-none px-4 pt-4">
+					<Banner tone="error">{error}</Banner>
+				</div>
+			) : null}
 			{collapsed ? null : (
-				<ScrollArea>
+				<ScrollArea key={read?.id ?? mode} corner={read ? "none" : "block"}>
 					<div className="flex flex-col gap-3 p-4">
-						{error ? <Banner tone="error">{error}</Banner> : null}
-						{reading ? (
-							<ReferenceReader
-								item={reading}
-								unlinking={pending === reading.id}
-								onInsert={insertDetail}
-								onCopy={(detail) => copyText(copyTextOf(detail))}
-								onUnlink={() =>
-									void setLinked(reading, false).then((ok) => {
-										if (ok) setReading(null);
-									})
-								}
-							/>
+						{read ? (
+							<ReferenceReader item={read} />
 						) : mode === "find" ? (
 							<>
 								<SearchInput value={search} onValueChange={setSearch} placeholder={m.search} clearLabel={m.clear} />

@@ -10,11 +10,10 @@ export const inboxOf = (api: AdminPluginApi): PluginResource<InboxClient> => api
 export type InboxListItem = Awaited<ReturnType<PluginResource<InboxClient>["list"]>>["items"][number];
 export type InboxDetail = Awaited<ReturnType<PluginResource<InboxClient>["get"]>>;
 
+export type ItemChange = Extract<InboxUpdateInput, { id: string }>;
+
 /** 조각 하나를 고치고 새 상세를 돌려준다. */
-export async function updateItem(
-	api: AdminPluginApi,
-	input: Extract<InboxUpdateInput, { id: string }>,
-): Promise<InboxDetail> {
+export async function updateItem(api: AdminPluginApi, input: ItemChange): Promise<InboxDetail> {
 	const updated = await inboxOf(api).update(input);
 	if (Array.isArray(updated)) throw new Error("조각 하나를 고쳤는데 여럿을 돌려받았다");
 	return updated;

@@ -11,9 +11,9 @@ export const isFallbackName = ({ title, link, excerpt }: InboxListItem): boolean
 export const nameOf = (item: InboxListItem, m: InboxMessages): string =>
 	item.title || item.link?.title || memoOf(item) || item.link?.url || (item.preview_media_id ? m.image : m.untitled);
 
-/** 링크의 사이트 이름. 없으면 주소의 도메인이다. */
-export const siteOf = ({ url, site_name }: { url: string; site_name: string | null }): string =>
-	site_name || (URL.canParse(url) ? new URL(url).hostname : url);
+/** 링크의 도메인. 앞의 `www.`는 뺀다. */
+export const siteOf = ({ url }: { url: string }): string =>
+	(URL.canParse(url) && new URL(url).hostname.replace(/^www\./, "")) || url;
 
 /** 열거나 그려도 되는 주소만 돌려준다. */
 export const safeUrl = (url: string | null | undefined): string | undefined =>

@@ -1,10 +1,8 @@
-import { useQueryClient } from "@tanstack/react-query";
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
-import { type InboxDetail, updateItem } from "./client.ts";
+import type { InboxDetail } from "./client.ts";
 import { useInboxUi } from "./inbox-context.tsx";
 import { createItemSession, type ItemSession } from "./item-session.ts";
-import { itemOptions } from "./queries.ts";
-import { useDraftTray } from "./use-draft-tray.ts";
+import { useItemWrites } from "./use-item-writes.ts";
 
 const nothing = () => () => {};
 
@@ -29,10 +27,9 @@ export function useItemSession(
 	onSaved: ((updated: InboxDetail) => void) | undefined,
 ) {
 	const { api } = useInboxUi();
-	const client = useQueryClient();
 	const saved = useRef(onSaved);
 	saved.current = onSaved;
-	const { refresh } = useDraftTray();
+	const { write, lastWrite } = useItemWrites();
 	const [editing, setEditing] = useState<Editing>();
 	const [revision, setRevision] = useState(0);
 	const start = useCallback(
@@ -40,18 +37,16 @@ export function useItemSession(
 			const session = createItemSession(
 				fresh,
 				async (change) => {
-					const updated = await updateItem(api, change);
-					refresh(updated);
+					const updated = await write(change);
 					saved.current?.(updated);
-					client.setQueryData(itemOptions(api, updated.id).queryKey, (old) => old && updated);
 					void api.invalidate("inbox");
 					return updated;
 				},
-				{ canAutosave: canAutosaveNow },
+				{ canAutosave: canAutosaveNow, lastWrite: () => lastWrite(fresh.id) },
 			);
 			setEditing({ opened: fresh, session });
 		},
-		[api, client, refresh],
+		[api, write, lastWrite],
 	);
 	const current = editing?.opened.id === id ? editing : undefined;
 	if (editing && !current) setEditing(undefined);

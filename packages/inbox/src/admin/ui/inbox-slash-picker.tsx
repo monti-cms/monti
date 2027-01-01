@@ -56,7 +56,7 @@ export function InboxSlashPicker({ context, insert, onClose }: InboxSlashPickerP
 			term === ""
 				? allLinked
 				: allLinked.filter((item) =>
-						`${item.title ?? ""} ${item.link?.title ?? ""} ${item.excerpt ?? ""} ${item.tags.join(" ")}`
+						`${item.title ?? ""} ${item.link?.title ?? ""} ${item.link?.url ?? ""} ${item.excerpt ?? ""} ${item.tags.join(" ")}`
 							.toLowerCase()
 							.includes(term),
 					);

@@ -24,12 +24,14 @@ export interface InboxFilters {
 
 const listOptions = (api: AdminPluginApi, filters: InboxFilters) =>
 	infiniteQueryOptions({
-		queryKey: ["inbox", "list", filters],
+		queryKey: ["inbox", "list", filters] as const,
 		queryFn: ({ pageParam, signal }) =>
 			inboxOf(api).list(buildInboxListInput({ ...filters, limit: PAGE_SIZE, offset: pageParam }), { signal }),
 		initialPageParam: 0,
 		getNextPageParam: (_last, pages) => nextInboxOffset(pages),
-		placeholderData: keepPreviousData,
+		// 검색어 · 태그를 바꾸는 동안은 앞의 결과를 남기지만, 인박스와 보관됨 사이에서는 남기지 않는다: 고정 묶음과 단추가 다른 화면의 것이다.
+		placeholderData: (previous, previousQuery) =>
+			previousQuery?.queryKey[2].status === filters.status ? previous : undefined,
 	});
 
 /** 조건에 맞는 조각들(최신순, 이어 불러오기). */
@@ -51,7 +53,6 @@ export const useInboxTags = (api: AdminPluginApi, status: InboxStatus) => {
 	const query = useQuery({
 		queryKey: ["inbox", "tags", status],
 		queryFn: ({ signal }) => inboxOf(api).tags({ status }, { signal }),
-		placeholderData: keepPreviousData,
 	});
 	return { ...query, tags: query.data ?? [] };
 };

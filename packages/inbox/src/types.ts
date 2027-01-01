@@ -36,7 +36,7 @@ export interface InboxItemSummary {
 	id: string;
 	title: string | null;
 	link: InboxLink | null;
-	/** 본문(`body`) 텍스트 앞부분 발췌(최대 200자). 본문 텍스트가 없으면 `null`. */
+	/** 본문(`body`) 텍스트 앞부분 발췌(최대 200자). 본문에 적힌 `link.url`은 뺀다. 남는 텍스트가 없으면 `null`. */
 	excerpt: string | null;
 	/** 본문(`body`) 블록 트리에서 `attrs.mediaId`를 가진 첫 `image` 블록의 미디어 ID. 없으면 `null`. */
 	preview_media_id: string | null;

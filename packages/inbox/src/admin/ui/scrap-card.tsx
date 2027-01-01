@@ -53,7 +53,7 @@ function CardFoot({ item: { id, tags } }: { item: InboxListItem }) {
 	);
 }
 
-/** 링크 하나뿐인 카드의 몸: 왼쪽에 작은 그림, 오른쪽에 제목과 도메인. 오른쪽 위는 `고정` · `원문` 단추가 설 자리로 비운다. */
+/** 링크 하나뿐인 카드의 몸: 왼쪽에 작은 그림, 오른쪽에 제목과 도메인. 오른쪽 위는 `원문` · `고정` 단추가 설 자리로 비운다. */
 function LinkOnlyBody(card: CardProps & { link: InboxLink }) {
 	const { m } = useInboxUi();
 	const { item, link } = card;
@@ -152,6 +152,7 @@ export function ScrapCard(card: CardProps) {
 				<div className={ON_HOVER}>
 					<BlockBarPlace placement="inset-top-right">
 						<FloatingBar label={m.itemTools}>
+							{source ? <SourceButton item={item} /> : null}
 							{menuActions ? (
 								<PinButton
 									item={item}
@@ -160,7 +161,6 @@ export function ScrapCard(card: CardProps) {
 									onToggle={() => menuActions.onTogglePin(item)}
 								/>
 							) : null}
-							{source ? <SourceButton item={item} /> : null}
 						</FloatingBar>
 					</BlockBarPlace>
 				</div>

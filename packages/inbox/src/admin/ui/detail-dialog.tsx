@@ -98,7 +98,7 @@ export function DetailDialog({ id, ids, onClosed, onMoved, onMutated, onSaved, l
 	const query = useQuery(itemOptions(api, id));
 	const item = query.data;
 	const { opened, session, state, revision, reset } = useItemSession(id, item, onSaved);
-	const { asking, setAsking, busy, error, ...actions } = useItemActions(id, session, () => {
+	const { asking, setAsking, busy, error, conflicted, ...actions } = useItemActions(id, session, () => {
 		onMutated?.(id);
 		onClosed();
 	});
@@ -121,7 +121,9 @@ export function DetailDialog({ id, ids, onClosed, onMoved, onMutated, onSaved, l
 	useArrowSteps((step) => move(step < 0 ? place?.previous : place?.next));
 	const reload = async () => {
 		const result = await query.refetch();
-		if (!result.isError && result.data) reset(result.data);
+		if (result.isError || !result.data) return;
+		actions.clearError();
+		reset(result.data);
 	};
 
 	const editing = item && opened && session && state ? { item, opened, session, state } : undefined;
@@ -139,7 +141,10 @@ export function DetailDialog({ id, ids, onClosed, onMoved, onMutated, onSaved, l
 			}}
 			notice={
 				message ? (
-					<Problem message={message} onReload={failure === "conflict" ? () => void reload() : undefined} />
+					<Problem
+						message={message}
+						onReload={failure === "conflict" || (!failure && conflicted) ? () => void reload() : undefined}
+					/>
 				) : undefined
 			}
 			side={{

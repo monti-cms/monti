@@ -1,4 +1,14 @@
-import { Button, Checkbox, CountBadge, Divider, Icon, Popover, PopoverRow, SearchInput } from "@monti-cms/ui";
+import {
+	Button,
+	Checkbox,
+	CountBadge,
+	Divider,
+	Icon,
+	Popover,
+	PopoverItem,
+	PopoverRow,
+	SearchInput,
+} from "@monti-cms/ui";
 import { ChevronDown, Tag } from "lucide-react";
 import { type ReactElement, useState } from "react";
 import type { InboxStatus } from "../../types.ts";
@@ -27,7 +37,7 @@ function TagFilterPopover({
 	trigger,
 }: TagFilterMenuProps & { align: "start" | "end"; trigger: ReactElement }) {
 	const { api, m } = useInboxUi();
-	const { tags, isPending, isError, isPlaceholderData, refetch } = useInboxTags(api, status);
+	const { tags, isPending, isError, refetch } = useInboxTags(api, status);
 	const [open, setOpen] = useState(false);
 	const [query, setQuery] = useState("");
 	const searchable = tags.length > SEARCHABLE_TAG_COUNT;
@@ -62,10 +72,7 @@ function TagFilterPopover({
 			) : tags.length === 0 ? (
 				<p className="m-0 px-2 py-1.5 text-ink-soft text-type-menu">{m.noTags}</p>
 			) : (
-				<div
-					aria-busy={isPlaceholderData || undefined}
-					className={`flex min-h-0 flex-col gap-0.5 ${searchable ? "w-60" : ""}`}
-				>
+				<div className={`flex min-h-0 flex-col gap-0.5 ${searchable ? "w-60" : ""}`}>
 					{searchable ? (
 						<div className="shrink-0 pb-1.5">
 							<SearchInput
@@ -86,10 +93,10 @@ function TagFilterPopover({
 								<PopoverRow key={item.tag}>
 									<Checkbox
 										fullWidth
-										disabled={isPlaceholderData || atLimit}
+										disabled={atLimit}
 										checked={checked}
 										onCheckedChange={() => {
-											if (!isPlaceholderData && !atLimit) onToggleTag(item.tag);
+											if (!atLimit) onToggleTag(item.tag);
 										}}
 										label={
 											<span className="flex min-w-0 flex-1 items-center justify-between gap-2">
@@ -108,18 +115,14 @@ function TagFilterPopover({
 					{selectedTags.length > 0 ? (
 						<div className="mt-1 flex shrink-0 flex-col gap-1.5">
 							<Divider />
-							<div className="flex justify-end">
-								<Button
-									variant="quiet"
-									size="xs"
-									onClick={() => {
-										onClearTags();
-										handleOpenChange(false);
-									}}
-								>
-									{m.clearTags}
-								</Button>
-							</div>
+							<PopoverItem
+								onClick={() => {
+									onClearTags();
+									handleOpenChange(false);
+								}}
+							>
+								{m.clearTags}
+							</PopoverItem>
 						</div>
 					) : null}
 				</div>

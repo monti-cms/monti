@@ -1,6 +1,5 @@
 import type { Doc } from "@monti-cms/core";
-import type { InboxUpdateInput } from "../../types.ts";
-import { codeOf, type InboxDetail } from "./client.ts";
+import { codeOf, type InboxDetail, type ItemChange } from "./client.ts";
 
 // 상세 창에서 조각 하나를 고치는 동안의 값과 저장. 쓰기는 한 줄로 서서, 뒤의 쓰기가 늘 앞의 쓰기가 돌려준 수정 시각으로 나간다.
 
@@ -21,8 +20,6 @@ export interface ItemState {
 	failure?: "conflict" | "error";
 }
 
-type ItemChange = Extract<InboxUpdateInput, { id: string }>;
-
 /** 적기를 멈춘 뒤 저절로 저장하기까지의 시간. */
 const AUTOSAVE_DELAY = 1500;
 
@@ -37,15 +34,24 @@ function changesOf({ title, tags, body }: ItemDraft, saved: ItemDraft): Omit<Ite
 	};
 }
 
+/** 고정과 시각을 뺀 조각의 내용. 두 답이 같은 것을 담았는지 견준다. */
+const contentOf = ({ title, link, body, tags, status, entries }: InboxDetail): string =>
+	JSON.stringify([title, link, body, tags, status, entries]);
+
 export function createItemSession(
 	item: InboxDetail,
 	update: (change: ItemChange) => Promise<InboxDetail>,
-	options: { canAutosave?: () => boolean } = {},
+	options: {
+		canAutosave?: () => boolean;
+		/** 이 탭에서 이 조각에 보낸 마지막 수정의 답(카드에서 고정한 것 포함). 보내는 중이면 끝나기를 기다린다. */
+		lastWrite?: () => Promise<InboxDetail | undefined>;
+	} = {},
 ) {
 	const { id, title, tags, body } = item;
 	const first: ItemDraft = { title: title ?? "", tags, body };
 	let state: ItemState = { draft: first, saved: first, saving: false };
-	let updatedAt = item.updated_at;
+	/** 서버에 있는 것으로 아는 마지막 조각. */
+	let known = item;
 	let queue: Promise<unknown> = Promise.resolve();
 	let timer: ReturnType<typeof setTimeout> | undefined;
 	let paused = false;
@@ -64,8 +70,16 @@ export function createItemSession(
 		queue = done.catch(() => {});
 		return done;
 	};
+	/**
+	 * 모달을 열기 전에 카드에서 보낸 고정이 그 뒤에 끝났으면 그 수정 시각을 이어받아, 내 고정과 부딪치지 않는다. 그 답에 모르는 내용이
+	 * 섞여 있으면 다른 곳에서도 고친 것이므로 이어받지 않고 서버가 충돌로 거절하게 둔다.
+	 */
+	const catchUp = async () => {
+		const own = await options.lastWrite?.();
+		if (own && own.updated_at > known.updated_at && contentOf(own) === contentOf(known)) known = own;
+	};
 	const send = async (change: Omit<ItemChange, "id">) => {
-		updatedAt = (await update({ id, ...change, expected_updated_at: updatedAt })).updated_at;
+		known = await update({ id, ...change, expected_updated_at: known.updated_at });
 	};
 	const flush = async (auto = false) => {
 		clearTimeout(timer);
@@ -81,6 +95,8 @@ export function createItemSession(
 		if (draft === saved) return;
 		set({ saving: true, failure: undefined });
 		try {
+			await catchUp();
+			if (discarded) return;
 			await send(changesOf(draft, saved));
 			if (!discarded) set({ saving: false, stored: true, saved: draft });
 		} catch (error) {
@@ -120,10 +136,15 @@ export function createItemSession(
 		setStatus: (status: "inbox" | "archived") =>
 			inLine(async () => {
 				await flush();
+				await catchUp();
 				await send({ status });
 			}),
 		/** 위로 고정하거나 푼다. 고치던 것은 그대로 두고 고정만 보낸다. */
-		setPinned: (pinned: boolean) => inLine(() => send({ pinned })),
+		setPinned: (pinned: boolean) =>
+			inLine(async () => {
+				await catchUp();
+				await send({ pinned });
+			}),
 		/** 보내는 중인 저장이 끝나기를 기다린다. 새로 저장하지는 않고, 너무 오래 걸리면 그만 기다린다. */
 		settle: async () => {
 			if (!state.saving) return;

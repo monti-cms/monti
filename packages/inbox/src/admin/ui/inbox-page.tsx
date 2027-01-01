@@ -1,16 +1,17 @@
 import type { AdminPluginPageProps } from "@monti-cms/admin";
-import { Button, Chip, FileDropOverlay, Icon, PageHeader, PageShell, SegmentedControl, Toast } from "@monti-cms/ui";
-import { Archive, Inbox, LayoutGrid, List, Tag } from "lucide-react";
+import { Button, Chip, FileDropOverlay, PageShell, Toast } from "@monti-cms/ui";
+import { Tag } from "lucide-react";
 import { type DragEvent, useEffect, useRef, useState } from "react";
+import type { InboxStatus } from "../../types.ts";
 import { ComposerCard } from "./composer-card.tsx";
 import { DetailDialog } from "./detail-dialog.tsx";
-import { DraftTrayButton, DraftTrayPanel } from "./draft-tray.tsx";
+import { DraftTrayPanel } from "./draft-tray.tsx";
 import { useInboxUi } from "./inbox-context.tsx";
-import { HeaderSearch, InboxItems } from "./inbox-items.tsx";
+import { InboxHeader } from "./inbox-header.tsx";
+import { InboxItems } from "./inbox-items.tsx";
 import { useItemContextActions } from "./item-menu.tsx";
 import { useHasStorage, useInboxList } from "./queries.ts";
 import { SelectionPanel } from "./selection-panel.tsx";
-import { TagFilterButton } from "./tag-filter-menu.tsx";
 import { useCapture } from "./use-capture.ts";
 import { useDraftTray } from "./use-draft-tray.ts";
 import { useFilters, useViewMode } from "./use-filters.ts";
@@ -55,7 +56,7 @@ function useNotice() {
 	return { notice, show, hide: () => setNotice(undefined) };
 }
 
-/** `인박스` 페이지: 1줄 통합 도구 막대(상태 · 캡처 · 태그 필터 · 보기 전환), 카드/행 우클릭 메뉴, 하단 일괄 막대, 오른쪽 초안 바구니. */
+/** `인박스` 페이지: 머리(제목 메뉴 · 검색 · 태그 필터 · 보기 전환 · 초안 바구니), 캡처 카드, 카드/행 우클릭 메뉴, 하단 일괄 막대, 오른쪽 초안 바구니. */
 export function InboxPage({ search = "" }: Pick<AdminPluginPageProps, "search">) {
 	const { api, m } = useInboxUi();
 	const [view, setView] = useViewMode();
@@ -89,6 +90,12 @@ export function InboxPage({ search = "" }: Pick<AdminPluginPageProps, "search">)
 	});
 	const busy = bulkBusy || contextMenu.busy;
 	const picks = usePicks(busy || switching);
+	const selectStatus = (next: InboxStatus) => {
+		if (busy || next === filters.status) return;
+		setStatus(next);
+		picks.reset();
+		hideNotice();
+	};
 	/** 고른 것을 담고 체크를 푼다. 자리가 없어 담지 못한 것은 고른 채로 남긴다. */
 	const addPicksToTray = () => {
 		const leftOut = new Set(tray.add(picks.items).map((each) => each.id));
@@ -104,15 +111,19 @@ export function InboxPage({ search = "" }: Pick<AdminPluginPageProps, "search">)
 				<PageShell
 					flushBottom
 					header={
-						<PageHeader
-							title={m.title}
-							meta={list.total === undefined ? undefined : m.count(list.total)}
-							actions={
-								<>
-									<HeaderSearch value={text} narrow={trayOpen} onChange={setText} />
-									<DraftTrayButton open={trayOpen} onToggle={() => setTrayOpen((was) => !was)} />
-								</>
-							}
+						<InboxHeader
+							total={list.total}
+							status={filters.status}
+							onSelectStatus={selectStatus}
+							search={text}
+							onSearch={setText}
+							selectedTags={tags}
+							onToggleTag={toggleTag}
+							onClearTags={clearTags}
+							view={view}
+							onSelectView={setView}
+							trayOpen={trayOpen}
+							onToggleTray={() => setTrayOpen((was) => !was)}
 						/>
 					}
 					sidePanel={trayOpen ? <DraftTrayPanel onOpen={item.open} onClose={() => setTrayOpen(false)} /> : undefined}
@@ -137,48 +148,7 @@ export function InboxPage({ search = "" }: Pick<AdminPluginPageProps, "search">)
 					}
 				>
 					<div className="flex flex-1 flex-col gap-4 contain-inline-size">
-						<div className="flex items-start gap-3">
-							<div className="flex-none pt-1.5">
-								<SegmentedControl
-									iconOnly
-									aria-label={m.status}
-									value={filters.status}
-									onValueChange={(next) => {
-										if (busy) return;
-										setStatus(next === "archived" ? "archived" : "inbox");
-										picks.reset();
-										hideNotice();
-									}}
-									options={[
-										{ value: "inbox", label: <Icon icon={Inbox} size="sm" />, ariaLabel: m.title },
-										{ value: "archived", label: <Icon icon={Archive} size="sm" />, ariaLabel: m.archived },
-									]}
-								/>
-							</div>
-							<div className="min-w-0 flex-1">
-								<ComposerCard capture={capture} hasStorage={hasStorage} onCreated={notifyArchivedCapture} />
-							</div>
-							<div className="flex flex-none items-center gap-1.5 pt-1.5">
-								{view === "masonry" ? (
-									<TagFilterButton
-										status={filters.status}
-										selectedTags={tags}
-										onToggleTag={toggleTag}
-										onClearTags={clearTags}
-									/>
-								) : null}
-								<SegmentedControl
-									iconOnly
-									aria-label={m.view}
-									value={view}
-									onValueChange={(next) => setView(next === "list" ? "list" : "masonry")}
-									options={[
-										{ value: "list", label: <Icon icon={List} size="sm" />, ariaLabel: m.list },
-										{ value: "masonry", label: <Icon icon={LayoutGrid} size="sm" />, ariaLabel: m.masonry },
-									]}
-								/>
-							</div>
-						</div>
+						<ComposerCard capture={capture} hasStorage={hasStorage} onCreated={notifyArchivedCapture} />
 						{tags.length > 0 ? (
 							<div className="flex max-h-20 flex-wrap items-center gap-1.5 overflow-y-auto">
 								{tags.map((activeTag) => (
