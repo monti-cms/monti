@@ -1,6 +1,5 @@
 import { type AdminPluginPageProps, isComposingKey } from "@monti-cms/admin";
 import {
-	Banner,
 	Button,
 	EmptyState,
 	FileDropOverlay,
@@ -10,6 +9,7 @@ import {
 	PageShell,
 	SearchInput,
 	Skeleton,
+	Toast,
 } from "@monti-cms/ui";
 import { type DragEvent, type KeyboardEvent, type ReactNode, useEffect, useRef, useState } from "react";
 import { DetailDialog } from "./detail-dialog.tsx";
@@ -26,12 +26,12 @@ import { useCapture } from "./use-capture.ts";
 import { useFilters, useViewMode } from "./use-filters.ts";
 import { usePicks } from "./use-picks.ts";
 
-/** 상단 헤더 우측 검색 전용 칸. 글 · 미디어 화면과 같은 폭과 Escape 지우기 규칙을 따른다. */
+/** 상단 헤더 우측 검색 전용 칸. 글 · 미디어 화면과 같은 폭과 한글 IME · Escape 지우기 규칙을 따른다. */
 function HeaderSearch({ value, onChange }: { value: string; onChange: (next: string) => void }) {
 	const { m } = useInboxUi();
 	const onKeyDown = (event: KeyboardEvent) => {
-		if (event.key === "Enter" && isComposingKey(event)) {
-			event.preventDefault();
+		if (isComposingKey(event)) {
+			if (event.key === "Enter") event.preventDefault();
 			return;
 		}
 		if (event.key === "Escape" && !event.defaultPrevented && value !== "") {
@@ -192,12 +192,23 @@ export function InboxPage({ search = "" }: Pick<AdminPluginPageProps, "search">)
 	const list = useInboxList(api, filters);
 	const capture = useCapture();
 	const hasStorage = useHasStorage(api);
-	const drop = useFileDrop(hasStorage === true, capture.upload);
+	const [savedNotice, setSavedNotice] = useState(false);
+	const noticeTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+	const notifyArchivedCapture = () => {
+		if (filters.status !== "archived") return;
+		setSavedNotice(true);
+		clearTimeout(noticeTimer.current);
+		noticeTimer.current = setTimeout(() => setSavedNotice(false), 3000);
+	};
+	useEffect(() => () => clearTimeout(noticeTimer.current), []);
+	const drop = useFileDrop(hasStorage === true, (files) => capture.upload(files, notifyArchivedCapture));
 	const promotion = usePromote();
 	const [bulkBusy, setBulkBusy] = useState(false);
 	const [bulkError, setBulkError] = useState<string>();
 	const [askingPromote, setAskingPromote] = useState(false);
-	const picks = usePicks(bulkBusy || promotion.pending);
+	// 상태·검색 전환 중 이전 목록(`isPlaceholderData`)이 남아 있을 때는 선택·해제를 잠가 잘못된 조각 삭제를 막는다.
+	const switching = list.query.isPlaceholderData;
+	const picks = usePicks(bulkBusy || promotion.pending || switching);
 	const item = useOpenItem(search);
 	const resetPromote = promotion.reset;
 	// 고른 조각이 바뀌면 이전 오류를 지우고, 선택이 비면 승격 창도 닫는다.
@@ -206,6 +217,7 @@ export function InboxPage({ search = "" }: Pick<AdminPluginPageProps, "search">)
 		resetPromote();
 		if (picks.ids.length === 0) setAskingPromote(false);
 	}, [picks.ids, resetPromote]);
+	const toastMessage = bulkError ?? (picks.ids.length > 100 ? m.bulkLimit : savedNotice ? m.savedToInbox : undefined);
 	return (
 		<>
 			{/* 상세 창은 이 칸 밖에 둔다. 창의 본문에 놓은 파일이 여기까지 올라와 조각이 하나 더 생기지 않게 한다. */}
@@ -234,31 +246,39 @@ export function InboxPage({ search = "" }: Pick<AdminPluginPageProps, "search">)
 							/>
 						) : undefined
 					}
+					toast={
+						toastMessage ? (
+							<Toast>
+								<span role={bulkError ? "alert" : "status"}>{toastMessage}</span>
+							</Toast>
+						) : undefined
+					}
 				>
 					{/* 끊기지 않는 긴 글이 화면을 옆으로 밀지 않게, 너비는 담긴 것이 아니라 화면이 정한다. */}
 					<div className="flex flex-1 flex-col gap-4 contain-inline-size">
-						<Omnibar capture={capture} hasStorage={hasStorage} />
+						<Omnibar capture={capture} hasStorage={hasStorage} onCreated={notifyArchivedCapture} />
 						<FilterBar
 							status={filters.status}
 							onStatusChange={(next) => {
-								if (picks.locked) return;
+								if (bulkBusy || promotion.pending) return;
 								setStatus(next);
-								picks.clear();
+								picks.reset();
+								setSavedNotice(false);
 							}}
 							tag={filters.tag}
 							onTagChange={setTag}
 							view={view}
 							onViewChange={setView}
 						/>
-						{bulkError ? <Banner tone="error">{bulkError}</Banner> : null}
-						{picks.ids.length > 100 ? <Banner tone="info">{m.bulkLimit}</Banner> : null}
 						<Items
 							list={list}
 							emptyTitle={filters.status === "inbox" ? m.empty : m.emptyArchive}
 							onClear={filtered ? clear : undefined}
 							view={view}
 							picks={picks}
-							onOpen={item.open}
+							onOpen={(id) => {
+								if (!switching) item.open(id);
+							}}
 						/>
 					</div>
 				</PageShell>

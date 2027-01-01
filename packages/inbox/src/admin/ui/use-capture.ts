@@ -51,7 +51,7 @@ export function useCapture() {
 	// 저장과 업로드는 서로 막지 않고, 같은 작업의 중복 제출만 막는다. 추가 드롭된 파일은 줄에 세운다.
 	const savingRef = useRef(false);
 	const uploadingRef = useRef(false);
-	const uploadQueue = useRef<File[]>([]);
+	const uploadQueue = useRef<{ file: File; onCreated?: () => void }[]>([]);
 
 	const create = async (input: InboxCreateInput) => {
 		await inboxOf(api).create(input);
@@ -64,14 +64,15 @@ export function useCapture() {
 		const failed: string[] = [];
 		try {
 			while (uploadQueue.current.length > 0) {
-				const file = uploadQueue.current.shift();
-				if (!file) break;
+				const next = uploadQueue.current.shift();
+				if (!next) break;
 				try {
 					const folderId = await ensureUploadFolder(api, mediaFolder);
-					const media = await api.uploadMedia(file, { folderId });
+					const media = await api.uploadMedia(next.file, { folderId });
 					await create({ body: { blocks: [mediaBlockForUpload(media)] } });
+					next.onCreated?.();
 				} catch {
-					failed.push(file.name);
+					failed.push(next.file.name);
 				}
 			}
 		} finally {
@@ -102,10 +103,10 @@ export function useCapture() {
 			}
 		},
 		/** 파일마다 조각 하나를 만든다. 올리는 중에 더 놓은 파일도 줄에 세워 이어 올린다. */
-		upload: (files: readonly File[]) => {
+		upload: (files: readonly File[], onCreated?: () => void) => {
 			if (files.length === 0) return;
 			setError(undefined);
-			uploadQueue.current.push(...files);
+			uploadQueue.current.push(...files.map((file) => ({ file, onCreated })));
 			void drainUploads();
 		},
 	};

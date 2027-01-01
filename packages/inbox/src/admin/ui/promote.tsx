@@ -194,7 +194,10 @@ export function PromoteDialog({
 				{picks && picks.items.length > 1 ? (
 					<div className="flex flex-col gap-1.5">
 						<span className="font-medium text-ink-soft text-type-label">{m.mergeOrder}</span>
-						<PickList picks={picks} />
+						{/* 목록이 길어도 위의 오류 배너와 컬렉션·언어 선택이 화면 밖으로 밀리지 않게 이 영역만 스크롤한다. */}
+						<div className="max-h-52 overflow-y-auto">
+							<PickList picks={picks} />
+						</div>
 					</div>
 				) : null}
 			</div>

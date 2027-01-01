@@ -86,10 +86,12 @@ interface UploadProps {
 export interface OmnibarProps {
 	capture: ReturnType<typeof useCapture>;
 	hasStorage: boolean | undefined;
+	/** 조각을 새로 만든 직후 알린다(보관됨 탭 등에서 안내 토스트 표시용). */
+	onCreated?: () => void;
 }
 
 /** 빠른 캡처 전용 바: 메모를 적거나 링크를 붙여넣고 Enter로 바로 남기며, 파일을 올린다. 검색과 분리되어 있다. */
-export function Omnibar({ capture, hasStorage }: OmnibarProps) {
+export function Omnibar({ capture, hasStorage, onCreated }: OmnibarProps) {
 	const { m } = useInboxUi();
 	const [value, setValue] = useState("");
 	const input = parseOmniInput(value);
@@ -102,6 +104,7 @@ export function Omnibar({ capture, hasStorage }: OmnibarProps) {
 		// 저장이 끝나기 전에 새로 적은 글은 지우지 않는다.
 		void capture.save(input, preview.data, () => {
 			if (latest.current === submitted) setValue("");
+			onCreated?.();
 		});
 	};
 	const onKeyDown = (event: KeyboardEvent) => {
@@ -127,7 +130,11 @@ export function Omnibar({ capture, hasStorage }: OmnibarProps) {
 						{input.kind === "link" ? m.saveLink : m.saveMemo}
 					</Button>
 				)}
-				<UploadButton loading={capture.uploading} hasStorage={hasStorage} onUpload={capture.upload} />
+				<UploadButton
+					loading={capture.uploading}
+					hasStorage={hasStorage}
+					onUpload={(files) => capture.upload(files, onCreated)}
+				/>
 			</div>
 			{input.kind === "link" ? <LinkPreview input={input} preview={preview} /> : null}
 			{capture.error ? <Banner tone="error">{capture.error}</Banner> : null}

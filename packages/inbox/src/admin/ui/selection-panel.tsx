@@ -3,11 +3,13 @@ import { useEffect, useRef, useState } from "react";
 import type { InboxStatus } from "../../types.ts";
 import { inboxOf } from "./client.ts";
 import { useInboxUi } from "./inbox-context.tsx";
+import { nameOf } from "./item-text.ts";
 import type { Promotion } from "./promote.tsx";
 import type { PickedItems } from "./use-picks.ts";
 
-/** 서버 일괄 작업의 최대 건수. */
+/** 서버 일괄 작업의 최대 건수 및 삭제 확인 창에 보여 줄 대상 이름 최대 개수. */
 const MAX_BULK = 100;
+const SHOWN_TARGETS = 5;
 
 /** 고른 조각 모두에 하는 일. 하나가 끝날 때까지 다른 하나도 받지 않는다. */
 function useBulkActions({ ids, reset }: PickedItems, onError: (message: string | undefined) => void) {
@@ -98,7 +100,18 @@ export function SelectionPanel({
 				confirmLabel={m.remove}
 				cancelLabel={m.cancel}
 				onConfirm={() => void bulk.remove().then(() => setAsking(false))}
-			/>
+			>
+				{picks.items.length > 0 ? (
+					<ul className="m-0 flex list-none flex-col gap-1 p-0 text-ink-soft text-type-menu">
+						{picks.items.slice(0, SHOWN_TARGETS).map((item) => (
+							<li key={item.id} className="truncate">
+								{nameOf(item, m)}
+							</li>
+						))}
+						{picks.items.length > SHOWN_TARGETS ? <li>{m.moreCount(picks.items.length - SHOWN_TARGETS)}</li> : null}
+					</ul>
+				) : null}
+			</ConfirmDialog>
 		</>
 	);
 }

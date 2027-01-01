@@ -33,6 +33,7 @@ const ko = {
 	noStorage: "파일 저장소가 없어요",
 	dropHere: "여기에 놓아 올리기",
 	createError: "저장하지 못했어요",
+	savedToInbox: "인박스에 남겼어요",
 	uploadError: (names: string) => `올리지 못했어요: ${names}`,
 	previewError: "미리보기가 없어요",
 
@@ -48,6 +49,7 @@ const ko = {
 	restoreAll: "일괄 복원",
 	removeAll: "일괄 삭제",
 	removeAllTitle: (count: number) => `${count}개를 삭제할까요?`,
+	moreCount: (count: number) => `외 ${count}개`,
 	actionError: "처리하지 못했어요",
 	promoteLimit: "초안으로 만들기는 50개까지 할 수 있어요",
 	bulkLimit: "한꺼번에 100개까지 처리할 수 있어요",
@@ -133,6 +135,7 @@ const en: InboxMessages = {
 	noStorage: "No file storage",
 	dropHere: "Drop to upload",
 	createError: "Couldn't save",
+	savedToInbox: "Saved to Inbox",
 	uploadError: (names) => `Couldn't upload: ${names}`,
 	previewError: "No preview",
 
@@ -148,6 +151,7 @@ const en: InboxMessages = {
 	restoreAll: "Restore all",
 	removeAll: "Delete all",
 	removeAllTitle: (count) => `Delete ${count} items?`,
+	moreCount: (count) => `and ${count} more`,
 	actionError: "That didn't work",
 	promoteLimit: "Up to 50 items can be turned into a draft at once",
 	bulkLimit: "Up to 100 items can be changed at once",
