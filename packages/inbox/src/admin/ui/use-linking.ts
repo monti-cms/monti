@@ -21,6 +21,7 @@ export function useLinking(context: AdminPluginContext) {
 	const [error, setError] = useState<string>();
 	const running = useRef(false);
 	const target = targetOf(context);
+	const { editorSessionId } = context;
 
 	/** `work`가 던지면 `failed`나 충돌 안내를 띄우고 `false`를 돌려준다. */
 	const run = async (next: Doing, failed: string, work: () => Promise<unknown>): Promise<boolean> => {
@@ -62,7 +63,8 @@ export function useLinking(context: AdminPluginContext) {
 			let inserted = false;
 			await run({ id: item.id, kind: "insert" }, m.detailError, async () => {
 				const detail = await inboxOf(api).get({ id: item.id });
-				inserted = api.insertBodyBlocks(blocksForInsert(detail));
+				// 읽는 사이 다른 글을 열었으면 편집기가 받지 않는다. 그때는 사용 표시도 남기지 않는다.
+				inserted = api.insertBodyBlocks(blocksForInsert(detail), { editorSessionId });
 				if (!inserted) return setError(m.actionError);
 				const entry = pending.entryOf(context);
 				if (entry && isUsedIn(detail.entries, entry)) return;
