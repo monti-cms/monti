@@ -25,9 +25,16 @@ export function TagEditor({
 	const [editing, setEditing] = useState(false);
 	const [text, setText] = useState("");
 	const inputRef = useRef<HTMLInputElement>(null);
+	const triggerRef = useRef<HTMLButtonElement>(null);
+	const restoreFocusRef = useRef(false);
 	const full = tags.length >= MAX_TAGS;
 	useEffect(() => {
-		if (editing) inputRef.current?.focus();
+		if (editing) {
+			inputRef.current?.focus();
+		} else if (restoreFocusRef.current) {
+			restoreFocusRef.current = false;
+			triggerRef.current?.focus();
+		}
 	}, [editing]);
 	const updateText = (next: string) => {
 		setText(next);
@@ -47,6 +54,7 @@ export function TagEditor({
 			markDialogEscapeHandled(event.nativeEvent);
 			event.preventDefault();
 			updateText("");
+			restoreFocusRef.current = true;
 			setEditing(false);
 			return;
 		}
@@ -83,7 +91,14 @@ export function TagEditor({
 					/>
 				</div>
 			) : (
-				<Button variant="quiet" size="sm" disabled={disabled} aria-label={m.addTag} onClick={() => setEditing(true)}>
+				<Button
+					ref={triggerRef}
+					variant="quiet"
+					size="sm"
+					disabled={disabled}
+					aria-label={m.addTag}
+					onClick={() => setEditing(true)}
+				>
 					<Icon icon={Plus} size="sm" />
 					{m.tagButton}
 				</Button>

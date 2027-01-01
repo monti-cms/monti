@@ -1,6 +1,7 @@
 import { DocEditor, useUnsavedGuard } from "@monti-cms/admin";
 import {
 	Banner,
+	BlockBox,
 	Button,
 	ConfirmDialog,
 	Dialog,
@@ -12,6 +13,7 @@ import {
 	ScrollArea,
 	Skeleton,
 	Textarea,
+	Thumbnail,
 	Tooltip,
 } from "@monti-cms/ui";
 import { useQuery } from "@tanstack/react-query";
@@ -46,37 +48,47 @@ function LoadFailure({ error, onRetry }: { error: unknown; onRetry: () => void }
 	);
 }
 
-/** 링크 조각의 슬림한 1줄 출처 링크. */
-function SourceLine({ link }: { link: InboxLink }) {
+/** 링크 조각의 컴팩트 출처 카드: 썸네일 · 링크 제목 · 설명 · 도메인. */
+function SourceCard({ link }: { link: InboxLink }) {
 	const { m } = useInboxUi();
 	const source = safeUrl(link.url);
+	const image = safeUrl(link.image);
 	const site = siteOf(link);
-	const label = link.title ? `${link.title} · ${site}` : site;
-	if (!source) {
-		return (
-			<span className="inline-flex min-w-0 items-center gap-1.5 text-ink-soft text-type-menu">
-				<Icon icon={Link2} size="sm" soft />
-				<span className="truncate">{link.title || m.source}</span>
-			</span>
-		);
-	}
+	const heading = link.title || site;
+	const inner = (
+		<div className="flex min-w-0 items-center gap-3 px-3 py-2.5">
+			<Thumbnail>
+				{image ? <img src={image} alt="" className="size-full object-cover" /> : <Icon icon={Link2} size="sm" />}
+			</Thumbnail>
+			<div className="flex min-w-0 flex-1 flex-col gap-0.5">
+				<span className="truncate font-semibold text-ink text-type-menu">{heading}</span>
+				{link.description ? <span className="truncate text-ink-soft text-type-caption">{link.description}</span> : null}
+				<span className="inline-flex items-center gap-1 text-ink-soft text-type-caption">
+					<span className="truncate">{site}</span>
+					{source ? <Icon icon={ArrowUpRight} size="sm" soft /> : null}
+				</span>
+			</div>
+		</div>
+	);
 	return (
-		<ItemLink
-			href={source}
-			target="_blank"
-			rel="noopener noreferrer"
-			aria-label={`${m.openSource}: ${link.title || site}`}
-		>
-			<span className="inline-flex min-w-0 max-w-full items-center gap-1.5 text-type-menu">
-				<Icon icon={Link2} size="sm" soft />
-				<span className="truncate">{label}</span>
-				<Icon icon={ArrowUpRight} size="sm" soft />
-			</span>
-		</ItemLink>
+		<BlockBox surface="fill" pointable={source !== undefined} corner="control">
+			{source ? (
+				<ItemLink
+					fit="cover"
+					href={source}
+					target="_blank"
+					rel="noopener noreferrer"
+					aria-label={`${m.openSource}: ${heading}`}
+				>
+					<span className="sr-only">{heading}</span>
+				</ItemLink>
+			) : null}
+			{inner}
+		</BlockBox>
 	);
 }
 
-/** 내용 중심 본문 구역: 제목 → (링크일 때만 1줄 출처) → 바로 본문(`DocEditor`). */
+/** 내용 중심 본문 구역: 헤더 · 하단 띠와 동일한 20px(`px-5`) 좌우 축으로 제목 · 출처 카드 · 본문을 일직선 정렬한다. */
 function EditorBody({
 	item,
 	state,
@@ -98,8 +110,7 @@ function EditorBody({
 	const { draft, failure } = state;
 	const message = failure === undefined ? error : failure === "conflict" ? m.conflict : m.saveError;
 	return (
-		// 양쪽 56px(`px-14`)을 대칭으로 비워 본문과 이미지를 가운데에 두고, 왼쪽 `DocEditor` 블록 손잡이도 잘리지 않게 한다.
-		<div className="flex w-full flex-col gap-3 px-14 pt-1 pb-5">
+		<div className="flex w-full flex-col gap-3 px-5 pt-1 pb-4">
 			{message ? (
 				<Banner tone="error">
 					<span className="flex items-center justify-between gap-2">
@@ -117,13 +128,14 @@ function EditorBody({
 				rows={1}
 				disabled={busy}
 				aria-label={m.titleField}
-				placeholder={item.link?.title || m.titleField}
+				placeholder={m.titleField}
 				value={draft.title}
 				onChange={(event) => session.change({ title: event.target.value.replaceAll("\n", " ") })}
 			/>
-			{item.link ? <SourceLine link={item.link} /> : null}
+			{item.link ? <SourceCard link={item.link} /> : null}
 			<DocEditor
 				key={revision}
+				compact
 				doc={draft.body ?? EMPTY_BODY}
 				readOnly={busy}
 				onChange={(body) => session.change({ body })}
@@ -315,7 +327,8 @@ export function DetailDialog({ id, onClosed, onMutated, leave }: DetailDialogPro
 					</ScrollArea>
 					<div className="flex flex-none flex-col">
 						<Divider />
-						<div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 px-5 py-3">
+						{/* 태그가 30개까지 늘어나도 본문 스크롤 영역이 0으로 눌리지 않게 하단 띠 높이를 제한한다. */}
+						<div className="flex max-h-24 flex-wrap items-center justify-between gap-x-4 gap-y-2 overflow-y-auto px-5 py-3">
 							<TagEditor
 								tags={state.draft.tags}
 								disabled={actions.busy}
@@ -328,7 +341,7 @@ export function DetailDialog({ id, onClosed, onMutated, leave }: DetailDialogPro
 			) : query.isError ? (
 				<LoadFailure error={query.error} onRetry={() => void query.refetch()} />
 			) : (
-				<div role="status" aria-label={m.loading} className="flex w-full flex-col gap-4 px-14 pt-2 pb-10">
+				<div role="status" aria-label={m.loading} className="flex w-full flex-col gap-4 px-5 pt-2 pb-8">
 					<Skeleton corner="control" height="control" motion="delayed" />
 					<Skeleton height="line" motion="delayed" />
 				</div>
