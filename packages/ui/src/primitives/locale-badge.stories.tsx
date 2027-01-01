@@ -15,6 +15,6 @@ type Story = StoryObj<typeof meta>;
 export const Default: Story = {
 	name: "기본",
 	play: async ({ canvas }) => {
-		await expect(canvas.getByText("KO")).toBeVisible();
+		await expect(canvas.getByText("ko")).toBeVisible();
 	},
 };

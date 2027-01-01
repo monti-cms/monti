@@ -234,7 +234,7 @@ Lucide 아이콘을 한 굵기(1.75)와 세 크기(`sm` 14 · `md` 16 · `lg` 20
 
 ### LocaleBadge
 
-번역이 없는 글의 제목 옆에서 원문 언어를 알리는 코드(`KO`)다. 대문자 고정폭 `caption`의 흐린 글자이고 바탕이나 상자가 없다. 스토리: `locale-badge.stories.tsx`.
+번역이 없는 글의 제목 옆에서 원문 언어를 알리는 코드(`ko`)다. 적힌 그대로의 고정폭 `caption` 흐린 글자이고 바탕이나 상자가 없다. 스토리: `locale-badge.stories.tsx`.
 
 ### MontiMotion · ThinkingIndicator
 

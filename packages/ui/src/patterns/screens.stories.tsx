@@ -81,11 +81,11 @@ type Row = {
 	title: string;
 	slug: string;
 	status: StatusDotValue;
-	/** 미번역 행일 때 원문 언어 코드(예: "KO"). */
+	/** 미번역 행일 때 원문 언어 코드(예: "ko"). */
 	fallbackLocale?: string;
 	tags: string;
 	author: string;
-	/** 이 글이 가진 언어 코드 목록(예: ["KO", "EN", "JA"]). */
+	/** 이 글이 가진 언어 코드 목록(예: ["ko", "en", "ja"]). */
 	locales: readonly string[];
 	date: string;
 	/** 시트 · 카드 미리보기에 들어가는 본문 발췌. */
@@ -102,7 +102,7 @@ const ROWS: Row[] = [
 		status: "changed",
 		tags: "리뷰, 번역",
 		author: "정유나",
-		locales: ["KO", "EN", "JA"],
+		locales: ["ko", "en", "ja"],
 		date: "08. 15",
 		excerpt:
 			"설정의 API 키 탭에서 새 키를 만든다. 키는 처음 만들 때 한 번만 보이므로 곧바로 사이트 환경 변수에 옮겨 두는 편이 안전하다.",
@@ -113,7 +113,7 @@ const ROWS: Row[] = [
 		status: "published",
 		tags: "기술, 사진",
 		author: "Alex Kim",
-		locales: ["KO", "EN"],
+		locales: ["ko", "en"],
 		date: "08. 06",
 		excerpt:
 			"실수로 지운 글과 폴더는 휴지통에 30일 동안 남는다. 원래 폴더가 그대로 있다면 제자리로 돌아오고, 없다면 루트로 복원된다.",
@@ -124,7 +124,7 @@ const ROWS: Row[] = [
 		status: "draft",
 		tags: "디자인, 메모",
 		author: "김하늘",
-		locales: ["KO"],
+		locales: ["ko"],
 		date: "07. 28",
 		excerpt:
 			"제목, 문단, 인용, 코드 블록, 표까지 슬래시 한 번으로 바로 꺼내 쓸 수 있다. 마크다운 단축 입력도 그대로 동작한다.",
@@ -135,7 +135,7 @@ const ROWS: Row[] = [
 		status: "published",
 		tags: "번역, 안내",
 		author: "이도윤",
-		locales: ["KO", "EN", "JA", "DE"],
+		locales: ["ko", "en", "ja", "de"],
 		date: "07. 19",
 		excerpt:
 			"백틱 세 개 뒤에 언어 이름을 적으면 문법 강조가 바로 켜진다. 파일 이름이나 복사 버튼도 코드 블록 머리에서 설정할 수 있다.",
@@ -146,7 +146,7 @@ const ROWS: Row[] = [
 		status: "changed",
 		tags: "사진, 소식",
 		author: "박서연",
-		locales: ["KO", "DE"],
+		locales: ["ko", "de"],
 		date: "07. 10",
 		excerpt:
 			"비교 데이터나 일정을 정리할 때 표 블록을 쓴다. 열 너비는 경계선을 끌어 맞추고, 정렬과 머리 행 토글도 칸 안에서 바로 바꾼다.",
@@ -155,10 +155,10 @@ const ROWS: Row[] = [
 		title: "블로그를 다시 만든 이유",
 		slug: "post-16",
 		status: "untranslated",
-		fallbackLocale: "KO",
+		fallbackLocale: "ko",
 		tags: "안내, 소식",
 		author: "최민준",
-		locales: ["KO"],
+		locales: ["ko"],
 		date: "07. 01",
 		excerpt:
 			"글을 쓰다가 던져 놓고 다시 꺼내 다듬을 수 있는 가벼운 개인 작업실이 필요했다. 무거운 설정 대신 글쓰기 흐름 자체에 집중했다.",
@@ -169,7 +169,7 @@ const ROWS: Row[] = [
 		status: "draft",
 		tags: "안내, 기술",
 		author: "정유나",
-		locales: ["KO", "EN"],
+		locales: ["ko", "en"],
 		date: "06. 22",
 		excerpt:
 			"이미지를 끌어다 놓으면 자동으로 WebP로 가볍게 줄어든다. 캡션과 대체 텍스트를 바로 아래 줄에서 함께 적어 둔다.",
@@ -180,7 +180,7 @@ const ROWS: Row[] = [
 		status: "published",
 		tags: "소식, 디자인",
 		author: "Alex Kim",
-		locales: ["KO"],
+		locales: ["ko"],
 		date: "06. 13",
 		excerpt:
 			"긴 글에서 호흡을 끊어 주는 가장 좋은 방법은 짤막한 인용과 여백이다. 구분선은 꼭 장면이 바뀔 때만 아껴 쓴다.",
@@ -191,7 +191,7 @@ const ROWS: Row[] = [
 		status: "changed",
 		tags: "리뷰, 번역",
 		author: "김하늘",
-		locales: ["KO", "EN"],
+		locales: ["ko", "en"],
 		date: "06. 04",
 	},
 	{
@@ -200,7 +200,7 @@ const ROWS: Row[] = [
 		status: "published",
 		tags: "기술, 사진",
 		author: "이도윤",
-		locales: ["KO", "JA"],
+		locales: ["ko", "ja"],
 		date: "05. 26",
 	},
 	{
@@ -209,7 +209,7 @@ const ROWS: Row[] = [
 		status: "draft",
 		tags: "디자인, 메모",
 		author: "박서연",
-		locales: ["KO", "JA"],
+		locales: ["ko", "ja"],
 		date: "05. 17",
 	},
 	{
@@ -218,7 +218,7 @@ const ROWS: Row[] = [
 		status: "published",
 		tags: "번역, 안내",
 		author: "최민준",
-		locales: ["KO", "EN", "JA", "DE"],
+		locales: ["ko", "en", "ja", "de"],
 		date: "05. 08",
 	},
 	{
@@ -227,7 +227,7 @@ const ROWS: Row[] = [
 		status: "changed",
 		tags: "사진, 소식",
 		author: "정유나",
-		locales: ["KO"],
+		locales: ["ko"],
 		date: "04. 29",
 	},
 	{
@@ -236,7 +236,7 @@ const ROWS: Row[] = [
 		status: "published",
 		tags: "메모, 리뷰",
 		author: "Alex Kim",
-		locales: ["KO", "EN"],
+		locales: ["ko", "en"],
 		date: "04. 20",
 	},
 	{
@@ -245,7 +245,7 @@ const ROWS: Row[] = [
 		status: "draft",
 		tags: "안내, 기술",
 		author: "김하늘",
-		locales: ["KO", "EN"],
+		locales: ["ko", "en"],
 		date: "04. 11",
 	},
 	{
@@ -254,7 +254,7 @@ const ROWS: Row[] = [
 		status: "published",
 		tags: "소식, 메모",
 		author: "이도윤",
-		locales: ["KO", "DE"],
+		locales: ["ko", "de"],
 		date: "04. 02",
 	},
 ];
