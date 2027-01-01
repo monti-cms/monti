@@ -36,6 +36,25 @@ export const ErrorState: Story = {
 	},
 };
 
+export const OverLimit: Story = {
+	name: "글자 수가 한도를 넘음",
+	args: {
+		label: "제목",
+		help: undefined,
+		trail: "12 / 10",
+		trailTone: "danger",
+		children: <Input defaultValue="열 글자를 넘긴 긴 제목" />,
+	},
+	play: async ({ canvas, canvasElement }) => {
+		const danger = document.createElement("span");
+		danger.className = "text-danger";
+		canvasElement.append(danger);
+		const counter = getComputedStyle(canvas.getByText("12 / 10"));
+		await expect([counter.color, counter.fontVariantNumeric]).toEqual([getComputedStyle(danger).color, "tabular-nums"]);
+		danger.remove();
+	},
+};
+
 export const MultiLine: Story = {
 	name: "여러 줄 칸",
 	args: {

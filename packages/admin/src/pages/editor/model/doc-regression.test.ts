@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 import type { Block, Doc } from "../../../data/types.ts";
+import { isSafeUrl } from "../../../shared/lib/safe-url.ts";
 import { BLOCK_ID_TYPES, renewChildIds } from "./block-ids.ts";
 import { docToTiptap, tiptapToDoc } from "./doc-adapter.ts";
-import { isSafeUrl } from "./editor-model.ts";
 import type { TiptapMark, TiptapNode } from "./tiptap-json.ts";
 
 const text = (value: string) => ({ type: "text" as const, text: value });

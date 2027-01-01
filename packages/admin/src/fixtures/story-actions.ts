@@ -132,3 +132,14 @@ export async function pickLanguage(canvas: Canvas, query: string, option: string
 	await userEvent.type(popover.getByRole("searchbox"), query);
 	await press(popover, option);
 }
+
+/** 컬렉션의 아이콘 칸을 여는 버튼. */
+export const findIconButton = (canvas: Canvas) => canvas.findByRole("button", { name: /^아이콘 / });
+
+/** 컬렉션의 아이콘 칸을 열고 `query`로 찾아 `name`을 고른다. */
+export async function pickIcon(canvas: Canvas, name: string, query = "") {
+	await userEvent.click(await findIconButton(canvas));
+	const popup = within(await screen.findByRole("dialog", { name: "아이콘" }));
+	if (query) await userEvent.type(popup.getByRole("searchbox"), query);
+	await waitFor(() => userEvent.click(popup.getByRole("button", { name })));
+}

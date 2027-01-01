@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
+import { COLLECTION_ICONS as iconsSubpath } from "@monti-cms/core/icons";
 import { Kysely, PostgresDialect, sql } from "kysely";
 import pg from "pg";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
@@ -21,6 +22,7 @@ import type { Database, Migration, MigrationDb } from "./db/types";
 import { createMonti } from "./engine/engine";
 import { defineWrite } from "./engine/operation";
 import {
+	COLLECTION_ICONS,
 	coreMigrations,
 	type MontiConfig,
 	type MontiError,
@@ -641,6 +643,35 @@ function conflictCode(fn: () => unknown): string | null {
 		return (error as MontiError).code;
 	}
 }
+
+it("SCH-UPD-34 컬렉션에 허용된 아이콘을 지정해 저장하면 DB 테이블을 바꾸지 않고 스키마와 파일에 반영된다", async () => {
+	await prepare([], schema, { dev: true });
+	const monti = start([], schema, { dev: true });
+	await monti.entries.create({ collection: "posts", locale: "ko", fields: { title: "첫 글" } });
+	const tables = async () => ({
+		columns: [await columnDefinitionsOf(testDb.db, "posts"), await columnDefinitionsOf(testDb.db, "posts_data")],
+		rows: [
+			(await sql`select * from posts`.execute(db)).rows,
+			(await sql`select * from posts_data order by status`.execute(db)).rows,
+		],
+	});
+	const before = await tables();
+
+	await monti.schema.update({
+		collections: { posts: { icon: "book-open", fields: { title: { type: "text" } } } },
+	});
+
+	const file: { default: Schema } = await import(`${schemaFile}?read=${randomUUID()}`);
+	// SCH-UPD-34.1
+	expect([(await monti.schema.get({})).collections.posts?.icon, file.default.collections.posts?.icon]).toEqual([
+		"book-open",
+		"book-open",
+	]);
+	// SCH-UPD-34.2
+	expect(await tables()).toEqual(before);
+	// SCH-UPD-34.3
+	expect([COLLECTION_ICONS, new Set(COLLECTION_ICONS).size]).toEqual([iconsSubpath, 96]);
+});
 
 it("ENG-PLG-3 서버가 이미 쓰는 이름은 플러그인 리소스 이름으로 쓸 수 없다", () => {
 	const tag = defineWrite({ input: z.object({ name: z.string() }), run: tagRun });

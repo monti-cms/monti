@@ -1,8 +1,8 @@
 import { FloatingPanel } from "@monti-cms/ui";
 import type { ReactNode } from "react";
 import type { Collection, Entry, Schema } from "../../../data/types.ts";
+import { SchemaFields } from "../../../entities/field/ui/schema-fields.tsx";
 import { useMessages } from "../../../shared/i18n/i18n.tsx";
-import { SchemaFields } from "./schema-fields.tsx";
 import { SlugField } from "./slug-field.tsx";
 
 export interface SettingsPanelProps {

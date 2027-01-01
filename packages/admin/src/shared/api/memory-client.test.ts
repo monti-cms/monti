@@ -1,4 +1,5 @@
 import type { Monti } from "@monti-cms/core";
+import type { CollectionIcon } from "@monti-cms/core/icons";
 import type { HttpClient } from "@monti-cms/http/client";
 import { afterEach, describe, expect, expectTypeOf, it, vi } from "vitest";
 import type { Block, Entry, In } from "../../data/types.ts";
@@ -670,6 +671,14 @@ describe("설정 · 키 · 템플릿 · 로그인", () => {
 		expect(await codeOf(client.schema.update({ locales: ["ko", "KO"] }))).toBe("BAD_REQUEST");
 		expect(await codeOf(client.schema.update({ locales: ["ko/kr"] }))).toBe("BAD_REQUEST");
 		expect((await client.schema.get({})).locales).toEqual(["ko", "zh-Hans"]);
+	});
+
+	it("회귀: 기준 스키마의 컬렉션에 목록에 없는 아이콘이 있으면 충돌보다 먼저 BAD_REQUEST로 거절한다", async () => {
+		const client = createMemoryClient();
+		const { collections } = await client.schema.get({});
+		const icon = "no-such-icon" as CollectionIcon;
+		const expected = { collections: { ...collections, posts: { label: "글", fields: {}, icon } } };
+		expect(await codeOf(client.schema.update({ collections, expected }))).toBe("BAD_REQUEST");
 	});
 
 	it("회귀: 읽어 둔 뒤 컬렉션·필드·분기·하위 필드의 순서만 바뀌어도 CONFLICT이고, 정의 안의 속성 순서는 보지 않는다", async () => {

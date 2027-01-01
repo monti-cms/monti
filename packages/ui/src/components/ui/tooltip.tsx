@@ -20,6 +20,9 @@ export interface TooltipProps {
 	disabled?: boolean;
 	/** 눌러도 말풍선을 닫지 않는다. 누른 결과로 `label`이 바뀌는 버튼(`복사` → `복사했어요`)에 쓴다. */
 	keepOnClick?: boolean;
+	/** 열림을 부르는 쪽이 들고 있을 때. 스크롤로 가리키던 요소가 밀려나는 판처럼, 직접 닫아야 하는 자리에 `onOpenChange`와 함께 준다. */
+	open?: boolean;
+	onOpenChange?: (open: boolean) => void;
 }
 
 /** 아이콘만 있는 버튼 같은 것에 이름을 보여 주는 짧은 말풍선. 가리키거나 키보드 초점이 닿으면 열린다. */
@@ -30,10 +33,17 @@ export function Tooltip({
 	focusable = false,
 	disabled = false,
 	keepOnClick = false,
+	open,
+	onOpenChange,
 }: TooltipProps) {
 	const host = useOverlayHost();
 	return (
-		<TooltipPrimitive.Root data-slot="tooltip" open={host.open} disabled={disabled}>
+		<TooltipPrimitive.Root
+			data-slot="tooltip"
+			open={host.open ?? open}
+			onOpenChange={(next) => onOpenChange?.(next)}
+			disabled={disabled}
+		>
 			<TooltipPrimitive.Trigger
 				closeOnClick={!keepOnClick}
 				data-slot="tooltip-trigger"

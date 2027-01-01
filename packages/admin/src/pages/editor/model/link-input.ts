@@ -1,4 +1,4 @@
-import { isSafeUrl } from "./editor-model.ts";
+import { isSafeUrl } from "../../../shared/lib/safe-url.ts";
 
 /** `example.dev` · `sub.example.dev:8080/docs?q=1`처럼 점으로 나뉜 도메인으로 시작하는 주소. 끝 이름은 글자로만 된 두 자 이상이다. */
 const DOMAIN = /^(?:[\p{L}\p{N}](?:[\p{L}\p{N}-]*[\p{L}\p{N}])?\.)+\p{L}{2,}(?::\d{1,5})?(?:[/?#].*)?$/u;

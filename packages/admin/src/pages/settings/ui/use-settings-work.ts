@@ -91,10 +91,10 @@ interface WorkOptions {
 }
 
 /** 지금 열린 컬렉션이나 필드의 자리 이름. */
-function openedId({ collection, field, view }: CollectionsLocation): string | undefined {
+function openedId({ collection, field, view, preview }: CollectionsLocation): string | undefined {
 	if (collection === undefined) return undefined;
 	if (field !== undefined) return placeId({ collection, path: field });
-	return view === undefined ? collection : undefined;
+	return view === undefined && preview === undefined ? collection : undefined;
 }
 
 /** 설정 화면이 쥔 통합 초안: 사이트 이름 · 언어 · 컬렉션의 편집과 한 번의 저장 · 되돌리기. */
@@ -163,7 +163,11 @@ export function useSettingsWork({ activeTab, location, onSelectTab, onNavigate, 
 		const isShown = tab === "site" ? isNameEmpty : opened !== undefined && own(errors, opened) !== undefined;
 		if (isShown) return;
 		if (isNameEmpty) onSelectTab({ kind: "builtin", tab: "site" });
-		else if (place) onNavigate({ collection: place.collection, field: place.path });
+		else if (place) {
+			const { collection, path } = place;
+			const preview = path !== undefined && collection === location.collection ? location.preview : undefined;
+			onNavigate({ collection, field: path, preview });
+		}
 	};
 
 	const submit = (draft: SettingsDraft, impacts: readonly Impact[]) => {

@@ -10,9 +10,10 @@ import {
 	TableRow,
 	Thumbnail,
 } from "@monti-cms/ui";
-import { File as FileIcon, FileText, Film, Folder, Image as ImageIcon, Music, Tag } from "lucide-react";
+import { File as FileIcon, Film, Folder, Image as ImageIcon, Music } from "lucide-react";
 import { memo, type ReactNode } from "react";
 import type { Schema, TrashItem } from "../../../data/types.ts";
+import { collectionIconOf } from "../../../entities/schema/ui/collection-icon.ts";
 import { useMessages } from "../../../shared/i18n/i18n.tsx";
 import type { Messages } from "../../../shared/i18n/ko.ts";
 import { RowContextMenu } from "../../../shared/ui/bulk-context-menu.tsx";
@@ -39,16 +40,16 @@ const TRASH_RESIZABLE_COLUMNS = [
 	{ id: "trashed_at", defaultSize: 130, minPx: 96 },
 ] as const;
 
-function trashRowIcon(item: TrashItem) {
+function trashRowIcon(item: TrashItem, schema?: Schema) {
 	if (item.kind === "folder") return Folder;
-	if (item.kind === "entry") return item.scope === "tags" ? Tag : FileText;
+	if (item.kind === "entry") return collectionIconOf(item.scope, schema?.collections[item.scope]?.icon);
 	if (item.mime_type.startsWith("image/")) return ImageIcon;
 	if (item.mime_type.startsWith("video/")) return Film;
 	if (item.mime_type.startsWith("audio/")) return Music;
 	return FileIcon;
 }
 
-function TrashRowThumbnail({ item }: { item: TrashItem }) {
+function TrashRowThumbnail({ item, schema }: { item: TrashItem; schema?: Schema }) {
 	if (item.kind === "media" && item.mime_type.startsWith("image/") && item.url !== null) {
 		return (
 			<Thumbnail>
@@ -58,7 +59,7 @@ function TrashRowThumbnail({ item }: { item: TrashItem }) {
 	}
 	return (
 		<Thumbnail>
-			<Icon icon={trashRowIcon(item)} size="sm" />
+			<Icon icon={trashRowIcon(item, schema)} size="sm" />
 		</Thumbnail>
 	);
 }
@@ -116,7 +117,7 @@ const TrashTableRow = memo(function TrashTableRow({
 					</TableCell>
 					<TableCell grow>
 						<span className="flex min-w-0 items-center gap-2.5">
-							<TrashRowThumbnail item={item} />
+							<TrashRowThumbnail item={item} schema={schema} />
 							<span
 								className={hasName ? "min-w-0 truncate font-semibold" : "min-w-0 truncate text-ink-soft"}
 								title={label}

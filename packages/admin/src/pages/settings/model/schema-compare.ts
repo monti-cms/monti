@@ -21,9 +21,10 @@ function shapeOf(fields: Fields): unknown[] {
 	]);
 }
 
-const collectionShape = ({ label, description, body, fields }: Collection): unknown[] => [
+const collectionShape = ({ label, description, icon, body, fields }: Collection): unknown[] => [
 	label || "",
 	description || "",
+	icon || "",
 	body === true,
 	shapeOf(fields),
 ];

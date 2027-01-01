@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 import type { Block, Doc } from "../../../data/types.ts";
+import { mergeMediaIds, resolveMediaUrl, safePastedImageUrl } from "../../../entities/media/model/media-refs.ts";
 import { docToTiptap, tiptapToDoc } from "./doc-adapter.ts";
 import { numberFootnotes } from "./footnotes.ts";
-import { mergeMediaIds, resolveMediaUrl, safePastedImageUrl } from "./media-refs.ts";
 
 const MEDIA_ID = "00000003-0000-4000-8000-000000000001";
 const text = (value: string) => ({ type: "text" as const, text: value });

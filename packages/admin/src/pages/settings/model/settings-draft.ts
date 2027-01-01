@@ -134,7 +134,7 @@ export function writeField(edit: CollectionsEdit, place: FieldPlace, draft: Fiel
 	return withWritten({ ...edit, mine: withField(edit.mine, place, field) }, placeId(place), written);
 }
 
-/** 컬렉션의 이름 · 설명 · 본문 사용을 적은 대로 고친다. */
+/** 컬렉션의 이름 · 설명 · 아이콘 · 본문 사용을 적은 대로 고친다. */
 export function writeCollection(edit: CollectionsEdit, key: string, draft: CollectionDraft): CollectionsEdit {
 	const mine = own(edit.mine, key);
 	if (mine === undefined) return edit;

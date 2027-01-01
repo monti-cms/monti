@@ -2,12 +2,14 @@ import type { Meta, StoryObj } from "@storybook/react-vite";
 import { createMemoryHistory, type RouterHistory } from "@tanstack/react-router";
 import { useState } from "react";
 import { configure, expect, screen, userEvent, waitFor, within } from "storybook/test";
+import type { CoreTrashItem as TrashItem } from "../data/types.ts";
 import { sessionQueries } from "../entities/session/api/queries.ts";
 import {
 	createSchemaRig,
 	HERO,
 	KIND,
 	postsOf,
+	recordCalls,
 	type SchemaRig,
 	type SchemaRigOptions,
 	TAGS,
@@ -23,18 +25,18 @@ import {
 	hasReadOnlyLock,
 	headerActions,
 	isHeaderLocked,
+	pickIcon,
 	press,
 	READ_ONLY,
 	rowLabels,
 	saveAll,
 	until,
 } from "../fixtures/story-actions.ts";
-import type { AdminClient } from "../shared/api/client.ts";
 import { createAdminHashHistory } from "./admin-hash-history.ts";
 import { MontiAdminApp } from "./monti-admin.tsx";
 import { createAdminRouter } from "./routes.tsx";
 
-// 설정 > 컬렉션의 주소, 기본 주소의 첫 컬렉션 이동, 사이드바와의 연결 (`ADM-APP-32..46`).
+// 설정 > 컬렉션의 주소, 기본 주소의 첫 컬렉션 이동, 사이드바와의 연결 (`ADM-APP-32..46`, `66..69`).
 
 configure({ asyncUtilTimeout: 5000 });
 
@@ -57,24 +59,10 @@ interface AppRig extends SchemaRig {
 
 let app: AppRig;
 
-function recordCalls(client: AdminClient, calls: string[]) {
-	const { session: _session, ...resources } = client;
-	for (const [resource, actions] of Object.entries(resources)) {
-		if (typeof actions !== "object") continue;
-		for (const [action, run] of Object.entries(actions as Record<string, (...args: unknown[]) => unknown>)) {
-			Object.assign(actions, {
-				[action]: (...args: unknown[]) => {
-					calls.push(`${resource}.${action}`);
-					return run(...args);
-				},
-			});
-		}
-	}
-}
-
-function AppStory({ path, options }: { path: string; options: SchemaRigOptions }) {
+function AppStory({ path, options, trash }: { path: string; options: SchemaRigOptions; trash?: TrashItem[] }) {
 	const [own] = useState((): AppRig => {
 		const rig = createSchemaRig(options);
+		if (trash) rig.client.updateSnapshot((prev) => ({ ...prev, trash }));
 		const protectedCalls: string[] = [];
 		recordCalls(rig.client, protectedCalls);
 		return { ...rig, protectedCalls, history: createMemoryHistory({ initialEntries: [path] }) };
@@ -435,6 +423,80 @@ export const AdmApp40: Story = {
 		await new Promise((resolve) => setTimeout(resolve, 200));
 		// ADM-APP-40.2
 		expect(app.protectedCalls.slice(before)).toEqual([]);
+	},
+};
+
+/** `posts`의 아이콘이 `book-open`이다. */
+const WITH_ICON = { posts: { ...POSTS, icon: "book-open" as const }, tags: TAGS };
+const findPreview = (canvas: Canvas) => findPanel(canvas, "폼 미리보기");
+const queryPreview = (canvas: Canvas) => canvas.queryByRole("region", { name: "폼 미리보기" });
+
+export const AdmApp66: Story = {
+	name: "ADM-APP-66 설정에서 컬렉션 아이콘을 바꿔 저장하면 앱 사이드바의 해당 컬렉션 아이콘이 즉시 갱신된다",
+	render: appAt("/settings/collections/posts"),
+	play: async ({ canvas }) => {
+		await pickIcon(canvas, "펼친 책");
+		await saveAll(canvas);
+		// ADM-APP-66.1
+		await waitFor(() =>
+			expect(sidebar().getByRole("button", { name: /^글/ }).querySelector(".lucide-book-open")).not.toBeNull(),
+		);
+	},
+};
+
+export const AdmApp67: Story = {
+	name: "ADM-APP-67 휴지통 목록은 각 글이 속한 컬렉션에 설정된 아이콘을 표시한다",
+	render: () => (
+		<AppStory
+			path="/trash"
+			options={{ collections: WITH_ICON }}
+			trash={[{ kind: "entry", id: "e-1", scope: "posts", name: "버린 글", trashed_at: new Date() }]}
+		/>
+	),
+	play: async ({ canvas }) => {
+		const row = (await canvas.findByText("버린 글")).closest("tr");
+		// ADM-APP-67.1
+		await waitFor(() => expect(row?.querySelector(".lucide-book-open")).toBeVisible());
+	},
+};
+
+export const AdmApp68: Story = {
+	name: "ADM-APP-68 앱 라우터에서 ?preview=form 주소로 폼 미리보기를 직접 열고 닫기와 다시 열기가 같은 주소로 왕복한다",
+	render: appAt("/settings/collections/posts?preview=form"),
+	play: async ({ canvas }) => {
+		const panel = await findPreview(canvas);
+		// ADM-APP-68.1
+		expect(panel.getByRole("textbox", { name: "제목" })).toBeVisible();
+		await press(panel, "닫기");
+		// ADM-APP-68.2
+		await waitFor(() =>
+			expect([href(), queryPreview(canvas)]).toEqual(["/settings/collections/posts?view=fields", null]),
+		);
+		await press(canvas, "미리보기");
+		await findPreview(canvas);
+		// ADM-APP-68.3
+		expect(href()).toBe("/settings/collections/posts?preview=form");
+	},
+};
+
+export const AdmApp69: Story = {
+	name: "ADM-APP-69 앱 라우터에서 미제출 새 필드 입력이 남아 있을 때 미리보기를 켜면 주소를 합쳐 입력을 보존하고 기본 보기로 옮길 때는 이탈 확인이 보호한다",
+	globals: { viewport: { value: "wide" } },
+	parameters: { viewport: { options: { wide: { name: "1440×900", styles: { width: "1440px", height: "900px" } } } } },
+	render: appAt("/settings/collections/posts?new=field"),
+	play: async ({ canvas }) => {
+		const name = await fill(await findPanel(canvas, "새 필드"), "이름", "부제");
+		const place = () => [href(), (name as HTMLInputElement).value, name.isConnected];
+		const kept = ["/settings/collections/posts?new=field&preview=form", "부제", true];
+		await press(canvas, "미리보기");
+		await findPreview(canvas);
+		// ADM-APP-69.1
+		expect([...place(), screen.queryByRole("alertdialog")]).toEqual([...kept, null]);
+		await userEvent.click(canvas.getByRole("radio", { name: "기본" }));
+		await answerDialog("취소");
+		await until(() => screen.queryByRole("alertdialog") === null, "확인 창 닫힘");
+		// ADM-APP-69.2
+		expect(place()).toEqual(kept);
 	},
 };
 

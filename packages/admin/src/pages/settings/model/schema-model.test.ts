@@ -1,6 +1,13 @@
+import { COLLECTION_ICONS } from "@monti-cms/core/icons";
 import { describe, expect, it } from "vitest";
 import type { Field } from "../../../data/types.ts";
-import { type CollectionsLocation, collectionsPath, resolveCollectionsScreen } from "./collections-location.ts";
+import { searchCollectionIcons } from "../../../entities/schema/model/icon-search.ts";
+import {
+	type CollectionsLocation,
+	collectionsPath,
+	leavesPlace,
+	resolveCollectionsScreen,
+} from "./collections-location.ts";
 import { fieldDraftOf, fieldFromDraft, validateFieldOptions } from "./schema-draft.ts";
 import {
 	type Collections,
@@ -11,7 +18,7 @@ import {
 	usesOfCollection,
 } from "./schema-edit.ts";
 import { suggestSchemaKey, validateBranchName, validateCollectionKey, validateFieldKey } from "./schema-keys.ts";
-import { deletedBranches, isDeletionWidened, mergeFieldEdit } from "./schema-merge.ts";
+import { deletedBranches, isDeletionWidened, mergeCollections, mergeFieldEdit } from "./schema-merge.ts";
 
 const text = (label?: string): Field => ({ type: "text", ...(label && { label }) });
 
@@ -112,8 +119,13 @@ describe("컬렉션 화면 해석", () => {
 
 	it("ADM-SET-108 컬렉션 화면 해석은 쿼리가 없으면 기본 보기를 열고 필드 관련 쿼리가 있으면 잘못된 view와 섞여도 필드 보기를 우선한다", () => {
 		const collection = "posts";
-		const opened = { kind: "fields", collection, panel: { field: "title" } };
-		const creating = { kind: "fields", collection, panel: { createIn: { collection, branch: undefined } } };
+		const opened = { kind: "fields", collection, preview: false, panel: { field: "title" } };
+		const creating = {
+			kind: "fields",
+			collection,
+			preview: false,
+			panel: { createIn: { collection, branch: undefined } },
+		};
 		// ADM-SET-108.1
 		expect(screenAt({ collection })).toEqual({ kind: "info", collection });
 		// ADM-SET-108.2
@@ -125,13 +137,62 @@ describe("컬렉션 화면 해석", () => {
 			screenAt({ collection, view: "invalid", new: "field" }),
 			collectionsPath({ collection, view: "fields" }),
 		]).toEqual([
-			{ kind: "fields", collection, panel: undefined },
+			{ kind: "fields", collection, preview: false, panel: undefined },
 			opened,
 			creating,
 			opened,
 			creating,
 			"/settings/collections/posts?view=fields",
 		]);
+	});
+
+	it("ADM-SET-130 컬렉션 주소 해석은 preview=form을 필드 보기의 독립 미리보기 상태로 열고 필드·생성 패널과 공존시킨다", () => {
+		const preview = { collection: "posts", preview: "form" } as const;
+		const opened = { kind: "fields", collection: "posts", preview: true, panel: undefined };
+		const onServer = (dev: boolean, location: CollectionsLocation = preview) =>
+			resolveCollectionsScreen(location, { collections, dev, drafting: false });
+		// ADM-SET-130.1
+		expect([onServer(true), onServer(false), collectionsPath(preview)]).toEqual([
+			opened,
+			opened,
+			"/settings/collections/posts?preview=form",
+		]);
+		const editing = { collection: "posts", field: "title", preview: "form" } as const;
+		const creating = { collection: "posts", new: "field", preview: "form" } as const;
+		// ADM-SET-130.2
+		expect([onServer(true, editing), onServer(false, editing), onServer(true, creating)]).toEqual([
+			{ ...opened, panel: { field: "title" } },
+			{ ...opened, panel: { field: "title" } },
+			{ ...opened, panel: { createIn: { collection: "posts", branch: undefined } } },
+		]);
+		// ADM-SET-130.2
+		expect([editing, creating].map(collectionsPath)).toEqual([
+			"/settings/collections/posts?field=title&preview=form",
+			"/settings/collections/posts?new=field&preview=form",
+		]);
+	});
+
+	it("회귀: 미리보기를 여닫는 이동은 자리를 떠나는 것으로 세지 않고, 보기나 패널을 바꾸면 센다", () => {
+		const at = (rest: CollectionsLocation) => ({ collection: "posts", ...rest });
+		const toggles: [CollectionsLocation, CollectionsLocation][] = [
+			[at({ new: "field" }), at({ new: "field", preview: "form" })],
+			[at({ view: "fields", new: "field" }), at({ new: "field", preview: "form" })],
+			[at({ view: "fields" }), at({ preview: "form" })],
+		];
+		expect(toggles.map(([from, to]) => [leavesPlace(from, to), leavesPlace(to, from)])).toEqual(
+			toggles.map(() => [false, false]),
+		);
+		const creating = at({ new: "field", preview: "form" });
+		const moves = [
+			at({}),
+			at({ preview: "form" }),
+			at({ field: "title", preview: "form" }),
+			{ ...creating, in: "hero.영상" },
+		];
+		expect([...moves, { ...creating, collection: "tags" }].map((to) => leavesPlace(creating, to))).toEqual(
+			Array(5).fill(true),
+		);
+		expect(leavesPlace(at({ preview: "form" }), at({}))).toBe(true);
 	});
 });
 
@@ -329,10 +390,39 @@ describe("충돌 뒤 병합", () => {
 		});
 	});
 
+	it("ADM-SET-124 컬렉션 충돌 3-way 병합은 서버의 이름 변경과 내 아이콘 변경을 함께 보존한다", () => {
+		const base: Collections = { posts: { label: "글", fields: {} } };
+		const latest: Collections = { posts: { label: "게시글", fields: {} } };
+		const mine: Collections = { posts: { label: "글", icon: "book-open", fields: {} } };
+		// ADM-SET-124.1
+		expect(mergeCollections(latest, { base, mine }).collections.posts).toEqual({
+			label: "게시글",
+			icon: "book-open",
+			fields: {},
+		});
+	});
+
 	it("ADM-SET-97 충돌 뒤 삭제 분기 범위 검증은 그 사이 하위 필드가 추가된 분기의 삭제 범위 확대를 감지한다", () => {
 		const confirmed = deletedBranches(conditional(emptyBranches("empty", "image")), ["empty"]);
 		const latest = conditional({ ...emptyBranches("image"), empty: { fields: { note: { type: "text" } } } });
 		// ADM-SET-97.1
 		expect(isDeletionWidened(confirmed, deletedBranches(latest, ["empty"]))).toBe(true);
+	});
+});
+
+describe("컬렉션 아이콘 검색", () => {
+	it("ADM-SET-123 컬렉션 아이콘 검색 필터는 96종을 한글·초성·영문 키워드로 걸러내고 일치하는 항목이 없으면 빈 목록을 돌려준다", () => {
+		// ADM-SET-123.1
+		expect(searchCollectionIcons("")).toEqual(COLLECTION_ICONS);
+		// ADM-SET-123.2
+		for (const query of ["책", "독서", "ㅊ", "ㅍㅊㅊ"]) expect(searchCollectionIcons(query)).toContain("book-open");
+		// ADM-SET-123.2
+		expect(searchCollectionIcons("rocket")).toEqual(["rocket"]);
+		// ADM-SET-123.3
+		expect(searchCollectionIcons("zzzzzz")).toEqual([]);
+	});
+
+	it("회귀: 다음 글자의 첫 자음까지 친 조합 중인 검색어로도 찾는다", () => {
+		expect(searchCollectionIcons("책ㄱ")).toContain("bookmark");
 	});
 });

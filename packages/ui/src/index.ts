@@ -1,3 +1,4 @@
+export * from "./code-patterns.ts";
 export * from "./foundation.ts";
 export { AiChatPanel, type AiChatPanelProps, type AiChatSuggestion } from "./patterns/ai-chat-panel.tsx";
 export { type Anchor, Anchored, type AnchoredPlace, type AnchoredProps, type Spot } from "./patterns/anchored.tsx";
@@ -42,36 +43,6 @@ export {
 	ChatThread,
 	type ChatThreadProps,
 } from "./patterns/chat-thread.tsx";
-export {
-	CodeBlock,
-	CodeBlockActions,
-	CodeBlockContent,
-	type CodeBlockContentProps,
-	CodeBlockCopyButton,
-	type CodeBlockCopyButtonProps,
-	CodeBlockHeader,
-	CodeBlockLanguage,
-	type CodeBlockLanguageProps,
-	CodeBlockLine,
-	type CodeBlockLineProps,
-	type CodeBlockLineVariant,
-	type CodeBlockProps,
-	CodeBlockTitle,
-} from "./patterns/code-block.tsx";
-export {
-	CodeAside,
-	type CodeAsideProps,
-	CodeEditorArea,
-	type CodeEditorAreaProps,
-	CodeEditorFrame,
-	type CodeEditorFrameProps,
-	CodeGround,
-	type CodeGroundProps,
-	type CodeLineTone,
-	CodeNumber,
-	type CodeNumberFold,
-	type CodeNumberProps,
-} from "./patterns/code-editor.tsx";
 export {
 	CommandList,
 	CommandListEmpty,
@@ -159,6 +130,7 @@ export {
 	FootnoteList,
 	type FootnoteListProps,
 } from "./patterns/footnote-list.tsx";
+export { IconPicker, type IconPickerGroup, type IconPickerProps } from "./patterns/icon-picker.tsx";
 export { LoadMore, type LoadMoreProps } from "./patterns/load-more.tsx";
 export {
 	LocaleMenu,
@@ -248,6 +220,14 @@ export {
 	SourceTitleHighlight,
 } from "./patterns/source-marks.tsx";
 export { SourceSplit, type SourceSplitLabels, type SourceSplitProps } from "./patterns/source-split.tsx";
+export {
+	SplitPreview,
+	SplitPreviewBody,
+	type SplitPreviewBodyProps,
+	type SplitPreviewProps,
+	SplitPreviewToggle,
+	type SplitPreviewToggleProps,
+} from "./patterns/split-preview.tsx";
 export {
 	StatusBar,
 	StatusBarButton,

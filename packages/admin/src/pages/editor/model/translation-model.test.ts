@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Block, Doc, Field, TranslationStatus } from "../../../data/types.ts";
-import { type SourceValueWords, sourceBranchValues, sourcePlaceholders, sourceValueText } from "./source-value.ts";
+import { sourceBranchValues, sourcePlaceholders } from "../../../entities/field/model/field-value.ts";
+import { type SourceValueWords, sourceValueText } from "./source-value.ts";
 import { blockIdSet, localeItems, parseSplitRatio, sourceUnits, withConfirmed } from "./translation-model.ts";
 
 const line = (id: string, text: string): Block => ({ id, type: "paragraph", content: [{ type: "text", text }] });

@@ -331,7 +331,7 @@ A plugin screen gets `api`. It links to another admin screen with `api.href("/to
 - `src/pages/`: screen slices built fresh one by one after owner approval of `docs/acceptance/admin/pages/<name>.md` (legacy `src/screens/` has been removed).
 - `src/fixtures/`: demo data per scenario (`default`, `extreme`, `empty`; `?scenario=` in the demo app) and helpers (`query.ts`, `docs.ts`).
 - `src/shared/`: domain-free layer 0. `api/` holds the async `AdminClient` contract (derived from core's `Monti`), the HTTP adapter (`createHttpAdminClient`), the file transport (`putFile`), the in-memory fixture client (`createMemoryClient` with `scenario`, `delayMs`, `failOn`), and `AdminClientProvider`. `i18n/` holds Korean and English strings, formatters (`format.ts`, `localeName`), and core error codes as messages. `settings/` keeps personal UI preferences in `localStorage` under `monti.admin.`, validated on read and write. `ui/` holds `ReadingDoc` (rendered by `@monti-cms/render` with the reading typography).
-- `src/entities/`: layer 1 domain slices (`entry`, `folder`, `media`, `plugin`, `schema`, `session`, `trash`). `model/` is pure TypeScript (entry title/status/publish checks, block tree edits, folder trees, media uses); `api/` holds the `@tanstack/react-query` keys and `queryOptions`.
+- `src/entities/`: layer 1 domain slices (`entry`, `field`, `folder`, `media`, `plugin`, `schema`, `session`, `trash`). `model/` is pure TypeScript (entry title/status/publish checks, block tree edits, folder trees, media uses); `api/` holds the `@tanstack/react-query` keys and `queryOptions`.
 
 ## Acceptance conditions
 

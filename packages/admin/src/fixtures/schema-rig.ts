@@ -106,3 +106,19 @@ export function createSchemaRig(options: SchemaRigOptions): SchemaRig {
 			})),
 	};
 }
+
+/** `session`을 뺀 모든 작업의 호출 이름(`entries.list`)을 `calls`에 적는다. */
+export function recordCalls(client: AdminClient, calls: string[]) {
+	const { session: _session, ...resources } = client;
+	for (const [resource, actions] of Object.entries(resources)) {
+		if (typeof actions !== "object") continue;
+		for (const [action, run] of Object.entries(actions as Record<string, (...args: unknown[]) => unknown>)) {
+			Object.assign(actions, {
+				[action]: (...args: unknown[]) => {
+					calls.push(`${resource}.${action}`);
+					return run(...args);
+				},
+			});
+		}
+	}
+}

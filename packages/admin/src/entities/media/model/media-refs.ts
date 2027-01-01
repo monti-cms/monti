@@ -1,4 +1,4 @@
-import { isSafeUrl } from "./editor-model.ts";
+import { isSafeUrl } from "../../../shared/lib/safe-url.ts";
 
 /** 기존 순서를 지키면서 새로 고른 미디어 id를 중복 없이 뒤에 붙인다. */
 export function mergeMediaIds(existing: readonly string[], added: readonly string[]): string[] {
