@@ -593,7 +593,7 @@ export const en: Messages = {
 			create: "New collection",
 			createConfirm: "Create",
 			view: { label: "View", info: "General", fields: "Fields" },
-			preview: { open: "Preview", title: "Form preview" },
+			preview: { open: "Preview", title: "Form preview", close: "Close" },
 			icon: {
 				label: "Icon",
 				fallback: "Default",

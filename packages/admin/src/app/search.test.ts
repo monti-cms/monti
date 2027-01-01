@@ -35,7 +35,7 @@ describe("컬렉션 화면의 주소", () => {
 		});
 		const basic = { kind: "info", collection: "posts" };
 		// 넣을 자리가 틀린 만들기는 최상위 필드 만들기가 아니라, 없는 분기처럼 패널 없는 필드 목록이다.
-		const fields = { kind: "fields", collection: "posts", panel: undefined };
+		const fields = { kind: "fields", collection: "posts", preview: false, panel: undefined };
 		expect(screens).toEqual([Array(3).fill(basic), Array(3).fill(fields), Array(3).fill(fields)]);
 		// 앞 화면의 초안이 아직 남아 있는 동안에도 만들기 패널을 열지 않는다.
 		const drafting = ["?new=field&in=1&in=2", "?new=field&in="].map((typed) =>

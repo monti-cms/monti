@@ -2,7 +2,12 @@ import { COLLECTION_ICONS } from "@monti-cms/core/icons";
 import { describe, expect, it } from "vitest";
 import type { Field } from "../../../data/types.ts";
 import { searchCollectionIcons } from "../../../entities/schema/model/icon-search.ts";
-import { type CollectionsLocation, collectionsPath, resolveCollectionsScreen } from "./collections-location.ts";
+import {
+	type CollectionsLocation,
+	collectionsPath,
+	leavesPlace,
+	resolveCollectionsScreen,
+} from "./collections-location.ts";
 import { fieldDraftOf, fieldFromDraft, validateFieldOptions } from "./schema-draft.ts";
 import {
 	type Collections,
@@ -114,8 +119,13 @@ describe("컬렉션 화면 해석", () => {
 
 	it("ADM-SET-108 컬렉션 화면 해석은 쿼리가 없으면 기본 보기를 열고 필드 관련 쿼리가 있으면 잘못된 view와 섞여도 필드 보기를 우선한다", () => {
 		const collection = "posts";
-		const opened = { kind: "fields", collection, panel: { field: "title" } };
-		const creating = { kind: "fields", collection, panel: { createIn: { collection, branch: undefined } } };
+		const opened = { kind: "fields", collection, preview: false, panel: { field: "title" } };
+		const creating = {
+			kind: "fields",
+			collection,
+			preview: false,
+			panel: { createIn: { collection, branch: undefined } },
+		};
 		// ADM-SET-108.1
 		expect(screenAt({ collection })).toEqual({ kind: "info", collection });
 		// ADM-SET-108.2
@@ -127,7 +137,7 @@ describe("컬렉션 화면 해석", () => {
 			screenAt({ collection, view: "invalid", new: "field" }),
 			collectionsPath({ collection, view: "fields" }),
 		]).toEqual([
-			{ kind: "fields", collection, panel: undefined },
+			{ kind: "fields", collection, preview: false, panel: undefined },
 			opened,
 			creating,
 			opened,
@@ -136,9 +146,9 @@ describe("컬렉션 화면 해석", () => {
 		]);
 	});
 
-	it("ADM-SET-130 컬렉션 주소 해석은 preview=form을 필드 보기의 미리보기 패널로 열고 필드·생성 패널이 함께 있으면 해당 패널을 우선한다", () => {
+	it("ADM-SET-130 컬렉션 주소 해석은 preview=form을 필드 보기의 독립 미리보기 상태로 열고 필드·생성 패널과 공존시킨다", () => {
 		const preview = { collection: "posts", preview: "form" } as const;
-		const opened = { kind: "fields", collection: "posts", panel: { preview: true } };
+		const opened = { kind: "fields", collection: "posts", preview: true, panel: undefined };
 		const onServer = (dev: boolean, location: CollectionsLocation = preview) =>
 			resolveCollectionsScreen(location, { collections, dev, drafting: false });
 		// ADM-SET-130.1
@@ -147,13 +157,42 @@ describe("컬렉션 화면 해석", () => {
 			opened,
 			"/settings/collections/posts?preview=form",
 		]);
+		const editing = { collection: "posts", field: "title", preview: "form" } as const;
+		const creating = { collection: "posts", new: "field", preview: "form" } as const;
 		// ADM-SET-130.2
-		expect([screenAt({ ...preview, field: "title" }), screenAt({ ...preview, new: "field" })]).toEqual([
+		expect([onServer(true, editing), onServer(false, editing), onServer(true, creating)]).toEqual([
+			{ ...opened, panel: { field: "title" } },
 			{ ...opened, panel: { field: "title" } },
 			{ ...opened, panel: { createIn: { collection: "posts", branch: undefined } } },
 		]);
 		// ADM-SET-130.2
-		expect(onServer(false, { ...preview, new: "field" })).toEqual(opened);
+		expect([editing, creating].map(collectionsPath)).toEqual([
+			"/settings/collections/posts?field=title&preview=form",
+			"/settings/collections/posts?new=field&preview=form",
+		]);
+	});
+
+	it("회귀: 미리보기를 여닫는 이동은 자리를 떠나는 것으로 세지 않고, 보기나 패널을 바꾸면 센다", () => {
+		const at = (rest: CollectionsLocation) => ({ collection: "posts", ...rest });
+		const toggles: [CollectionsLocation, CollectionsLocation][] = [
+			[at({ new: "field" }), at({ new: "field", preview: "form" })],
+			[at({ view: "fields", new: "field" }), at({ new: "field", preview: "form" })],
+			[at({ view: "fields" }), at({ preview: "form" })],
+		];
+		expect(toggles.map(([from, to]) => [leavesPlace(from, to), leavesPlace(to, from)])).toEqual(
+			toggles.map(() => [false, false]),
+		);
+		const creating = at({ new: "field", preview: "form" });
+		const moves = [
+			at({}),
+			at({ preview: "form" }),
+			at({ field: "title", preview: "form" }),
+			{ ...creating, in: "hero.영상" },
+		];
+		expect([...moves, { ...creating, collection: "tags" }].map((to) => leavesPlace(creating, to))).toEqual(
+			Array(5).fill(true),
+		);
+		expect(leavesPlace(at({ preview: "form" }), at({}))).toBe(true);
 	});
 });
 

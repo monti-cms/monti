@@ -163,7 +163,11 @@ export function useSettingsWork({ activeTab, location, onSelectTab, onNavigate, 
 		const isShown = tab === "site" ? isNameEmpty : opened !== undefined && own(errors, opened) !== undefined;
 		if (isShown) return;
 		if (isNameEmpty) onSelectTab({ kind: "builtin", tab: "site" });
-		else if (place) onNavigate({ collection: place.collection, field: place.path });
+		else if (place) {
+			const { collection, path } = place;
+			const preview = path !== undefined && collection === location.collection ? location.preview : undefined;
+			onNavigate({ collection, field: path, preview });
+		}
 	};
 
 	const submit = (draft: SettingsDraft, impacts: readonly Impact[]) => {

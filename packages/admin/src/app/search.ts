@@ -54,7 +54,7 @@ export const collectionsSearch = z.object({
 	new: optional(z.enum(["collection", "field"])),
 	/** 새 하위 필드를 넣을 분기. 빈 이름은 없는 분기로 남긴다. 버리면 최상위 필드 만들기가 된다. */
 	in: optional(z.string()),
-	/** 오른쪽 패널에 연 폼 미리보기. */
+	/** 필드 목록 옆에 연 폼 미리보기. */
 	preview: optional(z.enum(["form"])),
 });
 

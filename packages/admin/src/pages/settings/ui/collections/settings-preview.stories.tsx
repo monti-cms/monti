@@ -8,6 +8,7 @@ import {
 	chooseOption,
 	fill,
 	findPanel,
+	findRow,
 	openField,
 	press,
 	saveAll,
@@ -57,6 +58,13 @@ async function openPreview(canvas: Canvas) {
 	await press(canvas, "미리보기");
 	return findPanel(canvas, "폼 미리보기");
 }
+
+/** 미리보기가 필드 목록 아래가 아니라 오른쪽 옆에 보이는지. */
+const isBesideList = (canvas: Canvas) => {
+	const preview = queryPreview(canvas)?.getBoundingClientRect();
+	const list = document.querySelector('[data-slot="field-list"]')?.getBoundingClientRect();
+	return Boolean(preview && list && preview.left >= list.right && preview.top < list.bottom);
+};
 
 /** 미리보기에 선 칸들의 이름을 위에서부터 읽는다. */
 const labelsIn = (canvas: Canvas) =>
@@ -189,83 +197,125 @@ export const AdmSet122: Story = {
 };
 
 export const AdmSet125: Story = {
-	name: "ADM-SET-125 운영 서버의 좁은 화면에서도 폼 미리보기를 열 수 있고 열린 동안 본문이 비활성화되며 닫으면 미리보기 버튼으로 초점이 돌아온다",
+	name: "ADM-SET-125 운영 서버의 좁은 화면에서도 폼 미리보기가 목록 옆에 나란히 열리고 닫으면 미리보기 버튼으로 초점이 돌아온다",
 	...windowOf(900, 800),
 	render: fieldsAt(false),
 	play: async ({ canvas }) => {
 		const button = await previewButton(canvas);
-		const main = canvas.getByRole("main");
 		const preview = await openPreview(canvas);
 		// ADM-SET-125.1
-		await waitFor(() =>
-			expect([preview.getByRole("textbox", { name: "제목" }).checkVisibility(), main.inert]).toEqual([true, true]),
-		);
+		expect([button.checkVisibility(), isBesideList(canvas)]).toEqual([true, true]);
 		await press(preview, "닫기");
 		// ADM-SET-125.2
 		await waitFor(() =>
-			expect([queryPreview(canvas), main.inert, document.activeElement]).toEqual([null, false, button]),
+			expect([queryPreview(canvas), button.getAttribute("aria-pressed"), document.activeElement]).toEqual([
+				null,
+				"false",
+				button,
+			]),
 		);
 	},
 };
 
 export const AdmSet127: Story = {
-	name: "ADM-SET-127 미제출 새 필드 입력이 남아 있을 때 미리보기를 눌러 이탈 확인을 취소하면 입력이 유지된다",
+	name: "ADM-SET-127 미제출 새 필드 입력이 남아 있을 때 미리보기를 켜고 꺼도 새 필드 패널과 입력값이 그대로 유지된다",
 	...windowOf(1440, 900),
 	render: fieldsAt(),
 	play: async ({ canvas }) => {
 		await press(canvas, "필드 추가");
-		await fill(await findPanel(canvas, "새 필드"), "이름", "부제");
+		const name = await fill(await findPanel(canvas, "새 필드"), "이름", "부제");
+		const kept = () => [name.isConnected, (name as HTMLInputElement).value, screen.queryByRole("alertdialog")];
+		await openPreview(canvas);
+		// ADM-SET-127.1
+		expect([isBesideList(canvas), ...kept()]).toEqual([true, true, "부제", null]);
 		await press(canvas, "미리보기");
-		await answerDialog("취소");
-		await until(() => screen.queryByRole("alertdialog") === null, "확인 창 닫힘");
-		const creating = await findPanel(canvas, "새 필드");
-		// ADM-SET-127.1
-		expect(creating.getByRole("textbox", { name: "이름" })).toHaveValue("부제");
-		// ADM-SET-127.1
-		expect(queryPreview(canvas)).toBeNull();
+		await until(() => queryPreview(canvas) === null, "미리보기 닫힘");
+		// ADM-SET-127.2
+		expect(kept()).toEqual([true, "부제", null]);
 	},
 };
 
 export const AdmSet129: Story = {
-	name: "ADM-SET-129 넓은 화면에서 미리보기 패널이 열려 있을 때 왼쪽 목록의 필드를 클릭하면 해당 필드의 편집 패널로 바로 전환된다",
+	name: "ADM-SET-129 넓은 화면에서 미리보기를 켠 채 필드를 선택해 수정하면 오른쪽 편집 패널과 미리보기가 나란히 열려 변경이 실시간 반영된다",
 	...windowOf(1440, 900),
 	render: fieldsAt(),
 	play: async ({ canvas }) => {
-		await openPreview(canvas);
+		const preview = await openPreview(canvas);
 		const button = await previewButton(canvas);
-		await until(() => button.getAttribute("aria-pressed") === "true", "눌린 미리보기 버튼");
 		const editing = await openField(canvas, "제목");
+		const panel = canvas.getByRole("region", { name: "제목" }).getBoundingClientRect();
 		// ADM-SET-129.1
-		expect([queryPreview(canvas), button.getAttribute("aria-pressed")]).toEqual([null, "false"]);
+		expect([isBesideList(canvas), button.getAttribute("aria-pressed")]).toEqual([true, "true"]);
+		// ADM-SET-129.1
+		expect(panel.left).toBeGreaterThanOrEqual(queryPreview(canvas)?.getBoundingClientRect().right ?? Infinity);
+		await fill(editing, "이름", "새 제목");
 		// ADM-SET-129.2
-		expect(editing.getByRole("textbox", { name: "이름" })).toHaveValue("제목");
+		expect(preview.getByRole("textbox", { name: "새 제목" })).toBeVisible();
 	},
 };
 
-export const PreviewButtonComesLast: Story = {
-	name: "회귀: 미리보기를 눌러 줄이 왼쪽으로 밀려도 누른 자리에 기본 단추가 오지 않는다",
-	// 패널이 서면 줄이 조금만 밀리는 너비라, 미리보기가 앞에 서 있으면 그 자리에 `기본`이 온다.
-	...windowOf(1200, 720),
+export const EscapeClosesPreviewOnly: Story = {
+	name: "회귀: 편집 패널과 함께 연 미리보기 안의 Escape는 미리보기만 닫고, 편집 패널을 닫으면 그 필드의 줄로 초점이 간다",
+	...windowOf(1440, 900),
 	render: fieldsAt(),
 	play: async ({ canvas }) => {
+		await openField(canvas, "제목");
+		const preview = await openPreview(canvas);
+		preview.getByRole("spinbutton", { name: "조회수" }).focus();
+		await userEvent.keyboard("{Escape}");
 		const button = await previewButton(canvas);
-		const pressed = button.getBoundingClientRect();
+		await waitFor(() => expect([queryPreview(canvas), document.activeElement]).toEqual([null, button]));
+		const editing = await findPanel(canvas, "제목");
 		await openPreview(canvas);
-		await waitFor(() => expect(button.getBoundingClientRect().left).toBeLessThan(pressed.left));
-		const info = canvas.getByRole("radio", { name: "기본" }).getBoundingClientRect();
-		expect(info.right).toBeLessThanOrEqual(pressed.left);
+		await press(editing, "닫기");
+		await waitFor(async () => expect(document.activeElement).toBe(await findRow(canvas, "제목")));
+		expect(queryPreview(canvas)).toBeVisible();
 	},
 };
 
-export const FieldsTabDoesNotShift: Story = {
-	name: "회귀: 기본 보기에서 필드 단추를 눌러도 자리가 움직이지 않아 연속 클릭으로 미리보기가 열리지 않는다",
+export const TightYieldsToEditing: Story = {
+	name: "회귀: 좁아서 함께 설 자리가 없으면 편집하는 동안 미리보기를 숨겼다가 편집 패널을 닫으면 적던 값 그대로 다시 보인다",
+	...windowOf(1152, 720),
+	render: fieldsAt(),
+	play: async ({ canvas }) => {
+		await fill(await openPreview(canvas), "제목", "임시 값");
+		const editing = await openField(canvas, "갈래");
+		await waitFor(() => expect(queryPreview(canvas)).toBeNull());
+		await press(editing, "닫기");
+		const shown = await findPanel(canvas, "폼 미리보기");
+		expect(shown.getByRole("textbox", { name: "제목" })).toHaveValue("임시 값");
+		expect(isBesideList(canvas)).toBe(true);
+	},
+};
+
+export const TightToggleShowsPreview: Story = {
+	name: "회귀: 좁은 화면에서 새 필드를 적다가 미리보기를 켜면 먼저 묻고, 나가면 패널 대신 미리보기가 보인다",
+	...windowOf(1152, 720),
+	render: fieldsAt(),
+	play: async ({ canvas }) => {
+		await press(canvas, "필드 추가");
+		const name = await fill(await findPanel(canvas, "새 필드"), "이름", "부제");
+		await press(canvas, "미리보기");
+		await answerDialog("취소");
+		await until(() => screen.queryByRole("alertdialog") === null, "확인 창 닫힘");
+		expect([name.isConnected, (name as HTMLInputElement).value]).toEqual([true, "부제"]);
+		await press(canvas, "미리보기");
+		await answerDialog("나가기");
+		await findPanel(canvas, "폼 미리보기");
+		expect([isBesideList(canvas), canvas.queryByRole("region", { name: "새 필드" })]).toEqual([true, null]);
+	},
+};
+
+export const ViewSwitchDoesNotShift: Story = {
+	name: "회귀: 미리보기 버튼은 필드 보기에만 있고, 보기를 바꿔도 기본·필드 단추의 자리가 움직이지 않는다",
 	...windowOf(1440, 900),
 	render: collectionsAt({ collection: "posts" }, { dev: true, collections: { posts: postsOf(FIELDS) } }),
 	play: async ({ canvas }) => {
 		const fieldsTab = await canvas.findByRole("radio", { name: "필드" });
 		const before = fieldsTab.getBoundingClientRect();
+		expect(canvas.queryByRole("button", { name: "미리보기" })).toBeNull();
 		await userEvent.dblClick(fieldsTab);
-		await until(() => fieldsTab.getAttribute("aria-checked") === "true", "필드 보기 전환");
+		await previewButton(canvas);
 		expect([fieldsTab.getBoundingClientRect().left, queryPreview(canvas)]).toEqual([before.left, null]);
 	},
 };

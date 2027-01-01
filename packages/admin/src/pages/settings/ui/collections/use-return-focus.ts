@@ -1,18 +1,15 @@
-import { type MouseEvent, type RefObject, useEffect, useRef } from "react";
+import { type MouseEvent, useEffect, useRef } from "react";
 
 /**
  * 필드 패널이 닫혀 초점이 갈 곳을 잃으면 패널을 연 줄이나 추가 버튼으로 되돌린다. 주소로 바로 열었으면 열려 있던 필드의 줄로, 그 줄이
- * 지워졌으면 목록 끝의 `필드 추가`로 간다. 폼 미리보기는 주소로 열었어도 늘 `미리보기` 버튼으로 돌아간다.
+ * 지워졌으면 목록 끝의 `필드 추가`로 간다.
  */
 export function useReturnFocus({
 	panelKey,
-	previewButton,
 	isShellOpen,
 }: {
 	/** 패널에 열린 것. 닫혀 있으면 `undefined`. */
 	panelKey: string | undefined;
-	/** 폼 미리보기가 열려 있으면 그것을 여닫는 버튼. */
-	previewButton: RefObject<HTMLElement | null> | undefined;
 	/** 화면 틀의 패널 자리가 열려 있는지. 좁은 창에서는 그 자리까지 닫혀야 목록이 다시 초점을 받는다. */
 	isShellOpen: boolean;
 }) {
@@ -23,10 +20,9 @@ export function useReturnFocus({
 
 	useEffect(() => {
 		if (panelKey === undefined) return;
-		const row = pressed.current ?? listRef.current?.querySelector<HTMLElement>('[aria-current="true"]') ?? null;
-		opener.current = previewButton ? previewButton.current : row;
+		opener.current = pressed.current ?? listRef.current?.querySelector<HTMLElement>('[aria-current="true"]') ?? null;
 		pressed.current = null;
-	}, [panelKey, previewButton]);
+	}, [panelKey]);
 
 	useEffect(() => {
 		if (!isShellOpen) return;

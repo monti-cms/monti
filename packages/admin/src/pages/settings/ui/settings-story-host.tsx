@@ -11,7 +11,7 @@ import { AdminClientProvider } from "../../../shared/api/provider.tsx";
 import { I18nProvider } from "../../../shared/i18n/i18n.tsx";
 import type { LeaveCheck, LeaveGuard, LeaveScope } from "../../../shared/lib/leave-guard.ts";
 import { usePref } from "../../../shared/settings/prefs.ts";
-import type { CollectionsLocation } from "../model/collections-location.ts";
+import { type CollectionsLocation, leavesPlace } from "../model/collections-location.ts";
 import type { SettingsActiveTab } from "../model/settings-tab.ts";
 import { SettingsPage } from "./settings-page.tsx";
 
@@ -51,10 +51,14 @@ function useStoryLocation(initialTab: SettingsActiveTab, initialCollections: Col
 		onSelectTab: (next: SettingsActiveTab) => void leave(() => setActiveTab(next)),
 		collectionsLocation,
 		onNavigateCollections: (next: CollectionsLocation, options?: { force?: boolean }) =>
-			void leave(() => {
-				setCollectionsLocation(next);
-				setActiveTab({ kind: "builtin", tab: "collections" });
-			}, options?.force),
+			void leave(
+				() => {
+					setCollectionsLocation(next);
+					setActiveTab({ kind: "builtin", tab: "collections" });
+				},
+				options?.force ||
+					(activeTab.kind === "builtin" && activeTab.tab === "collections" && !leavesPlace(collectionsLocation, next)),
+			),
 		leaveGuard,
 	};
 }

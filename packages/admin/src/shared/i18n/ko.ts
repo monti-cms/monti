@@ -551,7 +551,7 @@ export interface Messages {
 			createConfirm: string;
 			view: { label: string; info: string; fields: string };
 			/** 필드들을 글 편집 화면처럼 채워 보는 패널과 그것을 여는 버튼. */
-			preview: { open: string; title: string };
+			preview: { open: string; title: string; close: string };
 			icon: {
 				label: string;
 				/** 아이콘을 고르지 않은 상태. */
@@ -1333,7 +1333,7 @@ export const ko: Messages = {
 			create: "새 컬렉션",
 			createConfirm: "만들기",
 			view: { label: "보기", info: "기본", fields: "필드" },
-			preview: { open: "미리보기", title: "폼 미리보기" },
+			preview: { open: "미리보기", title: "폼 미리보기", close: "닫기" },
 			icon: {
 				label: "아이콘",
 				fallback: "기본값",

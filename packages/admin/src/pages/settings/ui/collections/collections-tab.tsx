@@ -7,16 +7,17 @@ import {
 	RailLayout,
 	SegmentedControl,
 	Skeleton,
-	ToggleButton,
+	SplitPreview,
 } from "@monti-cms/ui";
 import { Plus } from "lucide-react";
-import { type RefObject, useCallback, useEffect, useRef } from "react";
+import { useCallback, useEffect, useRef } from "react";
 import { collectionIconOf } from "../../../../entities/schema/ui/collection-icon.ts";
 import { useMessages } from "../../../../shared/i18n/i18n.tsx";
 import type { LeaveCheck } from "../../../../shared/lib/leave-guard.ts";
 import {
 	type CollectionsLocation,
 	type CollectionsScreen,
+	fieldsLocation,
 	type NavigateCollections,
 	resolveCollectionsScreen,
 } from "../../model/collections-location.ts";
@@ -27,7 +28,7 @@ import type { SettingsWork } from "../use-settings-work.ts";
 import { CollectionCreate, CollectionInfo } from "./collection-info.tsx";
 import { type FieldActions, FieldMenu, FieldOutline } from "./field-outline.tsx";
 import { FieldCreatePanel, FieldEditPanel, FieldReadPanel } from "./field-panel.tsx";
-import { FormPreviewPanel } from "./form-preview-panel.tsx";
+import { FormPreview } from "./form-preview.tsx";
 import { useCollectionActions } from "./use-collection-actions.ts";
 import { useExpandedFields } from "./use-expanded-fields.ts";
 import { useReturnFocus } from "./use-return-focus.ts";
@@ -78,8 +79,6 @@ function CollectionsView({ location, onNavigate, work, panelSlot, confirmLeave }
 	const collection = "collection" in screen ? screen.collection : undefined;
 	if (collection !== undefined) lastSeen.current = collection;
 
-	const previewButton = useRef<HTMLButtonElement>(null);
-	const isPreviewing = screen.kind === "fields" && screen.panel !== undefined && "preview" in screen.panel;
 	const isCreating = screen.kind === "createCollection";
 	const create = () => onNavigate({ new: "collection" });
 	const closeCreate = useCallback(() => onNavigate({ collection: lastSeen.current }), [onNavigate]);
@@ -150,26 +149,15 @@ function CollectionsView({ location, onNavigate, work, panelSlot, confirmLeave }
 								/>
 							}
 							actions={
-								<>
-									<SegmentedControl
-										aria-label={t.view.label}
-										value={screen.kind === "info" ? "info" : "fields"}
-										options={[
-											{ value: "info", label: t.view.info },
-											{ value: "fields", label: t.view.fields },
-										]}
-										onValueChange={(view) => onNavigate({ collection, view: view === "fields" ? "fields" : undefined })}
-									/>
-									<ToggleButton
-										ref={previewButton}
-										pressed={isPreviewing}
-										onClick={() =>
-											onNavigate(isPreviewing ? { collection, view: "fields" } : { collection, preview: "form" })
-										}
-									>
-										{t.preview.open}
-									</ToggleButton>
-								</>
+								<SegmentedControl
+									aria-label={t.view.label}
+									value={screen.kind === "info" ? "info" : "fields"}
+									options={[
+										{ value: "info", label: t.view.info },
+										{ value: "fields", label: t.view.fields },
+									]}
+									onValueChange={(view) => onNavigate({ collection, view: view === "fields" ? "fields" : undefined })}
+								/>
 							}
 						>
 							{screen.kind === "info" ? (
@@ -188,7 +176,6 @@ function CollectionsView({ location, onNavigate, work, panelSlot, confirmLeave }
 									actions={isDev ? actions.field : undefined}
 									onNavigate={onNavigate}
 									slot={panelSlot}
-									previewButton={previewButton}
 								/>
 							) : null}
 						</PageSection>
@@ -215,12 +202,11 @@ function CollectionTitle({ name, collection, isReadOnly }: { name?: string; coll
 
 /** `필드` 보기: 필드 목록과 오른쪽 패널. */
 function FieldsView({
-	screen: { collection, panel },
+	screen: { collection, preview, panel },
 	work,
 	actions,
 	onNavigate,
 	slot,
-	previewButton,
 }: {
 	screen: Extract<CollectionsScreen, { kind: "fields" }>;
 	work: SettingsWork;
@@ -228,37 +214,50 @@ function FieldsView({
 	actions?: FieldActions;
 	onNavigate: NavigateCollections;
 	slot: ShellSlot;
-	/** 폼 미리보기를 여닫는 버튼. 미리보기가 닫히면 초점이 여기로 돌아온다. */
-	previewButton: RefObject<HTMLButtonElement | null>;
 }) {
+	const t = useMessages().settings.collections;
 	const openPath = panel && "field" in panel ? panel.field : undefined;
 	const createIn = panel && "createIn" in panel ? panel.createIn : undefined;
-	const isPreviewing = panel !== undefined && "preview" in panel;
 	const openField = (openPath ?? createIn?.branch)?.split(".")[0];
 	const expanded = useExpandedFields(collection, openPath ?? createIn?.branch);
 	const { collections } = work;
 	const place = openPath === undefined ? undefined : { collection, path: openPath };
-	const close = () => onNavigate({ collection, view: "fields" });
-	const list = useReturnFocus({
-		panelKey: panel && JSON.stringify(panel),
-		previewButton: isPreviewing ? previewButton : undefined,
-		isShellOpen: slot.open,
-	});
+	const close = () => onNavigate(fieldsLocation({ collection, preview }));
+	const list = useReturnFocus({ panelKey: panel && JSON.stringify(panel), isShellOpen: slot.open });
 	return (
 		<>
-			<div {...list}>
-				<FieldOutline
-					collections={collections}
-					collection={collection}
-					openPath={openPath}
-					openField={openField}
-					isExpanded={expanded.has}
-					onToggle={expanded.toggle}
-					onOpen={(path) => (path === openPath ? expanded.expand(path) : onNavigate({ collection, field: path }))}
-					onCreate={(branch) => onNavigate({ collection, new: "field", in: branch })}
-					actions={actions}
-				/>
-			</div>
+			<SplitPreview
+				label={t.preview.open}
+				title={t.preview.title}
+				closeLabel={t.preview.close}
+				open={preview}
+				// 좁아서 패널과 함께 설 자리가 없으면 패널을 닫고 미리보기를 보인다.
+				onOpenChange={(next, { roomy }) =>
+					onNavigate(fieldsLocation({ collection, preview: next, panel: next && !roomy ? undefined : panel }))
+				}
+				sidePanelOpen={panel !== undefined}
+				preview={<FormPreview key={`${work.epoch}/${collection}`} fields={collections[collection]?.fields ?? {}} />}
+			>
+				<div {...list}>
+					<FieldOutline
+						collections={collections}
+						collection={collection}
+						openPath={openPath}
+						openField={openField}
+						isExpanded={expanded.has}
+						onToggle={expanded.toggle}
+						onOpen={(path) =>
+							path === openPath
+								? expanded.expand(path)
+								: onNavigate(fieldsLocation({ collection, preview, panel: { field: path } }))
+						}
+						onCreate={(branch) =>
+							onNavigate(fieldsLocation({ collection, preview, panel: { createIn: { collection, branch } } }))
+						}
+						actions={actions}
+					/>
+				</div>
+			</SplitPreview>
 			{place && actions ? (
 				<InShell slot={slot}>
 					<FieldEditPanel
@@ -280,15 +279,12 @@ function FieldsView({
 						work={work}
 						group={createIn}
 						onClose={close}
-						onCreated={(path) => onNavigate({ collection, field: path }, { replace: true, force: true })}
-					/>
-				</InShell>
-			) : isPreviewing ? (
-				<InShell slot={slot}>
-					<FormPreviewPanel
-						key={`${work.epoch}/${collection}`}
-						fields={collections[collection]?.fields ?? {}}
-						onClose={close}
+						onCreated={(path) =>
+							onNavigate(fieldsLocation({ collection, preview, panel: { field: path } }), {
+								replace: true,
+								force: true,
+							})
+						}
 					/>
 				</InShell>
 			) : null}

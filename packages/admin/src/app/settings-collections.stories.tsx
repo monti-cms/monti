@@ -480,25 +480,23 @@ export const AdmApp68: Story = {
 };
 
 export const AdmApp69: Story = {
-	name: "ADM-APP-69 앱 라우터에서 미제출 새 필드 입력이 남아 있을 때 미리보기를 누르면 이탈 확인이 주소를 보호한다",
+	name: "ADM-APP-69 앱 라우터에서 미제출 새 필드 입력이 남아 있을 때 미리보기를 켜면 주소를 합쳐 입력을 보존하고 기본 보기로 옮길 때는 이탈 확인이 보호한다",
+	globals: { viewport: { value: "wide" } },
+	parameters: { viewport: { options: { wide: { name: "1440×900", styles: { width: "1440px", height: "900px" } } } } },
 	render: appAt("/settings/collections/posts?new=field"),
 	play: async ({ canvas }) => {
-		const creating = await findPanel(canvas, "새 필드");
-		const name = await fill(creating, "이름", "부제");
+		const name = await fill(await findPanel(canvas, "새 필드"), "이름", "부제");
+		const place = () => [href(), (name as HTMLInputElement).value, name.isConnected];
+		const kept = ["/settings/collections/posts?new=field&preview=form", "부제", true];
 		await press(canvas, "미리보기");
+		await findPreview(canvas);
+		// ADM-APP-69.1
+		expect([...place(), screen.queryByRole("alertdialog")]).toEqual([...kept, null]);
+		await userEvent.click(canvas.getByRole("radio", { name: "기본" }));
 		await answerDialog("취소");
 		await until(() => screen.queryByRole("alertdialog") === null, "확인 창 닫힘");
-		// ADM-APP-69.1
-		expect([href(), (name as HTMLInputElement).value, name.isConnected]).toEqual([
-			"/settings/collections/posts?new=field",
-			"부제",
-			true,
-		]);
-		await press(canvas, "미리보기");
-		await answerDialog("나가기");
-		await findPreview(canvas);
 		// ADM-APP-69.2
-		expect(href()).toBe("/settings/collections/posts?preview=form");
+		expect(place()).toEqual(kept);
 	},
 };
 
