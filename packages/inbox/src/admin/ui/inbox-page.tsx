@@ -2,17 +2,17 @@ import type { AdminPluginPageProps } from "@monti-cms/admin";
 import { Button, Chip, FileDropOverlay, Icon, PageHeader, PageShell, SegmentedControl, Toast } from "@monti-cms/ui";
 import { Archive, Inbox, LayoutGrid, List, Tag } from "lucide-react";
 import { type DragEvent, useEffect, useRef, useState } from "react";
-import type { InboxListItem } from "./client.ts";
 import { ComposerCard } from "./composer-card.tsx";
 import { DetailDialog } from "./detail-dialog.tsx";
+import { DraftTrayButton, DraftTrayPanel } from "./draft-tray.tsx";
 import { useInboxUi } from "./inbox-context.tsx";
 import { HeaderSearch, InboxItems } from "./inbox-items.tsx";
 import { useItemContextActions } from "./item-menu.tsx";
-import { PromoteDialog, PromoteWarnings, usePromote } from "./promote.tsx";
 import { useHasStorage, useInboxList } from "./queries.ts";
 import { SelectionPanel } from "./selection-panel.tsx";
 import { TagFilterButton } from "./tag-filter-menu.tsx";
 import { useCapture } from "./use-capture.ts";
+import { useDraftTray } from "./use-draft-tray.ts";
 import { useFilters, useViewMode } from "./use-filters.ts";
 import { usePicks } from "./use-picks.ts";
 
@@ -58,19 +58,27 @@ function useOpenItem(search: string) {
 		openId,
 		leave,
 		open: setOpenId,
-		close: (options?: { navigated?: boolean }) => {
+		close: () => {
 			setOpenId(null);
-			if (!options?.navigated && requested !== null) api.navigate("/p/inbox/inbox", { replace: true });
+			if (requested !== null) api.navigate("/p/inbox/inbox", { replace: true });
 		},
 	};
 }
 
-interface PromoteTarget {
-	items: readonly InboxListItem[];
-	fromPicks: boolean;
+/** 본문 아래에 3초 동안 뜨는 알림. */
+function useNotice() {
+	const [notice, setNotice] = useState<string>();
+	const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+	useEffect(() => () => clearTimeout(timer.current), []);
+	const show = (message: string) => {
+		setNotice(message);
+		clearTimeout(timer.current);
+		timer.current = setTimeout(() => setNotice(undefined), 3000);
+	};
+	return { notice, show, hide: () => setNotice(undefined) };
 }
 
-/** `인박스` 페이지: 1줄 통합 도구 막대(상태 · 캡처 · 태그 필터 · 보기 전환), 카드/행 우클릭 메뉴, 하단 일괄 막대. */
+/** `인박스` 페이지: 1줄 통합 도구 막대(상태 · 캡처 · 태그 필터 · 보기 전환), 카드/행 우클릭 메뉴, 하단 일괄 막대, 오른쪽 초안 바구니. */
 export function InboxPage({ search = "" }: Pick<AdminPluginPageProps, "search">) {
 	const { api, m } = useInboxUi();
 	const [view, setView] = useViewMode();
@@ -78,45 +86,40 @@ export function InboxPage({ search = "" }: Pick<AdminPluginPageProps, "search">)
 	const list = useInboxList(api, filters);
 	const capture = useCapture();
 	const hasStorage = useHasStorage(api);
-	const [savedNotice, setSavedNotice] = useState(false);
-	const noticeTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+	const { notice, show: showNotice, hide: hideNotice } = useNotice();
 	const notifyArchivedCapture = () => {
-		if (filters.status !== "archived") return;
-		setSavedNotice(true);
-		clearTimeout(noticeTimer.current);
-		noticeTimer.current = setTimeout(() => setSavedNotice(false), 3000);
+		if (filters.status === "archived") showNotice(m.savedToInbox);
 	};
-	useEffect(() => () => clearTimeout(noticeTimer.current), []);
 	const drop = useFileDrop(hasStorage === true, (files) => capture.upload(files, notifyArchivedCapture));
-	const promotion = usePromote();
+	const tray = useDraftTray();
+	const [trayOpen, setTrayOpen] = useState(false);
 	const [bulkBusy, setBulkBusy] = useState(false);
-	const [actionError, setActionError] = useState<string>();
-	const [promoteTarget, setPromoteTarget] = useState<PromoteTarget | null>(null);
+	// 고른 것이 바뀌면 앞선 실패는 지난 일이므로, 실패한 때의 선택을 함께 쥐었다가 달라지면 지운다.
+	const [failed, setFailed] = useState<{ message: string; ids: readonly string[] }>();
+	const setActionError = (message: string | undefined) => setFailed(message ? { message, ids: picks.ids } : undefined);
 	const switching = list.query.isPlaceholderData;
 	const item = useOpenItem(search);
 	const contextMenu = useItemContextActions({
 		onOpen: (id) => {
 			if (!switching) item.open(id);
 		},
-		onPromote: (target) => {
-			promotion.reset();
-			setPromoteTarget({ items: [target], fromPicks: false });
+		onToggleTray: (target) => {
+			if (!tray.toggle(target)) showNotice(m.trayLimit);
 		},
 		onMutated: (id) => picks.drop(id),
 		onError: setActionError,
 	});
-	const picks = usePicks(bulkBusy || promotion.pending || contextMenu.busy || switching);
-	const resetPromote = promotion.reset;
-	useEffect(() => {
-		setActionError(undefined);
-		resetPromote();
-		if (picks.ids.length === 0) setPromoteTarget((was) => (was?.fromPicks ? null : was));
-	}, [picks.ids, resetPromote]);
-	const toastMessage = savedNotice
-		? m.savedToInbox
-		: (actionError ?? (picks.ids.length > 100 ? m.bulkLimit : undefined));
-	const toastIsError = !savedNotice && actionError !== undefined;
-	const busy = bulkBusy || promotion.pending || contextMenu.busy;
+	const busy = bulkBusy || contextMenu.busy;
+	const picks = usePicks(busy || switching);
+	/** 고른 것을 담고 체크를 푼다. 자리가 없어 담지 못한 것은 고른 채로 남긴다. */
+	const addPicksToTray = () => {
+		const leftOut = new Set(tray.add(picks.items).map((each) => each.id));
+		for (const id of picks.ids) if (!leftOut.has(id)) picks.drop(id);
+		if (leftOut.size > 0) showNotice(m.trayLimit);
+	};
+	if (failed && failed.ids !== picks.ids) setFailed(undefined);
+	const toastMessage = notice ?? failed?.message ?? (picks.ids.length > 100 ? m.bulkLimit : undefined);
+	const toastIsError = notice === undefined && failed !== undefined;
 	return (
 		<>
 			<section aria-label={m.title} className="relative flex h-full min-h-0 min-w-0 flex-1" {...drop.handlers}>
@@ -126,20 +129,22 @@ export function InboxPage({ search = "" }: Pick<AdminPluginPageProps, "search">)
 						<PageHeader
 							title={m.title}
 							meta={list.total === undefined ? undefined : m.count(list.total)}
-							actions={<HeaderSearch value={text} onChange={setText} />}
+							actions={
+								<>
+									<HeaderSearch value={text} narrow={trayOpen} onChange={setText} />
+									<DraftTrayButton open={trayOpen} onToggle={() => setTrayOpen((was) => !was)} />
+								</>
+							}
 						/>
 					}
+					sidePanel={trayOpen ? <DraftTrayPanel onOpen={item.open} onClose={() => setTrayOpen(false)} /> : undefined}
 					floatingBar={
 						picks.picking ? (
 							<SelectionPanel
 								picks={picks}
-								promotion={promotion}
 								status={filters.status}
 								externalBusy={contextMenu.busy}
-								onOpenPromote={() => {
-									promotion.reset();
-									setPromoteTarget({ items: picks.items, fromPicks: true });
-								}}
+								onAddToTray={addPicksToTray}
 								onBusyChange={setBulkBusy}
 								onError={setActionError}
 							/>
@@ -164,7 +169,7 @@ export function InboxPage({ search = "" }: Pick<AdminPluginPageProps, "search">)
 										if (busy) return;
 										setStatus(next === "archived" ? "archived" : "inbox");
 										picks.reset();
-										setSavedNotice(false);
+										hideNotice();
 									}}
 									options={[
 										{ value: "inbox", label: <Icon icon={Inbox} size="sm" />, ariaLabel: m.title },
@@ -235,31 +240,6 @@ export function InboxPage({ search = "" }: Pick<AdminPluginPageProps, "search">)
 				</PageShell>
 				{drop.over ? <FileDropOverlay label={m.dropHere} /> : null}
 				{contextMenu.dialog}
-				<PromoteDialog
-					open={promoteTarget !== null && promotion.made === undefined}
-					promotion={promotion}
-					count={promoteTarget?.items.length ?? 0}
-					showIncludeBody={promoteTarget?.items.length === 1 && promoteTarget.items[0]?.has_body === true}
-					onClose={() => {
-						promotion.reset();
-						setPromoteTarget(null);
-					}}
-					onPromote={(includeBody) => {
-						if (!promoteTarget) return;
-						void promotion.promote(
-							promoteTarget.items.map((each) => each.id),
-							{ includeBody },
-						);
-					}}
-				/>
-				<PromoteWarnings
-					promotion={promotion}
-					onClose={() => {
-						const wasPicks = promoteTarget?.fromPicks ?? false;
-						setPromoteTarget(null);
-						if (wasPicks) picks.reset();
-					}}
-				/>
 			</section>
 			{item.openId !== null ? (
 				<DetailDialog

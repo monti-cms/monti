@@ -14,6 +14,7 @@ import {
 } from "@monti-cms/ui";
 import { Link2, StickyNote } from "lucide-react";
 import type { InboxListItem } from "./client.ts";
+import { TrayMark } from "./draft-tray.tsx";
 import { useInboxUi } from "./inbox-context.tsx";
 import { ItemMenuItems } from "./item-menu.tsx";
 import { isFallbackName, itemPath, nameOf } from "./item-text.ts";
@@ -81,6 +82,7 @@ function Row({
 							<SourceButton item={item} />
 						</span>
 					)}
+					<TrayMark id={item.id} />
 				</span>
 			</TableCell>
 			<TableCell>

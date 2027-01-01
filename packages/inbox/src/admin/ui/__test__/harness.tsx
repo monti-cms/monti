@@ -140,16 +140,21 @@ function mount(
 	return { api, navigate, insertBodyBlocks, openStatusBar, uploadMedia, invalidate, render };
 }
 
-/** 인박스 페이지를 연다. `search`는 주소의 쿼리 문자열이고, `visit`은 페이지를 연 채 그것만 바꾼다. */
+/** 인박스 페이지를 연다. `search`는 주소의 쿼리 문자열이고, `visit`은 페이지를 연 채 그것만 바꾼다. `revisit`은 다른 화면에 다녀온 것과 같다. */
 export function openInbox(inbox: Partial<FakeInbox>, options: OpenOptions & { search?: string } = {}) {
 	const Page = (options.plugin ?? inboxAdmin).pages?.[0]?.Component;
 	if (!Page) throw new Error("인박스 페이지가 등록되어 있지 않다");
 	let search = options.search ?? "";
-	const opened = mount(inbox, options, (api) => <Page api={api} search={search} />);
+	let visits = 0;
+	const opened = mount(inbox, options, (api) => <Page key={visits} api={api} search={search} />);
 	return {
 		...opened,
 		visit: (next: string) => {
 			search = next;
+			opened.render();
+		},
+		revisit: () => {
+			visits += 1;
 			opened.render();
 		},
 	};
@@ -219,6 +224,10 @@ export const detail = () => page.getByRole("dialog");
 export const confirmation = () => page.getByRole("alertdialog");
 /** 조각 카드(목록 보기에서는 줄)의 이름 링크. */
 export const card = (title: string) => page.getByRole("link", { name: title, exact: true });
+/** 상단 머리의 `초안 바구니` 단추. 이름에 담은 개수가 붙는다. */
+export const trayButton = () => page.getByRole("button", { name: /^초안 바구니/ });
+/** 오른쪽 `초안 바구니` 패널. */
+export const trayPanel = () => page.getByRole("region", { name: /^초안 바구니/ });
 /** 빠른 캡처 입력창. */
 export const omnibar = () => page.getByRole("textbox", { name: "메모 작성하거나 링크 붙여넣기…" });
 /** 상단 헤더 검색창. */

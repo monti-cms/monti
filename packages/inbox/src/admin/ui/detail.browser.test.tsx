@@ -18,6 +18,8 @@ import {
 	sampleFile,
 	shown,
 	spyOn,
+	trayButton,
+	trayPanel,
 	typedIn,
 } from "./__test__/harness.tsx";
 
@@ -147,7 +149,7 @@ it("INB-ADM-14 상세 창에서 조각을 보관하고 보관한 조각을 되�
 		.toEqual({ id: "old", status: "inbox", expected_updated_at: at });
 });
 
-it("INB-ADM-15 삭제는 확인한 뒤에만 하고 조각 하나로 만든 새 글은 바로 열며 자료 패널을 띄운다", async () => {
+it("INB-ADM-15 삭제는 확인한 뒤에만 하고 창에서 담은 조각 하나로 만든 새 글은 바로 열며 자료 패널을 띄운다", async () => {
 	const inbox = fakeInbox(notes("버릴 조각", "쓸 조각"));
 	const { navigate, openStatusBar } = openInbox(inbox);
 	await card("버릴 조각").click();
@@ -162,7 +164,10 @@ it("INB-ADM-15 삭제는 확인한 뒤에만 하고 조각 하나로 만든 새 
 	await expect.poll(() => detail().query()).toBeNull();
 
 	await card("쓸 조각").click();
-	await button("초안 만들기").click();
+	await button("초안에 담기").click();
+	await button("닫기").click();
+	await trayButton().click();
+	await trayPanel().getByRole("button", { name: "초안 만들기" }).click();
 	const asking = page.getByRole("dialog", { name: "초안 만들기" });
 	await asking.getByRole("combobox", { name: "컬렉션" }).click();
 	await page.getByRole("option", { name: "글", exact: true }).click();

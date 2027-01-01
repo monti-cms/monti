@@ -11,34 +11,44 @@ import {
 	notes,
 	openInbox,
 	shown,
+	trayButton,
+	trayPanel,
 } from "./__test__/harness.tsx";
 
-// 조각 여럿을 체크박스로 골라 하단 일괄 막대와 새 글 쓰기 창에서 한꺼번에 다룬다.
+// 조각 여럿을 체크박스로 골라 하단 일괄 막대에서 한꺼번에 다루고, 초안 바구니에 담아 새 글을 만든다.
 
 const bar = () => page.getByRole("toolbar", { name: "일괄 작업" });
 const promoteDialog = () => page.getByRole("dialog", { name: "초안 만들기" });
 
 async function pickTwo() {
 	await page.getByRole("checkbox", { name: "첫째 선택" }).click();
-	await card("둘째").click();
+	await page.getByRole("checkbox", { name: "둘째 선택" }).click();
 	await bar().getByText("2개 선택").hover();
 }
 
-it("INB-ADM-19 체크박스로 여러 카드를 골라 새 글 쓰기로 빈 초안을 만들고 자료 패널을 연다", async () => {
+/** 고른 둘을 바구니에 담고 초안 만들기 창을 연다. */
+async function promotePicks() {
+	await bar().getByRole("button", { name: "초안에 담기" }).click();
+	await trayButton().click();
+	await trayPanel().getByRole("button", { name: "초안 만들기" }).click();
+}
+
+it("INB-ADM-19 체크박스로 고른 여러 카드를 초안에 담아 빈 초안을 만들고 자료 패널을 연다", async () => {
 	const inbox = fakeInbox(notes("첫째", "둘째", "셋째"), [
 		{ kind: "dropped_reference", item_id: "item-1", path: "body", refId: "gone" },
 	]);
 	const { navigate, openStatusBar } = openInbox(inbox);
-	await page.getByRole("checkbox", { name: "첫째 선택" }).click();
-	await card("둘째").click();
+	await pickTwo();
+	await card("셋째").click();
 	// INB-ADM-19.1
-	await expect.poll(() => shown(bar())).toBe(true);
+	await expect.poll(() => shown(detail())).toBe(true);
+	await button("닫기").click();
+	// INB-ADM-19.1
+	await expect.poll(() => detail().query()).toBeNull();
 	// INB-ADM-19.1
 	expect(bar().element().textContent).toContain("2개 선택");
-	// INB-ADM-19.1
-	expect(detail().elements()).toEqual([]);
 
-	await bar().getByRole("button", { name: "초안 만들기" }).click();
+	await promotePicks();
 	await promoteDialog().getByRole("button", { name: "만들기", exact: true }).click();
 	// INB-ADM-19.2
 	await expect
@@ -87,13 +97,13 @@ it("INB-ADM-20 고른 것을 Escape로 풀고 하단 막대에서 한꺼번에 �
 	await expect.poll(() => bar().query()).toBeNull();
 });
 
-it("INB-ADM-21 초안을 만드는 동안 다시 누를 수 없고 실패하면 고른 것을 남긴다", async () => {
+it("INB-ADM-21 초안을 만드는 동안 다시 누를 수 없고 실패하면 담은 것을 남긴다", async () => {
 	const inbox = fakeInbox(notes("첫째", "둘째"));
 	const held = heldFailure("INTERNAL_ERROR");
 	inbox.promote.mockImplementationOnce(held.answer);
 	openInbox(inbox);
 	await pickTwo();
-	await bar().getByRole("button", { name: "초안 만들기" }).click();
+	await promotePicks();
 	const make = promoteDialog().getByRole("button", { name: "만들기", exact: true }).element() as HTMLButtonElement;
 	make.click();
 	make.click();
@@ -106,5 +116,5 @@ it("INB-ADM-21 초안을 만드는 동안 다시 누를 수 없고 실패하면 
 	expect(inbox.promote).toHaveBeenCalledOnce();
 	await promoteDialog().getByRole("button", { name: "닫기" }).click();
 	// INB-ADM-21.2
-	await expect.poll(() => bar().element().textContent).toContain("2개 선택");
+	await expect.poll(() => trayPanel().getByRole("listitem").elements().length).toBe(2);
 });

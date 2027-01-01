@@ -19,10 +19,10 @@ export interface ItemsViewProps {
 	emptyState?: ReactNode;
 }
 
-/** 조각을 눌렀을 때: 고르는 중이거나 Cmd/Ctrl을 누르고 있으면 고르고, 아니면 연다. Shift · Alt 누름은 브라우저에 맡긴다. */
+/** 조각을 눌렀을 때: 고르는 중이어도 열어 읽고, Cmd/Ctrl을 누르고 있을 때만 고른다. Shift · Alt 누름은 브라우저에 맡긴다. */
 export function activateItem(event: MouseEvent, item: InboxListItem, { picks, onOpen }: Omit<ItemsViewProps, "items">) {
 	if (event.shiftKey || event.altKey) return;
 	event.preventDefault();
-	if (picks.picking || event.metaKey || event.ctrlKey) picks.toggle(item);
+	if (event.metaKey || event.ctrlKey) picks.toggle(item);
 	else onOpen(item.id);
 }

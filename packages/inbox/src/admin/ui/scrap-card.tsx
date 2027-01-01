@@ -1,12 +1,14 @@
 import { BlockBarPlace, BlockBox, Checkbox, ContextMenu, FloatingBar, ItemLink } from "@monti-cms/ui";
 import type { ReactNode } from "react";
 import type { InboxListItem } from "./client.ts";
+import { TrayMark } from "./draft-tray.tsx";
 import { useInboxUi } from "./inbox-context.tsx";
 import { ItemMenuItems } from "./item-menu.tsx";
 import { isFallbackName, itemPath, nameOf, safeUrl, siteOf } from "./item-text.ts";
 import { SourceButton } from "./item-tools.tsx";
 import { activateItem, type ItemsViewProps } from "./item-view.ts";
 import { MediaImage } from "./media-image.tsx";
+import { useDraftTray } from "./use-draft-tray.ts";
 
 type CardProps = Omit<ItemsViewProps, "items"> & { item: InboxListItem };
 
@@ -32,11 +34,23 @@ function CardLink({
 	);
 }
 
+/** 카드 맨 아래 한 줄: 태그와, 초안 바구니에 담은 조각이면 그 표시. 둘 다 없으면 줄도 없다. */
+function CardFoot({ item: { id, tags } }: { item: InboxListItem }) {
+	const { has } = useDraftTray();
+	if (tags.length === 0 && !has(id)) return null;
+	return (
+		<span className="flex w-full min-w-0 items-center justify-between gap-2 text-left text-ink-soft text-type-caption">
+			<span className="min-w-0 truncate">{tags.map((tag) => `#${tag}`).join(" ")}</span>
+			<TrayMark id={id} />
+		</span>
+	);
+}
+
 /** 카드의 글: 사이트 · 이름 · 발췌 · 태그. 글이 없는 그림은 대체 이름을 화면 읽기에만 남긴다. */
 function CardText(card: CardProps) {
 	const { m } = useInboxUi();
 	const { item } = card;
-	const { link, excerpt, tags, title, preview_media_id } = item;
+	const { link, excerpt, title, preview_media_id } = item;
 	const name = nameOf(item, m);
 	const heading = title || link?.title;
 	const more = heading ? excerpt || link?.description : undefined;
@@ -48,11 +62,9 @@ function CardText(card: CardProps) {
 				<CardLink {...card}>
 					<span className="sr-only">{name}</span>
 				</CardLink>
-				{tags.length > 0 ? (
-					<span className="block w-full min-w-0 truncate p-3 text-left text-ink-soft text-type-caption">
-						{tags.map((tag) => `#${tag}`).join(" ")}
-					</span>
-				) : null}
+				<span className="flex p-3 empty:hidden">
+					<CardFoot item={item} />
+				</span>
 			</>
 		);
 	}
@@ -69,9 +81,7 @@ function CardText(card: CardProps) {
 				</span>
 			</CardLink>
 			{more ? <span className="line-clamp-4 break-words text-ink-soft text-type-menu">{more}</span> : null}
-			{tags.length > 0 ? (
-				<span className="truncate text-ink-soft text-type-caption">{tags.map((tag) => `#${tag}`).join(" ")}</span>
-			) : null}
+			<CardFoot item={item} />
 		</span>
 	);
 }

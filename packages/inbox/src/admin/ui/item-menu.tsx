@@ -7,16 +7,18 @@ import {
 	MenuItem,
 	MenuSeparator,
 } from "@monti-cms/ui";
-import { Archive, ArchiveRestore, ArrowUpRight, ExternalLink, FilePlus2, Trash2 } from "lucide-react";
+import { Archive, ArchiveRestore, ArrowUpRight, ExternalLink, FileMinus2, FilePlus2, Trash2 } from "lucide-react";
 import { useRef, useState } from "react";
 import type { InboxStatus } from "../../types.ts";
 import { type InboxListItem, inboxOf } from "./client.ts";
 import { useInboxUi } from "./inbox-context.tsx";
 import { nameOf, safeUrl } from "./item-text.ts";
+import { useDraftTray } from "./use-draft-tray.ts";
 
 export interface ItemMenuActions {
 	onOpen: (id: string) => void;
-	onPromote: (item: InboxListItem) => void;
+	/** 초안 바구니에 담거나 뺀다. */
+	onToggleTray: (item: InboxListItem) => void;
 	onToggleStatus: (item: InboxListItem) => void;
 	onRemove: (item: InboxListItem) => void;
 }
@@ -32,6 +34,7 @@ export function ItemMenuItems({
 	actions: ItemMenuActions;
 }) {
 	const { m } = useInboxUi();
+	const kept = useDraftTray().has(item.id);
 	const Item = kind === "context" ? ContextMenuItem : MenuItem;
 	const Separator = kind === "context" ? ContextMenuSeparator : MenuSeparator;
 	const source = safeUrl(item.link?.url);
@@ -41,9 +44,9 @@ export function ItemMenuItems({
 				<Icon icon={ArrowUpRight} size="sm" />
 				{m.open}
 			</Item>
-			<Item onClick={() => actions.onPromote(item)}>
-				<Icon icon={FilePlus2} size="sm" />
-				{m.promote}
+			<Item onClick={() => actions.onToggleTray(item)}>
+				<Icon icon={kept ? FileMinus2 : FilePlus2} size="sm" />
+				{kept ? m.trayRemove : m.trayAdd}
 			</Item>
 			{source ? (
 				<Item onClick={() => window.open(source, "_blank", "noopener,noreferrer")}>
@@ -67,17 +70,18 @@ export function ItemMenuItems({
 /** 카드 · 행 우클릭 메뉴에서 바로 실행하는 단건 보관/복원 · 삭제 상태. */
 export function useItemContextActions({
 	onOpen,
-	onPromote,
+	onToggleTray,
 	onMutated,
 	onError,
 }: {
 	onOpen: (id: string) => void;
-	onPromote: (item: InboxListItem) => void;
+	onToggleTray: (item: InboxListItem) => void;
 	/** 단건 보관 · 복원 · 삭제가 성공하면 해당 조각 ID를 알린다. */
 	onMutated: (id: string) => void;
 	onError: (message: string | undefined) => void;
 }) {
 	const { api, m } = useInboxUi();
+	const tray = useDraftTray();
 	const [busy, setBusy] = useState(false);
 	const [removing, setRemoving] = useState<InboxListItem | null>(null);
 	const [removeError, setRemoveError] = useState<string>();
@@ -100,7 +104,7 @@ export function useItemContextActions({
 
 	const actions: ItemMenuActions = {
 		onOpen,
-		onPromote,
+		onToggleTray,
 		onToggleStatus: (item) => {
 			const next: InboxStatus = item.status === "inbox" ? "archived" : "inbox";
 			onError(undefined);
@@ -125,6 +129,7 @@ export function useItemContextActions({
 		void run(
 			async () => {
 				await inboxOf(api).delete({ ids: [target.id] });
+				tray.remove(target.id);
 				onMutated(target.id);
 				setRemoving(null);
 			},

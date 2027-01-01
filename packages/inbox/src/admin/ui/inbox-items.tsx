@@ -7,8 +7,16 @@ import { ListView } from "./list-view.tsx";
 import { MasonryView } from "./masonry-view.tsx";
 import type { useInboxList } from "./queries.ts";
 
-/** 상단 헤더 우측 검색 전용 칸. 글 · 미디어 화면과 같은 폭과 한글 IME · Escape 지우기 규칙을 따른다. */
-export function HeaderSearch({ value, onChange }: { value: string; onChange: (next: string) => void }) {
+/** 상단 헤더 우측 검색 전용 칸. 글 · 미디어 화면과 같은 폭과 한글 IME · Escape 지우기 규칙을 따른다. 옆 패널이 열려 자리가 좁으면 `narrow`로 줄여 머리를 한 줄로 지킨다. */
+export function HeaderSearch({
+	value,
+	narrow = false,
+	onChange,
+}: {
+	value: string;
+	narrow?: boolean;
+	onChange: (next: string) => void;
+}) {
 	const { m } = useInboxUi();
 	const onKeyDown = (event: KeyboardEvent) => {
 		if (isComposingKey(event)) {
@@ -24,7 +32,7 @@ export function HeaderSearch({ value, onChange }: { value: string; onChange: (ne
 		<form
 			onSubmit={(event) => event.preventDefault()}
 			onKeyDown={onKeyDown}
-			className="w-56 min-w-40 max-w-full shrink"
+			className={`${narrow ? "w-40" : "w-56"} min-w-40 max-w-full shrink`}
 		>
 			<SearchInput
 				name="q"

@@ -1,16 +1,14 @@
 import { Banner, Button, Checkbox, ConfirmDialog, Dialog, Field, Select } from "@monti-cms/ui";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { formatPromoteWarning } from "../model/warning.ts";
 import { inboxOf } from "./client.ts";
 import { useInboxUi } from "./inbox-context.tsx";
 import { useSchema } from "./queries.ts";
 
-/** 서버가 한 번에 승격하는 조각의 최대 개수. */
-const MAX_PROMOTE = 50;
 const EMPTY_BODY = { blocks: [] };
 const REFERENCES_KEY = "inbox:references";
 
-// 조각을 참고 자료로 연결한 새 글 초안을 만든다. 상세 창과 일괄 막대가 함께 쓴다.
+// 조각을 참고 자료로 연결한 새 글 초안을 만든다. 초안 바구니가 쓴다.
 
 /** 언어 코드를 그 언어의 고유 이름으로 바꾼다(`"ko"` → `"한국어"`, `"en"` → `"English"`). */
 function localeLabel(code: string): string {
@@ -74,8 +72,8 @@ interface Made {
 	warnings: string[];
 }
 
-/** 초안을 만들고 새 글 편집기로 이동하며 우하단 `자료` 패널을 자동으로 연다. */
-export function usePromote() {
+/** 초안을 만들고 새 글 편집기로 이동하며 우하단 `자료` 패널을 자동으로 연다. 옮기지 못한 것이 있으면 그것을 읽은 뒤에 `onDone`을 부른다. */
+export function usePromote(onDone: () => void) {
 	const { api, m } = useInboxUi();
 	const target = usePromoteTarget();
 	const { collection, locale, hasBody } = target;
@@ -84,13 +82,14 @@ export function usePromote() {
 	const [made, setMade] = useState<Made>();
 	const running = useRef(false);
 
-	const openDraft = useCallback(
-		(path: string) => {
-			api.openStatusBar(REFERENCES_KEY);
-			api.navigate(path);
-		},
-		[api],
-	);
+	/** 만들기를 마친다. `path`를 주면 그 초안을 연다. */
+	const finish = (path?: string) => {
+		setMade(undefined);
+		onDone();
+		if (path === undefined) return;
+		api.openStatusBar(REFERENCES_KEY);
+		api.navigate(path);
+	};
 
 	const promote = async (ids: readonly string[], options?: { includeBody?: boolean }) => {
 		if (running.current) return;
@@ -106,7 +105,7 @@ export function usePromote() {
 			});
 			void api.invalidate("inbox", "entries");
 			const path = `/c/${encodeURIComponent(collection)}/${encodeURIComponent(entry.id)}?locale=${encodeURIComponent(locale)}`;
-			if (warnings.length === 0) openDraft(path);
+			if (warnings.length === 0) finish(path);
 			else setMade({ path, warnings: warnings.map((warning) => formatPromoteWarning(warning, api.language)) });
 		} catch {
 			setError(m.promoteError);
@@ -115,8 +114,6 @@ export function usePromote() {
 			setPending(false);
 		}
 	};
-	const close = useCallback(() => setMade(undefined), []);
-	const reset = useCallback(() => setError(undefined), []);
 	return {
 		target,
 		ready: collection !== "" && locale !== "",
@@ -124,39 +121,25 @@ export function usePromote() {
 		error,
 		made,
 		promote,
-		openDraft,
-		close,
-		reset,
+		finish,
+		/** 앞서 실패한 까닭을 지운다. */
+		reset: () => setError(undefined),
 	};
 }
 
-export type Promotion = ReturnType<typeof usePromote>;
+type Promotion = ReturnType<typeof usePromote>;
 
 /** 초안은 만들었지만 옮기지 못한 것이 있을 때. 읽고 나서 새 글로 간다. */
-export function PromoteWarnings({
-	promotion,
-	onClose,
-}: {
-	promotion: Promotion;
-	onClose?: (options?: { navigated?: boolean }) => void;
-}) {
+export function PromoteWarnings({ promotion: { made, finish } }: { promotion: Promotion }) {
 	const { m } = useInboxUi();
-	const { made, close, openDraft } = promotion;
-	const finish = (navigated = false) => {
-		close();
-		onClose?.({ navigated });
-	};
 	return (
 		<ConfirmDialog
 			open={made !== undefined}
-			onOpenChange={() => finish(false)}
+			onOpenChange={() => finish()}
 			title={m.promoted}
 			confirmLabel={m.openDraft}
 			cancelLabel={m.close}
-			onConfirm={() => {
-				if (made) openDraft(made.path);
-				finish(made !== undefined);
-			}}
+			onConfirm={() => finish(made?.path)}
 		>
 			<ul className="m-0 flex list-none flex-col gap-1 p-0 text-type-menu">
 				{[...new Set(made?.warnings)].map((warning) => (
@@ -190,7 +173,6 @@ export function PromoteDialog({
 	useEffect(() => {
 		if (!open) setIncludeBody(false);
 	}, [open]);
-	const overLimit = count > MAX_PROMOTE;
 	const canIncludeBody = showIncludeBody && promotion.target.hasBody;
 	return (
 		<Dialog
@@ -205,7 +187,7 @@ export function PromoteDialog({
 				<Button
 					variant="primary"
 					loading={promotion.pending}
-					disabled={!promotion.ready || overLimit}
+					disabled={!promotion.ready}
 					onClick={() => onPromote(canIncludeBody && includeBody)}
 				>
 					{m.make}
@@ -214,7 +196,6 @@ export function PromoteDialog({
 		>
 			<div className="flex flex-col gap-4">
 				{promotion.error ? <Banner tone="error">{promotion.error}</Banner> : null}
-				{overLimit ? <Banner tone="info">{m.promoteLimit}</Banner> : null}
 				<PromoteFields {...promotion.target} />
 				{canIncludeBody ? (
 					<Checkbox label={m.includeBody} checked={includeBody} onCheckedChange={setIncludeBody} />

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
 import { type InboxDetail, updateItem } from "./client.ts";
 import { useInboxUi } from "./inbox-context.tsx";
 import { createItemSession, type ItemSession } from "./item-session.ts";
+import { useDraftTray } from "./use-draft-tray.ts";
 
 const nothing = () => () => {};
 
@@ -12,6 +13,7 @@ const canAutosaveNow = () =>
 /** 처음 읽은 조각으로 편집을 시작한다. 그 뒤에 목록과 함께 다시 읽은 값은 고치던 것을 덮지 않는다. */
 export function useItemSession(item: InboxDetail | undefined) {
 	const { api } = useInboxUi();
+	const { refresh } = useDraftTray();
 	const [session, setSession] = useState<ItemSession>();
 	const [revision, setRevision] = useState(0);
 	const make = useCallback(
@@ -20,12 +22,13 @@ export function useItemSession(item: InboxDetail | undefined) {
 				fresh,
 				async (change) => {
 					const updated = await updateItem(api, change);
+					refresh(updated);
 					void api.invalidate("inbox");
 					return updated;
 				},
 				{ canAutosave: canAutosaveNow },
 			),
-		[api],
+		[api, refresh],
 	);
 	if (item && !session) setSession(make(item));
 	// 라우터 이탈 등으로 모달이 언마운트될 때 줄에 서 있던 자동 저장이 뒤늦게 나가지 않게 버린다.

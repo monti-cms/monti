@@ -14,20 +14,21 @@ import {
 	Skeleton,
 	Textarea,
 	Thumbnail,
+	ToggleButton,
 	Tooltip,
 } from "@monti-cms/ui";
 import { useQuery } from "@tanstack/react-query";
-import { Archive, ArchiveRestore, ArrowUpRight, FilePlus2, Link2, Trash2 } from "lucide-react";
-import { type RefObject, useCallback, useEffect, useRef } from "react";
+import { Archive, ArchiveRestore, ArrowUpRight, FileCheck2, FilePlus2, Link2, Trash2 } from "lucide-react";
+import { type RefObject, useCallback, useEffect, useRef, useState } from "react";
 import type { InboxLink } from "../../types.ts";
 import { codeOf, ensureUploadFolder, type InboxDetail } from "./client.ts";
 import { useInboxUi } from "./inbox-context.tsx";
 import type { ItemSession, ItemState } from "./item-session.ts";
 import { nameOf, safeUrl, siteOf } from "./item-text.ts";
 import { LinkedEntries } from "./linked-entries.tsx";
-import { PromoteDialog, PromoteWarnings } from "./promote.tsx";
 import { itemOptions } from "./queries.ts";
 import { TagEditor } from "./tag-editor.tsx";
+import { useDraftTray } from "./use-draft-tray.ts";
 import { useItemActions } from "./use-item-actions.ts";
 import { useItemSession } from "./use-item-session.ts";
 
@@ -183,8 +184,8 @@ function HeaderMeta({
 
 export interface DetailDialogProps {
 	id: string;
-	/** 버려도 되는 것을 확인한 뒤 창을 닫는다. 이미 다른 화면으로 옮겨 가는 중이면 `navigated: true`다. */
-	onClosed: (options?: { navigated?: boolean }) => void;
+	/** 버려도 되는 것을 확인한 뒤 창을 닫는다. */
+	onClosed: () => void;
 	/** 보관 · 복원 · 삭제처럼 조각이 현재 목록에서 빠졌을 때 알린다. */
 	onMutated?: (id: string) => void;
 	/** 다른 조각을 열기 전에 저장하지 않은 변경을 버려도 되는지 묻는 함수를 여기에 둔다. */
@@ -219,7 +220,9 @@ export function DetailDialog({ id, onClosed, onMutated, leave }: DetailDialogPro
 		onMutated?.(id);
 		onClosed();
 	});
-	const { promotion, asking, setAsking } = actions;
+	const { asking, setAsking } = actions;
+	const tray = useDraftTray();
+	const [trayFull, setTrayFull] = useState(false);
 	const item = query.data;
 	const askLeave = useCallback(async () => {
 		session?.pause();
@@ -246,7 +249,7 @@ export function DetailDialog({ id, onClosed, onMutated, leave }: DetailDialogPro
 		if (!result.isError && result.data) reset(result.data);
 	};
 	const accessibleTitle = item ? nameOf(item, m) : m.detail;
-	const hasBodyContent = (state?.draft.body?.blocks.length ?? 0) > 0;
+	const kept = tray.has(id);
 
 	return (
 		<Dialog
@@ -269,20 +272,17 @@ export function DetailDialog({ id, onClosed, onMutated, leave }: DetailDialogPro
 			headerActions={
 				item && session && state ? (
 					<>
-						<Tooltip label={m.promote}>
-							<Button
-								variant="quiet"
+						<Tooltip label={kept ? m.kept : m.trayAdd} keepOnClick>
+							<ToggleButton
 								size="sm"
 								iconOnly
-								aria-label={m.promote}
+								pressed={kept}
+								aria-label={m.trayAdd}
 								disabled={actions.busy}
-								onClick={() => {
-									promotion.reset();
-									setAsking("promote");
-								}}
+								onClick={() => setTrayFull(!tray.toggle(item))}
 							>
-								<Icon icon={FilePlus2} size="sm" />
-							</Button>
+								<Icon icon={kept ? FileCheck2 : FilePlus2} size="sm" />
+							</ToggleButton>
 						</Tooltip>
 						<Tooltip label={item.status === "inbox" ? m.archive : m.restore}>
 							<Button
@@ -303,7 +303,7 @@ export function DetailDialog({ id, onClosed, onMutated, leave }: DetailDialogPro
 								iconOnly
 								aria-label={m.remove}
 								disabled={actions.busy}
-								onClick={() => setAsking("remove")}
+								onClick={() => setAsking(true)}
 							>
 								<Icon icon={Trash2} size="sm" />
 							</Button>
@@ -321,7 +321,7 @@ export function DetailDialog({ id, onClosed, onMutated, leave }: DetailDialogPro
 							session={session}
 							revision={revision}
 							busy={actions.busy}
-							error={actions.error}
+							error={actions.error ?? (trayFull ? m.trayLimit : undefined)}
 							onReload={() => void reload()}
 						/>
 					</ScrollArea>
@@ -348,8 +348,8 @@ export function DetailDialog({ id, onClosed, onMutated, leave }: DetailDialogPro
 			)}
 			<ConfirmDialog
 				danger
-				open={asking === "remove"}
-				onOpenChange={() => setAsking(undefined)}
+				open={asking}
+				onOpenChange={() => setAsking(false)}
 				pending={actions.busy}
 				title={m.removeTitle}
 				description={m.removeDescription}
@@ -357,18 +357,6 @@ export function DetailDialog({ id, onClosed, onMutated, leave }: DetailDialogPro
 				cancelLabel={m.cancel}
 				onConfirm={() => void actions.remove()}
 			/>
-			<PromoteDialog
-				open={asking === "promote" && promotion.made === undefined}
-				promotion={promotion}
-				count={1}
-				showIncludeBody={hasBodyContent}
-				onClose={() => {
-					promotion.reset();
-					setAsking(undefined);
-				}}
-				onPromote={(includeBody) => void actions.promote(includeBody)}
-			/>
-			<PromoteWarnings promotion={promotion} onClose={onClosed} />
 		</Dialog>
 	);
 }
