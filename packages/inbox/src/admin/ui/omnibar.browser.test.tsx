@@ -1,4 +1,4 @@
-import { expect, it } from "vitest";
+import { expect, it, onTestFinished } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { createMemoryClient } from "../../../../admin/src/shared/api/memory-client.ts";
 import { stored } from "../../../dev/memory-store.ts";
@@ -212,4 +212,49 @@ it("INB-ADM-11 빈 입력 · 조합 중 Escape · 두 번 누름은 저장하지
 	expect(inbox.create).toHaveBeenCalledOnce();
 	// INB-ADM-11.2
 	await expect.poll(() => typedIn(omnibar())).toBe("조합 중인 글");
+});
+
+/**
+ * 초점이 있는 요소나 그 바깥이 `aria-hidden`이 되는 때를 모은다. Chromium이 `Blocked aria-hidden on an element because its descendant
+ * retained focus`를 남기는 바로 그 상태다(경고 자체는 접근성 트리를 켠 브라우저의 콘솔에만 나가 시험이 읽지 못한다).
+ */
+function watchHiddenFocus() {
+	const hidden: string[] = [];
+	const observer = new MutationObserver((changes) => {
+		for (const { target } of changes) {
+			if (!(target instanceof Element) || target.getAttribute("aria-hidden") !== "true") continue;
+			if (target.contains(document.activeElement)) hidden.push(target.outerHTML);
+		}
+	});
+	observer.observe(document.body, { subtree: true, attributeFilter: ["aria-hidden"] });
+	onTestFinished(() => observer.disconnect());
+	return hidden;
+}
+
+it("INB-ADM-51 태그 목록을 연 채 단축키로 저장해도 화면 낭독기가 초점을 잃지 않는다", async () => {
+	const hidden = watchHiddenFocus();
+	const inbox = fakeInbox([]);
+	const create = inbox.create.getMockImplementation();
+	if (!create) throw new Error("만드는 작업이 없다");
+	const gate = Promise.withResolvers<void>();
+	inbox.create.mockImplementationOnce(async (input) => {
+		await gate.promise;
+		return create(input);
+	});
+	openInbox(inbox);
+	await openComposer();
+	await omnibar().fill("단축키 메모");
+	await button("태그 추가").click();
+	await userEvent.keyboard("적던 태그");
+	await page.getByRole("option", { name: '"적던 태그" 새로 만들기' }).hover();
+	await userEvent.keyboard("{ControlOrMeta>}{Enter}{/ControlOrMeta}");
+	// INB-ADM-51.1
+	await expect.poll(() => inbox.create.mock.calls[0]?.[0].tags).toEqual(["적던 태그"]);
+	// 칸이 잠긴 채 답을 기다리는 동안도 지켜본다.
+	await new Promise((resolve) => setTimeout(resolve, 200));
+	gate.resolve();
+	// INB-ADM-51.1
+	await expect.poll(() => button("닫기").query()).toBeNull();
+	// INB-ADM-51.2
+	expect(hidden).toEqual([]);
 });

@@ -3,6 +3,7 @@
 import { Button } from "@monti-cms/ui";
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { FileCode2, History } from "lucide-react";
+import { useState } from "react";
 import { expect, screen, userEvent, waitFor, within } from "storybook/test";
 import type { Entry } from "../../../data/types.ts";
 import {
@@ -15,7 +16,7 @@ import {
 import { PluginsProvider } from "../../../entities/plugin/ui/plugins-provider.tsx";
 import type { AdminClient } from "../../../shared/api/client.ts";
 import { BASE_TIME, ENTRY_ID, PUBLISHED_ID, seedFixtures } from "./story-fixtures.ts";
-import { EditorHarness, isSaved, press, pressSave } from "./story-harness.tsx";
+import { EditorHarness, findBody, isSaved, line, press, pressSave, putCaret } from "./story-harness.tsx";
 
 const meta: Meta<typeof EditorHarness> = {
 	title: "Tests/Editor/Plugin",
@@ -417,5 +418,171 @@ export const FirstSaveReachesPlugin: Story = {
 		expect(popup.getByText(/^이름: ./).textContent).not.toBe(before);
 		// ADM-EDT-56.3
 		expect(created).toHaveLength(1);
+	},
+};
+
+/** 누를 때의 편집 화면을 기억했다가 `release`를 부른 뒤에 글을 넣는 플러그인. */
+const late = (() => {
+	const seen: { results: boolean[]; release: () => void } = { results: [], release: () => undefined };
+	const plugin = defineAdminPlugin({
+		name: "late",
+		statusBar: [
+			{
+				id: "main",
+				label: "늦게 넣기",
+				Popup: ({ api, context: { editorSessionId } }) => (
+					<Button
+						onClick={() => {
+							seen.release = () =>
+								void seen.results.push(api.insertBodyBlocks([line("late", "늦게 온 문장")], { editorSessionId }));
+						}}
+					>
+						넣기 시작
+					</Button>
+				),
+			},
+		],
+	});
+	return { seen, plugin };
+})();
+
+export const LateInsertStaysInItsEntry: Story = {
+	name: "ADM-EDT-57 플러그인이 기다렸다 넣는 본문은 넣으려던 글에만 들어간다",
+	beforeEach: () => {
+		late.seen.results = [];
+	},
+	render: editor([late.plugin, createdPlugin], "new"),
+	play: async ({ canvasElement }) => {
+		created = [];
+		await userEvent.type(await titleBox(), "늦게 넣는 글");
+		await openPopup("늦게 넣기");
+		await press("넣기 시작");
+		await pressSave(canvasElement);
+		await waitFor(() => {
+			if (created.length === 0 || !isSaved(canvasElement)) throw new Error("아직 글이 생기지 않았다");
+		});
+		late.seen.release();
+		// ADM-EDT-57.1
+		expect(late.seen.results).toEqual([true]);
+		// ADM-EDT-57.1
+		await waitFor(async () => expect((await findBody(canvasElement)).textContent).toBe("늦게 온 문장"));
+
+		await press("넣기 시작");
+		const first = await findBody(canvasElement);
+		await press("발행 및 글 작업");
+		await userEvent.click(await screen.findByRole("menuitem", { name: "글 복제" }));
+		await waitFor(() => {
+			if (first.isConnected || !isSaved(canvasElement)) throw new Error("아직 복제한 글을 열지 않았다");
+		});
+		const second = await findBody(canvasElement);
+		late.seen.release();
+		// ADM-EDT-57.2
+		expect(late.seen.results).toEqual([true, false]);
+		// ADM-EDT-57.2
+		expect([second.textContent, isSaved(canvasElement)]).toEqual(["늦게 온 문장", true]);
+	},
+};
+
+const ADDRESS = "https://example.com/post/";
+const addressPlugin = defineAdminPlugin({
+	name: "address",
+	statusBar: [
+		{
+			id: "main",
+			label: "주소",
+			Popup: ({ api }) => <Button onClick={() => api.insertBodyBlocks([line("link", ADDRESS)])}>주소 넣기</Button>,
+		},
+	],
+});
+
+export const InsertedSlashOpensNoMenu: Story = {
+	name: "ADM-EDT-58 플러그인이 넣은 글이 /로 끝나도 슬래시 메뉴가 열리지 않는다",
+	render: editor([addressPlugin], ENTRY_ID),
+	play: async ({ canvasElement }) => {
+		const body = await findBody(canvasElement);
+		await putCaret(body.lastElementChild);
+		await openPopup("주소");
+		const lines = () => [...body.querySelectorAll("p")].map((each) => each.textContent);
+		const menu = () => screen.queryByRole("listbox");
+		const painted = () => new Promise((resolve) => requestAnimationFrame(() => setTimeout(resolve, 50)));
+		await press("주소 넣기");
+		await painted();
+		await userEvent.keyboard("{Enter}");
+		// ADM-EDT-58.1
+		expect([menu(), lines().filter((each) => each === ADDRESS)]).toEqual([null, [ADDRESS]]);
+
+		await press("주소 넣기");
+		await userEvent.keyboard("a");
+		await painted();
+		// ADM-EDT-58.2
+		expect([menu(), lines().includes(`${ADDRESS}a`)]).toEqual([null, true]);
+
+		await press("주소 넣기");
+		await userEvent.keyboard("/");
+		// ADM-EDT-58.3
+		expect(await screen.findByRole("listbox", { name: "블록 넣기" })).toBeVisible();
+	},
+};
+
+const leaving = (() => {
+	const seen: { told: [string, string][]; release: () => void } = { told: [], release: () => undefined };
+	const plugin = defineAdminPlugin({
+		name: "leaving",
+		onEntryCreated: (_api, { editorSessionId }) => void seen.told.push(["created", editorSessionId]),
+		onEditorSessionEnd: (_api, { editorSessionId }) => void seen.told.push(["ended", editorSessionId]),
+	});
+	const makeClient = (): AdminClient => {
+		const base = seedFixtures();
+		const held = new Promise<void>((resolve) => {
+			seen.release = resolve;
+		});
+		return {
+			...base,
+			entries: {
+				...base.entries,
+				create: async (input) => {
+					await held;
+					return base.entries.create(input);
+				},
+			},
+		};
+	};
+	const Editor = editor([plugin], "new", makeClient);
+	function Scene() {
+		const [open, setOpen] = useState(true);
+		const [screenOf] = useState(() => <Editor />);
+		return open ? (
+			<>
+				<Button onClick={() => setOpen(false)}>떠나기</Button>
+				{screenOf}
+			</>
+		) : null;
+	}
+	return { seen, render: () => <Scene /> };
+})();
+
+export const LeavingIsToldAfterFirstSave: Story = {
+	name: "ADM-EDT-59 편집 화면을 떠나면 보내던 첫 저장까지 끝난 뒤 플러그인에 한 번 알린다",
+	beforeEach: () => {
+		leaving.seen.told = [];
+	},
+	render: leaving.render,
+	play: async ({ canvasElement }) => {
+		await userEvent.type(await titleBox(), "떠나며 저장한 글");
+		await pressSave(canvasElement);
+		await press("떠나기");
+		await new Promise((resolve) => setTimeout(resolve, 50));
+		// ADM-EDT-59.1
+		expect(leaving.seen.told).toEqual([]);
+		leaving.seen.release();
+		await waitFor(() => {
+			if (leaving.seen.told.length < 2) throw new Error("아직 알리지 않았다");
+		});
+		const name = leaving.seen.told[0]?.[1];
+		// ADM-EDT-59.2
+		expect(leaving.seen.told).toEqual([
+			["created", name],
+			["ended", name],
+		]);
 	},
 };

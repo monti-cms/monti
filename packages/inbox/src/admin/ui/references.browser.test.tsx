@@ -237,7 +237,7 @@ it("INB-ADM-46 저장하지 않은 새 글에 연결한 자료는 첫 저장 때
 		stored({ id: "b", title: "남은 조각", created_at: new Date(Date.UTC(2026, 11, 31)) }),
 	]);
 	const context = newEntry();
-	const { api, move } = openReferences(inbox, context);
+	const { api, move, openStatusBar } = openReferences(inbox, context);
 	await button("자료 연결하기").click();
 	await button("쓴 조각 연결").click();
 	await button("남은 조각 연결").click();
@@ -273,6 +273,8 @@ it("INB-ADM-46 저장하지 않은 새 글에 연결한 자료는 첫 저장 때
 	expect(sent()).toMatchObject([first, { id: "a", entries: [to("entry-2"), { ...to("made"), used: true }] }]);
 	// INB-ADM-46.4
 	expect(places()).toEqual(both);
+	// INB-ADM-46.6
+	expect(openStatusBar.mock.calls).toEqual([["inbox:references"]]);
 
 	await button("다시 시도").click();
 	// INB-ADM-46.5
@@ -402,4 +404,123 @@ it("INB-ADM-28 편집기 슬래시 명령 /인박스로 조각을 고르면 본�
 	openReferences(fresh, context);
 	// INB-ADM-28.4
 	await expect.poll(() => listed("사용함")).toEqual(["새 글에 넣을 조각"]);
+});
+
+it("INB-ADM-49 본문에 넣기를 기다리는 사이 다른 글을 열면 그 글에 들어가지 않는다", async () => {
+	const inbox = fakeInbox([stored({ id: "a", title: "늦은 조각" })]);
+	const context = newEntry();
+	let open = context.editorSessionId;
+	const { api, move, insertBodyBlocks } = openReferences(inbox, context);
+	insertBodyBlocks.mockImplementation((_blocks, { editorSessionId } = {}) => editorSessionId === open);
+	await button("자료 연결하기").click();
+	await button("늦은 조각 연결").click();
+	await button("자료 목록으로").click();
+	const read = inbox.get.getMockImplementation();
+	if (!read) throw new Error("읽는 작업이 없다");
+	/** `본문에 넣기`를 누르고, 조각의 답을 붙들어 둔다. */
+	const startInsert = async () => {
+		const gate = Promise.withResolvers<void>();
+		const before = inbox.get.mock.calls.length;
+		inbox.get.mockImplementationOnce(async (input) => {
+			await gate.promise;
+			return read(input);
+		});
+		await rowButton("늦은 조각", "본문에 넣기");
+		await vi.waitFor(() => {
+			if (inbox.get.mock.calls.length === before) throw new Error("아직 조각을 읽지 않았다");
+		});
+		return gate.resolve;
+	};
+	const sent = () => inbox.update.mock.calls.map(([input]) => input);
+
+	const answerFirst = await startInsert();
+	inboxAdmin.onEntryCreated?.(api, {
+		collection: "posts",
+		entryId: "made",
+		editorSessionId: context.editorSessionId ?? "",
+	});
+	const saved = { ...context, entryId: "made" };
+	move(saved);
+	await vi.waitFor(() => {
+		if (sent().length === 0) throw new Error("아직 새 글에 잇지 않았다");
+	});
+	answerFirst();
+	// INB-ADM-49.1
+	await expect.poll(() => listed("사용함")).toEqual(["늦은 조각"]);
+	// INB-ADM-49.1
+	expect([insertBodyBlocks.mock.results[0]?.value, sent().at(-1)]).toMatchObject([
+		true,
+		{ id: "a", entries: [{ ...to("made"), used: true }] },
+	]);
+
+	await rowButton("늦은 조각", "되돌리기");
+	await vi.waitFor(() => {
+		if (!linked().includes("늦은 조각")) throw new Error("아직 되돌리지 않았다");
+	});
+	const count = sent().length;
+	const answerSecond = await startInsert();
+	const other = editorContext("other", { editorSessionId: crypto.randomUUID() });
+	open = other.editorSessionId;
+	move(other);
+	answerSecond();
+	// INB-ADM-49.2
+	await expect
+		.poll(() => insertBodyBlocks.mock.calls.slice(1).map(([, options]) => options))
+		.toEqual([{ editorSessionId: context.editorSessionId }]);
+	// INB-ADM-49.2
+	expect(insertBodyBlocks.mock.results[1]?.value).toBe(false);
+	move(saved);
+	await vi.waitFor(() => {
+		if (linked().length === 0) throw new Error("아직 목록을 읽지 않았다");
+	});
+	// INB-ADM-49.3
+	expect([sent().length - count, linked()]).toEqual([0, ["늦은 조각"]]);
+});
+
+it("INB-ADM-50 글에 연결한 자료가 200건을 넘어도 모두 꺼내 보고, 이미 연결한 조각은 찾기에 다시 나오지 않는다", async () => {
+	const at = (index: number) => new Date(Date.UTC(2027, 0, 1) - index * 1000);
+	const rows = Array.from({ length: 201 }, (_, index) =>
+		stored({
+			id: `linked-${index}`,
+			title: index === 200 ? "가장 오래된 자료" : `자료 ${index}`,
+			created_at: at(index),
+			entries: [to("entry-1")],
+		}),
+	);
+	const inbox = fakeInbox([...rows, stored({ id: "free", title: "가장 새로운 메모", created_at: at(-1) })]);
+	const context = editorContext("entry-1");
+	openReferences(inbox, context);
+	const title = () => page.getByRole("heading", { level: 2 }).element().textContent;
+	// INB-ADM-50.1
+	await expect.poll(title).toBe("자료 201");
+	await button("찾기").click();
+	await page.getByRole("searchbox").fill("가장");
+	// INB-ADM-50.1
+	await expect.poll(() => listed("찾기")).toEqual(["가장 새로운 메모"]);
+
+	const slash = openSlashPicker(inbox, context);
+	await page.getByRole("combobox").fill("가장");
+	const group = (name: string) =>
+		page
+			.getByRole("group", { name })
+			.getByRole("option")
+			.elements()
+			.map((element) => element.textContent);
+	// INB-ADM-50.2
+	await expect
+		.poll(() => [group("연결된 자료"), group("인박스")])
+		.toEqual([["가장 오래된 자료"], ["가장 새로운 메모"]]);
+	slash.close();
+
+	await button("자료 목록으로").click();
+	await row("자료 199").element().scrollIntoView();
+	// INB-ADM-50.3
+	await expect.poll(() => linked().length).toBe(201);
+	// INB-ADM-50.3
+	expect(inbox.list.mock.calls.map(([input]) => input)).toContainEqual({ ...to("entry-1"), limit: 200, offset: 200 });
+
+	await rowButton("가장 오래된 자료", "더 보기");
+	await menuItem("연결 해제").click();
+	// INB-ADM-50.4
+	await expect.poll(title).toBe("자료 200");
 });

@@ -144,12 +144,13 @@ function mount(
 				</AdminClientProvider>
 			</QueryClientProvider>,
 		);
-	onTestFinished(() => {
+	const close = () => {
 		root.unmount();
 		container.remove();
-	});
+	};
+	onTestFinished(close);
 	render();
-	return { api, navigate, insertBodyBlocks, openStatusBar, uploadMedia, invalidate, render };
+	return { api, navigate, insertBodyBlocks, openStatusBar, uploadMedia, invalidate, render, close };
 }
 
 /** 인박스 페이지를 연다. `search`는 주소의 쿼리 문자열이고, `visit`은 페이지를 연 채 그것만 바꾼다. `revisit`은 다른 화면에 다녀온 것과 같다. */

@@ -505,3 +505,13 @@
   - `ADM-PLG-44.1` 예외를 던지지 않고, 이름마다 먼저 등록한 플러그인만 등록 차례대로 같은 `api`와 `event`로 한 번씩 호출된다
 
 </details>
+
+<details>
+<summary><strong><code>ADM-PLG-45</code></strong> <code>[unit]</code> 편집 화면이 끝나면 등록한 플러그인마다 한 번 알리고 한 플러그인의 오류가 나머지를 막지 않는다</summary>
+
+- **전제**: `onEditorSessionEnd`에서 오류를 던지는 플러그인과 정상 플러그인, `onEditorSessionEnd`가 없는 플러그인이 등록되어 있다
+- **행동**: `notifyEditorSessionEnd(plugins, api, event)`를 호출한다
+- **결과**:
+  - `ADM-PLG-45.1` 예외를 던지지 않고 정상 플러그인이 같은 `api`와 `event`로 한 번 호출된다
+
+</details>

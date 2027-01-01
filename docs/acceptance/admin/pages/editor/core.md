@@ -586,6 +586,40 @@
 
 </details>
 
+<details>
+<summary><strong><code>ADM-EDT-57</code></strong> <code>[story]</code> 플러그인이 기다렸다 넣는 본문은 넣으려던 글에만 들어간다</summary>
+
+- **전제**: 저장하지 않은 새 `posts` 글에서, 누를 때의 `editorSessionId`로 `api.insertBodyBlocks`를 늦게 부르는 플러그인이 등록되어 있다
+- **행동**: ① 넣기를 시작하고 첫 저장이 끝난 뒤 블록을 넣고, ② 넣기를 다시 시작하고 `글 복제`로 다른 글을 연 뒤 블록을 넣는다
+- **결과**:
+  - `ADM-EDT-57.1` ① 첫 저장을 지나도 같은 글이라 본문에 들어가고 `true`를 돌려준다
+  - `ADM-EDT-57.2` ② `false`를 돌려주고 복제한 글의 본문은 그대로이며 저장할 변경이 생기지 않는다
+
+</details>
+
+<details>
+<summary><strong><code>ADM-EDT-58</code></strong> <code>[story]</code> 플러그인이 넣은 글이 <code>/</code>로 끝나도 슬래시 메뉴가 열리지 않는다</summary>
+
+- **전제**: `api.insertBodyBlocks`로 `"https://example.com/post/"` 문단을 넣는 플러그인이 등록되어 있다
+- **행동**: ① 블록을 넣고 `Enter`를 누르고, ② 한 번 더 넣고 글자를 이어 친 뒤, ③ 한 번 더 넣고 `/`를 친다
+- **결과**:
+  - `ADM-EDT-58.1` ① 메뉴가 열리지 않고 `Enter` 뒤에도 주소 끝의 `/`가 남는다
+  - `ADM-EDT-58.2` ② 이어 친 글자로도 메뉴가 열리지 않는다
+  - `ADM-EDT-58.3` ③ 직접 친 `/`에는 메뉴가 열린다
+
+</details>
+
+<details>
+<summary><strong><code>ADM-EDT-59</code></strong> <code>[story]</code> 편집 화면을 떠나면 보내던 첫 저장까지 끝난 뒤 플러그인에 한 번 알린다</summary>
+
+- **전제**: `onEntryCreated`와 `onEditorSessionEnd`를 기록하는 플러그인이 등록된 저장하지 않은 새 `posts` 글이 열려 있고 `entries.create`의 답이 늦게 온다
+- **행동**: 제목을 적어 저장을 누르고, 답이 오기 전에 편집 화면을 떠난 뒤 답을 받는다
+- **결과**:
+  - `ADM-EDT-59.1` 답이 오기 전에는 `onEditorSessionEnd`가 호출되지 않는다
+  - `ADM-EDT-59.2` 답이 오면 `onEntryCreated`, `onEditorSessionEnd` 차례로 같은 `editorSessionId`로 한 번씩 호출된다
+
+</details>
+
 ---
 
 ## 2. 순수 계산 규칙 (`[unit]`)
