@@ -102,7 +102,7 @@ export {
 	StackSection,
 	type StackSectionProps,
 } from "./patterns/detail-list.tsx";
-export { ConfirmDialog, type ConfirmDialogProps, Dialog, type DialogProps } from "./patterns/dialog.tsx";
+export * from "./patterns/dialog.tsx";
 export { DocumentCanvas, type DocumentCanvasProps } from "./patterns/document-canvas.tsx";
 export {
 	DragPreview,

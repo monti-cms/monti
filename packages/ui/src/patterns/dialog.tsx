@@ -45,9 +45,17 @@ export interface DialogProps {
 	children?: ReactNode;
 }
 
-/** 안의 편집기가 이미 썼거나, 편집기가 띄운 판(`Anchored`)이 저를 닫는 데 쓸 Escape인지. */
-const isHandledInside = ({ defaultPrevented, target }: Event): boolean =>
-	defaultPrevented || (target instanceof Element && target.closest('[data-slot="anchored"]') !== null);
+const handledEscapes = new WeakSet<Event>();
+
+/** 안의 편집기가 띄운 메뉴 · 막대를 이 Escape로 실제로 닫았을 때 부른다. 이 표시가 있는 Escape로는 대화상자가 닫히지 않는다. */
+export function markDialogEscapeHandled(event: Event): void {
+	handledEscapes.add(event);
+}
+
+/** 안의 편집기가 실제로 닫은 Escape이거나, 편집기가 띄운 판(`Anchored`)이 저를 닫는 데 쓸 Escape인지. */
+const isHandledInside = (event: Event): boolean =>
+	handledEscapes.has(event) ||
+	(event.target instanceof Element && event.target.closest('[data-slot="anchored"]') !== null);
 
 /** 가운데 뜨는 대화상자. 닫기 버튼 · Escape · 바깥 클릭으로 닫힌다. 안의 편집기가 쓴 Escape로는 닫히지 않는다. */
 export function Dialog({

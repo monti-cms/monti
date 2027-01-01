@@ -6,7 +6,7 @@ import { Button, Icon, Input, Radio, RadioGroup } from "../foundation.ts";
 import { OverlayHostProvider } from "../lib/overlay-host.tsx";
 import { focusRing } from "../lib/utils.ts";
 import { Anchored } from "./anchored.tsx";
-import { Dialog } from "./dialog.tsx";
+import { Dialog, markDialogEscapeHandled } from "./dialog.tsx";
 import { EmptyState } from "./empty-state.tsx";
 import { LoadMore } from "./load-more.tsx";
 import { HeaderCrumbButton } from "./page-shell.tsx";
@@ -244,13 +244,24 @@ export const AnchoredInside: Story = {
 	},
 };
 
-/** 안에 편집기를 둔 대화상자. 편집기는 메뉴를 닫은 Escape에 `preventDefault()`를 부르고, 링크 칸은 편집기가 띄운 판에 선다. */
+/** 안에 편집기를 둔 대화상자. 메뉴를 닫은 Escape만 표시해 창을 남기고, 아무것도 닫지 않은 `preventDefault()` Escape는 창을 닫는다. */
 function DialogWithEditor({ onOpenChange }: { onOpenChange?: (open: boolean) => void }) {
 	const [line, setLine] = useState<HTMLElement | null>(null);
+	const [menuOpen, setMenuOpen] = useState(true);
 	return (
 		<Dialog defaultOpen title="조각" onOpenChange={onOpenChange}>
 			<div ref={setLine}>
-				<Input aria-label="본문" onKeyDown={(event) => event.key === "Escape" && event.preventDefault()} />
+				<Input
+					aria-label="본문"
+					onKeyDown={(event) => {
+						if (event.key !== "Escape") return;
+						event.preventDefault();
+						if (menuOpen) {
+							markDialogEscapeHandled(event.nativeEvent);
+							setMenuOpen(false);
+						}
+					}}
+				/>
 			</div>
 			<Anchored anchor={line} place="below-start">
 				<Input aria-label="링크" />
@@ -264,12 +275,15 @@ export const HandledEscape: Story = {
 	args: { onOpenChange: fn() },
 	render: ({ onOpenChange }) => <DialogWithEditor onOpenChange={onOpenChange} />,
 	play: async ({ args, userEvent }) => {
-		await userEvent.click(await screen.findByRole("textbox", { name: "본문" }));
+		const body = await screen.findByRole("textbox", { name: "본문" });
+		await userEvent.click(body);
+		// 첫 Escape는 열린 메뉴를 닫고 창을 남긴다.
 		await userEvent.keyboard("{Escape}");
 		await userEvent.click(screen.getByRole("textbox", { name: "링크" }));
 		await userEvent.keyboard("{Escape}");
 		await expect(args.onOpenChange).not.toHaveBeenCalled();
-		screen.getByRole("button", { name: "닫기" }).focus();
+		// 열린 메뉴가 없으면 ProseMirror가 `preventDefault()`만 부른 Escape라도 창이 닫힌다.
+		await userEvent.click(body);
 		await userEvent.keyboard("{Escape}");
 		await expect(args.onOpenChange).toHaveBeenCalledWith(false);
 	},
