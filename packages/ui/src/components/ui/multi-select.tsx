@@ -230,6 +230,8 @@ export function MultiSelect({
 								if (isComposingKey(event)) return;
 								if (event.key === "Enter" && visibleOptions.length === 0 && canCreate) {
 									event.preventDefault();
+									// Base UI는 짚은 줄 없이 Enter를 누르면 목록을 닫아 적던 글까지 비운다. 만들지 못한 이름은 칸에 남아야 한다.
+									event.preventBaseUIHandler();
 									handleCreate();
 								}
 							}}
