@@ -197,7 +197,7 @@ export function InboxPage({ search = "" }: Pick<AdminPluginPageProps, "search">)
 							</div>
 						</div>
 						{tags.length > 0 ? (
-							<div className="flex flex-wrap items-center gap-1.5">
+							<div className="flex max-h-20 flex-wrap items-center gap-1.5 overflow-y-auto">
 								{tags.map((activeTag) => (
 									<Chip
 										key={activeTag}

@@ -81,7 +81,7 @@ export function createInboxStore(rows: StoredItem[]) {
 		write,
 		list(input: InboxListInput = {}): { items: InboxItemSummary[]; total: number } {
 			const { status, tag, tags, search, collection, entry_id, limit = 20, offset = 0 } = input;
-			if (tags && tags.length > 100) throw new AdminClientError("BAD_REQUEST", "태그는 100개까지 고를 수 있다");
+			if (tags && new Set(tags).size > 100) throw new AdminClientError("BAD_REQUEST", "태그는 100개까지 고를 수 있다");
 			const text = search?.toLowerCase();
 			const found = rows.filter(
 				(row) =>
