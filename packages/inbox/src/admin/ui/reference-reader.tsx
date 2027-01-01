@@ -1,16 +1,17 @@
 import { type AdminPluginApi, ReadingDoc, type ReadingDocProps } from "@monti-cms/admin";
 import type { Block, Doc } from "@monti-cms/core";
-import { Banner, Button, Icon, Skeleton, Tooltip } from "@monti-cms/ui";
+import { Banner, Button, Icon, Skeleton, ToggleButton, Tooltip } from "@monti-cms/ui";
 import { useQueries, useQuery } from "@tanstack/react-query";
-import { ArrowDownToLine, Check, Copy, ExternalLink, Unlink } from "lucide-react";
+import { ArrowDownToLine, Check, Copy } from "lucide-react";
 import { copyTextOf } from "../model/insert.ts";
 import { memoOf } from "../model/link.ts";
-import type { InboxDetail, InboxListItem } from "./client.ts";
+import type { InboxListItem } from "./client.ts";
 import { useInboxUi } from "./inbox-context.tsx";
-import { itemPath } from "./item-text.ts";
 import { SourceStrip } from "./link-strip.tsx";
 import { itemOptions } from "./queries.ts";
-import { useFlashFlag } from "./reference-card.tsx";
+import { ReferenceMenu } from "./reference-menu.tsx";
+import { useCopyItem, useFlashFlag } from "./use-copy-item.ts";
+import type { Linking } from "./use-linking.ts";
 
 type MediaFile = NonNullable<ReadingDocProps["media"]>[number];
 
@@ -67,72 +68,65 @@ export function ReferenceReader({ item }: { item: InboxListItem }) {
 	);
 }
 
-/** 읽는 동안 패널 바닥에 서는 한 줄: 왼쪽 `본문에 넣기`, 오른쪽 `복사` · `원본 열기` · `연결 해제`. 조각을 읽기 전에는 넣거나 복사할 수 없다. */
+/** 읽는 동안 패널 바닥에 서는 한 줄: 왼쪽 `본문에 넣기`, 오른쪽 `사용함` 켜고 끄기 · `복사` · `⋯`. 조각을 읽기 전에는 넣거나 복사할 수 없다. */
 export function ReferenceReaderFooter({
 	item,
-	unlinking,
-	onInsert,
-	onCopy,
+	linking: { pending, isUsed, insert, setUsed },
 	onUnlink,
 }: {
 	item: InboxListItem;
-	unlinking: boolean;
-	onInsert: (detail: InboxDetail) => boolean;
-	onCopy: (detail: InboxDetail) => Promise<boolean>;
+	linking: Linking;
 	onUnlink: () => void;
 }) {
 	const { api, m } = useInboxUi();
 	const inserted = useFlashFlag();
-	const copied = useFlashFlag();
+	const { copied, copy } = useCopyItem(item);
 	const { data } = useQuery(itemOptions(api, item.id));
-	const copyLabel = copied.active ? m.copied : m.copy;
+	const busy = pending !== undefined;
+	const used = isUsed(item);
+	const copyLabel = copied ? m.copied : m.copy;
 	return (
 		<div className="flex items-center justify-between gap-2">
 			<Button
 				variant="secondary"
 				size="sm"
-				disabled={!data}
-				onClick={() => {
-					if (data && onInsert(data)) inserted.flash();
-				}}
+				loading={pending?.kind === "insert"}
+				disabled={!data || busy}
+				onClick={() =>
+					void insert(item).then((ok) => {
+						if (ok) inserted.flash();
+					})
+				}
 			>
-				<Icon icon={inserted.active ? Check : ArrowDownToLine} size="sm" />
+				{pending?.kind === "insert" ? null : <Icon icon={inserted.active ? Check : ArrowDownToLine} size="sm" />}
 				{inserted.active ? m.inserted : m.insertToBody}
 			</Button>
 			<div className="flex shrink-0 items-center gap-0.5">
-				<Tooltip label={copyLabel}>
+				<Tooltip label={used ? m.unmarkUsed : m.markUsed} keepOnClick>
+					<ToggleButton
+						size="sm"
+						iconOnly
+						pressed={used}
+						aria-label={m.markUsed}
+						disabled={busy}
+						onClick={() => void setUsed(item, !used)}
+					>
+						<Icon icon={Check} size="sm" />
+					</ToggleButton>
+				</Tooltip>
+				<Tooltip label={copyLabel} keepOnClick>
 					<Button
 						variant="quiet"
 						size="sm"
 						iconOnly
 						aria-label={copyLabel}
 						disabled={!data || copyTextOf(data) === ""}
-						onClick={() =>
-							data &&
-							void onCopy(data).then((ok) => {
-								if (ok) copied.flash();
-							})
-						}
+						onClick={copy}
 					>
-						<Icon icon={copied.active ? Check : Copy} size="sm" />
+						<Icon icon={copied ? Check : Copy} size="sm" />
 					</Button>
 				</Tooltip>
-				<Tooltip label={m.openItem}>
-					<Button
-						variant="quiet"
-						size="sm"
-						iconOnly
-						aria-label={m.openItem}
-						onClick={() => api.navigate(itemPath(item.id))}
-					>
-						<Icon icon={ExternalLink} size="sm" />
-					</Button>
-				</Tooltip>
-				<Tooltip label={m.unlink}>
-					<Button variant="quiet" size="sm" iconOnly aria-label={m.unlink} loading={unlinking} onClick={onUnlink}>
-						{unlinking ? null : <Icon icon={Unlink} size="sm" />}
-					</Button>
-				</Tooltip>
+				<ReferenceMenu item={item} size="sm" disabled={busy} onUnlink={onUnlink} />
 			</div>
 		</div>
 	);

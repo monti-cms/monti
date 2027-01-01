@@ -69,6 +69,15 @@ export interface InboxLink {
 export interface InboxEntryLink {
 	collection: string;
 	entry_id: string;
+	/** 이 글에 썼다고 표시한 시각. 아직 쓰지 않았으면 `null`. 글마다 따로 남는다. */
+	used_at: Date | null;
+}
+
+export interface InboxEntryLinkInput {
+	collection: string;
+	entry_id: string;
+	/** 이 글에 썼는지. 생략하면 저장된 표시를 그대로 둔다(새 연결이면 쓰지 않은 것이다). */
+	used?: boolean;
 }
 
 export interface InboxTagCount {
@@ -132,7 +141,7 @@ export interface InboxCreateInput {
 	status?: InboxStatus;
 	/** 목록 맨 앞에 고정할지. 보관한 조각은 고정할 수 없다. */
 	pinned?: boolean;
-	entries?: InboxEntryLink[];
+	entries?: InboxEntryLinkInput[];
 }
 
 export type InboxUpdateInput =
@@ -144,7 +153,7 @@ export type InboxUpdateInput =
 			tags?: string[];
 			status?: InboxStatus;
 			pinned?: boolean;
-			entries?: InboxEntryLink[];
+			entries?: InboxEntryLinkInput[];
 			expected_updated_at?: string;
 	  }
 	| {
@@ -236,7 +245,7 @@ export default inboxAdmin;
 | 테이블 | 열 정의와 제약 |
 |---|---|
 | `inbox.items` | `id uuid PRIMARY KEY`, `title text`, `link_url text`, `link_title text`, `link_description text`, `link_image text`, `link_site_name text`, `body jsonb`, `tags text[] NOT NULL DEFAULT '{}'`, `status text NOT NULL DEFAULT 'inbox' CHECK (status IN ('inbox', 'archived'))`, `pinned_at timestamptz(3)`, `created_at timestamptz(3) NOT NULL DEFAULT date_trunc('milliseconds', now())`, `updated_at timestamptz(3) NOT NULL DEFAULT date_trunc('milliseconds', now())`.<br>제약: `CHECK (title IS NOT NULL OR link_url IS NOT NULL OR body IS NOT NULL)`(빈 조각 차단), `CHECK (link_url IS NOT NULL OR (link_title IS NULL AND link_description IS NULL AND link_image IS NULL AND link_site_name IS NULL))`.<br>색인: `(status, pinned_at DESC NULLS LAST, created_at DESC, id DESC)`, `(status, pinned_at DESC NULLS LAST, updated_at DESC, id DESC)`, `GIN (tags)`. |
-| `inbox.item_entries` | `item_id uuid NOT NULL REFERENCES inbox.items(id) ON DELETE CASCADE`, `collection text NOT NULL`, `entry_id uuid NOT NULL`, `created_at timestamptz(3) NOT NULL DEFAULT date_trunc('milliseconds', now())`, `PRIMARY KEY (item_id, collection, entry_id)`.<br>색인: `(collection, entry_id)`. |
+| `inbox.item_entries` | `item_id uuid NOT NULL REFERENCES inbox.items(id) ON DELETE CASCADE`, `collection text NOT NULL`, `entry_id uuid NOT NULL`, `used_at timestamptz(3)`, `created_at timestamptz(3) NOT NULL DEFAULT date_trunc('milliseconds', now())`, `PRIMARY KEY (item_id, collection, entry_id)`.<br>색인: `(collection, entry_id)`. |
 
 - **동적 컬렉션 참조**: 컬렉션 테이블(`<collection>`)은 스키마 변경으로 생성·삭제되므로 `inbox.item_entries.entry_id`에는 DB 외래 키를 걸지 않고, 쓰기 시점에 원글 행을 잠그고 활성 여부를 검사한 뒤 삭제 이벤트(`onEvent`)로 고아 연결을 정리한다.
 
@@ -283,6 +292,9 @@ export default inboxAdmin;
   - 지정한 각 `{ collection, entry_id }`는 중복 제거 후 검증한다.
   - **새로 추가되는 연결**은 `ctx.schema.collections`에 존재하는 컬렉션인지 확인한 뒤, 해당 컬렉션 테이블(`<collection>`)의 대상 행을 UUID 정렬 순으로 **`FOR SHARE` 잠금 조회**해 행이 존재하고 `trashed_at IS NULL`인지 확인한다(없거나 휴지통에 있으면 `BAD_REQUEST`). 이로써 동시 `trash.move`·`trash.delete`와 직렬화되어 삭제 직후 고아 연결이 커밋되는 경합을 막는다.
   - `inbox.update`에서 기존에 이미 저장되어 있던 연결은 휴지통 이동·삭제되었더라도 그대로 유지할 수 있다.
+- **글에 쓴 표시(`entries[].used`)**: 조각을 그 글에 이미 썼는지를 연결마다 `inbox.item_entries.used_at`에 남긴다. 연결은 그대로이므로 출처를 잃지 않고, 한 글에 썼다고 표시해도 다른 글의 표시는 바뀌지 않는다.
+  - `true`면 지금 시각(밀리초)을 적되 이미 쓴 연결은 처음 표시한 시각을 지키고, `false`면 `null`로 비운다. 생략하면 저장된 표시를 그대로 둔다. 새로 더하는 연결은 `true`일 때만 쓴 것으로 시작한다.
+  - 표시가 실제로 바뀐 때만 연결 변경으로 보아 `updated_at`을 갱신한다.
 
 ### 5.2 `inbox.list` · `inbox.tags` (`defineRead`)
 
@@ -435,8 +447,14 @@ packages/inbox/src/
 - **편집기 하단 상태 줄 `자료` 패널 (`statusBar`, `frame: "none"`) & `/인박스` 슬래시 명령 (`editorSlash`)**:
   - `when(ctx)`는 저장된 글 편집 화면(`ctx.screen === "editor"`, `ctx.entryId`가 있고 `"new"`가 아니며 `ctx.collection`이 있음)에서만 참이다.
   - 배지(`useBadge`)는 현재 글에 연결된 조각 수(`inbox.list({ collection, entry_id })`의 `total`)를 표시한다.
-  - `frame: "none"`으로 `FloatingPanel(surface="floating", height="fill", scroll="none")`을 직접 소유해 중복 상단바를 없애고, 상하좌우 균일한 `p-4` 본문 여백과 단일 헤더(`자료 N` 또는 하위 화면 시 `leadingAction` 아이콘 전용 `←` + 조각 이름/`찾기` + `⌄` + `×`) 아래 참고 카드(`BlockBox surface="block"`)를 보여 준다. 이미지 조각은 폭에 맞춘 미리보기 그림을, 메모·링크 조각은 본문 요약(링크 주소는 빼고, 주소뿐이면 링크 설명)을 바로 보여 주며, `본문에 넣기`와 `복사`는 본문에 이미 있는 링크를 더하지 않는다. 카드를 눌러 **패널 안에서 전문 읽기(`ReadingDoc compact`)**로 드릴다운할 수 있다. 읽는 동안 패널은 세 구역이다: 머리(조각 이름, 길면 말줄임) · 흰 종이 본문(`FloatingPanel body="paper"`, 글 아래에 링크 띠) · 바닥 고정 줄(왼쪽 `본문에 넣기`, 오른쪽 아이콘 전용 `복사` · `원본 열기` · `연결 해제`). 본문을 내려도 바닥 줄과 연결 실패 안내는 제자리에 있다.
-  - **`/인박스` 슬래시 명령 (`editorSlash`)**: 저장된 글 본문에서 `/인박스`(별칭 `자료`·`inbox`·`참고`·`scrap`)를 실행하면 커서 아래 `CommandList` 팝오버가 열려 현재 글에 연결된 조각을 상단에, 인박스 검색 결과를 하단에 보여 준다. 조각을 고르면 커서 자리에 블록을 삽입하고 미연결 조각이면 현재 글에 자동 연결한다.
+  - `frame: "none"`으로 `FloatingPanel(surface="floating", body="paper", height="fill", scroll="none")`을 직접 소유해 중복 상단바를 없앤다. 단일 헤더(`자료 N` 또는 하위 화면 시 `leadingAction` 아이콘 전용 `←` + 조각 이름/`찾기` + `⌄` + `×`) 아래 목록 · 찾기 · 전문 읽기가 모두 한 장의 흰 종이 위에 선다. 조각마다 카드 틀을 두르지 않는다.
+  - **목록**: 조각 하나가 조용한 한 줄(`ExcerptRow`)이다. 쉴 때는 제목 한 줄 · 메모 두 줄(링크 주소는 빼고, 메모가 없으면 링크 설명) · 도메인만, 이미지 조각은 앞에 작은 그림을 함께 보인다. 제목 없는 메모는 본문 두 줄이 제목을 대신한다. 줄을 누르면 패널 안에서 전문을 읽는다.
+    - 가리키거나 키보드로 들어오면 줄 오른쪽 위에 아이콘 단추 셋(`본문에 넣기` · `사용함으로 표시` · `⋯`)이 글 위에 겹쳐 뜬다. 줄 높이와 줄바꿈은 그대로다. `⋯` 메뉴는 `복사` · `원문 열기`(링크일 때) · `인박스에서 열기` · `연결 해제`다.
+    - **`사용함 N`**: 지금 글에 쓴 조각(`used_at`)은 남은 조각 아래 가는 선을 긋고 따로 모은다. 처음에는 펼쳐져 있고 머리 줄을 눌러 접는다. 쓴 조각은 체크 + 취소선 제목 + 도메인 한 줄로 줄고, 가리키면 `되돌리기`와 `⋯`(`본문에 넣기` 포함)가 뜬다. 연결은 남으므로 `자료 N`과 상태 줄 배지는 늘 연결한 전체 수다. 할 일 목록처럼 보이는 빈 동그라미는 두지 않는다.
+    - **저절로 사용함**: 목록 · 전문 읽기 · `/인박스`에서 본문에 넣으면 그 조각을 지금 글에 쓴 것으로 표시한다. 넣은 뒤 표시에 실패하면 넣은 글은 그대로 두고 알린다.
+  - **전문 읽기**: 머리(조각 이름, 길면 말줄임) · 흰 종이 본문(`ReadingDoc compact`, 글 아래에 링크 띠) · 바닥 고정 줄 세 구역이다. 바닥 줄은 왼쪽 `본문에 넣기`, 오른쪽 아이콘 전용 `사용함으로 표시` 토글(`aria-pressed`) · `복사` · `⋯`(`원문 열기` · `인박스에서 열기` · `연결 해제`)다. 본문을 내려도 바닥 줄과 실패 안내는 제자리에 있다. `본문에 넣기`와 `복사`는 본문에 이미 있는 링크를 더하지 않는다.
+  - **찾기**: 같은 줄 모양에 `연결` 단추만 늘 서 있다.
+  - **`/인박스` 슬래시 명령 (`editorSlash`)**: 저장된 글 본문에서 `/인박스`(별칭 `자료`·`inbox`·`참고`·`scrap`)를 실행하면 커서 아래 `CommandList` 팝오버가 열려 현재 글에 연결된 조각을 상단에, 인박스 검색 결과를 하단에 보여 준다. 조각을 고르면 커서 자리에 블록을 삽입하고, 한 번의 `inbox.update`로 현재 글에 쓴 자료로 연결한다(이미 연결된 조각이면 표시만 남긴다).
 
 ## 8. 작업 단계
 
