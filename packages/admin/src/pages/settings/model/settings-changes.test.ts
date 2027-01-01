@@ -89,6 +89,10 @@ const CASES: [SettingsDraft, string[]][] = [
 	[locales("fr", "ja", "en"), ["localeSource fr", "localeAdded fr", "localeRemoved ko", "localeReordered"]],
 	[edited(mapped((mine) => ({ ...mine, memo: { label: "메모", fields: { a: TEXT } } }))), ["collectionAdded 메모"]],
 	[edited((edit) => dropCollection(edit, "tags")), ["collectionRemoved tags"]],
+	[
+		edited(mapped((mine) => ({ tags: mine.tags as Collection, posts: mine.posts as Collection }))),
+		["collectionsReordered"],
+	],
 	[edited(typedInfo({ label: "아티클" })), ["collectionEdited 아티클"]],
 	[edited(typedInfo({ icon: "rocket" })), ["collectionEdited 글"]],
 	[edited(typedInfo({ body: true }, "tags")), ["collectionEdited tags"]],
@@ -171,6 +175,7 @@ describe("통합 초안 요약", () => {
 				editSiteName({}, "블로그", "저널"),
 				locales("en", "ja", "fr"),
 				edited((edit) => dropCollection(edit, "tags")),
+				edited(mapped((mine) => ({ tags: mine.tags as Collection, posts: mine.posts as Collection }))),
 				edited(mapped((mine) => ({ ...mine, memo: { fields: {} } }))),
 				edited(typedInfo({ body: false })),
 				edited(removed("hero.영상.note")),
@@ -182,6 +187,7 @@ describe("통합 초안 요약", () => {
 		).toEqual([
 			[{ tab: "site" }],
 			Array.from({ length: 3 }, () => ({ tab: "languages" })),
+			[place({})],
 			[place({})],
 			[place({ collection: "memo" })],
 			[place({ collection: "posts" })],

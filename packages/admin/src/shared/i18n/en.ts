@@ -539,6 +539,7 @@ export const en: Messages = {
 				collectionEdited: "Edited",
 				collectionBodyOff: "Body off",
 				collectionRemoved: "Deleted",
+				collectionsReordered: "Reordered",
 				fieldAdded: "Added",
 				fieldEdited: "Edited",
 				fieldRemoved: "Deleted",

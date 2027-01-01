@@ -25,6 +25,7 @@ export function ChangesPopover({ work: { changes, pending, goToChange } }: { wor
 	const nameOf = ({ kind, label }: SettingsChange): string => {
 		if (kind === "siteName") return m.site.name;
 		if (kind === "localeReordered") return m.languages.title;
+		if (kind === "collectionsReordered") return m.collections.nav;
 		return kind === "localeSource" || kind === "localeAdded" || kind === "localeRemoved"
 			? localeLabel(label, uiLocale)
 			: label;
@@ -49,6 +50,7 @@ export function ChangesPopover({ work: { changes, pending, goToChange } }: { wor
 					<PopupListItem
 						key={change.id}
 						label={nameOf(change)}
+						wrap
 						tag={m.changes.kinds[change.kind]}
 						tone={TONE[change.kind]}
 						onClick={() => {

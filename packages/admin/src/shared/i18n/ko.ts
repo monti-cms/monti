@@ -525,6 +525,7 @@ export interface Messages {
 				| "collectionEdited"
 				| "collectionBodyOff"
 				| "collectionRemoved"
+				| "collectionsReordered"
 				| "fieldAdded"
 				| "fieldEdited"
 				| "fieldRemoved"
@@ -1301,6 +1302,7 @@ export const ko: Messages = {
 				collectionEdited: "수정",
 				collectionBodyOff: "본문 끄기",
 				collectionRemoved: "삭제",
+				collectionsReordered: "순서 변경",
 				fieldAdded: "추가",
 				fieldEdited: "수정",
 				fieldRemoved: "삭제",

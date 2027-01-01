@@ -27,8 +27,10 @@ const TAG_TONE = {
 
 export interface PopupListItemProps
 	extends Omit<ComponentProps<"button">, "className" | "style" | "type" | "children"> {
-	/** 줄 이름(무엇인지). 한 줄로 줄인다. */
+	/** 줄 이름(무엇인지). 기본은 한 줄로 줄이고, `wrap`이면 줄을 바꿔 끝까지 보인다. */
 	label: ReactNode;
+	/** 긴 경로처럼 끝의 이름을 가리면 안 되는 줄에서 줄바꿈을 허용한다. */
+	wrap?: boolean;
 	/** 오른쪽 칸의 짧은 갈래 이름(`원문 바뀜` · `미확인`). */
 	tag?: ReactNode;
 	/** 갈래 이름의 결. `warning`은 원문 바뀜 색, `danger`는 원문 삭제처럼 사라진 것의 빨강이다. */
@@ -41,9 +43,17 @@ export interface PopupListItemProps
 
 /**
  * 목록 한 줄: 올리거나 누르면 채움(`state-layer`)이 서는 단추. 왼쪽 칸에 이름과 설명이 위아래로, 오른쪽 칸에 갈래 이름만 선다.
- * 이름과 설명은 왼쪽 칸 안에서 한 줄로 줄어 오른쪽 칸을 침범하지 않는다.
+ * 기본은 왼쪽 칸 안에서 한 줄로 줄고, `wrap`을 주면 긴 경로도 끝까지 줄을 바꿔 보인다.
  */
-export function PopupListItem({ label, tag, tone = "neutral", detail, selected, ...rest }: PopupListItemProps) {
+export function PopupListItem({
+	label,
+	wrap = false,
+	tag,
+	tone = "neutral",
+	detail,
+	selected,
+	...rest
+}: PopupListItemProps) {
 	return (
 		<li className="flex">
 			<button
@@ -51,10 +61,10 @@ export function PopupListItem({ label, tag, tone = "neutral", detail, selected, 
 				type="button"
 				data-slot="popup-list-item"
 				aria-current={selected || undefined}
-				className={`state-layer flex min-h-9 w-full min-w-0 cursor-pointer items-center justify-between gap-4 rounded-control border-0 bg-transparent px-2.5 py-2 text-start font-sans text-ink outline-none aria-current:bg-selected ${focusRing}`}
+				className={`state-layer flex min-h-9 w-full min-w-0 cursor-pointer justify-between gap-4 rounded-control border-0 bg-transparent px-2.5 py-2 text-start font-sans text-ink outline-none aria-current:bg-selected ${wrap ? "items-start" : "items-center"} ${focusRing}`}
 			>
 				<span data-slot="popup-list-item-main" className="flex min-w-0 flex-1 flex-col gap-0.5">
-					<span className="truncate font-semibold text-type-label">{label}</span>
+					<span className={`${wrap ? "wrap-anywhere" : "truncate"} font-semibold text-type-label`}>{label}</span>
 					{detail === undefined ? null : (
 						<span data-slot="popup-list-item-detail" className="truncate text-ink-soft text-type-caption">
 							{detail}

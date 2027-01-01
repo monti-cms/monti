@@ -17,6 +17,7 @@ export type SettingsChangeKind =
 	| "collectionEdited"
 	| "collectionBodyOff"
 	| "collectionRemoved"
+	| "collectionsReordered"
 	| "fieldAdded"
 	| "fieldEdited"
 	| "fieldRemoved"
@@ -165,7 +166,7 @@ function keptCollectionChanges(edit: CollectionsEdit, key: string, base: Collect
 }
 
 function collectionChanges(edit: CollectionsEdit): SettingsChange[] {
-	return namesIn(edit.base, edit.mine).flatMap((key) => {
+	const items = namesIn(edit.base, edit.mine).flatMap((key) => {
 		const [before, after] = [own(edit.base, key), own(edit.mine, key)];
 		const label = (after ?? before)?.label || key;
 		// 지운 컬렉션의 키로는 옮기지 않는다.
@@ -173,6 +174,9 @@ function collectionChanges(edit: CollectionsEdit): SettingsChange[] {
 		if (before === undefined) return [schemaChange("collectionAdded", key, label, { collection: key })];
 		return keptCollectionChanges(edit, key, before, after);
 	});
+	return isOrderChanged(Object.keys(edit.base), Object.keys(edit.mine))
+		? [...items, schemaChange("collectionsReordered", "", "", {})]
+		: items;
 }
 
 /** 초안에 담긴 변경 모두. 새로 만들거나 지운 것은 그 안의 것까지 한 건으로 센다. */

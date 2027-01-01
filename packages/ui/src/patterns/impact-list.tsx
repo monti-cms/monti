@@ -12,7 +12,7 @@ export function ImpactList({ children }: ImpactListProps) {
 	return (
 		<ul
 			data-slot="impact-list"
-			className="m-0 flex list-none flex-col divide-y divide-line-soft rounded-control bg-fill p-0"
+			className="m-0 flex list-none flex-col divide-y divide-line rounded-control bg-fill p-0"
 		>
 			{children}
 		</ul>
