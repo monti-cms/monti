@@ -1,5 +1,6 @@
 import { Input as InputPrimitive } from "@base-ui/react/input";
 import { Search, X } from "lucide-react";
+import type { KeyboardEvent } from "react";
 import { type FieldSize, Icon } from "../foundation.ts";
 import { cn } from "../lib/utils.ts";
 
@@ -19,6 +20,8 @@ export interface SearchInputProps {
 	maxLength?: number;
 	autoFocus?: boolean;
 	onBlur?: () => void;
+	/** 검색칸에서 목록으로 내려가는 화살표처럼, 부르는 쪽이 쓰는 키. */
+	onKeyDown?: (event: KeyboardEvent<HTMLInputElement>) => void;
 }
 
 /** 앞에 돋보기, 값이 있으면 지우기 `×`, 끝에 고르기 칸이 서는 검색칸. 칸 전체가 하나의 채운 면이다. */
@@ -33,6 +36,7 @@ export function SearchInput({
 	maxLength,
 	autoFocus,
 	onBlur,
+	onKeyDown,
 	...rest
 }: SearchInputProps) {
 	return (
@@ -57,6 +61,7 @@ export function SearchInput({
 				maxLength={maxLength}
 				autoFocus={autoFocus}
 				onBlur={onBlur}
+				onKeyDown={onKeyDown}
 				aria-label={rest["aria-label"] ?? placeholder}
 				onValueChange={(next) => onValueChange(next)}
 				className="h-full min-w-0 flex-1 border-0 bg-transparent p-0 font-sans text-ink text-type-menu outline-none placeholder:text-ink-soft [&::-webkit-search-cancel-button]:appearance-none"

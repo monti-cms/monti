@@ -159,6 +159,7 @@ export {
 	FootnoteList,
 	type FootnoteListProps,
 } from "./patterns/footnote-list.tsx";
+export { IconPicker, type IconPickerGroup, type IconPickerProps } from "./patterns/icon-picker.tsx";
 export { LoadMore, type LoadMoreProps } from "./patterns/load-more.tsx";
 export {
 	LocaleMenu,

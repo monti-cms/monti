@@ -380,6 +380,10 @@ Lucide 아이콘을 한 굵기(1.75)와 세 크기(`sm` 14 · `md` 16 · `lg` 20
 
 앞에 14px 돋보기가 서고, 값이 있으면 24px 지우기 `×`가 서는 검색칸이다. 검색칸 전체가 하나의 채운 면이고, 크기(`sm` · `md`)와 초점 모양은 Input과 같다. `shape`는 `data-shape`로만 남고 모양은 늘 `control` 모서리다. 스토리: `search-input.stories.tsx`.
 
+#### IconPicker
+
+이름표가 달린 아이콘 고르기 칸이다. 고른 아이콘과 이름을 보이는 버튼을 누르면 검색칸 · `기본값` 줄 · 32px 아이콘 격자(8칸)가 있는 판이 열린다. 판만 스크롤하고 검색칸은 위에 붙어 있다. Tab은 격자에 한 번만 멈추고 그 안은 화살표로 다닌다. 고르거나 Escape로 닫으면 초점이 여는 버튼으로 돌아온다. 검색은 부르는 쪽이 `query`로 걸러 `groups`로 넘긴다. 스토리: `icon-picker.stories.tsx`.
+
 #### ToggleButton
 
 켜고 끄는 머리 줄 버튼(`글 설정`, 서식 막대)이다. 꺼지면 투명 바탕에 흐린 글자이고 가리키면 `state-layer`가 덮인다. 켜지면 `selected` 바탕에 본 글자로 서고 `aria-pressed`로 알린다. `size`는 `sm` 28 · `md` 32px이고, `iconOnly`면 정사각형이다. 스토리: `controls.stories.tsx`.
