@@ -27,19 +27,21 @@ export function extractLinkUrl(value: string): string | null {
 	return null;
 }
 
-/** 여러 줄 입력에서 링크로 뽑힌 줄만 빼고 남은 메모 문단 줄들을 추린다. */
-export function memoParagraphsOf(value: string, extractedUrl: string | null): string[] {
-	let skipped = false;
-	const lines: string[] = [];
-	for (const raw of value.split(/\r?\n/)) {
-		const line = raw.trim();
-		if (!skipped && extractedUrl !== null && line === extractedUrl) {
-			skipped = true;
-			continue;
-		}
-		if (line !== "") lines.push(line);
-	}
-	return lines;
+/**
+ * 적은 차례대로 줄마다 문단 하나. 링크로 뽑은 줄은 주소를 그대로 보이는 링크가 된다. 미리보기가 따라간 최종 주소는 적은 것과
+ * 다를 수 있어, 조각의 `link.url`과 어긋나지 않도록 저장할 주소(`href`)를 적는다.
+ */
+export function captureParagraphs(value: string, extractedUrl: string | null, href = extractedUrl): Block[] {
+	const lines = value.split(/\r?\n/).map((line) => line.trim());
+	return lines.filter(Boolean).map((line) => ({
+		id: crypto.randomUUID(),
+		type: "paragraph",
+		content: [
+			href !== null && line === extractedUrl
+				? { type: "text", text: href, marks: [{ type: "link", href }] }
+				: { type: "text", text: line },
+		],
+	}));
 }
 
 /** 올린 파일 하나를 담는 블록. */

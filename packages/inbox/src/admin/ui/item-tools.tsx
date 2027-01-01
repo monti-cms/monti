@@ -1,4 +1,4 @@
-import { ButtonLink, Icon } from "@monti-cms/ui";
+import { ButtonLink, Icon, Tooltip } from "@monti-cms/ui";
 import { ArrowUpRight } from "lucide-react";
 import type { InboxListItem } from "./client.ts";
 import { useInboxUi } from "./inbox-context.tsx";
@@ -10,17 +10,18 @@ export function SourceButton({ item }: { item: InboxListItem }) {
 	const source = safeUrl(item.link?.url);
 	if (!source) return null;
 	return (
-		<ButtonLink
-			variant="quiet"
-			size="xs"
-			href={source}
-			target="_blank"
-			rel="noopener noreferrer"
-			aria-label={m.openSource}
-			title={m.openSource}
-			onClick={(event) => event.stopPropagation()}
-		>
-			<Icon icon={ArrowUpRight} size="sm" />
-		</ButtonLink>
+		<Tooltip label={m.openSource}>
+			<ButtonLink
+				variant="quiet"
+				size="xs"
+				href={source}
+				target="_blank"
+				rel="noopener noreferrer"
+				aria-label={m.openSource}
+				onClick={(event) => event.stopPropagation()}
+			>
+				<Icon icon={ArrowUpRight} size="sm" />
+			</ButtonLink>
+		</Tooltip>
 	);
 }

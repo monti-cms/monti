@@ -1,6 +1,7 @@
 import { BlockBox, Button, Icon, ItemLink, Tooltip } from "@monti-cms/ui";
 import { ArrowDownToLine, ArrowUpRight, Check, Copy, ExternalLink, Unlink } from "lucide-react";
 import { type MouseEvent, type ReactNode, useEffect, useRef, useState } from "react";
+import { memoOf } from "../model/link.ts";
 import type { InboxListItem } from "./client.ts";
 import { useInboxUi } from "./inbox-context.tsx";
 import { isFallbackName, itemPath, nameOf, safeUrl, siteOf } from "./item-text.ts";
@@ -56,7 +57,7 @@ export function ReferenceCard({ item, onRead, onInsert, onCopy, trailing }: Refe
 	const { link, excerpt, preview_media_id, tags } = item;
 	const name = nameOf(item, m);
 	const heading = item.title || link?.title;
-	const text = heading ? excerpt || link?.description : undefined;
+	const text = heading ? memoOf(item) || link?.description : undefined;
 	const image = safeUrl(link?.image);
 	const source = safeUrl(link?.url);
 	const fallback = isFallbackName(item);

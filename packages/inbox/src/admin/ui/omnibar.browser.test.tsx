@@ -50,7 +50,14 @@ it("INB-ADM-7 확장 캡처 카드에 메모를 적고 닫으면 문단 조각�
 	await expect.poll(() => shown(card("새 아이디어 메모"))).toBe(true);
 });
 
-it("INB-ADM-8 주소를 적으면 미리보기와 함께, 미리보기를 못 읽으면 주소만 저장한다", async () => {
+/** 주소를 그대로 적은 링크 문단. */
+const linkParagraph = (url: string) => ({
+	id: expect.any(String),
+	type: "paragraph",
+	content: [{ type: "text", text: url, marks: [{ type: "link", href: url }] }],
+});
+
+it("INB-ADM-8 주소를 적으면 미리보기와 함께, 미리보기를 못 읽으면 주소만 저장하고 본문에도 주소를 링크로 남긴다", async () => {
 	const link = {
 		url: "https://inkandswitch.com/local-first",
 		title: "로컬 퍼스트",
@@ -72,7 +79,9 @@ it("INB-ADM-8 주소를 적으면 미리보기와 함께, 미리보기를 못 �
 	await expect.poll(() => shown(page.getByText("inkandswitch.com", { exact: true }))).toBe(true);
 	await button("닫기").click();
 	// INB-ADM-8.1
-	await expect.poll(() => inbox.create.mock.calls.map(([input]) => input)).toStrictEqual([{ link }]);
+	await expect
+		.poll(() => inbox.create.mock.calls.map(([input]) => input))
+		.toStrictEqual([{ link, body: { blocks: [linkParagraph(link.url)] } }]);
 
 	await openComposer();
 	await omnibar().fill("https://closed.example/post");
@@ -81,7 +90,10 @@ it("INB-ADM-8 주소를 적으면 미리보기와 함께, 미리보기를 못 �
 	// INB-ADM-8.2
 	await expect
 		.poll(() => inbox.create.mock.calls[1]?.[0])
-		.toStrictEqual({ link: { url: "https://closed.example/post" } });
+		.toStrictEqual({
+			link: { url: "https://closed.example/post" },
+			body: { blocks: [linkParagraph("https://closed.example/post")] },
+		});
 });
 
 it("INB-ADM-9 파일을 정한 미디어 폴더에 올리고 종류에 맞는 조각을 만든다", async () => {

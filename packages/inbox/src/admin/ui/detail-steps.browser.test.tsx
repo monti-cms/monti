@@ -133,7 +133,7 @@ it("INB-ADM-37 저장하는 중에 떠나면 저장이 끝나기를 기다렸다
 	watching.disconnect();
 });
 
-it("INB-ADM-38 모은 목적에 따라 출처 · 그림 · 제목 가운데 하나를 맨 위에 보인다", async () => {
+it("INB-ADM-38 어떤 조각이든 제목 다음에 본문을 보이고 링크는 그 아래에 붙인다", async () => {
 	const image = { id: "b1", type: "image", attrs: { mediaId: "m1" } };
 	openInbox(
 		fakeInbox([
@@ -156,9 +156,9 @@ it("INB-ADM-38 모은 목적에 따라 출처 · 그림 · 제목 가운데 하�
 		return tops.sort((a, b) => a.top - b.top).map(({ part }) => part);
 	};
 	// INB-ADM-38.1
-	expect(await order("링크")).toEqual(["출처", "제목", "본문"]);
+	expect(await order("링크")).toEqual(["제목", "본문", "출처"]);
 	// INB-ADM-38.2
-	expect(await order("사진")).toEqual(["본문", "제목"]);
+	expect(await order("사진")).toEqual(["제목", "본문"]);
 	// INB-ADM-38.3
 	expect(await order("생각")).toEqual(["제목", "본문"]);
 });

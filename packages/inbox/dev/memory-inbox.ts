@@ -3,6 +3,8 @@ import type { Fixtures } from "../../admin/src/fixtures/scenarios.ts";
 import { AdminClientError } from "../../admin/src/shared/api/client.ts";
 import { entries } from "../../admin/src/shared/api/memory/entries.ts";
 import { createMemoryClient, type MemoryClient } from "../../admin/src/shared/api/memory-client.ts";
+import { captureParagraphs, extractLinkUrl } from "../src/admin/model/capture.ts";
+import { hasLinkTo } from "../src/operations/doc.ts";
 import type { InboxPromoteInput, PromoteResult, PromoteWarning, StoredItem } from "../src/types.ts";
 import { createInboxStore, doc, stored } from "./memory-store.ts";
 
@@ -12,12 +14,20 @@ const HOUR = 3_600_000;
 
 type Scenario = "default" | "extreme" | "empty";
 
-const link = (url: string, title: string, description: string, site: string, image: string | null = null) => ({
+/** 캡처 카드로 남긴 링크 조각. 본문은 주소 한 줄이고(안전하지 않은 주소는 글로만 남는다), `memo`를 적었으면 그 아래에 이어진다. */
+const link = (
+	url: string,
+	title: string,
+	description: string,
+	site: string,
+	{ image = null, memo = [] }: { image?: string | null; memo?: string[] } = {},
+) => ({
 	link_url: url,
 	link_title: title,
 	link_description: description,
 	link_site_name: site,
 	link_image: image,
+	body: { blocks: captureParagraphs([url, ...memo].join("\n"), extractLinkUrl(url)) },
 });
 
 const media = (type: "image" | "file", mediaId: string | undefined): Block => ({
@@ -59,6 +69,8 @@ function syncMediaUses(state: Fixtures, rows: readonly StoredItem[]): Fixtures {
 /** 링크 · 메모 · 그림 · 파일이 섞인 조각들. */
 function pieces({ media: files, entries: posts }: Fixtures): Partial<StoredItem>[] {
 	const images = files.filter((file) => file.mime_type.startsWith("image/"));
+	/** 링크 그림으로 쓸 데모 이미지의 바깥 주소. */
+	const ogImage = (index: number) => (images[index]?.url ? `${location.origin}${images[index].url}` : null);
 	const pdf = files.find((file) => !file.mime_type.startsWith("image/"));
 	const linked = posts
 		.filter((entry) => entry.collection === "posts")
@@ -71,7 +83,7 @@ function pieces({ media: files, entries: posts }: Fixtures): Partial<StoredItem>
 				"로컬 퍼스트 소프트웨어",
 				"클라우드가 아니라 내 기기에 있는 데이터를 기준으로 삼는 앱 설계 원칙 일곱 가지.",
 				"inkandswitch.com",
-				images[0]?.url ? `${location.origin}${images[0].url}` : null,
+				{ image: ogImage(0) },
 			),
 			tags: ["설계", "읽을거리"],
 			entries: linked.slice(0, 1),
@@ -93,12 +105,22 @@ function pieces({ media: files, entries: posts }: Fixtures): Partial<StoredItem>
 				"타입으로 읽는 이벤트 버스",
 				"이벤트 이름과 페이로드를 한 타입에서 끌어내는 방법.",
 				"typesafe.ai",
+				{ image: ogImage(1), memo: ["세 번째 예제가 지금 코드와 같다."] },
 			),
 			title: "이벤트 버스 글에 인용하기",
-			body: doc("세 번째 예제가 지금 코드와 같다."),
 			tags: ["개발"],
 		},
 		{ body: { blocks: [media("image", images[2]?.id)] }, title: "표지 후보" },
+		{
+			...link(
+				"https://www.nngroup.com/articles/progressive-disclosure/",
+				"Progressive Disclosure",
+				"처음에는 꼭 필요한 것만 보이고 나머지는 찾을 때 꺼내 보이는 화면 설계.",
+				"Nielsen Norman Group",
+				{ memo: ["설정 화면을 줄일 때 다시 읽기."] },
+			),
+			tags: ["설계"],
+		},
 		{ body: doc("검색창과 메모창이 하나면 무엇을 먼저 할지 정하지 않아도 된다.") },
 		{ body: { blocks: [media("file", pdf?.id)] }, tags: ["자료"] },
 		{
@@ -162,12 +184,19 @@ function seed(state: Fixtures, scenario: Scenario): StoredItem[] {
 		{ ...link(`https://example.com/${"a".repeat(400)}`, LONG, LONG, LONG) },
 		{
 			...link(
-				"javascript:alert(1)",
-				"안전하지 않은 주소",
-				"눌러도 열리지 않아야 한다.",
+				"https://example.com/broken-image",
+				"그림을 불러오지 못하는 링크",
+				"그림 자리 없이 보인다.",
 				"example.com",
-				"javascript:alert(2)",
+				{
+					image: `${location.origin}/missing.png`,
+				},
 			),
+		},
+		{
+			...link("javascript:alert(1)", "안전하지 않은 주소", "눌러도 열리지 않아야 한다.", "example.com", {
+				image: "javascript:alert(2)",
+			}),
 		},
 		...Array.from({ length: 60 }, (_, index) => ({
 			body: doc(`메모 ${index + 1}. ${"이어지는 말 ".repeat(index % 9)}`),
@@ -211,14 +240,14 @@ function rekeyDemoBlocks(blocks: readonly Block[]): Block[] {
 	return apply(blocks);
 }
 
-/** 조각 하나를 글의 블록들로 옮긴다: 제목 · 링크 · 본문. */
+/** 조각 하나를 글의 블록들로 옮긴다: 제목 · 링크 · 본문. 본문에 이미 있는 링크는 더하지 않는다. */
 function blocksOf({ title, link_url, link_title, body }: StoredItem): Block[] {
 	const id = () => crypto.randomUUID();
 	return [
 		...(title
 			? [{ id: id(), type: "heading", attrs: { level: 2 }, content: [{ type: "text" as const, text: title }] }]
 			: []),
-		...(link_url
+		...(link_url && !hasLinkTo(body?.blocks ?? [], link_url)
 			? [
 					{
 						id: id(),

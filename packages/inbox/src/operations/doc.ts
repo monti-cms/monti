@@ -9,6 +9,13 @@ export function flatten(blocks: readonly Block[]): Block[] {
 	return blocks.flatMap((block) => [block, ...flatten(block.children ?? [])]);
 }
 
+/** 본문 어딘가(표 칸 포함)에 `href`로 가는 링크 마크가 있는지. */
+export function hasLinkTo(blocks: readonly Block[], href: string): boolean {
+	const inlines = flatten(blocks).flatMap(({ content, attrs }) => [content, attrs?.rows].flat(4));
+	const marks = inlines.flatMap((inline) => Object(inline).marks ?? []);
+	return marks.some((mark) => mark?.type === "link" && mark.href === href);
+}
+
 /** 블록이 직접 담은 글자. 줄바꿈은 빈칸 하나로 바꾼다. */
 function textOf(block: Block): string {
 	return (block.content ?? [])

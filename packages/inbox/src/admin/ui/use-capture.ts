@@ -1,7 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 import type { InboxCreateInput } from "../../types.ts";
-import { extractLinkUrl, mediaBlockForUpload, memoParagraphsOf } from "../model/capture.ts";
+import { captureParagraphs, extractLinkUrl, mediaBlockForUpload } from "../model/capture.ts";
 import { ensureUploadFolder, inboxOf } from "./client.ts";
 import { useInboxUi } from "./inbox-context.tsx";
 
@@ -9,10 +9,6 @@ import { useInboxUi } from "./inbox-context.tsx";
 
 /** URL을 치는 동안 글자마다 미리보기를 묻지 않도록 기다리는 시간(ms). */
 const LINK_DEBOUNCE = 250;
-
-const memoBody = (lines: readonly string[]): InboxCreateInput["body"] => ({
-	blocks: lines.map((text) => ({ id: crypto.randomUUID(), type: "paragraph", content: [{ type: "text", text }] })),
-});
 
 export interface ComposerDraft {
 	title: string;
@@ -96,8 +92,9 @@ export function useCapture() {
 		save: async (draft: ComposerDraft, preview: InboxCreateInput["link"], done?: () => void): Promise<boolean> => {
 			const title = draft.title.trim();
 			const url = extractLinkUrl(draft.text);
-			const lines = memoParagraphsOf(draft.text, url);
-			if (title === "" && url === null && lines.length === 0) return false;
+			const link = url === null ? undefined : (preview ?? { url });
+			const blocks = captureParagraphs(draft.text, url, link?.url);
+			if (title === "" && blocks.length === 0) return false;
 			if (savingRef.current) return false;
 			savingRef.current = true;
 			setSaving(true);
@@ -105,8 +102,8 @@ export function useCapture() {
 			try {
 				const input: InboxCreateInput = {
 					...(title !== "" && { title }),
-					...(url !== null && { link: preview ?? { url } }),
-					...(lines.length > 0 && { body: memoBody(lines) }),
+					...(link && { link }),
+					...(blocks.length > 0 && { body: { blocks } }),
 					...(draft.tags.length > 0 && { tags: [...draft.tags] }),
 				};
 				await create(input);

@@ -4,6 +4,7 @@ import { Banner, Button, Icon, ItemLink, Skeleton, Tooltip } from "@monti-cms/ui
 import { useQueries, useQuery } from "@tanstack/react-query";
 import { ArrowDownToLine, ArrowUpRight, Check, Copy, ExternalLink, Unlink } from "lucide-react";
 import { copyTextOf } from "../model/insert.ts";
+import { memoOf } from "../model/link.ts";
 import type { InboxDetail, InboxListItem } from "./client.ts";
 import { useInboxUi } from "./inbox-context.tsx";
 import { itemPath, safeUrl, siteOf } from "./item-text.ts";
@@ -132,7 +133,9 @@ export function ReferenceReader({
 			</div>
 			{data.body && data.body.blocks.length > 0 ? (
 				<ReadingDoc doc={data.body} media={media} idPrefix={`inbox-${data.id}-`} />
-			) : data.link?.description ? (
+			) : null}
+			{/* 본문이 주소뿐이면 읽을 것이 없으므로 원문의 설명을 함께 보인다. */}
+			{data.link?.description && memoOf(data) === null && !data.preview_media_id ? (
 				<p className="m-0 text-ink-soft text-type-body">{data.link.description}</p>
 			) : null}
 		</div>

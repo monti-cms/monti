@@ -1,6 +1,7 @@
 import type { Block, Doc } from "@monti-cms/core";
 import type { InboxLink } from "../../types.ts";
 import { isSafeExternalUrl } from "./capture.ts";
+import { hasLinkTo } from "./link.ts";
 
 // 조각을 편집기 본문에 넣을 블록 배열이나 클립보드 복사 문자열로 바꾸는 순수 계산.
 
@@ -49,10 +50,10 @@ function linkParagraph(link: InboxLink): Block {
 	};
 }
 
-/** 조각의 안전한 링크와 본문을 편집기 삽입용 블록 배열(새 고유 ID · 표 셀 포함 각주 참조 치환)로 만든다. */
+/** 조각의 안전한 링크와 본문을 편집기 삽입용 블록 배열(새 고유 ID · 표 셀 포함 각주 참조 치환)로 만든다. 본문에 이미 있는 링크는 더하지 않는다. */
 export function blocksForInsert({ title, link, body }: InsertableItem): Block[] {
 	const out: Block[] = [];
-	if (link && isSafeExternalUrl(link.url)) out.push(linkParagraph(link));
+	if (link && isSafeExternalUrl(link.url) && !hasLinkTo(body?.blocks ?? [], link.url)) out.push(linkParagraph(link));
 	if (body && body.blocks.length > 0) {
 		const map = new Map<string, string>();
 		collectIds(body.blocks, map);
@@ -93,7 +94,7 @@ function blockText(blocks: readonly Block[]): string[] {
 	});
 }
 
-/** 조각에서 클립보드에 복사할 읽기용 텍스트(표 셀 포함)를 뽑는다. */
+/** 조각에서 클립보드에 복사할 읽기용 텍스트(표 셀 포함)를 뽑는다. 본문 글에 이미 적힌 주소는 더하지 않는다. */
 export function copyTextOf(item: {
 	title: string | null;
 	link: InboxLink | null;
@@ -101,10 +102,8 @@ export function copyTextOf(item: {
 	body?: Doc | null;
 }): string {
 	const bodyLines = item.body ? blockText(item.body.blocks) : item.excerpt ? [item.excerpt] : [];
-	const parts = [
-		...(item.title ? [item.title] : []),
-		...(item.link && isSafeExternalUrl(item.link.url) ? [item.link.url] : []),
-		...bodyLines,
-	];
+	const url = item.link && isSafeExternalUrl(item.link.url) ? item.link.url : undefined;
+	const written = bodyLines.some((line) => line.split(/\s+/).some((word) => word === url));
+	const parts = [...(item.title ? [item.title] : []), ...(url && !written ? [url] : []), ...bodyLines];
 	return parts.join("\n");
 }

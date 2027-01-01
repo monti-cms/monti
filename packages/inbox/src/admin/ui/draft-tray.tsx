@@ -1,5 +1,5 @@
 import { Button, CountBadge, FloatingPanel, Icon, ItemLink, Thumbnail, ToggleButton, Tooltip } from "@monti-cms/ui";
-import { FileCheck2, Link2, ShoppingBasket, StickyNote, X } from "lucide-react";
+import { FileCheck2, FileStack, Link2, StickyNote, X } from "lucide-react";
 import { type MouseEvent, useState } from "react";
 import type { InboxListItem } from "./client.ts";
 import { useInboxUi } from "./inbox-context.tsx";
@@ -10,18 +10,20 @@ import { useDraftTray } from "./use-draft-tray.ts";
 
 // 초안 바구니: 조각을 읽으며 담아 둔 글감. 담은 것들로 새 글 초안 하나를 만든다.
 
-/** 상단 머리의 `초안 바구니` 단추. 담은 것이 있으면 개수를 보인다. */
+/** 상단 머리의 `초안 바구니` 아이콘 단추. 이름은 말풍선으로, 담은 것이 있으면 개수를 알약으로 보인다. */
 export function DraftTrayButton({ open, onToggle }: { open: boolean; onToggle: () => void }) {
 	const { m } = useInboxUi();
 	const { items } = useDraftTray();
+	const label = m.trayCount(items.length);
 	return (
-		<ToggleButton pressed={open} aria-label={m.trayCount(items.length)} onClick={onToggle}>
-			<span className="flex items-center gap-1.5">
-				<Icon icon={ShoppingBasket} size="sm" />
-				{m.tray}
-				{items.length > 0 ? <CountBadge>{items.length}</CountBadge> : null}
-			</span>
-		</ToggleButton>
+		<Tooltip label={label}>
+			<ToggleButton pressed={open} iconOnly={items.length === 0} aria-label={label} onClick={onToggle}>
+				<span className="flex items-center gap-1.5">
+					<Icon icon={FileStack} />
+					{items.length > 0 ? <CountBadge>{items.length}</CountBadge> : null}
+				</span>
+			</ToggleButton>
+		</Tooltip>
 	);
 }
 
