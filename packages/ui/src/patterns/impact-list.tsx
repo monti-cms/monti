@@ -7,10 +7,13 @@ export interface ImpactListProps {
 	children: ReactNode;
 }
 
-/** 대화상자 바탕 위에 바로 얹고 항목 사이만 가는 선으로 나눈 영향 목록. */
+/** 대화상자 바탕 위에 바로 얹고 항목 사이만 가는 선으로 나눈 영향 목록. 어두운 팝오버에서는 `line`이 바탕과 같아 `line-soft`로 선다. */
 export function ImpactList({ children }: ImpactListProps) {
 	return (
-		<ul data-slot="impact-list" className="m-0 flex list-none flex-col divide-y divide-line p-0">
+		<ul
+			data-slot="impact-list"
+			className="m-0 flex list-none flex-col divide-y divide-line p-0 in-data-[monti-surface=popover]:dark:divide-line-soft"
+		>
 			{children}
 		</ul>
 	);

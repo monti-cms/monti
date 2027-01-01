@@ -33,11 +33,16 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 export const Default: Story = {
-	name: "기본 · 삭제와 일반 변경의 색이 다르다",
-	play: async ({ canvas }) => {
-		await expect(canvas.getAllByRole("listitem")).toHaveLength(2);
+	name: "기본 · 삭제와 일반 변경의 색이 다르고 항목 사이 구분선이 바탕과 구분된다",
+	play: async ({ canvas, canvasElement }) => {
+		const items = canvas.getAllByRole("listitem");
+		await expect(items).toHaveLength(2);
 		const colors = ["언어 빼기", "분기 삭제"].map((tag) => getComputedStyle(canvas.getByText(tag)).color);
 		await expect(new Set(colors).size).toBe(2);
+		const surface = canvasElement.querySelector('[data-monti-surface="popover"]') as HTMLElement;
+		const divider = getComputedStyle(items[0] as HTMLElement);
+		await expect(divider.borderBottomWidth).toBe("1px");
+		await expect(divider.borderBottomColor).not.toBe(getComputedStyle(surface).backgroundColor);
 	},
 };
 
