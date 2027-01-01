@@ -17,7 +17,7 @@ import { isLinkedTo, isUsedIn } from "../model/references.ts";
 import { type InboxDetail, type InboxListItem, inboxOf } from "./client.ts";
 import { useInboxUi } from "./inbox-context.tsx";
 import { nameOf } from "./item-text.ts";
-import { useInboxSearch, useReferences } from "./queries.ts";
+import { linkedTest, useInboxSearch, useReferences } from "./queries.ts";
 
 export interface InboxSlashPickerProps {
 	context: AdminPluginContext;
@@ -52,7 +52,7 @@ export function InboxSlashPicker({ context, insert, onClose }: InboxSlashPickerP
 	const { linkedItems, otherItems, flat } = useMemo(() => {
 		const term = search.trim().toLowerCase();
 		const allLinked = linked.items ?? [];
-		const linkedSet = new Set(allLinked.map((item) => item.id));
+		const isLinked = linkedTest(pending, context, allLinked);
 		const filteredLinked =
 			term === ""
 				? allLinked
@@ -62,15 +62,13 @@ export function InboxSlashPicker({ context, insert, onClose }: InboxSlashPickerP
 							.includes(term),
 					);
 		// 새 검색어 응답이 도착하기 전 이전 결과(`isPlaceholderData`)는 후보에서 빼 Enter 오삽입을 막는다.
-		const others = found.query.isPlaceholderData
-			? []
-			: found.items.filter((item) => !linkedSet.has(item.id)).slice(0, 12);
-		return {
-			linkedItems: filteredLinked,
-			otherItems: others,
-			flat: [...filteredLinked, ...others],
-		};
-	}, [linked.items, found.items, found.query.isPlaceholderData, search]);
+		const candidates = found.query.isPlaceholderData ? [] : found.items;
+		const others = candidates.filter((item) => !isLinked(item)).slice(0, 12);
+		// 연결했지만 아직 불러오지 않은 묶음의 조각은 검색 결과에서 찾아 연결된 자료로 세운다.
+		const shown = new Set(allLinked.map((item) => item.id));
+		const linkedItems = [...filteredLinked, ...candidates.filter((item) => isLinked(item) && !shown.has(item.id))];
+		return { linkedItems, otherItems: others, flat: [...linkedItems, ...others] };
+	}, [pending, context, linked.items, found.items, found.query.isPlaceholderData, search]);
 
 	useEffect(() => {
 		inputRef.current?.focus();

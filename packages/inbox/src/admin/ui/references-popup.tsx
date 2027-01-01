@@ -5,7 +5,7 @@ import { useEffect, useState } from "react";
 import type { InboxListItem } from "./client.ts";
 import { useInboxUi } from "./inbox-context.tsx";
 import { nameOf } from "./item-text.ts";
-import { useReferences } from "./queries.ts";
+import { linkedTest, useReferences } from "./queries.ts";
 import { FindReferences, LinkedReferences, RetryBanner } from "./reference-lists.tsx";
 import { ReferenceReader, ReferenceReaderFooter } from "./reference-reader.tsx";
 import { useLinking } from "./use-linking.ts";
@@ -129,7 +129,7 @@ export function ReferencesPopup({ context, onClose }: { context: AdminPluginCont
 					) : (
 						<div className="flex flex-auto flex-col gap-3 p-3">
 							{finding ? (
-								<FindReferences linked={references.items} linking={linking} />
+								<FindReferences isLinked={linkedTest(pending, context, references.items)} linking={linking} />
 							) : (
 								<LinkedReferences
 									references={references}

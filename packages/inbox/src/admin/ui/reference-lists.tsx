@@ -65,6 +65,23 @@ function Results({
 	return children(items);
 }
 
+/** 목록 끝의 이어 불러오기. 더 없으면 세우지 않는다. */
+function MorePages({ query, loaded }: { query: References["query"]; loaded: number }) {
+	const { m } = useInboxUi();
+	if (!query.hasNextPage) return null;
+	return (
+		<LoadMore
+			label={m.loadMore}
+			retryLabel={m.retry}
+			loading={query.isFetchingNextPage}
+			paused={query.isFetching}
+			error={query.isFetchNextPageError ? m.listError : undefined}
+			loaded={loaded}
+			onLoadMore={() => void query.fetchNextPage()}
+		/>
+	);
+}
+
 /** 지금 글에 연결한 자료: 남은 것이 위에, 다 쓴 것은 접을 수 있는 `사용함` 아래에 모인다. */
 export function LinkedReferences({
 	references,
@@ -82,16 +99,17 @@ export function LinkedReferences({
 	onFind: () => void;
 }) {
 	const { m } = useInboxUi();
-	const { left, used } = splitByUse(references.items ?? [], linking.target);
+	const { query, items } = references;
+	const { left, used } = splitByUse(items ?? [], linking.target);
 	const { ref, keepFocus } = useRowFocus([left, used], linking);
 	const row = (item: InboxListItem) => <LinkedRow key={item.id} item={item} linking={keepFocus} onOpen={onOpen} />;
 	return (
 		<div ref={ref} className="flex flex-auto flex-col gap-3">
 			<Results
-				items={references.items}
-				isPending={references.isPending}
-				isError={references.isError}
-				onRetry={() => void references.refetch()}
+				items={items}
+				isPending={query.isPending}
+				isError={query.isError}
+				onRetry={() => void query.refetch()}
 				empty={
 					<div className="flex flex-auto items-center justify-center">
 						<EmptyState title={m.noLinked} action={<Button onClick={onFind}>{m.linkReferences}</Button>} />
@@ -118,23 +136,23 @@ export function LinkedReferences({
 					</>
 				)}
 			</Results>
+			<MorePages query={query} loaded={items?.length ?? 0} />
 		</div>
 	);
 }
 
 /** `찾기`: 인박스 전체에서 아직 연결하지 않은 조각을 찾아 지금 글에 잇는다. */
 export function FindReferences({
-	linked,
+	isLinked,
 	linking: { doing, busy, setLinked },
 }: {
-	linked: readonly InboxListItem[] | undefined;
+	isLinked: (item: InboxListItem) => boolean;
 	linking: Linking;
 }) {
 	const { api, m } = useInboxUi();
 	const [search, setSearch] = useState("");
 	const { query, items } = useInboxSearch(api, search);
-	const linkedIds = new Set(linked?.map((item) => item.id));
-	const candidates = query.data ? items.filter((item) => !linkedIds.has(item.id)) : undefined;
+	const candidates = query.data ? items.filter((item) => !isLinked(item)) : undefined;
 	return (
 		<>
 			<SearchInput value={search} onValueChange={setSearch} placeholder={m.search} clearLabel={m.clear} />
@@ -143,7 +161,8 @@ export function FindReferences({
 				isPending={query.isPending}
 				isError={query.isError}
 				onRetry={() => void query.refetch()}
-				empty={<p className="m-0 p-2 text-ink-soft text-type-menu">{m.noResult}</p>}
+				// 읽은 것이 모두 이미 연결한 조각이면 다음 묶음에 있을 수 있다.
+				empty={query.hasNextPage ? null : <p className="m-0 p-2 text-ink-soft text-type-menu">{m.noResult}</p>}
 			>
 				{(found) => (
 					<ExcerptList label={m.find}>
@@ -167,17 +186,7 @@ export function FindReferences({
 					</ExcerptList>
 				)}
 			</Results>
-			{query.hasNextPage ? (
-				<LoadMore
-					label={m.loadMore}
-					retryLabel={m.retry}
-					loading={query.isFetchingNextPage}
-					paused={query.isFetching}
-					error={query.isFetchNextPageError ? m.listError : undefined}
-					loaded={items.length}
-					onLoadMore={() => void query.fetchNextPage()}
-				/>
-			) : null}
+			<MorePages query={query} loaded={items.length} />
 		</>
 	);
 }

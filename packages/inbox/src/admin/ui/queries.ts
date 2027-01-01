@@ -1,6 +1,7 @@
 import type { AdminPluginApi, AdminPluginContext } from "@monti-cms/admin";
 import type { Monti } from "@monti-cms/core";
 import {
+	type InfiniteData,
 	infiniteQueryOptions,
 	keepPreviousData,
 	queryOptions,
@@ -10,7 +11,7 @@ import {
 import type { InboxStatus } from "../../types.ts";
 import { canShowEntryReferences, NEW_ENTRY } from "../model/context.ts";
 import { buildInboxListInput, nextInboxOffset } from "../model/list.ts";
-import { type EntryRef, mergeReferences } from "../model/references.ts";
+import { type EntryRef, isLinkedTo, mergeReferences } from "../model/references.ts";
 import { type InboxListItem, inboxOf } from "./client.ts";
 import { type PendingReferences, usePendingRecord } from "./pending-references.ts";
 
@@ -75,28 +76,52 @@ export const targetOf = ({ collection = "", entryId = "" }: AdminPluginContext):
 	entry_id: entryId,
 });
 
-const NO_LINKS: { items: InboxListItem[]; total: number } = { items: [], total: 0 };
+/** 한 번에 읽는 연결된 조각 수. 서버가 한 번에 주는 가장 많은 수다. */
+const LINKED_PAGE_SIZE = 200;
 
-/** 지금 글의 자료: 서버에 연결된 조각과 아직 서버에 적지 못한 것. 상태 줄 배지와 팝업 · 슬래시 창이 함께 읽는다. */
+const NO_LINKS: InfiniteData<{ items: InboxListItem[]; total: number }, number> = {
+	pages: [{ items: [], total: 0 }],
+	pageParams: [0],
+};
+
+/** 지금 글의 자료(이어 불러오기): 서버에 연결된 조각과 아직 서버에 적지 못한 것. 상태 줄 배지와 팝업 · 슬래시 창이 함께 읽는다. */
 export function useReferences(api: AdminPluginApi, pending: PendingReferences, context: AdminPluginContext) {
 	const target = targetOf(context);
 	const { collection, entry_id } = target;
 	const unsaved = entry_id === NEW_ENTRY;
-	const { data, isPending, isError, refetch } = useQuery({
+	const query = useInfiniteQuery({
 		queryKey: ["inbox", "entry", collection, entry_id],
-		queryFn: ({ signal }) => inboxOf(api).list({ ...target, limit: 200 }, { signal }),
+		queryFn: ({ pageParam, signal }) =>
+			inboxOf(api).list({ ...target, limit: LINKED_PAGE_SIZE, offset: pageParam }, { signal }),
+		initialPageParam: 0,
+		getNextPageParam: (_last, pages) => nextInboxOffset(pages),
 		enabled: canShowEntryReferences(context) && !unsaved && entry_id !== "",
 		initialData: unsaved ? NO_LINKS : undefined,
 		// 새 글이 막 글이 되었을 때는 서버에 이은 것이 없었다. 첫 답을 기다리는 동안 목록을 비우지 않는다.
 		placeholderData: (previous, previousQuery) => (previousQuery?.queryKey[3] === NEW_ENTRY ? previous : undefined),
 	});
 	const { links, syncing, failed } = usePendingRecord(pending, context);
-	const items = data || links.length > 0 ? mergeReferences(data?.items ?? [], links, target) : undefined;
-	const total = (data?.total ?? 0) + (items?.length ?? 0) - (data?.items.length ?? 0);
-	return { items, total, isPending, isError, refetch, syncing, failed };
+	const pages = query.data?.pages;
+	const loaded = pages?.flatMap((page) => page.items) ?? [];
+	const items = pages || links.length > 0 ? mergeReferences(loaded, links, target) : undefined;
+	const total = (pages?.at(-1)?.total ?? 0) + (items?.length ?? 0) - loaded.length;
+	return { query, items, total, syncing, failed };
 }
 
 export type References = ReturnType<typeof useReferences>;
+
+/**
+ * 조각이 지금 글의 자료인지. 아직 불러오지 않은 묶음의 것도 조각에 적힌 연결로 알아본다. 아직 적지 못한 것은 `linked`에만 있다.
+ */
+export function linkedTest(
+	pending: PendingReferences,
+	context: AdminPluginContext,
+	linked: readonly InboxListItem[] = [],
+): (item: InboxListItem) => boolean {
+	const ids = new Set(linked.map(({ id }) => id));
+	const entry = pending.entryOf(context);
+	return (item) => ids.has(item.id) || (entry !== undefined && isLinkedTo(item.entries, entry));
+}
 
 /** 상태와 상관없이 인박스 전체에서 찾은 조각들(이어 불러오기). */
 export function useInboxSearch(api: AdminPluginApi, search: string) {
