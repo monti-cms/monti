@@ -533,7 +533,7 @@ export const en: Messages = {
 				siteName: "Edited",
 				localeSource: "Source changed",
 				localeAdded: "Added",
-				localeRemoved: "Removed",
+				localeRemoved: "Deleted",
 				localeReordered: "Reordered",
 				collectionAdded: "Added",
 				collectionEdited: "Edited",
@@ -555,7 +555,7 @@ export const en: Messages = {
 					note: () => "New entries default to this language; existing entries stay unchanged.",
 				},
 				locale: {
-					action: "Remove language",
+					action: "Delete language",
 					note: () => "Hidden from language pickers; existing translations are kept.",
 				},
 				collection: {
@@ -592,7 +592,7 @@ export const en: Messages = {
 			down: "Move down",
 			makeSource: "Make source",
 			sourceKept: (name) => `The source stays “${name}”, which was saved first.`,
-			remove: (name) => `Remove ${name}`,
+			remove: (name) => `Delete ${name}`,
 			add: "Add language",
 			search: "Search by name or code",
 			searchEmpty: "No matching languages",

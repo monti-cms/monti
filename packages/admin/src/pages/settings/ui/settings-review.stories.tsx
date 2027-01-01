@@ -233,7 +233,7 @@ export const AdmSet134: Story = {
 	play: async ({ canvas }) => {
 		await press(await openField(canvas, "머리"), "영상 빼기");
 		await goTo(canvas, "언어");
-		await chooseMenu(canvas, "en", "en 빼기");
+		await chooseMenu(canvas, "en", "en 삭제");
 		await saveAll(canvas);
 		const dialog = await findDialog();
 		const list = dialog.getByRole("list");
@@ -249,7 +249,7 @@ export const AdmSet134: Story = {
 		]).toEqual([
 			"impact-list",
 			[
-				["영어 (en) · 언어 빼기", "neutral", "언어 선택에서 숨겨지고, 저장된 번역 글은 남아요."],
+				["영어 (en) · 언어 삭제", "neutral", "언어 선택에서 숨겨지고, 저장된 번역 글은 남아요."],
 				["글 › 머리 › 영상 · 분기 삭제", "danger", "하위 필드 1개와 값이 지워지고 되돌릴 수 없어요."],
 			],
 		]);

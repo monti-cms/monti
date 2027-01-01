@@ -1295,7 +1295,7 @@ export const ko: Messages = {
 				siteName: "수정",
 				localeSource: "원문 변경",
 				localeAdded: "추가",
-				localeRemoved: "빼기",
+				localeRemoved: "삭제",
 				localeReordered: "순서 변경",
 				collectionAdded: "추가",
 				collectionEdited: "수정",
@@ -1317,7 +1317,7 @@ export const ko: Messages = {
 					note: () => "새 글의 기본 언어가 바뀌고, 기존 글은 유지돼요.",
 				},
 				locale: {
-					action: "언어 빼기",
+					action: "언어 삭제",
 					note: () => "언어 선택에서 숨겨지고, 저장된 번역 글은 남아요.",
 				},
 				collection: {
@@ -1354,7 +1354,7 @@ export const ko: Messages = {
 			down: "아래로",
 			makeSource: "원문으로 정하기",
 			sourceKept: (name) => `원문은 먼저 저장된 "${name}" 그대로 뒀어요.`,
-			remove: (name) => `${name} 빼기`,
+			remove: (name) => `${name} 삭제`,
 			add: "언어 추가",
 			search: "이름이나 코드로 검색",
 			searchEmpty: "맞는 언어가 없어요",

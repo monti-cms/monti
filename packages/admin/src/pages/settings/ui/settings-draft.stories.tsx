@@ -127,7 +127,7 @@ export const AdmSet112: Story = {
 	play: async ({ canvas }) => {
 		await openTab(canvas, "언어");
 		await pickLanguage(canvas, "일본", "일본어 ja");
-		await chooseMenu(canvas, "ja", "ja 빼기");
+		await chooseMenu(canvas, "ja", "ja 삭제");
 		await openTab(canvas, "컬렉션");
 		await press(canvas, "필드 추가");
 		const creating = await findPanel(canvas, "새 필드");
@@ -143,7 +143,7 @@ export const AdmSet112: Story = {
 
 		await press(await openField(canvas, "머리"), "영상 빼기");
 		await openTab(canvas, "언어");
-		await chooseMenu(canvas, "en", "en 빼기");
+		await chooseMenu(canvas, "en", "en 삭제");
 		await saveAll(canvas);
 		const dialog = await findDialog();
 		const impacts = dialog.getAllByRole("listitem").map(impactOf);
@@ -153,7 +153,7 @@ export const AdmSet112: Story = {
 		const hero = { ...HERO, options: { 그림: HERO.options.그림 } };
 		await noDialog();
 		// ADM-SET-112.2
-		expect(impacts).toEqual(["영어 (en) · 언어 빼기", "글 › 머리 › 영상 · 분기 삭제"]);
+		expect(impacts).toEqual(["영어 (en) · 언어 삭제", "글 › 머리 › 영상 · 분기 삭제"]);
 		// ADM-SET-112.2
 		expect(rig().updates).toStrictEqual([
 			{ locales: ["ko"], collections: { posts: postsOf({ hero }) }, expected: { locales, collections } },
