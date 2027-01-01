@@ -1,5 +1,6 @@
-import type { AdminPluginPageProps } from "@monti-cms/admin";
+import { type AdminPluginPageProps, isComposingKey } from "@monti-cms/admin";
 import {
+	Banner,
 	Button,
 	EmptyState,
 	FileDropOverlay,
@@ -7,9 +8,10 @@ import {
 	MontiMotion,
 	PageHeader,
 	PageShell,
+	SearchInput,
 	Skeleton,
 } from "@monti-cms/ui";
-import { type DragEvent, type ReactNode, useEffect, useRef, useState } from "react";
+import { type DragEvent, type KeyboardEvent, type ReactNode, useEffect, useRef, useState } from "react";
 import { DetailDialog } from "./detail-dialog.tsx";
 import { FilterBar } from "./filter-bar.tsx";
 import { useInboxUi } from "./inbox-context.tsx";
@@ -17,12 +19,45 @@ import type { ItemsViewProps } from "./item-view.ts";
 import { ListView } from "./list-view.tsx";
 import { MasonryView } from "./masonry-view.tsx";
 import { Omnibar } from "./omnibar.tsx";
-import { PromoteWarnings, usePromote } from "./promote.tsx";
+import { PromoteDialog, PromoteWarnings, usePromote } from "./promote.tsx";
 import { useHasStorage, useInboxList } from "./queries.ts";
 import { SelectionPanel } from "./selection-panel.tsx";
 import { useCapture } from "./use-capture.ts";
 import { useFilters, useViewMode } from "./use-filters.ts";
 import { usePicks } from "./use-picks.ts";
+
+/** 상단 헤더 우측 검색 전용 칸. 글 · 미디어 화면과 같은 폭과 Escape 지우기 규칙을 따른다. */
+function HeaderSearch({ value, onChange }: { value: string; onChange: (next: string) => void }) {
+	const { m } = useInboxUi();
+	const onKeyDown = (event: KeyboardEvent) => {
+		if (event.key === "Enter" && isComposingKey(event)) {
+			event.preventDefault();
+			return;
+		}
+		if (event.key === "Escape" && !event.defaultPrevented && value !== "") {
+			event.stopPropagation();
+			onChange("");
+		}
+	};
+	return (
+		<form
+			onSubmit={(event) => event.preventDefault()}
+			onKeyDown={onKeyDown}
+			className="w-56 min-w-40 max-w-full shrink"
+		>
+			<SearchInput
+				name="q"
+				size="md"
+				maxLength={200}
+				value={value}
+				onValueChange={onChange}
+				placeholder={m.search}
+				aria-label={m.search}
+				clearLabel={m.clear}
+			/>
+		</form>
+	);
+}
 
 /** 조각들과, 목록이 비었거나 읽지 못했을 때의 안내. */
 function Items({
@@ -149,7 +184,7 @@ function useOpenItem(search: string) {
 	};
 }
 
-/** `인박스` 페이지: 한 칸에서 찾고 남기고, 모은 조각을 훑고, 골라서 초안으로 만든다. */
+/** `인박스` 페이지: 헤더 검색과 빠른 캡처를 분리하고, 표준 체크박스 · 하단 일괄 막대로 정리한다. */
 export function InboxPage({ search = "" }: Pick<AdminPluginPageProps, "search">) {
 	const { api, m } = useInboxUi();
 	const [view, setView] = useViewMode();
@@ -160,13 +195,16 @@ export function InboxPage({ search = "" }: Pick<AdminPluginPageProps, "search">)
 	const drop = useFileDrop(hasStorage === true, capture.upload);
 	const promotion = usePromote();
 	const [bulkBusy, setBulkBusy] = useState(false);
+	const [bulkError, setBulkError] = useState<string>();
+	const [askingPromote, setAskingPromote] = useState(false);
 	const picks = usePicks(bulkBusy || promotion.pending);
 	const item = useOpenItem(search);
 	const resetPromote = promotion.reset;
-	// 고른 조각이 바뀌면 이전 승격 오류를 지운다.
+	// 고른 조각이 바뀌면 이전 오류를 지우고, 선택이 비면 승격 창도 닫는다.
 	useEffect(() => {
-		void picks.ids;
+		setBulkError(undefined);
 		resetPromote();
+		if (picks.ids.length === 0) setAskingPromote(false);
 	}, [picks.ids, resetPromote]);
 	return (
 		<>
@@ -174,17 +212,32 @@ export function InboxPage({ search = "" }: Pick<AdminPluginPageProps, "search">)
 			<section aria-label={m.title} className="relative flex h-full min-h-0 min-w-0 flex-1" {...drop.handlers}>
 				<PageShell
 					flushBottom
-					sidePanelBeside
-					header={<PageHeader title={m.title} meta={list.total === undefined ? undefined : m.count(list.total)} />}
-					sidePanel={
+					header={
+						<PageHeader
+							title={m.title}
+							meta={list.total === undefined ? undefined : m.count(list.total)}
+							actions={<HeaderSearch value={text} onChange={setText} />}
+						/>
+					}
+					floatingBar={
 						picks.picking ? (
-							<SelectionPanel picks={picks} promotion={promotion} status={filters.status} onBusyChange={setBulkBusy} />
+							<SelectionPanel
+								picks={picks}
+								promotion={promotion}
+								status={filters.status}
+								onOpenPromote={() => {
+									promotion.reset();
+									setAskingPromote(true);
+								}}
+								onBusyChange={setBulkBusy}
+								onError={setBulkError}
+							/>
 						) : undefined
 					}
 				>
 					{/* 끊기지 않는 긴 글이 화면을 옆으로 밀지 않게, 너비는 담긴 것이 아니라 화면이 정한다. */}
 					<div className="flex flex-1 flex-col gap-4 contain-inline-size">
-						<Omnibar value={text} onValueChange={setText} capture={capture} hasStorage={hasStorage} />
+						<Omnibar capture={capture} hasStorage={hasStorage} />
 						<FilterBar
 							status={filters.status}
 							onStatusChange={(next) => {
@@ -197,6 +250,8 @@ export function InboxPage({ search = "" }: Pick<AdminPluginPageProps, "search">)
 							view={view}
 							onViewChange={setView}
 						/>
+						{bulkError ? <Banner tone="error">{bulkError}</Banner> : null}
+						{picks.ids.length > 100 ? <Banner tone="info">{m.bulkLimit}</Banner> : null}
 						<Items
 							list={list}
 							emptyTitle={filters.status === "inbox" ? m.empty : m.emptyArchive}
@@ -208,7 +263,23 @@ export function InboxPage({ search = "" }: Pick<AdminPluginPageProps, "search">)
 					</div>
 				</PageShell>
 				{drop.over ? <FileDropOverlay label={m.dropHere} /> : null}
-				<PromoteWarnings promotion={promotion} onClose={picks.reset} />
+				<PromoteDialog
+					open={askingPromote && promotion.made === undefined}
+					promotion={promotion}
+					picks={picks}
+					onClose={() => {
+						promotion.reset();
+						setAskingPromote(false);
+					}}
+					onPromote={() => void promotion.promote(picks.ids)}
+				/>
+				<PromoteWarnings
+					promotion={promotion}
+					onClose={() => {
+						setAskingPromote(false);
+						picks.reset();
+					}}
+				/>
 			</section>
 			{item.openId !== null ? (
 				<DetailDialog key={item.openId} id={item.openId} onClosed={item.close} leave={item.leave} />

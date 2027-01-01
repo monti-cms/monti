@@ -8,9 +8,9 @@ import {
 	failure,
 	fakeInbox,
 	notes,
-	omnibar,
 	openInbox,
 	readHook,
+	searchBox,
 	shown,
 	typedIn,
 } from "./__test__/harness.tsx";
@@ -77,7 +77,7 @@ it("INB-ADM-3 태그 · 검색 · 상태로 목록을 좁힌다", async () => {
 		.poll(() => inbox.list.mock.lastCall?.[0])
 		.toEqual({ status: "inbox", tag: "설계", limit: 20, offset: 0 });
 
-	await omnibar().fill("시스템");
+	await searchBox().fill("시스템");
 	// INB-ADM-3.2
 	await expect.poll(() => inbox.list.mock.lastCall?.[0]).toMatchObject({ search: "시스템" });
 
@@ -117,7 +117,7 @@ it("INB-ADM-5 목록을 못 읽으면 알리고 다시 읽어 빈 인박스를 �
 it("INB-ADM-6 찾은 것이 없으면 빈 인박스와 다르게 안내하고 조건을 지워 되돌린다", async () => {
 	openInbox(fakeInbox([stored({ title: "남은 조각", body: doc("본문") })]));
 	await card("남은 조각").hover();
-	await omnibar().fill("없는키워드");
+	await searchBox().fill("없는키워드");
 	// INB-ADM-6.1
 	await expect.poll(() => shown(page.getByText("찾는 조각이 없어요"))).toBe(true);
 	// INB-ADM-6.1
@@ -125,7 +125,7 @@ it("INB-ADM-6 찾은 것이 없으면 빈 인박스와 다르게 안내하고 �
 
 	await button("필터 지우기").click();
 	// INB-ADM-6.2
-	await expect.poll(() => typedIn(omnibar())).toBe("");
+	await expect.poll(() => typedIn(searchBox())).toBe("");
 	// INB-ADM-6.2
 	await expect.poll(() => shown(card("남은 조각"))).toBe(true);
 });

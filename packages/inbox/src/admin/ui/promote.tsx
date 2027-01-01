@@ -3,7 +3,12 @@ import { useCallback, useRef, useState } from "react";
 import { formatPromoteWarning } from "../model/warning.ts";
 import { inboxOf } from "./client.ts";
 import { useInboxUi } from "./inbox-context.tsx";
+import { PickList } from "./pick-list.tsx";
 import { useSchema } from "./queries.ts";
+import type { PickedItems } from "./use-picks.ts";
+
+/** 서버가 한 번에 승격하는 조각의 최대 개수. */
+const MAX_PROMOTE = 50;
 
 // 조각을 글 초안으로 만드는 일. 상세 창과 여러 조각 패널이 함께 쓴다.
 
@@ -38,7 +43,7 @@ function usePromoteTarget() {
 
 type PromoteTarget = ReturnType<typeof usePromoteTarget>;
 
-export function PromoteFields({ collections, locales, collection, locale, pick }: PromoteTarget) {
+function PromoteFields({ collections, locales, collection, locale, pick }: PromoteTarget) {
 	const { m } = useInboxUi();
 	return (
 		<div className="flex flex-col gap-3">
@@ -146,34 +151,52 @@ export function PromoteWarnings({
 	);
 }
 
-/** 조각 하나로 만들 초안의 자리를 묻는 창. */
+/** 조각 하나 또는 여러 조각을 초안으로 만들 자리와 합칠 순서를 정하는 창. */
 export function PromoteDialog({
 	open,
 	promotion,
+	picks,
 	onClose,
 	onPromote,
 }: {
 	open: boolean;
 	promotion: Promotion;
+	/** 여러 조각을 합칠 때만 전달해 순서 바꾸기 목록을 보인다. */
+	picks?: PickedItems;
 	onClose: () => void;
 	onPromote: () => void;
 }) {
 	const { m } = useInboxUi();
+	const overLimit = picks !== undefined && picks.ids.length > MAX_PROMOTE;
 	return (
 		<Dialog
 			open={open}
-			onOpenChange={onClose}
+			onOpenChange={() => {
+				if (!promotion.pending) onClose();
+			}}
 			title={m.promote}
 			closeLabel={m.close}
 			actions={
-				<Button variant="primary" loading={promotion.pending} disabled={!promotion.ready} onClick={onPromote}>
+				<Button
+					variant="primary"
+					loading={promotion.pending}
+					disabled={!promotion.ready || overLimit}
+					onClick={onPromote}
+				>
 					{m.make}
 				</Button>
 			}
 		>
-			<div className="flex flex-col gap-3">
+			<div className="flex flex-col gap-4">
 				{promotion.error ? <Banner tone="error">{promotion.error}</Banner> : null}
+				{overLimit ? <Banner tone="info">{m.promoteLimit}</Banner> : null}
 				<PromoteFields {...promotion.target} />
+				{picks && picks.items.length > 1 ? (
+					<div className="flex flex-col gap-1.5">
+						<span className="font-medium text-ink-soft text-type-label">{m.mergeOrder}</span>
+						<PickList picks={picks} />
+					</div>
+				) : null}
 			</div>
 		</Dialog>
 	);

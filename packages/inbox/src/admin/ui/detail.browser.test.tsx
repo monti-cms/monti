@@ -50,7 +50,7 @@ it("INB-ADM-12 카드를 누르면 한 열 상세 창이 열리고 고친 제목
 	openInbox(inbox, { client });
 	await card("타입 안전").click();
 
-	const source = detail().getByRole("link", { name: "원문" });
+	const source = detail().getByRole("link", { name: /^원문/ });
 	// INB-ADM-12.1
 	await expect.poll(() => source.query()?.getAttribute("href")).toBe("https://typesafe.ai/jev");
 	// INB-ADM-12.1
@@ -69,6 +69,7 @@ it("INB-ADM-12 카드를 누르면 한 열 상세 창이 열리고 고친 제목
 		.toBe(String(entry?.fields.title));
 
 	await title().fill("고친 제목");
+	await detail().getByRole("button", { name: "태그 추가" }).click();
 	await detail().getByRole("textbox", { name: "태그 추가" }).fill("설계");
 	await userEvent.keyboard("{Enter}");
 	dropFile(body().element().querySelector("p") as Element, sampleFile("idea.png", "image/png"));

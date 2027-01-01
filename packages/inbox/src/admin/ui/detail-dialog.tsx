@@ -3,7 +3,10 @@ import {
 	Banner,
 	Button,
 	ConfirmDialog,
+	DetailItem,
+	DetailList,
 	Dialog,
+	Divider,
 	EmptyState,
 	MontiMotion,
 	ScrollArea,
@@ -41,7 +44,7 @@ function LoadFailure({ error, onRetry }: { error: unknown; onRetry: () => void }
 	);
 }
 
-/** 한 열로 이어지는 조각의 내용: 링크 · 제목 · 본문 · 태그 · 연결된 글. */
+/** 한 열로 이어지는 조각의 내용: 제목 → 정돈된 메타 구역(출처 · 태그 · 연결된 글) → 구분선 → 본문. */
 function Editor({
 	item,
 	state,
@@ -63,7 +66,7 @@ function Editor({
 	const { draft, failure } = state;
 	const message = failure === undefined ? error : failure === "conflict" ? m.conflict : m.saveError;
 	return (
-		<div className="mx-auto flex w-full max-w-155 flex-col gap-5">
+		<div className="flex w-full flex-col gap-4 px-6 py-4">
 			{message ? (
 				<Banner tone="error">
 					<span className="flex items-center justify-between gap-2">
@@ -76,16 +79,31 @@ function Editor({
 					</span>
 				</Banner>
 			) : null}
-			{item.link ? <SourceCard link={item.link} /> : null}
 			<Textarea
 				variant="title"
 				rows={1}
 				disabled={busy}
 				aria-label={m.titleField}
-				placeholder={m.titleField}
+				placeholder={item.link?.title || m.titleField}
 				value={draft.title}
 				onChange={(event) => session.change({ title: event.target.value.replaceAll("\n", " ") })}
 			/>
+			<DetailList>
+				{item.link ? (
+					<DetailItem label={m.source}>
+						<SourceCard link={item.link} />
+					</DetailItem>
+				) : null}
+				<DetailItem label={m.tags}>
+					<TagEditor tags={draft.tags} disabled={busy} onChange={(tags) => session.change({ tags })} />
+				</DetailItem>
+				{item.entries.length > 0 ? (
+					<DetailItem label={m.linkedEntries}>
+						<LinkedEntries entries={item.entries} />
+					</DetailItem>
+				) : null}
+			</DetailList>
+			<Divider />
 			<DocEditor
 				key={revision}
 				doc={draft.body ?? EMPTY_BODY}
@@ -93,8 +111,6 @@ function Editor({
 				onChange={(body) => session.change({ body })}
 				uploadFolderId={() => ensureUploadFolder(api, mediaFolder)}
 			/>
-			<TagEditor tags={draft.tags} disabled={busy} onChange={(tags) => session.change({ tags })} />
-			<LinkedEntries entries={item.entries} />
 		</div>
 	);
 }
@@ -180,7 +196,7 @@ export function DetailDialog({ id, onClosed, leave }: DetailDialogProps) {
 	return (
 		<Dialog
 			open
-			size="lg"
+			size="reading"
 			onOpenChange={() => void close()}
 			title={heading}
 			closeLabel={m.close}
@@ -204,24 +220,22 @@ export function DetailDialog({ id, onClosed, leave }: DetailDialogProps) {
 			}
 		>
 			{item && session && state ? (
-				// 본문 손잡이가 글과 함께 스크롤되고 잘리게, 스크롤은 창이 아니라 이 칸이 한다.
-				<div className="flex h-full flex-col">
-					<ScrollArea corner="none">
-						<Editor
-							item={item}
-							state={state}
-							session={session}
-							revision={revision}
-							busy={actions.busy}
-							error={actions.error}
-							onReload={() => void reload()}
-						/>
-					</ScrollArea>
-				</div>
+				// 본문 손잡이가 글과 함께 스크롤되고 잘리게, 스크롤은 창이 아니라 모달 끝에 붙은 이 칸이 한다.
+				<ScrollArea corner="none">
+					<Editor
+						item={item}
+						state={state}
+						session={session}
+						revision={revision}
+						busy={actions.busy}
+						error={actions.error}
+						onReload={() => void reload()}
+					/>
+				</ScrollArea>
 			) : query.isError ? (
 				<LoadFailure error={query.error} onRetry={() => void query.refetch()} />
 			) : (
-				<div role="status" aria-label={m.loading} className="mx-auto flex w-full max-w-155 flex-col gap-5">
+				<div role="status" aria-label={m.loading} className="flex w-full flex-col gap-5 px-6 py-4">
 					<Skeleton corner="control" height="control" motion="delayed" />
 					<Skeleton height="line" motion="delayed" />
 				</div>

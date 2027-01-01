@@ -1,4 +1,5 @@
 import {
+	Checkbox,
 	Icon,
 	ItemLink,
 	Table,
@@ -13,7 +14,7 @@ import { Link2, StickyNote } from "lucide-react";
 import type { InboxListItem } from "./client.ts";
 import { useInboxUi } from "./inbox-context.tsx";
 import { isFallbackName, itemPath, nameOf } from "./item-text.ts";
-import { ItemTools, PickOrder } from "./item-tools.tsx";
+import { SourceButton } from "./item-tools.tsx";
 import { activateItem, type ItemsViewProps } from "./item-view.ts";
 import { MediaImage } from "./media-image.tsx";
 
@@ -30,14 +31,24 @@ function shortDate(date: Date, language: string): string {
 
 function Row({ item, picks, onOpen }: Omit<ItemsViewProps, "items"> & { item: InboxListItem }) {
 	const { api, m } = useInboxUi();
-	const order = picks.ids.indexOf(item.id) + 1;
+	const picked = picks.ids.includes(item.id);
 	const createdAt = new Date(item.created_at);
 	const created = shortDate(createdAt, api.language);
 	const fullCreated = new Intl.DateTimeFormat(api.language, { dateStyle: "medium" }).format(createdAt);
 	const fallback = isFallbackName(item);
 	const kindIcon = item.link ? Link2 : StickyNote;
+	const name = nameOf(item, m);
 	return (
-		<TableRow interactive selected={order > 0} onClick={(event) => activateItem(event, item, { picks, onOpen })}>
+		<TableRow interactive selected={picked} onClick={(event) => activateItem(event, item, { picks, onOpen })}>
+			<TableCell compact>
+				<Checkbox
+					checked={picked}
+					disabled={picks.locked}
+					aria-label={m.selectItem(name)}
+					onClick={(event) => event.stopPropagation()}
+					onCheckedChange={() => picks.toggle(item)}
+				/>
+			</TableCell>
 			<TableCell>
 				<span className="flex min-w-0 items-center gap-2.5">
 					<Thumbnail>
@@ -49,16 +60,12 @@ function Row({ item, picks, onOpen }: Omit<ItemsViewProps, "items"> & { item: In
 					</Thumbnail>
 					<span className="min-w-0 flex-1 truncate">
 						<ItemLink tone={fallback ? "soft" : "strong"} href={api.href(itemPath(item.id))} draggable={false}>
-							{nameOf(item, m)}
+							{name}
 						</ItemLink>
 					</span>
-					{order > 0 ? (
-						<span className="shrink-0">
-							<PickOrder order={order} />
-						</span>
-					) : picks.picking ? null : (
+					{picks.picking ? null : (
 						<span className="inline-flex shrink-0 items-center opacity-0 transition-opacity focus-within:opacity-100 group-hover/row:opacity-100">
-							<ItemTools item={item} onPick={() => picks.toggle(item)} />
+							<SourceButton item={item} />
 						</span>
 					)}
 				</span>
@@ -75,7 +82,7 @@ function Row({ item, picks, onOpen }: Omit<ItemsViewProps, "items"> & { item: In
 	);
 }
 
-/** 조각을 한 줄씩 보는 보기. 고정 비율 열로 긴 태그나 좁은 화면에서도 제목과 날짜가 잘리지 않는다. */
+/** 조각을 한 줄씩 보는 보기. 글 · 미디어 표와 같은 좌측 체크박스 열과 고정 비율 열을 쓴다. */
 export function ListView({ items, ...view }: ItemsViewProps) {
 	const { m } = useInboxUi();
 	return (
@@ -83,6 +90,7 @@ export function ListView({ items, ...view }: ItemsViewProps) {
 			<Table layout="fixed" bleed aria-label={m.title}>
 				<TableHeader>
 					<TableRow>
+						<TableHead compact />
 						<TableHead widthPercent={54}>{m.titleField}</TableHead>
 						<TableHead widthPercent={24}>{m.tags}</TableHead>
 						<TableHead widthPercent={22} align="end">

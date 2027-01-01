@@ -23,7 +23,7 @@ it("INB-ADM-7 적은 메모를 문단 하나짜리 조각으로 저장하고 목
 	const inbox = fakeInbox([]);
 	const { invalidate } = openInbox(inbox);
 	await omnibar().fill("새 아이디어 메모");
-	await button("메모로 저장").click();
+	await button("남기기").click();
 	// INB-ADM-7.1
 	await expect
 		.poll(() => inbox.create.mock.calls.map(([input]) => input))
@@ -126,7 +126,7 @@ it("INB-ADM-10 저장소가 없는 사이트에서는 파일을 받지 않고 �
 	dropFile(page.getByRole("region", { name: "인박스" }).element(), sampleFile("shot.png", "image/png"));
 	// 놓은 파일을 올렸다면 먼저 시작했을 저장까지 끝낸 뒤에 센다.
 	await omnibar().fill("뒤이은 메모");
-	await button("메모로 저장").click();
+	await button("남기기").click();
 	await card("뒤이은 메모").hover();
 	// INB-ADM-10.2
 	expect(uploadMedia).not.toHaveBeenCalled();
@@ -142,7 +142,7 @@ it("INB-ADM-11 빈 입력 · 조합 중 Enter · 두 번 누름은 저장하지 
 	await omnibar().fill("   ");
 	await userEvent.keyboard("{Enter}");
 	// INB-ADM-11.1
-	await expect.poll(() => button("메모로 저장").query()).toBeNull();
+	await expect.poll(() => button("남기기").query()).toBeNull();
 	await omnibar().fill("조합 중인 글");
 	omnibar()
 		.element()
@@ -150,7 +150,7 @@ it("INB-ADM-11 빈 입력 · 조합 중 Enter · 두 번 누름은 저장하지 
 	// INB-ADM-11.1
 	expect(inbox.create).not.toHaveBeenCalled();
 
-	const save = button("메모로 저장").element() as HTMLButtonElement;
+	const save = button("남기기").element() as HTMLButtonElement;
 	save.click();
 	save.click();
 	held.fail();

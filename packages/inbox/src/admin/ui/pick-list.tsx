@@ -1,4 +1,4 @@
-import { Button, CountBadge, type DropEdge, FieldList, FieldListItem, Icon, RowGrip } from "@monti-cms/ui";
+import { Button, type DropEdge, FieldList, FieldListItem, Icon, RowGrip } from "@monti-cms/ui";
 import { ArrowDown, ArrowUp } from "lucide-react";
 import { type DragEvent, useRef, useState } from "react";
 import { useInboxUi } from "./inbox-context.tsx";
@@ -47,7 +47,7 @@ export function PickList({ picks }: { picks: PickedItems }) {
 					return (
 						<FieldListItem
 							key={item.id}
-							draggable
+							draggable={!picks.locked}
 							dragging={from === index}
 							drop={from !== undefined && over?.index === index ? over.edge : undefined}
 							onDragStart={(event) => {
@@ -62,9 +62,8 @@ export function PickList({ picks }: { picks: PickedItems }) {
 							onDrop={drop}
 							onDragEnd={end}
 						>
-							<span className="flex h-10 min-w-0 items-center gap-2.5">
+							<span className="flex h-10 min-w-0 items-center gap-2">
 								<RowGrip place="inline" label={m.reorder(name)} tabIndex={-1} />
-								<CountBadge>{index + 1}</CountBadge>
 								<span className="min-w-0 flex-1 truncate text-type-control">{name}</span>
 								<span className="flex flex-none">
 									<Button
@@ -73,7 +72,7 @@ export function PickList({ picks }: { picks: PickedItems }) {
 										iconOnly
 										data-pick-move={`${item.id}:up`}
 										aria-label={m.moveUp(name)}
-										disabled={index === 0}
+										disabled={picks.locked || index === 0}
 										onClick={() => moveByButton(index, index - 1, "up")}
 									>
 										<Icon icon={ArrowUp} size="sm" />
@@ -84,7 +83,7 @@ export function PickList({ picks }: { picks: PickedItems }) {
 										iconOnly
 										data-pick-move={`${item.id}:down`}
 										aria-label={m.moveDown(name)}
-										disabled={index === picks.items.length - 1}
+										disabled={picks.locked || index === picks.items.length - 1}
 										onClick={() => moveByButton(index, index + 1, "down")}
 									>
 										<Icon icon={ArrowDown} size="sm" />

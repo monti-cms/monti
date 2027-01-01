@@ -1,6 +1,5 @@
 import { useEffect, useState } from "react";
 import type { InboxStatus } from "../../types.ts";
-import { parseOmniInput } from "../model/capture.ts";
 import { type InboxViewMode, parseInboxViewMode } from "../model/view-mode.ts";
 
 const VIEW_KEY = "monti.inbox.view";
@@ -29,15 +28,13 @@ export function useViewMode() {
 /** 적기를 잠깐 멈추면 찾는다. */
 const SEARCH_DELAY = 250;
 
-/** 상단 입력창의 글과, 그 글 · 태그 · 상태로 만든 목록 조건. */
+/** 상단 헤더 검색어 · 태그 · 상태로 만든 목록 조건. */
 export function useFilters() {
 	const [text, setText] = useState("");
 	const [settled, setSettled] = useState("");
 	const [tag, setTag] = useState<string>();
 	const [status, setStatus] = useState<InboxStatus>("inbox");
-	const input = parseOmniInput(text);
-	// 주소를 붙여넣은 것은 찾으려는 말이 아니다.
-	const typed = input.kind === "memo" ? input.text : "";
+	const typed = text.trim();
 	useEffect(() => {
 		const timer = setTimeout(setSettled, SEARCH_DELAY, typed);
 		return () => clearTimeout(timer);

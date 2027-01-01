@@ -401,12 +401,14 @@ packages/inbox/src/
 ### 7.2 화면 구성
 
 - **사이드바 `인박스` 페이지 (`pages`)**:
-  - `id: "inbox"`, `label: "인박스"`. 배지(`useBadge`)는 `status: "inbox"` 항목의 `total`을 표시한다(`0` 이하는 숨김).
-  - **상단 통합 검색·캡처 옴니바**: 검색과 빠른 캡처를 하나의 입력창에 묶는다. `http://`·`https://` 붙여넣기 시 `inbox.fetchLink`로 제목·설명을 채워 미리 보여 주고(실패해도 저장 가능), 한 줄 메모 입력이나 이미지·파일 드롭/선택으로 즉시 조각을 만든다.
-  - **미디어 전용 폴더 자동 정리**: 인박스에서 파일을 올릴 때는 `folders.list({ scope: "media" })`에서 루트 `mediaFolder`(기본 `"inbox"`) 폴더를 찾아(없으면 `folders.create`로 생성, 동시 생성 `CONFLICT` 시 재조회) `media.startUpload → 호스트 업로드 → media.create({ folder_id }) → inbox.create/update` 순으로 저장한다. `storage`가 설정되지 않은 사이트에서는 파일 드롭을 안내와 함께 비활성화한다.
-  - **메이슨리(무드보드) ↔ 리스트 전환**: 보기 방식은 브라우저 `localStorage`에 저장한다. 기본 메이슨리 카드는 `preview_media_id`(풀블리드 이미지) → `link`(도메인 바·OG 요약·`원문 ↗`) → 메모(`bg-fill + border-line`) 성격을 살려 보여 주며, 평소에는 체크박스 없이 호버 시에만 우상단 `선택` 버튼을 드러낸다. 상단 보조 바에서 `inbox.tags` 태그 필터와 `인박스` / `보관됨` 상태 전환을 제공한다.
-  - **단일 컬럼 상세·편집 모달**: 평소 상태에서 카드를 클릭하면 우측 사이드바가 없는 단일 컬럼 중앙 모달(좁은 화면에서는 전체 높이 시트)이 열린다. 이미지(풀블리드)나 링크 OG 카드(`원문 ↗`) 아래에서 제목과 코어 `BodyEditor` 본문을 바로 편집하고, 태그 칩과 연결된 글(있을 때만 표시)을 거쳐 하단 1줄 액션 바(`보관` · `삭제` · `초안으로 만들기`)로 마무리한다. `Esc`·바깥 클릭으로 목록 스크롤 위치를 잃지 않고 닫으며 미저장 변경 시 이탈 가드를 적용한다.
-  - **다중 선택 & 우측 `FloatingPanel`**: 카드 호버 `선택` 버튼이나 `Cmd/Ctrl+클릭`으로 선택 모드에 들어가면, 이후 카드 어디를 클릭해도 `1 → 2 → 3` 순번으로 계속 추가·해제된다. 1개 이상 선택됐을 때만 우측 `FloatingPanel`이 열려 드래그 앤 드롭(및 키보드 `↑`/`↓`)으로 병합 순서를 조정하고, 대상 컬렉션·언어를 골라 `inbox.promote`로 초안을 만든 뒤 `api.navigate`로 새 글 편집기로 이동하거나 일괄 보관(`inbox.update`)·일괄 삭제(`inbox.delete`)한다. (`AdminPluginApi.resource`에서는 `update` 반환 타입을 `Array.isArray()`로 좁혀 사용한다.)
+  - `id: "inbox"`, `label: (lang) => ...` (`인박스` / `Inbox`). 배지(`useBadge`)는 `status: "inbox"` 항목의 `total`을 표시한다(`0` 이하는 숨김).
+  - **검색과 빠른 캡처 분리**:
+    - **검색**: 형제 화면(`글`·`미디어`)과 동일하게 `PageHeader` 우측에 검색 전용 입력창(`SearchInput`, 한글 IME 가드 · `Esc` 초기화)을 둔다.
+    - **빠른 캡처 바**: 목록 위에 1줄 전용 입력창(`메모 남기거나 링크 붙여넣기…`)과 `파일 올리기` 단추를 둔다. 검색과 섞이지 않으므로 `Enter`로 메모나 링크를 즉시 저장할 수 있다. `http://`·`https://` 입력 시 디바운스 후 `inbox.fetchLink`로 제목·도메인 미리보기를 보여 주며(실패해도 URL만으로 저장 가능), 이미지·파일 드롭/선택으로 즉시 조각을 만든다.
+  - **미디어 전용 폴더 자동 정리**: 인박스에서 파일을 올릴 때는 `folders.list({ scope: "media" })`에서 루트 `mediaFolder`(기본 `"inbox"`) 폴더를 찾아(없으면 `folders.create`로 생성, 동시 생성 `CONFLICT` 시 재조회) `media.startUpload → 호스트 업로드 → media.create({ folder_id }) → inbox.create/update` 순으로 저장한다. `storage`가 설정되지 않은 사이트에서는 파일 선택·드롭을 안내와 함께 비활성화한다.
+  - **메이슨리(무드보드) ↔ 리스트 전환**: 보기 방식은 브라우저 `localStorage`에 저장한다(보기 전환 순서: 좌측 `리스트` · 우측 `메이슨리`). 기본 메이슨리 카드는 `preview_media_id`(풀블리드 이미지) → `link`(도메인·OG 요약·호버 `원문 ↗`) → 메모(`BlockBox surface="fill"`) 성격을 살려 보여 준다. 상단 보조 바에서 `인박스` / `보관됨` 상태 전환과 `inbox.tags` 태그 필터(`+N` 펼침/접기)를 제공한다.
+  - **단일 컬럼 상세·편집 모달 (`Dialog size="reading"`)**: 카드를 클릭하면 읽기·편집에 맞춘 컴팩트 폭(`~672px`)과 모달 가장자리에 밀착한 스크롤바를 가진 단일 컬럼 모달이 열린다. 위에서부터 **제목**(링크 조각은 링크 제목을 placeholder로 표시) → 정돈된 메타 구역(`DetailList`: `출처` 클릭 가능한 북마크 카드 · `태그` 칩 및 `+ 태그` 인라인 입력 · `연결된 글`, 있을 때만 표시) → `Divider` → 코어 `DocEditor` 본문 순으로 배치하고, 하단 1줄 액션 바(`보관`/`복원` · `삭제` · `저장` · `초안으로 만들기`)로 마무리한다. `Esc`·바깥 클릭으로 닫으며 미저장 변경 시 이탈 가드를 적용한다.
+  - **다중 선택 & 하단 `BulkActionBar` & `PromoteDialog` 순서 정리**: 형제 화면(`미디어`·`글`)과 동일한 선택 규칙을 따른다 — 메이슨리 카드 좌상단 둥근 `Checkbox variant="badge"`(호버·선택 시 표시), 리스트 행 좌측 정사각 `Checkbox`, 그리고 `Cmd/Ctrl+클릭`으로 다중 선택한다. 1개 이상 선택되면 화면 하단에 `BulkActionBar`(`N개 선택 · 초안으로 만들기 · 일괄 보관/복원 · 일괄 삭제`)가 뜬다. `초안으로 만들기`를 누르면 열리는 `PromoteDialog`에서 대상 컬렉션·언어와 함께 2개 이상 선택 시 병합 순서(드래그 앤 드롭 및 `↑`/`↓`)를 조정해 `inbox.promote`로 초안을 만든다. (`AdminPluginApi.resource`에서는 `update` 반환 타입을 `Array.isArray()`로 좁혀 사용한다.)
   - **AI 제안 흐름**: `inbox.*` 작업은 `@monti-cms/ai`에 자동 노출되므로 AI가 인박스 쓰기·승격을 제안할 때 기존 Monti 빨간 배지·제안 승인 카드(`ProposalCard`) 흐름을 그대로 탄다.
 - **편집기 하단 상태 줄 `자료` 패널 (`statusBar`)**:
   - `when(ctx)`는 저장된 글 편집 화면(`ctx.screen === "editor"`, `ctx.entryId`가 있고 `"new"`가 아니며 `ctx.collection`이 있음)에서만 참이다.

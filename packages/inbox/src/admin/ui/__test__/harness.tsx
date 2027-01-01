@@ -205,8 +205,10 @@ export const detail = () => page.getByRole("dialog");
 export const confirmation = () => page.getByRole("alertdialog");
 /** 조각 카드(목록 보기에서는 줄)의 이름 링크. */
 export const card = (title: string) => page.getByRole("link", { name: title, exact: true });
-/** 상단 통합 입력창. */
-export const omnibar = () => page.getByRole("searchbox");
+/** 빠른 캡처 입력창. */
+export const omnibar = () => page.getByRole("textbox", { name: "메모 남기거나 링크 붙여넣기" });
+/** 상단 헤더 검색창. */
+export const searchBox = () => page.getByRole("searchbox", { name: "인박스 검색" });
 
 /** 1×1 PNG. */
 const PNG = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==";

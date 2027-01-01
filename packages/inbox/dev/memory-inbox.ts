@@ -116,11 +116,43 @@ function pieces({ media: files, entries: posts }: Fixtures): Partial<StoredItem>
 	];
 }
 
+/** 이미 글로 옮겼거나 정리해 보관함에 넣어 둔 과거 조각들. 인박스 목록과 한눈에 구분된다. */
+function archivedPieces({ entries: posts }: Fixtures): Partial<StoredItem>[] {
+	const firstPost = posts.find((entry) => entry.collection === "posts");
+	return [
+		{
+			title: "블로그 리뉴얼 초안 메모",
+			body: doc("글 목록과 미디어 화면의 선택 표시를 하나로 통일하기로 했다."),
+			tags: ["회고", "설계"],
+			entries: firstPost ? [{ collection: "posts", entry_id: firstPost.id }] : [],
+		},
+		{
+			...link(
+				"https://web.dev/articles/baseline",
+				"Web Platform Baseline",
+				"최신 CSS와 브라우저 API의 호환성 기준을 정리한 문서.",
+				"web.dev",
+			),
+			tags: ["참고"],
+		},
+		{
+			title: "가을 전시회 도록 문구",
+			body: doc("여백은 비어 있는 공간이 아니라 시선이 쉬는 자리다."),
+			tags: ["전시"],
+		},
+		{
+			body: doc("지난 분기 배포 체크리스트와 도메인 이전 기록 정리 완료."),
+			tags: ["운영"],
+		},
+	];
+}
+
 const LONG = "끝나지않는긴단어".repeat(12);
 
 function seed(state: Fixtures, scenario: Scenario): StoredItem[] {
 	if (scenario === "empty") return [];
 	const base = pieces(state);
+	const archived = archivedPieces(state);
 	const extreme: Partial<StoredItem>[] = [
 		{
 			title: LONG,
@@ -142,13 +174,15 @@ function seed(state: Fixtures, scenario: Scenario): StoredItem[] {
 		})),
 	];
 	const now = Date.now();
-	const rows = [...(scenario === "extreme" ? extreme : []), ...base, ...base].map((piece, index) => {
+	const inboxRows = [...(scenario === "extreme" ? extreme : []), ...base].map((piece, index) => {
 		const at = new Date(now - index * 7 * HOUR);
-		// 뒤의 절반은 보관한 조각이다.
-		const archived = scenario === "default" && index >= base.length;
-		return stored({ ...piece, status: archived ? "archived" : "inbox", created_at: at, updated_at: at });
+		return stored({ ...piece, status: "inbox", created_at: at, updated_at: at });
 	});
-	return rows;
+	const archivedRows = archived.map((piece, index) => {
+		const at = new Date(now - (inboxRows.length + index + 2) * 12 * HOUR);
+		return stored({ ...piece, status: "archived", created_at: at, updated_at: at });
+	});
+	return [...inboxRows, ...archivedRows];
 }
 
 /** 조각 하나를 글의 블록들로 옮긴다: 제목 · 링크 · 본문. */

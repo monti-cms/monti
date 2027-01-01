@@ -25,15 +25,17 @@ const DANGER_FOOTER = "pt-0";
 
 /** 넓은 대화상자: 높이를 592px(미디어 격자 두 줄 반)로 고정해 찾은 개수가 달라져도 창이 출렁이지 않는다. 내용은 버튼 줄 위 선까지 스크롤된다. */
 const WIDE_CONTENT = "h-148 max-h-[calc(100%-2rem)] sm:max-w-[min(54rem,calc(100%-2rem))]";
-/** 넓은 대화상자의 버튼 줄: 판 가장자리까지 닿는 49px 띠(선 1 + 위아래 10 + 28px 버튼). 버튼은 `size="sm"`으로 준다. */
+/** 읽기 · 편집 대화상자: 한 열 본문에 맞춘 672px 폭과 640px 높이. 스크롤바가 판 오른쪽 끝에 바로 붙는다. */
+const READING_CONTENT = "h-160 max-h-[calc(100%-2rem)] sm:max-w-[min(42rem,calc(100%-2rem))]";
+/** 넓은 · 읽기 대화상자의 버튼 줄: 판 가장자리까지 닿는 49px 띠(선 1 + 위아래 10 + 28px 버튼). 버튼은 `size="sm"`으로 준다. */
 const WIDE_FOOTER = "-mx-5 -mb-5 border-line border-t dark:border-line-soft px-3 py-2.5";
 
 export interface DialogProps {
 	open?: boolean;
 	defaultOpen?: boolean;
 	onOpenChange?: (open: boolean) => void;
-	/** 너비. 기본 `"md"`(384px), `"lg"`(864px, 높이 고정)는 미디어 고르기처럼 격자를 담는 자리. */
-	size?: "md" | "lg";
+	/** 너비. 기본 `"md"`(384px), `"reading"`(672px, 본문 읽기 · 편집용), `"lg"`(864px, 높이 고정 격자용). */
+	size?: "md" | "reading" | "lg";
 	title: ReactNode;
 	description?: ReactNode;
 	/** 닫기 버튼의 접근성 이름(`닫기`). */
@@ -72,6 +74,8 @@ export function Dialog({
 }: DialogProps) {
 	const host = useOverlayHost();
 	const wide = size === "lg";
+	const reading = size === "reading";
+	const flushFooter = wide || reading;
 	return (
 		<DialogPrimitive.Root
 			data-slot="dialog"
@@ -92,7 +96,7 @@ export function Dialog({
 					data-slot="dialog-content"
 					data-size={size}
 					data-monti-surface="popover"
-					className={cn(CONTENT, wide && WIDE_CONTENT)}
+					className={cn(CONTENT, wide && WIDE_CONTENT, reading && READING_CONTENT)}
 				>
 					<div data-slot="dialog-header" className={HEADER}>
 						<div className={HEADER_ROW}>
@@ -118,7 +122,12 @@ export function Dialog({
 					{children ? (
 						<div
 							data-slot="dialog-body"
-							className={cn("-m-1 min-h-0 flex-1 overflow-y-auto p-1", wide && actions && "-mb-4 pb-4")}
+							className={cn(
+								reading
+									? "-mx-5 flex min-h-0 flex-1 flex-col overflow-hidden"
+									: "-m-1 min-h-0 flex-1 overflow-y-auto p-1",
+								flushFooter && actions && (reading ? "-mb-4" : "-mb-4 pb-4"),
+							)}
 						>
 							{/* 앱 화면의 층은 이 창 아래에 깔린다. 안의 편집기가 띄우는 메뉴 · 막대가 그 층에 붙어 창 뒤로 숨지 않게 끊는다. */}
 							<OverlayHostProvider workspaceLayer={undefined} scrollLayer={undefined} viewport={undefined}>
@@ -127,7 +136,7 @@ export function Dialog({
 						</div>
 					) : null}
 					{actions ? (
-						<div data-slot="dialog-footer" className={cn(FOOTER, wide && WIDE_FOOTER)}>
+						<div data-slot="dialog-footer" className={cn(FOOTER, flushFooter && WIDE_FOOTER)}>
 							{actions}
 						</div>
 					) : null}

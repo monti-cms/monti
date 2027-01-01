@@ -1,7 +1,7 @@
 import { isComposingKey } from "@monti-cms/admin";
-import { Banner, Button, Icon, SearchInput, Skeleton, Thumbnail, Tooltip } from "@monti-cms/ui";
+import { Banner, Button, Icon, Input, Skeleton, Thumbnail, Tooltip } from "@monti-cms/ui";
 import { Link2, Upload } from "lucide-react";
-import { type KeyboardEvent, useRef } from "react";
+import { type KeyboardEvent, useRef, useState } from "react";
 import { type OmniInput, parseOmniInput } from "../model/capture.ts";
 import { useInboxUi } from "./inbox-context.tsx";
 import { safeUrl, siteOf } from "./item-text.ts";
@@ -84,15 +84,14 @@ interface UploadProps {
 }
 
 export interface OmnibarProps {
-	value: string;
-	onValueChange: (value: string) => void;
 	capture: ReturnType<typeof useCapture>;
 	hasStorage: boolean | undefined;
 }
 
-/** 찾기와 남기기를 한 칸에서: 적은 말로 목록을 찾고, 그대로 메모나 링크로 저장한다. */
-export function Omnibar({ value, onValueChange, capture, hasStorage }: OmnibarProps) {
+/** 빠른 캡처 전용 바: 메모를 적거나 링크를 붙여넣고 Enter로 바로 남기며, 파일을 올린다. 검색과 분리되어 있다. */
+export function Omnibar({ capture, hasStorage }: OmnibarProps) {
 	const { m } = useInboxUi();
+	const [value, setValue] = useState("");
 	const input = parseOmniInput(value);
 	const preview = useLinkPreview(input);
 	const latest = useRef(value);
@@ -102,27 +101,27 @@ export function Omnibar({ value, onValueChange, capture, hasStorage }: OmnibarPr
 		const submitted = value;
 		// 저장이 끝나기 전에 새로 적은 글은 지우지 않는다.
 		void capture.save(input, preview.data, () => {
-			if (latest.current === submitted) onValueChange("");
+			if (latest.current === submitted) setValue("");
 		});
 	};
 	const onKeyDown = (event: KeyboardEvent) => {
 		if (event.key !== "Enter" || !(event.target instanceof HTMLInputElement) || isComposingKey(event)) return;
-		// 일반 텍스트 검색 중 습관적 Enter로 메모가 생기지 않게, 메모는 단추나 Cmd/Ctrl+Enter로만 저장한다.
-		if (input.kind === "memo" && !(event.metaKey || event.ctrlKey)) return;
 		event.preventDefault();
 		save();
 	};
 	return (
-		<search className="flex flex-col gap-2" onKeyDown={onKeyDown}>
+		<div className="flex flex-col gap-2">
 			<div className="flex items-center gap-2">
-				<SearchInput
-					value={value}
-					onValueChange={onValueChange}
-					placeholder={m.omnibar}
-					aria-label={m.omnibar}
-					clearLabel={m.clear}
-					name="inbox"
-				/>
+				<div className="min-w-0 flex-1">
+					<Input
+						name="capture"
+						value={value}
+						onValueChange={setValue}
+						onKeyDown={onKeyDown}
+						placeholder={m.omnibar}
+						aria-label={m.omnibar}
+					/>
+				</div>
 				{input.kind === "empty" ? null : (
 					<Button variant="primary" loading={capture.saving} onClick={save}>
 						{input.kind === "link" ? m.saveLink : m.saveMemo}
@@ -132,6 +131,6 @@ export function Omnibar({ value, onValueChange, capture, hasStorage }: OmnibarPr
 			</div>
 			{input.kind === "link" ? <LinkPreview input={input} preview={preview} /> : null}
 			{capture.error ? <Banner tone="error">{capture.error}</Banner> : null}
-		</search>
+		</div>
 	);
 }

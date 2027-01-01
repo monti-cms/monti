@@ -1,9 +1,9 @@
-import { BlockBarPlace, BlockBox, FloatingBar, ItemLink } from "@monti-cms/ui";
+import { BlockBarPlace, BlockBox, Checkbox, FloatingBar, ItemLink } from "@monti-cms/ui";
 import type { ReactNode } from "react";
 import type { InboxListItem } from "./client.ts";
 import { useInboxUi } from "./inbox-context.tsx";
 import { isFallbackName, itemPath, nameOf, safeUrl, siteOf } from "./item-text.ts";
-import { ItemTools, PickOrder } from "./item-tools.tsx";
+import { SourceButton } from "./item-tools.tsx";
 import { activateItem, type ItemsViewProps } from "./item-view.ts";
 import { MediaImage } from "./media-image.tsx";
 
@@ -56,10 +56,10 @@ function CardText(card: CardProps) {
 	}
 	return (
 		<span className="flex w-full min-w-0 flex-col gap-1.5 p-4 text-left">
-			{link ? <span className="truncate pe-10 text-ink-soft text-type-caption">{siteOf(link)}</span> : null}
+			{link ? <span className="truncate pe-8 text-ink-soft text-type-caption">{siteOf(link)}</span> : null}
 			<CardLink {...card} tone={fallback ? "soft" : "strong"}>
 				<span
-					className={`whitespace-normal break-words ${link ? "" : "pe-10"} ${
+					className={`whitespace-normal break-words ${
 						fallback ? "" : heading ? "line-clamp-3" : "line-clamp-8 font-normal"
 					}`}
 				>
@@ -74,15 +74,17 @@ function CardText(card: CardProps) {
 	);
 }
 
-/** 모은 것이 그대로 보이는 카드: 그림은 가득, 링크는 사이트와 요약, 메모는 글. 높이는 내용만큼이다. */
+/** 모은 것이 그대로 보이는 카드: 좌상단 둥근 체크박스(미디어·글 시트와 동일)와 링크 카드 우상단 원문 단추. */
 export function ScrapCard(card: CardProps) {
 	const { item, picks } = card;
 	const { m } = useInboxUi();
-	const order = picks.ids.indexOf(item.id) + 1;
+	const picked = picks.ids.includes(item.id);
 	const image = safeUrl(item.link?.image);
+	const source = safeUrl(item.link?.url);
+	const name = nameOf(item, m);
 	return (
 		<article className="group/card">
-			<BlockBox surface="fill" pointable selected={order > 0} corner="block">
+			<BlockBox surface="fill" pointable selected={picked} corner="block">
 				<span className="flex w-full min-w-0 flex-col">
 					{item.preview_media_id ? (
 						<MediaImage id={item.preview_media_id} />
@@ -91,20 +93,31 @@ export function ScrapCard(card: CardProps) {
 					) : null}
 					<CardText {...card} />
 				</span>
-				{order > 0 ? (
-					<BlockBarPlace placement="inset-top-right">
-						<PickOrder order={order} />
-					</BlockBarPlace>
-				) : null}
-				{picks.picking ? null : (
+				<span
+					className={`absolute start-2 top-2 z-10 transition-opacity ${
+						picked || picks.picking
+							? "opacity-100"
+							: "opacity-0 focus-within:opacity-100 group-focus-within/card:opacity-100 group-hover/card:opacity-100"
+					}`}
+				>
+					<Checkbox
+						variant="badge"
+						checked={picked}
+						disabled={picks.locked}
+						aria-label={m.selectItem(name)}
+						onClick={(event) => event.stopPropagation()}
+						onCheckedChange={() => picks.toggle(item)}
+					/>
+				</span>
+				{source && !picks.picking ? (
 					<div className="opacity-0 transition-opacity focus-within:opacity-100 group-focus-within/card:opacity-100 group-hover/card:opacity-100">
 						<BlockBarPlace placement="inset-top-right">
-							<FloatingBar label={m.tools(nameOf(item, m))}>
-								<ItemTools item={item} onPick={() => picks.toggle(item)} />
+							<FloatingBar label={m.openSource}>
+								<SourceButton item={item} />
 							</FloatingBar>
 						</BlockBarPlace>
 					</div>
-				)}
+				) : null}
 			</BlockBox>
 		</article>
 	);

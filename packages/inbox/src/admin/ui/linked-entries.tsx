@@ -34,14 +34,13 @@ function LinkedEntry({ collection, entry_id }: InboxEntryLink) {
 	);
 }
 
-/** 이 조각을 쓴 글들. 없으면 아무것도 서지 않는다. */
+/** 이 조각을 쓴 글들. 메타 `DetailItem` 안에서 정렬되어 보인다. */
 export function LinkedEntries({ entries }: { entries: readonly InboxEntryLink[] }) {
 	const { m } = useInboxUi();
 	if (entries.length === 0) return null;
 	return (
-		<section aria-label={m.linkedEntries} className="flex flex-col gap-1">
-			<h3 className="m-0 text-ink-soft text-type-label">{m.linkedEntries}</h3>
-			<ul className="m-0 flex list-none flex-col p-0 text-type-menu">
+		<section aria-label={m.linkedEntries}>
+			<ul className="m-0 flex list-none flex-wrap gap-x-3 gap-y-1 p-0 text-type-menu">
 				{entries.map((entry) => (
 					<li key={entry.entry_id} className="flex">
 						<LinkedEntry {...entry} />
