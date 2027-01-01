@@ -2,7 +2,7 @@ import { Button, ConfirmDialog, Divider, ImpactItem, ImpactList } from "@monti-c
 import { useMessages } from "../../../shared/i18n/i18n.tsx";
 import type { ImpactKind } from "../model/settings-save.ts";
 import { ChangesPopover } from "./changes-popover.tsx";
-import { LocaleName } from "./locale-name.tsx";
+import { LocaleName, TargetPath } from "./locale-name.tsx";
 import type { SettingsWork } from "./use-settings-work.ts";
 
 // 화면 머리의 저장 버튼들, 저장하기 전에 묻는 창, 새로 만드는 폼의 버튼들.
@@ -60,7 +60,7 @@ export function SaveConfirm({ work: { isAsking, asking, answer } }: { work: Sett
 				{asking.map(({ kind, name, label, fields }) => (
 					<ImpactItem
 						key={name}
-						name={kind === "source" || kind === "locale" ? <LocaleName code={label} /> : label}
+						name={kind === "source" || kind === "locale" ? <LocaleName code={label} /> : <TargetPath label={label} />}
 						tag={impacts[kind].action}
 						tone={IMPACT_TONE[kind]}
 					>

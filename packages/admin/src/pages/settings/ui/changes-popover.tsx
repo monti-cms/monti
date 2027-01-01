@@ -3,7 +3,7 @@ import { ChevronDown } from "lucide-react";
 import { type ReactNode, useState } from "react";
 import { useMessages } from "../../../shared/i18n/i18n.tsx";
 import type { SettingsChange, SettingsChangeKind } from "../model/settings-changes.ts";
-import { LocaleName } from "./locale-name.tsx";
+import { LocaleName, TargetPath } from "./locale-name.tsx";
 import type { SettingsWork } from "./use-settings-work.ts";
 
 /** 삭제와 본문 끄기는 빨강, 나머지는 흐린 글자다. */
@@ -26,7 +26,7 @@ export function ChangesPopover({ work: { changes, pending, goToChange } }: { wor
 		return kind === "localeSource" || kind === "localeAdded" || kind === "localeRemoved" ? (
 			<LocaleName code={label} />
 		) : (
-			label
+			<TargetPath label={label} />
 		);
 	};
 	const regular = changes.filter((change) => TONE[change.kind] !== "danger");
