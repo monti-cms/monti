@@ -365,6 +365,7 @@ Lucide 아이콘을 한 굵기(1.75)와 세 크기(`sm` 14 · `md` 16 · `lg` 20
 - 머리 줄은 높이 52px에 `line` 밑줄이 있고, 안쪽 여백은 앞 20 · 뒤 12px다. 제목은 `heading`이고, 그 뒤에 `headerActions`와 닫기 버튼(28px 투명 아이콘 버튼)이 선다. `takesFocus`를 주면 패널이 열릴 때 안으로 초점을 옮기고 닫힐 때 호출 측이 원래 트리거로 되돌릴 수 있다.
 - 본문은 `scroll="auto"`면 좌우 20 · 위아래 16px 안쪽 여백을 두고 제 안에서 스크롤한다. `scroll="none"`이면 여백 없이, 대화 칸처럼 스스로 스크롤하는 내용이 본문을 채운다.
 - `footer`는 `inset`에서 `line-soft` 윗선과 12px 안쪽 여백을 두고, `floating`에서는 선 없이 좌우 · 아래 12px를 둔다.
+- `body="paper"`는 `floating`의 본문만 흰 종이(`block`)로 세우고, 바닥 칸에도 `line` 윗선과 12px 안쪽 여백을 둔다. 읽는 글을 머리 · 바닥의 단추와 나눌 때 쓴다(`자료` 패널의 읽기). 기본 `ground`는 본문을 판과 같은 바탕에 둔다.
 
 #### PopupList · PopupListItem · PopupListSeparator
 
