@@ -38,8 +38,10 @@ export function InboxSlashPicker({ context, insert, onClose }: InboxSlashPickerP
 	const [search, setSearch] = useState("");
 	const [index, setIndex] = useState(0);
 	const [error, setError] = useState<string>();
-	/** 본문 삽입은 끝났으나 글 연결만 실패한 조각. 재시도 시 본문을 다시 넣지 않고 연결만 다시 시도한다. */
-	const [pendingLink, setPendingLink] = useState<InboxDetail | null>(null);
+	/** 이번 창에서 본문 삽입은 끝났으나 연결만 실패한 조각 ID. 재시도 시 최신 상세를 다시 읽어 연결만 재시도한다. */
+	const [pendingLinkId, setPendingLinkId] = useState<string | null>(null);
+	/** 이번 창에서 이미 본문에 삽입한 조각 ID 집합(연속 연결 실패 뒤 재선택해도 본문 중복 삽입 방지). */
+	const insertedIdsRef = useRef<Set<string>>(new Set());
 	const busyRef = useRef(false);
 
 	const linked = useLinkedItems(api, context);
@@ -73,30 +75,32 @@ export function InboxSlashPicker({ context, insert, onClose }: InboxSlashPickerP
 		inputRef.current?.focus();
 	}, []);
 
-	const linkOnly = async (detail: InboxDetail) => {
+	const linkOnly = async (id: string, cached?: InboxDetail) => {
 		const { collection, entryId } = context;
 		if (!collection || !entryId || entryId === "new") {
-			setPendingLink(null);
-			onClose();
-			return;
-		}
-		const already = detail.entries.some((link) => link.collection === collection && link.entry_id === entryId);
-		if (already) {
-			setPendingLink(null);
+			setPendingLinkId(null);
 			onClose();
 			return;
 		}
 		try {
+			// 재시도(`cached` 없음)에서는 최신 상세를 다시 읽어 `CONFLICT` 이후에도 새 `expected_updated_at`으로 연결한다.
+			const detail = cached ?? (await inboxOf(api).get({ id }));
+			const already = detail.entries.some((link) => link.collection === collection && link.entry_id === entryId);
+			if (already) {
+				setPendingLinkId(null);
+				onClose();
+				return;
+			}
 			await updateItem(api, {
 				id: detail.id,
 				entries: [...detail.entries, { collection, entry_id: entryId }],
 				expected_updated_at: detail.updated_at,
 			});
 			void api.invalidate("inbox");
-			setPendingLink(null);
+			setPendingLinkId(null);
 			onClose();
 		} catch {
-			setPendingLink(detail);
+			setPendingLinkId(id);
 			setError(m.insertedLinkError);
 			inputRef.current?.focus();
 		}
@@ -107,9 +111,9 @@ export function InboxSlashPicker({ context, insert, onClose }: InboxSlashPickerP
 		busyRef.current = true;
 		setError(undefined);
 		try {
-			// 방금 본문에 넣은 조각의 연결만 실패한 상태라면 본문을 중복 삽입하지 않고 연결만 재시도한다.
-			if (pendingLink?.id === item.id) {
-				await linkOnly(pendingLink);
+			// 이번 창에서 이미 본문에 넣은 조각이라면 본문을 중복 삽입하지 않고 최신 상세로 연결만 재시도한다.
+			if (insertedIdsRef.current.has(item.id)) {
+				await linkOnly(item.id);
 				return;
 			}
 			const detail = await inboxOf(api).get({ id: item.id });
@@ -119,7 +123,8 @@ export function InboxSlashPicker({ context, insert, onClose }: InboxSlashPickerP
 				inputRef.current?.focus();
 				return;
 			}
-			await linkOnly(detail);
+			insertedIdsRef.current.add(item.id);
+			await linkOnly(item.id, detail);
 		} catch {
 			setError(m.detailError);
 			inputRef.current?.focus();
@@ -129,11 +134,11 @@ export function InboxSlashPicker({ context, insert, onClose }: InboxSlashPickerP
 	};
 
 	const retryPendingLink = async () => {
-		if (!pendingLink || busyRef.current) return;
+		if (!pendingLinkId || busyRef.current) return;
 		busyRef.current = true;
 		setError(undefined);
 		try {
-			await linkOnly(pendingLink);
+			await linkOnly(pendingLinkId);
 		} finally {
 			busyRef.current = false;
 		}
@@ -180,7 +185,7 @@ export function InboxSlashPicker({ context, insert, onClose }: InboxSlashPickerP
 					onValueChange={(next) => {
 						setSearch(next);
 						setIndex(0);
-						if (!pendingLink) setError(undefined);
+						if (!pendingLinkId) setError(undefined);
 					}}
 					onKeyDown={onKeyDown}
 				/>
@@ -191,7 +196,7 @@ export function InboxSlashPicker({ context, insert, onClose }: InboxSlashPickerP
 					<Banner tone="error">
 						<span className="flex items-center justify-between gap-2">
 							<span>{error}</span>
-							{pendingLink ? (
+							{pendingLinkId ? (
 								<Button size="xs" onClick={() => void retryPendingLink()}>
 									{m.retry}
 								</Button>

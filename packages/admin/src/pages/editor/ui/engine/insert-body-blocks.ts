@@ -86,29 +86,39 @@ function insertFragmentAtSelection(tr: Editor["state"]["tr"], fragment: Fragment
 		const container = $from.node(depth - 1);
 		const idx = $from.index(depth - 1);
 		const emptyParagraph = $from.parent.type.name === "paragraph" && $from.parent.content.size === 0;
-		const canFit = emptyParagraph
-			? container.canReplace(idx, idx + 1, fragment)
-			: container.canReplace(idx, idx, fragment);
-		if (canFit) {
-			if (emptyParagraph) {
-				const from = $from.before(depth);
-				tr.replaceWith(from, $from.after(depth), fragment);
-				placeCaret(tr, from + fragment.size);
-			} else if ($from.parentOffset === 0) {
-				const at = $from.before(depth);
-				tr.insert(at, fragment);
-				placeCaret(tr, at + fragment.size);
-			} else if ($from.parentOffset === $from.parent.content.size) {
-				const at = $from.after(depth);
-				tr.insert(at, fragment);
-				placeCaret(tr, at + fragment.size);
-			} else {
-				const splitPos = $from.pos;
-				tr.split(splitPos);
-				const at = tr.doc.resolve(splitPos).after(depth);
-				tr.insert(at, fragment);
-				placeCaret(tr, at + fragment.size);
-			}
+		if (emptyParagraph && container.canReplace(idx, idx + 1, fragment)) {
+			const from = $from.before(depth);
+			tr.replaceWith(from, $from.after(depth), fragment);
+			placeCaret(tr, from + fragment.size);
+			return true;
+		}
+		if (!emptyParagraph && $from.parentOffset === 0 && container.canReplace(idx, idx, fragment)) {
+			const at = $from.before(depth);
+			tr.insert(at, fragment);
+			placeCaret(tr, at + fragment.size);
+			return true;
+		}
+		if (
+			!emptyParagraph &&
+			$from.parentOffset === $from.parent.content.size &&
+			container.canReplace(idx + 1, idx + 1, fragment)
+		) {
+			const at = $from.after(depth);
+			tr.insert(at, fragment);
+			placeCaret(tr, at + fragment.size);
+			return true;
+		}
+		if (
+			!emptyParagraph &&
+			$from.parentOffset > 0 &&
+			$from.parentOffset < $from.parent.content.size &&
+			container.canReplace(idx + 1, idx + 1, fragment)
+		) {
+			const splitPos = $from.pos;
+			tr.split(splitPos);
+			const at = tr.doc.resolve(splitPos).after(depth);
+			tr.insert(at, fragment);
+			placeCaret(tr, at + fragment.size);
 			return true;
 		}
 	}
@@ -125,7 +135,8 @@ function insertFragmentAtSelection(tr: Editor["state"]["tr"], fragment: Fragment
 		}
 	}
 	const end = bodyEnd(tr.doc);
-	if (!tr.doc.canReplace(tr.doc.childCount, tr.doc.childCount, fragment)) return false;
+	const endIdx = tr.doc.resolve(end).index(0);
+	if (!tr.doc.canReplace(endIdx, endIdx, fragment)) return false;
 	tr.insert(end, fragment);
 	placeCaret(tr, end + fragment.size);
 	return true;
