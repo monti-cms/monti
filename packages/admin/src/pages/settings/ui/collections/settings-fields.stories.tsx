@@ -13,6 +13,7 @@ import {
 	findPanel,
 	findRow,
 	headerActions,
+	impactOf,
 	openField,
 	openTab,
 	press,
@@ -232,14 +233,15 @@ export const AdmSet57: Story = {
 	render: posts,
 	play: async ({ canvas }) => {
 		const dialog = await removeVideoBranch(canvas);
-		await waitFor(() =>
+		await waitFor(() => {
+			const row = dialog.getByRole("listitem");
 			// ADM-SET-57.1
-			expect(
-				["글 › 머리 › 영상", "분기 삭제", /하위 필드 1개와 값이 지워지고/].map((text) =>
-					dialog.getByText(text).checkVisibility(),
-				),
-			).toEqual([true, true, true]),
-		);
+			expect([
+				impactOf(row),
+				row.checkVisibility(),
+				dialog.getByText(/하위 필드 1개와 값이 지워지고/).checkVisibility(),
+			]).toEqual(["글 › 머리 › 영상 · 분기 삭제", true, true]);
+		});
 		await answerDialog("취소");
 		await until(() => screen.queryByRole("alertdialog") === null, "확인 창 닫힘");
 		await revertAll(canvas);
