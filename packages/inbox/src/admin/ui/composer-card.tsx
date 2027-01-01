@@ -204,6 +204,9 @@ export function ComposerCard({ capture, hasStorage, onCreated }: ComposerCardPro
 	const commitAndClose = useCallback(async () => {
 		const { title: t, text: body, tags: currentTags, previewData, saving } = live.current;
 		if (saving) return;
+		// 태그 목록을 연 채 칸을 잠그거나 접으면 초점이 남은 입력칸이 `aria-hidden`이 된다. 먼저 초점을 빼 목록을 닫는다.
+		const { activeElement } = document;
+		if (activeElement instanceof HTMLElement && cardRef.current?.contains(activeElement)) activeElement.blur();
 		const hasContent = t.trim() !== "" || body.trim() !== "";
 		if (!hasContent) {
 			// 현재 카드가 소유한 실패 초안을 사용자가 직접 비우고 닫았을 때만 공용 상태를 비운다.
