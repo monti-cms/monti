@@ -37,15 +37,23 @@ export const buttonVariants = cva(
 				true: "px-0",
 				false: "",
 			},
+			alignStart: {
+				true: "",
+				false: "",
+			},
 		},
 		compoundVariants: [
 			{ iconOnly: true, size: "2xs", className: "w-5 after:-inset-1" },
 			{ iconOnly: true, size: "xs", className: "w-6" },
 			{ iconOnly: true, size: "sm", className: "w-7" },
 			{ iconOnly: true, size: "md", className: "w-8" },
+			{ alignStart: true, size: "2xs", className: "-ms-1.5" },
+			{ alignStart: true, size: "xs", className: "-ms-2" },
+			{ alignStart: true, size: "sm", className: "-ms-2.5" },
+			{ alignStart: true, size: "md", className: "-ms-3" },
 			{ iconOnly: true, variant: "secondary", className: "text-ink-soft hover:text-ink" },
 		],
-		defaultVariants: { variant: "secondary", size: "md", iconOnly: false },
+		defaultVariants: { variant: "secondary", size: "md", iconOnly: false, alignStart: false },
 	},
 );
 
@@ -57,6 +65,8 @@ export interface ButtonProps
 	loading?: boolean;
 	/** 아이콘만 있는 정사각 버튼. 이름은 aria-label로 준다. */
 	iconOnly?: boolean;
+	/** 바탕 없는 버튼(`quiet`)이 구역의 첫 줄에 홀로 설 때, 상자가 아니라 글자를 왼쪽 끝에 맞춘다. 왼쪽에 안쪽 여백만큼 빈자리가 있어야 한다. */
+	alignStart?: boolean;
 	children?: ReactNode;
 }
 
@@ -65,6 +75,7 @@ export function Button({
 	size = "md",
 	loading = false,
 	iconOnly = false,
+	alignStart = false,
 	type = "button",
 	children,
 	disabled,
@@ -79,7 +90,7 @@ export function Button({
 			aria-busy={loading || undefined}
 			type={type}
 			disabled={disabled || loading}
-			className={cn(buttonVariants({ variant, size, iconOnly }))}
+			className={cn(buttonVariants({ variant, size, iconOnly, alignStart }))}
 			{...props}
 		>
 			{loading ? (
