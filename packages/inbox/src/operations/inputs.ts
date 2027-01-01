@@ -40,6 +40,7 @@ const contentShape = {
 	body: z.unknown().optional().describe("리치 텍스트 본문(Doc)"),
 	tags: tagsInput.optional(),
 	status: statusInput.optional(),
+	pinned: z.boolean().optional().describe("인박스 맨 위에 고정할지. 보관한 조각은 고정할 수 없다"),
 	entries: z.array(entryLinkInput).optional(),
 };
 
@@ -99,6 +100,7 @@ const updateOneInput = z
 		body: contentShape.body.describe("단건(id) 수정에서만: 통째로 바꿀 본문(Doc). null이면 비운다"),
 		tags: contentShape.tags.describe("단건(id) 수정에서만: 통째로 바꿀 태그 목록"),
 		status: contentShape.status.describe(STATUS_RULE),
+		pinned: contentShape.pinned.describe("단건(id) 수정에서만: 인박스 맨 위에 고정할지. 보관한 조각은 고정할 수 없다"),
 		entries: contentShape.entries.describe("단건(id) 수정에서만: 통째로 바꿀 글 연결 목록"),
 		expected_updated_at: z.iso
 			.datetime({ offset: true })

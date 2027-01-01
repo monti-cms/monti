@@ -98,6 +98,7 @@ function pieces({ media: files, entries: posts }: Fixtures): Partial<StoredItem>
 			),
 			tags: ["설계", "글감"],
 			entries: linked,
+			pinned_at: new Date(Date.now() - HOUR),
 		},
 		{
 			...link(
@@ -120,6 +121,7 @@ function pieces({ media: files, entries: posts }: Fixtures): Partial<StoredItem>
 				{ memo: ["설정 화면을 줄일 때 다시 읽기."] },
 			),
 			tags: ["설계"],
+			pinned_at: new Date(Date.now() - 2 * HOUR),
 		},
 		{ body: doc("검색창과 메모창이 하나면 무엇을 먼저 할지 정하지 않아도 된다.") },
 		{ body: { blocks: [media("file", pdf?.id)] }, tags: ["자료"] },
@@ -307,7 +309,11 @@ export function createDemoClient({
 			next,
 			commit: () => {
 				for (const item of items) {
-					store.write(item, { status: "archived", entries: [...item.entries, { collection, entry_id: out.id }] });
+					store.write(item, {
+						status: "archived",
+						pinned_at: null,
+						entries: [...item.entries, { collection, entry_id: out.id }],
+					});
 				}
 			},
 		};

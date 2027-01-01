@@ -63,6 +63,7 @@ it("INB-CRT-1 스토리지 없는 엔진에서도 링크만 있어도 조각을 
 		has_body: false,
 		tags: [],
 		status: "inbox",
+		pinned_at: null,
 		entries: [],
 		created_at: item.created_at,
 		updated_at: item.updated_at,

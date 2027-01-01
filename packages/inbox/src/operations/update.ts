@@ -2,7 +2,7 @@ import { defineWrite, MontiError, type WriteContext } from "@monti-cms/core";
 import type { z } from "zod";
 import { updateItem, updateStatus } from "../db/queries";
 import type { InboxItem, InboxItemSummary, InboxStatus } from "../types";
-import { columnsOf, rejectEmpty, syncMediaUses } from "./content";
+import { columnsOf, pinnedAtOf, rejectEmpty, syncMediaUses } from "./content";
 import { summaryOf } from "./doc";
 import { getItem } from "./get";
 import { updateInput } from "./inputs";
@@ -25,7 +25,8 @@ async function updateOne(input: UpdateOneInput, ctx: WriteContext): Promise<Inbo
 	await lockTargets(ctx, [id]);
 	const [current] = await readTargets(ctx, [id]);
 	rejectStale(input.expected_updated_at, current.updated_at);
-	const columns = columnsOf(input);
+	const pinned_at = pinnedAtOf(input.pinned, input.status ?? current.status, current.pinned_at);
+	const columns = { ...columnsOf(input), pinned_at };
 	rejectEmpty(columns, current);
 	const { added, removed } = diffLinks(current.entries, input.entries ?? current.entries);
 	await requireActiveEntries(ctx, added);

@@ -88,6 +88,7 @@ it("INB-SCH-1 첫 마이그레이션이 inbox 스키마에 조각과 글 연결 
 			body: "jsonb",
 			tags: "text[] not null default '{}'::text[]",
 			status: "text not null default 'inbox'::text",
+			pinned_at: "timestamp(3) with time zone",
 			created_at: STAMP,
 			updated_at: STAMP,
 		},
@@ -96,8 +97,8 @@ it("INB-SCH-1 첫 마이그레이션이 inbox 스키마에 조각과 글 연결 
 	// INB-SCH-1.3
 	expect(await indexesOf("items")).toEqual(
 		expect.arrayContaining([
-			"btree (status, created_at DESC, id DESC)",
-			"btree (status, updated_at DESC, id DESC)",
+			"btree (status, pinned_at DESC NULLS LAST, created_at DESC, id DESC)",
+			"btree (status, pinned_at DESC NULLS LAST, updated_at DESC, id DESC)",
 			"gin (tags)",
 		]),
 	);

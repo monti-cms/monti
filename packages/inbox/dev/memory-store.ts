@@ -38,6 +38,7 @@ export const stored = (change: Partial<StoredItem> = {}): StoredItem => ({
 	body: null,
 	tags: [],
 	status: "inbox",
+	pinned_at: null,
 	entries: [],
 	created_at: new Date(Date.UTC(2027, 0, 1)),
 	updated_at: new Date(Date.UTC(2027, 0, 1)),
@@ -64,6 +65,20 @@ function columnsOf({ title, link, body, tags, status, entries }: InboxCreateInpu
 	return Object.fromEntries(Object.entries(given).filter(([, value]) => value !== undefined));
 }
 
+/** 저장할 고정 시각. 서버처럼 보관한 조각은 고정을 거절하고, 보관하면 풀고, 이미 고정했으면 처음 시각을 지킨다. */
+function pinnedAtOf({ pinned, status }: InboxCreateInput, current: StoredItem): Pick<StoredItem, "pinned_at"> {
+	if ((status ?? current.status) === "archived") {
+		if (pinned) throw new AdminClientError("BAD_REQUEST", "보관한 조각은 고정할 수 없다");
+		return { pinned_at: null };
+	}
+	if (pinned === undefined) return { pinned_at: current.pinned_at };
+	return { pinned_at: pinned ? (current.pinned_at ?? new Date()) : null };
+}
+
+/** 고정한 조각이 최근에 고정한 차례로 먼저, 나머지는 최근에 모은 차례로. */
+const byPinThenNewest = (a: StoredItem, b: StoredItem) =>
+	(b.pinned_at?.getTime() ?? 0) - (a.pinned_at?.getTime() ?? 0) || b.created_at.getTime() - a.created_at.getTime();
+
 /** 실제 서버처럼 조각을 읽고 고치는 저장소. 넘긴 배열을 그대로 고친다. */
 export function createInboxStore(rows: StoredItem[]) {
 	const find = (id: string) => {
@@ -72,6 +87,8 @@ export function createInboxStore(rows: StoredItem[]) {
 		return row;
 	};
 	const write = (row: StoredItem, change: Partial<StoredItem>) => {
+		// 저장된 값과 모두 같으면 고친 것이 아니다.
+		if (JSON.stringify({ ...row, ...change }) === JSON.stringify(row)) return row;
 		// 같은 밀리초에 두 번 고쳐도 수정 시각은 늘 나아간다.
 		const at = new Date(Math.max(Date.now(), row.updated_at.getTime() + 1));
 		return Object.assign(row, change, { updated_at: at });
@@ -95,7 +112,7 @@ export function createInboxStore(rows: StoredItem[]) {
 					(entry_id === undefined ||
 						row.entries.some((link) => link.entry_id === entry_id && link.collection === collection)),
 			);
-			found.sort((a, b) => b.created_at.getTime() - a.created_at.getTime());
+			found.sort(byPinThenNewest);
 			return { items: found.slice(offset, offset + limit).map(summaryOf), total: found.length };
 		},
 		get: ({ id }: { id: string }): InboxItem => itemOf(find(id)),
@@ -109,17 +126,21 @@ export function createInboxStore(rows: StoredItem[]) {
 		},
 		create(input: InboxCreateInput): InboxItem {
 			const now = new Date();
-			const row = stored({ ...columnsOf(input), created_at: now, updated_at: now });
+			const columns = { ...columnsOf(input), ...pinnedAtOf(input, stored()) };
+			const row = stored({ ...columns, created_at: now, updated_at: now });
 			rows.push(row);
 			return itemOf(row);
 		},
 		update(input: InboxUpdateInput): InboxItem | InboxItemSummary[] {
-			if ("ids" in input) return input.ids.map((id) => summaryOf(write(find(id), { status: input.status })));
+			if ("ids" in input) {
+				const { ids, status } = input;
+				return ids.map(find).map((row) => summaryOf(write(row, { status, ...pinnedAtOf({ status }, row) })));
+			}
 			const row = find(input.id);
 			if (input.expected_updated_at !== undefined && input.expected_updated_at !== row.updated_at.toISOString()) {
 				throw new AdminClientError("CONFLICT", "읽어 둔 뒤 다른 수정이 먼저 저장되었다");
 			}
-			return itemOf(write(row, columnsOf(input)));
+			return itemOf(write(row, { ...columnsOf(input), ...pinnedAtOf(input, row) }));
 		},
 		delete(input: InboxDeleteInput): void {
 			for (const id of "ids" in input ? input.ids : [input.id]) rows.splice(rows.indexOf(find(id)), 1);

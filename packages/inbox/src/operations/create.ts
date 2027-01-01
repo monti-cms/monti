@@ -3,7 +3,7 @@ import { defineWrite, type WriteContext } from "@monti-cms/core";
 import type { z } from "zod";
 import { insertItem, insertLinks } from "../db/queries";
 import type { InboxItem } from "../types";
-import { columnsOf, rejectEmpty, syncMediaUses } from "./content";
+import { columnsOf, pinnedAtOf, rejectEmpty, syncMediaUses } from "./content";
 import { getItem } from "./get";
 import { createInput } from "./inputs";
 import { requireActiveEntries, uniqueLinks } from "./links";
@@ -14,7 +14,7 @@ import { requireActiveEntries, uniqueLinks } from "./links";
  */
 async function createItem(input: z.infer<typeof createInput>, ctx: WriteContext): Promise<InboxItem> {
 	const id = randomUUID();
-	const columns = columnsOf(input);
+	const columns = { ...columnsOf(input), pinned_at: pinnedAtOf(input.pinned, input.status ?? "inbox", null) };
 	const links = uniqueLinks(input.entries ?? []);
 	rejectEmpty(columns, { title: null, link_url: null, body: null });
 	await requireActiveEntries(ctx, links);

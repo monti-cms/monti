@@ -43,6 +43,8 @@ export interface InboxItemSummary {
 	has_body: boolean;
 	tags: string[];
 	status: InboxStatus;
+	/** 인박스 맨 위에 고정한 시각. 고정하지 않았으면 `null`. 보관한 조각은 늘 `null`이다. */
+	pinned_at: Date | null;
 	entries: InboxEntryLink[];
 	created_at: Date;
 	updated_at: Date;
@@ -90,6 +92,8 @@ export interface InboxCreateInput {
 	body?: Doc | null;
 	tags?: string[];
 	status?: InboxStatus;
+	/** 인박스 맨 위에 고정할지. 보관한 조각은 고정할 수 없고, 고정한 조각을 보관하면 고정이 풀린다. */
+	pinned?: boolean;
 	entries?: InboxEntryLink[];
 }
 
@@ -187,6 +191,7 @@ interface ItemsTable {
 	body: JSONColumnType<Doc | null, string | null | undefined, string | null>;
 	tags: ColumnType<string[], string[] | undefined, string[]>;
 	status: ColumnType<InboxStatus, InboxStatus | undefined, InboxStatus>;
+	pinned_at: ColumnType<Date | null, Date | null | undefined, Date | null>;
 	created_at: TimestampColumn;
 	updated_at: TimestampColumn;
 }
@@ -216,6 +221,7 @@ export interface ItemColumns {
 	body?: Doc | null;
 	tags?: string[];
 	status?: InboxStatus;
+	pinned_at?: Date | null;
 }
 
 /** 글 연결까지 함께 읽은 조각 한 행. */

@@ -1,7 +1,7 @@
 import { defineWrite, type WriteContext } from "@monti-cms/core";
 import type { z } from "zod";
 import { findActiveMedia, insertLinks, updateItem } from "../db/queries";
-import type { PromoteResult, PromoteWarning, StoredItem } from "../types";
+import type { ItemColumns, PromoteResult, PromoteWarning, StoredItem } from "../types";
 import { summaryOf } from "./doc";
 import { promoteInput } from "./inputs";
 import { mediaIdsOf, mergeItems } from "./merge";
@@ -43,8 +43,9 @@ async function runPromote(input: PromoteInput, ctx: WriteContext): Promise<Promo
 	const entry = await ctx.core.entries.create({ collection, locale, slug, folder_id, fields, body });
 	const skipped = warnings.flatMap((warning) => (warning.kind === "incompatible_body" ? [warning.item_id] : []));
 	for (const id of ids) {
+		const columns: ItemColumns = archive && !skipped.includes(id) ? { status: "archived", pinned_at: null } : {};
 		await insertLinks(ctx.db, id, [{ collection, entry_id: entry.id }]);
-		await updateItem(ctx.db, id, archive && !skipped.includes(id) ? { status: "archived" } : {}, true);
+		await updateItem(ctx.db, id, columns, true);
 	}
 	return { entry, items: (await readTargets(ctx, ids)).map(summaryOf), warnings };
 }

@@ -62,6 +62,7 @@ export function summaryOf(row: StoredItem): InboxItemSummary {
 		has_body: row.body !== null,
 		tags: row.tags,
 		status: row.status,
+		pinned_at: row.pinned_at,
 		entries: row.entries,
 		created_at: row.created_at,
 		updated_at: row.updated_at,

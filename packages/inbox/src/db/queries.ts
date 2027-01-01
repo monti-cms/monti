@@ -95,7 +95,7 @@ function inReadSnapshot<T>(db: Kysely<Database>, run: (conn: Kysely<Database>) =
 	return db.transaction().setIsolationLevel("repeatable read").setAccessMode("read only").execute(run);
 }
 
-/** 같은 스냅샷에서 조건에 맞는 조각 한 페이지와 전체 개수를 읽는다. 정렬 값이 같으면 `id`가 같은 방향으로 가른다. */
+/** 같은 스냅샷에서 조건에 맞는 조각 한 페이지와 전체 개수를 읽는다. 고정한 조각이 최근에 고정한 차례로 먼저 서고, 정렬 값이 같으면 `id`가 같은 방향으로 가른다. */
 export function listItems(db: Kysely<Database>, query: ListQuery): Promise<ListResult<StoredItem>> {
 	const conditions = conditionsOf(query);
 	return inReadSnapshot(db, async (conn) => {
@@ -106,6 +106,7 @@ export function listItems(db: Kysely<Database>, query: ListQuery): Promise<ListR
 			.executeTakeFirstOrThrow();
 		const items = await storedItems(conn)
 			.where((eb) => eb.and(conditions))
+			.orderBy("i.pinned_at", (order) => order.desc().nullsLast())
 			.orderBy(`i.${query.sort}`, query.order)
 			.orderBy("i.id", query.order)
 			.limit(query.limit)
@@ -168,11 +169,11 @@ export async function updateItem(
 		.execute();
 }
 
-/** 잠근 조각들 가운데 상태가 `status`가 아닌 것만 바꾼다. */
+/** 잠근 조각들 가운데 상태가 `status`가 아닌 것만 바꾼다. 보관하면 고정이 풀리고, 되돌리는 조각은 고정되어 있지 않다. */
 export async function updateStatus(trx: Transaction<Database>, ids: string[], status: InboxStatus): Promise<void> {
 	await inboxOn(trx)
 		.updateTable("inbox.items")
-		.set({ status, updated_at: NEXT_UPDATED_AT })
+		.set({ status, pinned_at: null, updated_at: NEXT_UPDATED_AT })
 		.where("id", "in", ids)
 		.where("status", "!=", status)
 		.execute();

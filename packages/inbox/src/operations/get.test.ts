@@ -39,6 +39,7 @@ it("INB-GET-1 단건 조회는 본문과 글 연결을 포함한 전체 조각�
 		has_body: true,
 		tags: ["설계"],
 		status: "inbox",
+		pinned_at: null,
 		entries: [entry],
 		created_at: expect.any(Date),
 		updated_at: expect.any(Date),

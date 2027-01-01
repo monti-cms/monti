@@ -6,7 +6,7 @@ import {
 	type WriteContext,
 } from "@monti-cms/core";
 import type { z } from "zod";
-import type { ItemColumns } from "../types";
+import type { InboxStatus, ItemColumns } from "../types";
 import type { createInput } from "./inputs";
 
 type ContentInput = z.infer<typeof createInput>;
@@ -49,6 +49,23 @@ export function rejectEmpty(columns: CoreColumns, current: Required<CoreColumns>
 	if (title === null && link_url === null && body === null) {
 		throw new MontiError("BAD_REQUEST", "제목·링크·본문 중 하나는 있어야 한다");
 	}
+}
+
+/**
+ * 저장할 고정 시각. 보관한 조각은 고정할 수 없고, 보관하면 고정이 풀린다. 이미 고정한 조각을 다시 고정하면 처음 고정한 시각
+ * (`current`)을 지켜 차례가 바뀌지 않는다. `status`는 저장한 뒤의 상태다.
+ */
+export function pinnedAtOf(
+	pinned: boolean | undefined,
+	status: InboxStatus,
+	current: Date | null,
+): ItemColumns["pinned_at"] {
+	if (status === "archived") {
+		if (pinned) throw new MontiError("BAD_REQUEST", "보관한 조각은 고정할 수 없다");
+		return null;
+	}
+	if (pinned === undefined) return undefined;
+	return pinned ? (current ?? new Date()) : null;
 }
 
 /**
