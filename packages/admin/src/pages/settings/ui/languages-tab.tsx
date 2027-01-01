@@ -12,7 +12,7 @@ import { ConfigLoadBanner, SettingsLoadError } from "./settings-load-error.tsx";
 import { SettingsTabBody } from "./settings-tab-body.tsx";
 import type { SettingsWork } from "./use-settings-work.ts";
 
-/** 설정 > 언어 탭. 개발 서버(`config.dev === true`)에서만 언어 추가 · 보조 언어 순서 이동 · 원문 지정 · 빼기를 제공한다. */
+/** 설정 > 언어 탭. 개발 서버(`config.dev === true`)에서만 언어 추가 · 보조 언어 순서 이동 · 원문 지정 · 삭제를 제공한다. */
 export function LanguagesTab({ work }: { work: SettingsWork }) {
 	const m = useMessages().settings.languages;
 	const { config, schema, isDev, isReadOnly, pending, locales, changeLocales } = work;

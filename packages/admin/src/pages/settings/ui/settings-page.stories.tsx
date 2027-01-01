@@ -670,7 +670,7 @@ export const AdmSet38: Story = {
 };
 
 export const AdmSet22: Story = {
-	name: "ADM-SET-22 콘텐츠 언어가 하나뿐이면 언어 빼기를 실행할 수 없다",
+	name: "ADM-SET-22 콘텐츠 언어가 하나뿐이면 언어 삭제를 실행할 수 없다",
 	render: () => {
 		const [client] = useState(() => {
 			const base = createMemoryClient({ dev: true });
