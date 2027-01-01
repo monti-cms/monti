@@ -6,6 +6,7 @@ import { FileCode2, History } from "lucide-react";
 import { expect, screen, userEvent, waitFor, within } from "storybook/test";
 import type { Entry } from "../../../data/types.ts";
 import {
+	type AdminEntryCreatedEvent,
 	type AdminPlugin,
 	type AdminPluginPopupProps,
 	defineAdminPlugin,
@@ -358,5 +359,63 @@ export const OpensEditorViewFromTopbar: Story = {
 		expect(screen.queryByRole("region", { name: "MDX 화면" })).toBeNull();
 		// ADM-EDT-51.2
 		expect(opener).toHaveFocus();
+	},
+};
+
+let created: AdminEntryCreatedEvent[] = [];
+const createdPlugin = defineAdminPlugin({
+	name: "created",
+	onEntryCreated: (_api, event) => void created.push(event),
+	statusBar: [
+		{
+			id: "main",
+			label: "새 글",
+			Popup: ({ context: { entryId, editorSessionId } }) => (
+				<ul>
+					<li>글: {entryId}</li>
+					<li>이름: {editorSessionId}</li>
+				</ul>
+			),
+		},
+	],
+});
+
+export const FirstSaveReachesPlugin: Story = {
+	name: "ADM-EDT-56 새 글을 처음 저장하면 플러그인이 생긴 글을 알게 되고, 편집 화면의 이름은 첫 저장을 지나도 그대로다",
+	beforeEach: () => {
+		created = [];
+	},
+	render: editor([createdPlugin], "new"),
+	play: async ({ canvasElement }) => {
+		const title = await titleBox();
+		const popup = await openPopup("새 글");
+		const before = popup.getByText(/^이름: ./).textContent;
+		await userEvent.type(title, "처음 쓴 글");
+		await pressSave(canvasElement);
+		await waitFor(() => {
+			if (popup.queryByText("글: new")) throw new Error("아직 글이 생기지 않았다");
+		});
+		await userEvent.type(title, " 고침");
+		await pressSave(canvasElement);
+		await waitFor(() => {
+			if (!isSaved(canvasElement)) throw new Error("아직 저장되지 않았다");
+		});
+		const entryId = created[0]?.entryId;
+		// ADM-EDT-56.1
+		expect(created).toEqual([{ collection: "posts", entryId, editorSessionId: before?.slice("이름: ".length) }]);
+		// ADM-EDT-56.2
+		expect(popup.getByText(`글: ${entryId}`)).toBeVisible();
+		// ADM-EDT-56.2
+		expect(popup.getByText(/^이름: ./).textContent).toBe(before);
+
+		await press("발행 및 글 작업");
+		await userEvent.click(await screen.findByRole("menuitem", { name: "글 복제" }));
+		await waitFor(() => {
+			if (popup.queryByText(`글: ${entryId}`)) throw new Error("아직 복제한 글을 열지 않았다");
+		});
+		// ADM-EDT-56.3
+		expect(popup.getByText(/^이름: ./).textContent).not.toBe(before);
+		// ADM-EDT-56.3
+		expect(created).toHaveLength(1);
 	},
 };

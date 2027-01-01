@@ -4,7 +4,7 @@ import { QueryClientProvider } from "@tanstack/react-query";
 import type { ReactNode } from "react";
 import { createRoot } from "react-dom/client";
 import { beforeEach, onTestFinished, vi } from "vitest";
-import { type Locator, page } from "vitest/browser";
+import { type Locator, page, userEvent } from "vitest/browser";
 import { AdminClientError } from "../../../../../admin/src/shared/api/client.ts";
 import {
 	createMemoryClient,
@@ -227,6 +227,28 @@ export const shown = (target: Locator): boolean =>
 	target.query()?.checkVisibility({ visibilityProperty: true }) ?? false;
 /** 입력칸에 적힌 글. */
 export const typedIn = (target: Locator): string | undefined => (target.query() as HTMLInputElement | null)?.value;
+
+/** `content`의 한가운데와 그것이 선 패널 본문의 한가운데가 어긋난 거리(가로 · 세로 px). */
+export function offCenter(content: Element): [number, number] {
+	const frame = content.closest('[data-slot="floating-panel-body"]')?.getBoundingClientRect();
+	if (!frame) throw new Error("패널 본문 안이 아니다");
+	const box = content.getBoundingClientRect();
+	return [
+		Math.round(Math.abs(box.left + box.right - frame.left - frame.right) / 2),
+		Math.round(Math.abs(box.top + box.bottom - frame.top - frame.bottom) / 2),
+	];
+}
+/** 빈 상태 안내(글과 단추). */
+export const emptyNotice = (text: string) => page.getByText(text).element().closest('[data-slot="empty"]') as Element;
+
+/** 태그 칸에서 쓰던 태그를 고르고 새 태그를 만든다. 목록은 열린 채로 둔다. */
+export async function pickTags(known: string, created: string) {
+	await button("태그 목록 열기").click();
+	await page.getByRole("option", { name: known, exact: true }).click();
+	await page.getByRole("combobox", { name: "태그", exact: true }).fill(created);
+	await page.getByRole("option", { name: `"${created}" 새로 만들기` }).hover();
+	await userEvent.keyboard("{Enter}");
+}
 
 /** 이름이 같은 단추. */
 export const button = (name: string) => page.getByRole("button", { name, exact: true });

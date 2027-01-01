@@ -1,14 +1,16 @@
 import { expect, it, vi } from "vitest";
-import { page } from "vitest/browser";
+import { page, userEvent } from "vitest/browser";
 import { doc, stored } from "../../../dev/memory-store.ts";
 import inboxAdmin from "../index.ts";
 import {
 	button,
 	editorContext,
+	emptyNotice,
 	failure,
 	fakeInbox,
 	heldFailure,
 	listAnswered,
+	offCenter,
 	openReferences,
 	openSlashPicker,
 	readHook,
@@ -32,9 +34,11 @@ const rowButton = async (item: string, action: string) => {
 	await row(item).hover();
 	await button(`${item} ${action}`).click();
 };
+/** 저장하지 않은 새 글 하나를 연 편집 화면. 부를 때마다 다른 새 글이다. */
+const newEntry = () => editorContext("new", { editorSessionId: crypto.randomUUID() });
 const menuItem = (name: string) => page.getByRole("menuitem", { name, exact: true });
 
-it("INB-ADM-22 저장된 글에서만 연결한 조각 수를 보이고 글을 옮기면 그 글의 자료로 바뀐다", async () => {
+it("INB-ADM-22 저장된 글과 새 글에서 연결한 조각 수를 보이고 글을 옮기면 그 글의 자료로 바뀐다", async () => {
 	const item = inboxAdmin.statusBar?.[0];
 	if (!item?.useBadge || !item.when) throw new Error("자료 단추가 등록되어 있지 않다");
 	const { useBadge, when } = item;
@@ -48,7 +52,7 @@ it("INB-ADM-22 저장된 글에서만 연결한 조각 수를 보이고 글을 �
 		when(editorContext("entry-1")),
 		when(editorContext("new")),
 		when({ screen: "list", collection: "posts" }),
-	]).toEqual([true, false, false]);
+	]).toEqual([true, true, false]);
 	const badge = readHook(inbox, (api) => useBadge(api, editorContext("entry-1")));
 	// INB-ADM-22.1
 	await expect.poll(badge.value).toBe(1);
@@ -63,6 +67,15 @@ it("INB-ADM-22 저장된 글에서만 연결한 조각 수를 보이고 글을 �
 	move(editorContext("entry-2"));
 	// INB-ADM-22.2
 	await expect.poll(() => linked().sort()).toEqual(["둘째 글 자료 가", "둘째 글 자료 나"]);
+
+	move(editorContext("entry-9"));
+	// INB-ADM-22.3
+	await expect.poll(() => shown(button("자료 연결하기"))).toBe(true);
+	// INB-ADM-22.3
+	expect(offCenter(emptyNotice("연결한 자료가 없어요"))).toEqual([0, 0]);
+	await button("자료 연결하기").click();
+	// INB-ADM-22.4
+	await expect.poll(() => listed("찾기").length).toBe(3);
 });
 
 it("INB-ADM-23 자료 패널에서 본문에 넣고 연결을 풀며 인박스에서 찾아 지금 글에 잇는다", async () => {
@@ -215,6 +228,89 @@ it("INB-ADM-44 글에 쓴 자료는 연결을 남긴 채 사용함으로 모이�
 	await expect.poll(pressed).toBe("false");
 });
 
+it("INB-ADM-46 저장하지 않은 새 글에 연결한 자료는 첫 저장 때 이어지고 저장하지 않고 떠나면 다른 글에 남지 않는다", async () => {
+	const { onEntryCreated, statusBar } = inboxAdmin;
+	const useBadge = statusBar?.[0]?.useBadge;
+	if (!onEntryCreated || !useBadge) throw new Error("새 글을 받는 곳이 등록되어 있지 않다");
+	const inbox = fakeInbox([
+		stored({ id: "a", title: "쓴 조각", entries: [to("entry-2")] }),
+		stored({ id: "b", title: "남은 조각", created_at: new Date(Date.UTC(2026, 11, 31)) }),
+	]);
+	const context = newEntry();
+	const { api, move } = openReferences(inbox, context);
+	await button("자료 연결하기").click();
+	await button("쓴 조각 연결").click();
+	await button("남은 조각 연결").click();
+	await button("자료 목록으로").click();
+	await rowButton("쓴 조각", "사용함으로 표시");
+	const places = () => ({ left: linked(), used: listed("사용함") });
+	const both = { left: ["남은 조각"], used: ["쓴 조각"] };
+	// INB-ADM-46.1
+	await expect.poll(places).toEqual(both);
+	// INB-ADM-46.1
+	await expect.poll(readHook(inbox, (own) => useBadge(own, context)).value).toBe(2);
+
+	const another = newEntry();
+	move(another);
+	// INB-ADM-46.2
+	await expect.poll(() => shown(button("자료 연결하기"))).toBe(true);
+	onEntryCreated(api, { collection: "posts", entryId: "other", editorSessionId: another.editorSessionId ?? "" });
+	move(context);
+	// INB-ADM-46.1
+	await expect.poll(places).toEqual(both);
+	// INB-ADM-46.2
+	expect(inbox.update).not.toHaveBeenCalled();
+
+	inbox.update.mockRejectedValueOnce(failure("INTERNAL_ERROR"));
+	onEntryCreated(api, { collection: "posts", entryId: "made", editorSessionId: context.editorSessionId ?? "" });
+	move({ ...context, entryId: "made" });
+	const notice = page.getByText("이 글에 연결하지 못했어요");
+	// INB-ADM-46.4
+	await expect.poll(() => shown(notice)).toBe(true);
+	const sent = () => inbox.update.mock.calls.map(([input]) => input);
+	const first = { id: "b", entries: [{ ...to("made"), used: false }] };
+	// INB-ADM-46.3
+	expect(sent()).toMatchObject([first, { id: "a", entries: [to("entry-2"), { ...to("made"), used: true }] }]);
+	// INB-ADM-46.4
+	expect(places()).toEqual(both);
+
+	await button("다시 시도").click();
+	// INB-ADM-46.5
+	await expect.poll(() => shown(notice)).toBe(false);
+	// INB-ADM-46.5
+	expect(sent().slice(2)).toMatchObject([first]);
+	// INB-ADM-46.5
+	expect(places()).toEqual(both);
+});
+
+it("INB-ADM-48 키보드로 자료 줄을 사용함으로 표시하거나 연결을 풀어도 초점이 목록에 남는다", async () => {
+	const at = (day: number) => new Date(Date.UTC(2027, 0, day));
+	const inbox = fakeInbox(
+		["셋째", "둘째", "첫째"].map((title, index) =>
+			stored({ title, created_at: at(index + 1), entries: [to("entry-1")] }),
+		),
+	);
+	openReferences(inbox, editorContext("entry-1"));
+	await vi.waitFor(() => {
+		if (linked().length !== 3) throw new Error("아직 목록을 읽지 않았다");
+	});
+	const focused = () => document.activeElement?.textContent;
+	(button("첫째 사용함으로 표시").element() as HTMLElement).focus();
+	await userEvent.keyboard("{Enter}");
+	// INB-ADM-48.1
+	await expect.poll(focused).toBe("둘째");
+
+	(button("셋째 더 보기").element() as HTMLElement).focus();
+	await userEvent.keyboard("{Enter}");
+	await menuItem("연결 해제").hover();
+	await userEvent.keyboard("{End}{Enter}");
+	await vi.waitFor(() => {
+		if (linked().length !== 1) throw new Error("아직 연결을 풀지 않았다");
+	});
+	// INB-ADM-48.2
+	await expect.poll(focused).toBe("둘째");
+});
+
 it("INB-ADM-45 본문에 넣은 뒤 사용함으로 표시하지 못해도 넣은 글은 남고 실패를 알린다", async () => {
 	const inbox = fakeInbox([stored({ title: "넣을 메모", entries: [to("entry-1")] })]);
 	const held = heldFailure("INTERNAL_ERROR");
@@ -261,7 +357,7 @@ it("INB-ADM-28 편집기 슬래시 명령 /인박스로 조각을 고르면 본�
 		slash.when(editorContext("entry-1")),
 		slash.when(editorContext("new")),
 		slash.when({ screen: "other" }),
-	]).toEqual([true, false, false]);
+	]).toEqual([true, true, false]);
 
 	const linkedItem = stored({ id: "l1", title: "먼저 보이는 자료", entries: [to("entry-1")] });
 	const freeItem = stored({ id: "f1", title: "검색할 조각", body: doc("슬래시로 넣을 문장") });
@@ -294,4 +390,16 @@ it("INB-ADM-28 편집기 슬래시 명령 /인박스로 조각을 고르면 본�
 	await expect
 		.poll(() => inbox.update.mock.calls[1]?.[0])
 		.toMatchObject({ id: "l1", entries: [{ ...to("entry-1"), used: true }] });
+
+	const fresh = fakeInbox([stored({ title: "새 글에 넣을 조각" })]);
+	const context = newEntry();
+	const unsaved = openSlashPicker(fresh, context);
+	await page.getByRole("option", { name: "새 글에 넣을 조각" }).click();
+	// INB-ADM-28.4
+	await expect.poll(() => unsaved.onClose.mock.calls.length).toBe(1);
+	// INB-ADM-28.4
+	expect([unsaved.insert.mock.calls.length, fresh.update.mock.calls.length]).toEqual([1, 0]);
+	openReferences(fresh, context);
+	// INB-ADM-28.4
+	await expect.poll(() => listed("사용함")).toEqual(["새 글에 넣을 조각"]);
 });

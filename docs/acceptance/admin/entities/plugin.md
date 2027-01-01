@@ -495,3 +495,13 @@
   - `ADM-PLG-43.1` 예외를 던지지 않고 조건이 참인 첫 번째 정상 항목 1개만 반환한다
 
 </details>
+
+<details>
+<summary><strong><code>ADM-PLG-44</code></strong> <code>[unit]</code> 새 글이 만들어지면 등록한 플러그인마다 한 번 알리고 한 플러그인의 오류가 나머지를 막지 않는다</summary>
+
+- **전제**: `onEntryCreated`에서 오류를 던지는 플러그인, 정상 플러그인, 이름이 같은 중복 플러그인, `onEntryCreated`가 없는 플러그인이 등록되어 있다
+- **행동**: `notifyEntryCreated(plugins, api, event)`를 호출한다
+- **결과**:
+  - `ADM-PLG-44.1` 예외를 던지지 않고, 이름마다 먼저 등록한 플러그인만 등록 차례대로 같은 `api`와 `event`로 한 번씩 호출된다
+
+</details>

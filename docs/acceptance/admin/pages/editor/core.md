@@ -574,6 +574,18 @@
 
 </details>
 
+<details>
+<summary><strong><code>ADM-EDT-56</code></strong> <code>[story]</code> 새 글을 처음 저장하면 플러그인이 생긴 글을 알게 되고, 편집 화면의 이름은 첫 저장을 지나도 그대로다</summary>
+
+- **전제**: `onEntryCreated`와 상태 줄 맥락의 `editorSessionId`를 기록하는 플러그인이 등록된 저장하지 않은 새 `posts` 글이 열려 있다
+- **행동**: 제목을 적어 저장하고, 제목을 고쳐 한 번 더 저장한 뒤, `글 복제`로 다른 글을 연다
+- **결과**:
+  - `ADM-EDT-56.1` `onEntryCreated`가 생긴 글의 `collection` · `entryId`와 저장 전 맥락의 `editorSessionId`로 한 번만 호출된다
+  - `ADM-EDT-56.2` 저장 뒤 맥락의 `entryId`는 생긴 글이고 `editorSessionId`는 저장 전과 같다
+  - `ADM-EDT-56.3` 복제한 글을 열면 `editorSessionId`가 바뀌고 `onEntryCreated`는 다시 호출되지 않는다
+
+</details>
+
 ---
 
 ## 2. 순수 계산 규칙 (`[unit]`)

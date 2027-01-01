@@ -6,9 +6,11 @@ import {
 	card,
 	confirmation,
 	detail,
+	emptyNotice,
 	fakeInbox,
 	goTo,
 	notes,
+	offCenter,
 	openInbox,
 	searchBox,
 	shown,
@@ -100,6 +102,8 @@ it("INB-ADM-30 우클릭으로 담은 조각을 바구니 패널에서 열어 �
 	await clear.click();
 	// INB-ADM-30.4
 	await expect.poll(() => shown(trayPanel().getByText("담은 조각이 없어요"))).toBe(true);
+	// INB-ADM-30.4
+	expect(offCenter(emptyNotice("담은 조각이 없어요"))).toEqual([0, 0]);
 });
 
 it("INB-ADM-31 보관됨 · 검색 · 보기를 바꾸거나 다른 화면에 다녀와도 담은 조각이 남는다", async () => {

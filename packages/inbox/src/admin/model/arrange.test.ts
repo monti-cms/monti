@@ -158,8 +158,7 @@ it("INB-ADM-26 다중 선택 토글 · 조각 삽입 블록 변환 · 루트 폴
 	expect([
 		canShowEntryReferences(saved),
 		canShowEntryReferences({ ...saved, entryId: "new" }),
-		canShowEntryReferences({ ...saved, entryId: undefined }),
 		canShowEntryReferences({ ...saved, collection: undefined }),
 		canShowEntryReferences({ ...saved, screen: "list" }),
-	]).toEqual([true, false, false, false, false]);
+	]).toEqual([true, true, false, false]);
 });

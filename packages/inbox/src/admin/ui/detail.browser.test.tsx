@@ -15,6 +15,7 @@ import {
 	goTo,
 	notes,
 	openInbox,
+	pickTags,
 	readHook,
 	sampleFile,
 	shown,
@@ -49,7 +50,7 @@ it("INB-ADM-12 카드를 누르면 상세 창이 열리고 고친 제목 · 태�
 		tags: ["AI"],
 		entries: [{ collection: "posts", entry_id: entry?.id ?? "" }],
 	});
-	const inbox = fakeInbox([row]);
+	const inbox = fakeInbox([row, stored({ title: "다른 조각", tags: ["설계"] })]);
 	openInbox(inbox, { client });
 	await card("타입 안전").click();
 
@@ -72,9 +73,13 @@ it("INB-ADM-12 카드를 누르면 상세 창이 열리고 고친 제목 · 태�
 		.toBe(String(entry?.fields.title));
 
 	await title().fill("고친 제목");
-	await detail().getByRole("button", { name: "태그 추가" }).click();
-	await detail().getByRole("textbox", { name: "태그 추가" }).fill("설계");
-	await userEvent.keyboard("{Enter}");
+	await pickTags("설계", "새 태그");
+	const options = page.getByRole("listbox", { name: "태그" });
+	// INB-ADM-12.4
+	expect(shown(options)).toBe(true);
+	await userEvent.keyboard("{Escape}");
+	// INB-ADM-12.4
+	await expect.poll(() => [shown(options), shown(title()), shown(confirmation())]).toEqual([false, true, false]);
 	dropFile(body().element().querySelector("p") as Element, sampleFile("idea.png", "image/png"));
 	// INB-ADM-12.2
 	await expect.poll(() => register.mock.calls[0]?.[0]).toMatchObject({ folder_id: folderId });
@@ -93,7 +98,7 @@ it("INB-ADM-12 카드를 누르면 상세 창이 열리고 고친 제목 · 태�
 	// INB-ADM-12.3
 	expect([row.title, row.tags, row.body?.blocks.some((block) => block.type === "image")]).toEqual([
 		"고친 제목",
-		["AI", "설계"],
+		["AI", "설계", "새 태그"],
 		true,
 	]);
 	const renewed = row.updated_at.toISOString();

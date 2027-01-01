@@ -1,6 +1,7 @@
 import { expect, it } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { createMemoryClient } from "../../../../admin/src/shared/api/memory-client.ts";
+import { stored } from "../../../dev/memory-store.ts";
 import { createInboxAdminPlugin } from "../index.ts";
 import {
 	button,
@@ -11,6 +12,7 @@ import {
 	heldFailure,
 	omnibar,
 	openInbox,
+	pickTags,
 	sampleFile,
 	shown,
 	spyOn,
@@ -24,11 +26,14 @@ async function openComposer() {
 	await button("닫기").hover();
 }
 
-it("INB-ADM-7 확장 캡처 카드에 메모를 적고 닫으면 문단 조각으로 자동 저장되고 목록에 보인다", async () => {
-	const inbox = fakeInbox([]);
+it("INB-ADM-7 확장 캡처 카드에 메모와 태그를 적고 닫으면 문단 조각으로 자동 저장되고 목록에 보인다", async () => {
+	const inbox = fakeInbox([stored({ title: "지난 조각", status: "archived", tags: ["설계"] })]);
 	const { invalidate } = openInbox(inbox);
 	await openComposer();
 	await omnibar().fill("새 아이디어 메모");
+	await button("태그 추가").click();
+	await pickTags("설계", "새 태그");
+	await userEvent.keyboard("{Escape}");
 	await button("닫기").click();
 	// INB-ADM-7.1
 	await expect
@@ -40,6 +45,7 @@ it("INB-ADM-7 확장 캡처 카드에 메모를 적고 닫으면 문단 조각�
 						{ id: expect.any(String), type: "paragraph", content: [{ type: "text", text: "새 아이디어 메모" }] },
 					],
 				},
+				tags: ["설계", "새 태그"],
 			},
 		]);
 	// INB-ADM-7.2
@@ -48,6 +54,14 @@ it("INB-ADM-7 확장 캡처 카드에 메모를 적고 닫으면 문단 조각�
 	expect(invalidate).toHaveBeenCalledWith("inbox");
 	// INB-ADM-7.2
 	await expect.poll(() => shown(card("새 아이디어 메모"))).toBe(true);
+
+	await openComposer();
+	await omnibar().fill("단축키 메모");
+	await button("태그 추가").click();
+	await page.getByRole("combobox", { name: "태그", exact: true }).fill("적던 태그");
+	await userEvent.keyboard("{ControlOrMeta>}{Enter}{/ControlOrMeta}");
+	// INB-ADM-7.3
+	await expect.poll(() => inbox.create.mock.calls[1]?.[0].tags).toEqual(["적던 태그"]);
 });
 
 /** 주소를 그대로 적은 링크 문단. */
