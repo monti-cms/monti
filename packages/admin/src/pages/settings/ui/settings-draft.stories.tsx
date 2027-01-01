@@ -11,6 +11,7 @@ import {
 	findDialog,
 	findPanel,
 	headerActions,
+	impactOf,
 	openField,
 	openTab,
 	pickLanguage,
@@ -52,7 +53,7 @@ const localeCodes = () =>
 /** 화면 머리에 선 버튼들의 이름. */
 const headerButtons = (canvas: Canvas) =>
 	[...canvas.getByRole("banner").querySelectorAll("button")].map((button) => button.textContent);
-const isDirty = (canvas: Canvas) => headerActions(canvas).queryByText("저장 전 변경 있음") !== null;
+const isDirty = (canvas: Canvas) => headerActions(canvas).queryByRole("button", { name: /^변경 \d+건$/ }) !== null;
 const noDialog = () => until(() => screen.queryByRole("alertdialog") === null, "확인 창 닫힘");
 
 async function renameSite(canvas: Canvas, name: string) {
@@ -91,7 +92,7 @@ export const AdmSet111: Story = {
 			await until(() => canvas.getByRole("tab", { name }).ariaSelected === "true", `${name} 탭`);
 			seen.push(headerButtons(canvas));
 		}
-		const both = ["되돌리기", "저장"];
+		const both = ["변경 1건", "되돌리기", "저장"];
 		// ADM-SET-111.1
 		expect([seen, screen.queryByRole("alertdialog"), await siteName(canvas)]).toEqual([
 			[both, both, both, [], both],
@@ -145,14 +146,14 @@ export const AdmSet112: Story = {
 		await chooseMenu(canvas, "en", "en 빼기");
 		await saveAll(canvas);
 		const dialog = await findDialog();
-		const impacts = dialog.getAllByRole("listitem").map((item) => item.firstChild?.textContent);
+		const impacts = dialog.getAllByRole("listitem").map(impactOf);
 		await answerDialog("저장");
 		await canvas.findByText(SAVED);
 		const { locales, collections } = rig().start;
 		const hero = { ...HERO, options: { 그림: HERO.options.그림 } };
 		await noDialog();
 		// ADM-SET-112.2
-		expect(impacts).toEqual(["«en» 언어 빼기", "«글 › 머리 › 영상» 분기 삭제"]);
+		expect(impacts).toEqual(["영어 (en) · 언어 빼기", "글 › 머리 › 영상 · 분기 삭제"]);
 		// ADM-SET-112.2
 		expect(rig().updates).toStrictEqual([
 			{ locales: ["ko"], collections: { posts: postsOf({ hero }) }, expected: { locales, collections } },

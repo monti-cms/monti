@@ -22,6 +22,10 @@ type PageTabSelection<T extends string> = { kind: "builtin"; tab: T } | { kind: 
 interface BuiltinTabOption<T extends string> {
 	id: T;
 	label: string;
+	/** 탭 안에 눈여겨볼 것이 남아 있는지. 열려 있지 않은 동안만 점으로 알린다. */
+	dot?: boolean;
+	/** 점의 뜻. */
+	dotLabel?: string;
 }
 
 function safePluginRouteKey(plugin: string, tab: string): string | null {
@@ -132,9 +136,9 @@ function PluginTabsBar<T extends string, P extends PluginPageSpec>({
 	return (
 		<Tabs value={value} onValueChange={handleChange}>
 			<TabList>
-				{builtinTabs.map((item) => (
-					<Tab key={item.id} value={`builtin:${item.id}`}>
-						{item.label}
+				{builtinTabs.map(({ id, label, dot, dotLabel }) => (
+					<Tab key={id} value={`builtin:${id}`} dot={dot && value !== `builtin:${id}`} dotLabel={dotLabel}>
+						{label}
 					</Tab>
 				))}
 				{pluginTabs.map((item) => (

@@ -46,7 +46,7 @@ export interface SettingsDraft {
 }
 
 /** 추가 칸에 빈칸만 적은 것은 고친 것으로 세지 않는다. */
-const isWritten = (written: Written): boolean =>
+export const isWritten = (written: Written): boolean =>
 	Object.entries(written).some(([name, value]) => name !== "pending" || value.trim() !== "");
 
 export const isDraftDirty = (draft: SettingsDraft): boolean => Object.values(draft).some((edit) => edit !== undefined);

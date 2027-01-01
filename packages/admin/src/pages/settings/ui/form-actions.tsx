@@ -1,5 +1,9 @@
-import { Button, ConfirmDialog } from "@monti-cms/ui";
+import { Button, ConfirmDialog, ImpactItem, ImpactList } from "@monti-cms/ui";
 import { useMessages } from "../../../shared/i18n/i18n.tsx";
+import { usePref } from "../../../shared/settings/prefs.ts";
+import { localeLabel } from "../model/language-options.ts";
+import type { ImpactKind } from "../model/settings-save.ts";
+import { ChangesPopover } from "./changes-popover.tsx";
 import type { SettingsWork } from "./use-settings-work.ts";
 
 // 화면 머리의 저장 버튼들, 저장하기 전에 묻는 창, 새로 만드는 폼의 버튼들.
@@ -11,7 +15,7 @@ export function SaveActions({ work }: { work: SettingsWork }) {
 	const isLocked = !isDev || pending;
 	return (
 		<>
-			{isDirty ? <span className="text-ink-soft text-type-caption">{m.editor.unsaved}</span> : null}
+			{isDirty ? <ChangesPopover work={work} /> : null}
 			<Button variant="quiet" disabled={!isDirty || isLocked} onClick={revert}>
 				{m.settings.revert}
 			</Button>
@@ -22,9 +26,19 @@ export function SaveActions({ work }: { work: SettingsWork }) {
 	);
 }
 
+const IMPACT_TONE: Record<ImpactKind, "warning" | "danger"> = {
+	source: "warning",
+	locale: "warning",
+	collection: "danger",
+	body: "danger",
+	field: "danger",
+	branch: "danger",
+};
+
 /** 저장하면 지워지거나 크게 달라지는 것을 한 번에 모아 묻는 창. */
 export function SaveConfirm({ work: { isAsking, asking, answer } }: { work: SettingsWork }) {
 	const m = useMessages();
+	const [uiLocale] = usePref("language");
 	const { title, note, impacts } = m.settings.confirm;
 	return (
 		<ConfirmDialog
@@ -39,14 +53,18 @@ export function SaveConfirm({ work: { isAsking, asking, answer } }: { work: Sett
 			danger
 			onConfirm={() => answer(true)}
 		>
-			<ul className="m-0 flex list-none flex-col gap-3 p-0">
+			<ImpactList>
 				{asking.map(({ kind, name, label, fields }) => (
-					<li key={name} className="flex flex-col gap-0.5">
-						<span className="wrap-anywhere font-medium text-ink text-type-control">{impacts[kind].title(label)}</span>
-						<span className="text-ink-soft text-type-caption">{impacts[kind].note(fields.length)}</span>
-					</li>
+					<ImpactItem
+						key={name}
+						name={kind === "source" || kind === "locale" ? localeLabel(label, uiLocale) : label}
+						tag={impacts[kind].action}
+						tone={IMPACT_TONE[kind]}
+					>
+						{impacts[kind].note(fields.length)}
+					</ImpactItem>
 				))}
-			</ul>
+			</ImpactList>
 		</ConfirmDialog>
 	);
 }

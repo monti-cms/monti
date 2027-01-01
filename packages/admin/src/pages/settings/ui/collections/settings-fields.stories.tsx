@@ -235,10 +235,10 @@ export const AdmSet57: Story = {
 		await waitFor(() =>
 			// ADM-SET-57.1
 			expect(
-				[/영상» 분기 삭제$/, /하위 필드 1개와 저장된 값이 모두 지워지고/].map((text) =>
+				["글 › 머리 › 영상", "분기 삭제", /하위 필드 1개와 저장된 값이 모두 지워지고/].map((text) =>
 					dialog.getByText(text).checkVisibility(),
 				),
-			).toEqual([true, true]),
+			).toEqual([true, true, true]),
 		);
 		await answerDialog("취소");
 		await until(() => screen.queryByRole("alertdialog") === null, "확인 창 닫힘");

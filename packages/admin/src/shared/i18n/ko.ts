@@ -183,7 +183,6 @@ export interface Messages {
 		saving: string;
 		saved: string;
 		savedShort: string;
-		unsaved: string;
 		unsavedShort: string;
 		leaveTitle: string;
 		leaveNote: string;
@@ -512,13 +511,35 @@ export interface Messages {
 		loadErrorTitle: string;
 		readOnly: string;
 		devOnlyNote: string;
+		/** 화면 머리에서 저장하지 않은 변경을 펼쳐 보는 목록. `label`은 탭의 변경 점의 뜻으로도 쓴다. */
+		changes: {
+			label: string;
+			count: (count: number) => string;
+			kinds: Record<
+				| "siteName"
+				| "localeSource"
+				| "localeAdded"
+				| "localeRemoved"
+				| "localeReordered"
+				| "collectionAdded"
+				| "collectionEdited"
+				| "collectionBodyOff"
+				| "collectionRemoved"
+				| "fieldAdded"
+				| "fieldEdited"
+				| "fieldRemoved"
+				| "branchRemoved"
+				| "fieldsReordered",
+				string
+			>;
+		};
 		/** 저장하면 지워지거나 크게 달라지는 것을 모아 묻는 창. */
 		confirm: {
 			title: string;
 			note: string;
 			impacts: Record<
 				"source" | "locale" | "collection" | "body" | "field" | "branch",
-				{ title: (name: string) => string; note: (fields: number) => string }
+				{ action: string; note: (fields: number) => string }
 			>;
 		};
 		site: {
@@ -939,7 +960,6 @@ export const ko: Messages = {
 		saving: "저장 중",
 		saved: "저장했어요",
 		savedShort: "저장됨",
-		unsaved: "저장 전 변경 있음",
 		unsavedShort: "저장 안 됨",
 		leaveTitle: "저장하지 않고 나갈까요?",
 		leaveNote: "방금 고친 내용이 사라져요.",
@@ -1268,32 +1288,52 @@ export const ko: Messages = {
 		loadErrorTitle: "설정을 불러오지 못했어요",
 		readOnly: "읽기 전용",
 		devOnlyNote: "개발 서버에서만 수정할 수 있어요.",
+		changes: {
+			label: "저장 전 변경 있음",
+			count: (count) => `변경 ${count.toLocaleString("ko")}건`,
+			kinds: {
+				siteName: "수정",
+				localeSource: "원문 변경",
+				localeAdded: "추가",
+				localeRemoved: "빼기",
+				localeReordered: "순서 변경",
+				collectionAdded: "추가",
+				collectionEdited: "수정",
+				collectionBodyOff: "본문 끄기",
+				collectionRemoved: "삭제",
+				fieldAdded: "추가",
+				fieldEdited: "수정",
+				fieldRemoved: "삭제",
+				branchRemoved: "분기 삭제",
+				fieldsReordered: "필드 순서 변경",
+			},
+		},
 		confirm: {
 			title: "이대로 저장할까요?",
 			note: "저장하면 아래 변경이 바로 적용돼요.",
 			impacts: {
 				source: {
-					title: (name) => `«${name}» 언어를 원문으로 정하기`,
+					action: "원문으로 정하기",
 					note: () => "새 글을 만들 때 이 언어가 기본 언어로 선택돼요. 기존 글의 원문 언어는 그대로 유지돼요.",
 				},
 				locale: {
-					title: (name) => `«${name}» 언어 빼기`,
+					action: "언어 빼기",
 					note: () => "편집기와 목록의 언어 선택에서 보이지 않아요. 이미 저장된 번역 글은 지워지지 않아요.",
 				},
 				collection: {
-					title: (name) => `«${name}» 컬렉션 삭제`,
+					action: "컬렉션 삭제",
 					note: () => "휴지통의 글까지 지워지고 되돌릴 수 없어요.",
 				},
 				body: {
-					title: (name) => `«${name}» 본문 끄기`,
+					action: "본문 끄기",
 					note: () => "모든 글의 본문이 지워지고 되돌릴 수 없어요.",
 				},
 				field: {
-					title: (name) => `«${name}» 필드 삭제`,
+					action: "필드 삭제",
 					note: () => "모든 글에서 이 값이 지워지고 되돌릴 수 없어요.",
 				},
 				branch: {
-					title: (name) => `«${name}» 분기 삭제`,
+					action: "분기 삭제",
 					note: (fields) =>
 						fields > 0
 							? `하위 필드 ${fields}개와 저장된 값이 모두 지워지고 되돌릴 수 없어요.`
@@ -1313,7 +1353,7 @@ export const ko: Messages = {
 			up: "위로",
 			down: "아래로",
 			makeSource: "원문으로 정하기",
-			sourceKept: (name) => `원문은 먼저 저장된 «${name}» 그대로 뒀어요.`,
+			sourceKept: (name) => `원문은 먼저 저장된 "${name}" 그대로 뒀어요.`,
 			remove: (name) => `${name} 빼기`,
 			add: "언어 추가",
 			search: "이름이나 코드로 검색",
@@ -1454,7 +1494,7 @@ export const ko: Messages = {
 		edit: "수정",
 		updated: "키를 수정했어요",
 		remove: "삭제",
-		removeTitle: (name) => `«${name}» 키를 삭제할까요?`,
+		removeTitle: (name) => `"${name}" 키를 삭제할까요?`,
 		removeNote: "이 키를 쓰는 기능이 멈출 수 있어요.",
 		removed: "키를 삭제했어요",
 		added: "키를 추가했어요",
@@ -1500,7 +1540,7 @@ export const ko: Messages = {
 		duplicateError: "같은 컬렉션에 같은 이름의 템플릿이 이미 있어요.",
 		more: (name) => `${name} 더 보기`,
 		remove: "삭제",
-		removeTitle: (name) => `«${name}» 템플릿을 삭제할까요?`,
+		removeTitle: (name) => `"${name}" 템플릿을 삭제할까요?`,
 		removeNote: "휴지통을 거치지 않고 즉시 삭제되며 복원할 수 없어요.",
 		removed: "템플릿을 삭제했어요",
 		loadErrorTitle: "템플릿을 불러오지 못했어요",
@@ -1532,7 +1572,7 @@ export const ko: Messages = {
 		restoreCount: (count) => `${count.toLocaleString("ko")}개 복원`,
 		remove: "영구 삭제",
 		removeCount: (count) => `${count.toLocaleString("ko")}개 영구 삭제`,
-		removeSingleTitle: (name) => `«${name}» 항목을 영구 삭제할까요?`,
+		removeSingleTitle: (name) => `"${name}" 항목을 영구 삭제할까요?`,
 		removeTitle: (count) => `${count.toLocaleString("ko")}개를 영구 삭제할까요?`,
 		removeNote: "영구 삭제하면 복원할 수 없어요.",
 		removeFolderNote: "폴더와 함께 버린 항목도 영구 삭제되며 복원할 수 없어요.",

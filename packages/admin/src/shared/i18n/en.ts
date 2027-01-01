@@ -197,7 +197,6 @@ export const en: Messages = {
 		saving: "Saving",
 		saved: "Saved",
 		savedShort: "Saved",
-		unsaved: "Unsaved changes",
 		unsavedShort: "Unsaved",
 		leaveTitle: "Leave without saving?",
 		leaveNote: "Your unsaved changes will be lost.",
@@ -527,33 +526,53 @@ export const en: Messages = {
 		loadErrorTitle: "Could not load settings",
 		readOnly: "Read only",
 		devOnlyNote: "Editable on the development server only.",
+		changes: {
+			label: "Unsaved changes",
+			count: (count) => `${count.toLocaleString("en")} ${count === 1 ? "change" : "changes"}`,
+			kinds: {
+				siteName: "Edited",
+				localeSource: "Source changed",
+				localeAdded: "Added",
+				localeRemoved: "Removed",
+				localeReordered: "Reordered",
+				collectionAdded: "Added",
+				collectionEdited: "Edited",
+				collectionBodyOff: "Body off",
+				collectionRemoved: "Deleted",
+				fieldAdded: "Added",
+				fieldEdited: "Edited",
+				fieldRemoved: "Deleted",
+				branchRemoved: "Branch deleted",
+				fieldsReordered: "Fields reordered",
+			},
+		},
 		confirm: {
 			title: "Save these changes?",
 			note: "The changes below take effect as soon as you save.",
 			impacts: {
 				source: {
-					title: (name) => `Make “${name}” the source language`,
+					action: "Make source",
 					note: () => "New entries will default to this language. Existing entries keep their current source language.",
 				},
 				locale: {
-					title: (name) => `Remove the “${name}” language`,
+					action: "Remove language",
 					note: () =>
 						"It will be hidden from the editor and list language selectors. Existing translated entries are not deleted.",
 				},
 				collection: {
-					title: (name) => `Delete the “${name}” collection`,
+					action: "Delete collection",
 					note: () => "Its entries, including those in the trash, are erased and can't be restored.",
 				},
 				body: {
-					title: (name) => `Turn off the body of “${name}”`,
+					action: "Turn off body",
 					note: () => "Every entry's body is erased and can't be restored.",
 				},
 				field: {
-					title: (name) => `Delete the “${name}” field`,
+					action: "Delete field",
 					note: () => "Its value is erased from every entry and can't be restored.",
 				},
 				branch: {
-					title: (name) => `Delete the “${name}” branch`,
+					action: "Delete branch",
 					note: (fields) =>
 						fields > 0
 							? `${fields} ${fields === 1 ? "sub-field" : "sub-fields"} and all saved values are erased and can't be restored.`

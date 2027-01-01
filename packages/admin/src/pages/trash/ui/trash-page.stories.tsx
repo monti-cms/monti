@@ -328,7 +328,7 @@ export const DeleteSingleItem: Story = {
 		// ADM-TRH-6.2
 		await waitFor(() =>
 			expect([
-				within(dialog).getByText("«임시 폴더» 항목을 영구 삭제할까요?").isConnected,
+				within(dialog).getByText('"임시 폴더" 항목을 영구 삭제할까요?').isConnected,
 				within(dialog).getByText(/폴더와 함께 버린 항목도 영구 삭제/).isConnected,
 			]).toEqual([true, true]),
 		);
