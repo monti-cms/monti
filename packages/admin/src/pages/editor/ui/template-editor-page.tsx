@@ -260,7 +260,9 @@ function TemplateEditorView({
 							meta={
 								editor.persisted === null ? (
 									<div className="flex items-center gap-2">
-										<span className="text-ink-soft text-type-caption">{m.templates.form.collection}</span>
+										<span className="shrink-0 whitespace-nowrap text-ink-soft text-type-caption">
+											{m.templates.form.collection}
+										</span>
 										<Select
 											size="sm"
 											aria-label={m.templates.form.collection}
