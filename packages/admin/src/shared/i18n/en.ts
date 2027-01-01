@@ -549,34 +549,32 @@ export const en: Messages = {
 		},
 		confirm: {
 			title: "Save these changes?",
-			note: "The changes below take effect as soon as you save.",
 			impacts: {
 				source: {
 					action: "Make source",
-					note: () => "New entries will default to this language. Existing entries keep their current source language.",
+					note: () => "New entries default to this language; existing entries stay unchanged.",
 				},
 				locale: {
 					action: "Remove language",
-					note: () =>
-						"It will be hidden from the editor and list language selectors. Existing translated entries are not deleted.",
+					note: () => "Hidden from language pickers; existing translations are kept.",
 				},
 				collection: {
 					action: "Delete collection",
-					note: () => "Its entries, including those in the trash, are erased and can't be restored.",
+					note: () => "Deletes all entries including trash. This cannot be undone.",
 				},
 				body: {
 					action: "Turn off body",
-					note: () => "Every entry's body is erased and can't be restored.",
+					note: () => "Deletes body content from all entries. This cannot be undone.",
 				},
 				field: {
 					action: "Delete field",
-					note: () => "Its value is erased from every entry and can't be restored.",
+					note: () => "Deletes this field's values from all entries. This cannot be undone.",
 				},
 				branch: {
 					action: "Delete branch",
 					note: (fields) =>
 						fields > 0
-							? `${fields} ${fields === 1 ? "sub-field" : "sub-fields"} and all saved values are erased and can't be restored.`
+							? `Deletes ${fields} ${fields === 1 ? "sub-field" : "sub-fields"} and values. This cannot be undone.`
 							: "Entries using this branch need a new choice before publishing.",
 				},
 			},

@@ -437,9 +437,9 @@ Bear · Obsidian처럼 기호까지 모두 보이는 마크다운 · MDX 원문�
 
 #### ImpactList · ImpactItem
 
-확인 대화상자(`ConfirmDialog`) 안에서 저장·삭제 시 함께 적용되는 영향 항목을 구조화해 보여 주는 목록이다. 둥근 채운 면(`rounded-control bg-fill`) 안에 가는 구분선(`divide-y divide-line`)으로 항목을 나눈다. 스토리: `impact-list.stories.tsx`.
+확인 대화상자(`ConfirmDialog`) 안에서 저장·삭제 시 함께 적용되는 영향 항목을 구조화해 보여 주는 목록이다. 카드 중첩 없이 대화상자 바탕 위에 바로 항목을 놓고 항목 사이만 가는 구분선(`divide-y divide-line`)으로 나눈다. 스토리: `impact-list.stories.tsx`.
 
-- 각 `ImpactItem`은 왼쪽에 대상 이름(`wrap-anywhere font-semibold text-ink`), 오른쪽에 짧은 작업 태그(`danger` 빨강 · `warning` 변경 색 · `neutral` 흐린 색), 아래에 결과 설명(`text-ink-soft text-type-caption`)을 둔다.
+- 각 `ImpactItem`은 왼쪽에 대상 이름(`wrap-anywhere font-semibold text-ink`), 오른쪽에 짧은 작업 태그(`danger` 빨강 · `neutral` 흐린 색), 아래에 1줄 결과 설명(`text-ink-soft text-type-caption`)을 둔다.
 
 #### SwitchBar · SwitchBarItem
 

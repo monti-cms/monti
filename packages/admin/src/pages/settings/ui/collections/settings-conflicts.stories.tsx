@@ -145,7 +145,7 @@ export const AdmSet83: Story = {
 		await saveAll(canvas);
 		const dialog = await findDialog();
 		// ADM-SET-83.2
-		await waitFor(() => expect(dialog.getByText(/하위 필드 1개와 저장된 값이 모두 지워지고/)).toBeVisible());
+		await waitFor(() => expect(dialog.getByText(/하위 필드 1개와 값이 지워지고/)).toBeVisible());
 		// ADM-SET-83.1
 		expect(rig().updates.length).toBe(1);
 	},

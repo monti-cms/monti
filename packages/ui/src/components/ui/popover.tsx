@@ -55,8 +55,8 @@ export interface PopoverProps {
 	align?: "start" | "center" | "end";
 	/** 팝오버가 여는 버튼의 어느 쪽에 서는지. 기본 `"bottom"`. 자리가 모자라면 반대쪽으로 넘어간다. */
 	side?: "top" | "bottom" | "left" | "right";
-	/** `"md"`는 칸과 스위치를 담는 설정 판(너비 288px, 넉넉한 여백). 기본 `"sm"`은 내용만큼 넓어진다. */
-	size?: "sm" | "md";
+	/** `"md"`는 칸과 스위치를 담는 설정 판(너비 288px, 넉넉한 여백), `"list"`는 `PopupList` 전용 목록 판(4면 6px 여백 · `rounded-around-1.5`). 기본 `"sm"`은 내용만큼 넓어진다. */
+	size?: "sm" | "md" | "list";
 	open?: boolean;
 	defaultOpen?: boolean;
 	onOpenChange?: (open: boolean) => void;
@@ -69,7 +69,11 @@ export interface PopoverProps {
 	initialFocus?: "first" | "popup";
 }
 
-const POPUP = { sm: "min-w-60 gap-2 rounded-around-3 p-3", md: "w-72 gap-3 rounded-around-4 p-4" };
+const POPUP = {
+	sm: "min-w-60 gap-2 rounded-around-3 p-3",
+	md: "w-72 gap-3 rounded-around-4 p-4",
+	list: "w-72 rounded-around-1.5 p-1.5",
+};
 
 /** 입력칸 한두 개로 끝나는 짧은 인라인 편집(링크 넣기 등). 떠 있는 판(popover)이다. Escape나 바깥 클릭으로 닫힌다. */
 export function Popover({
@@ -102,6 +106,7 @@ export function Popover({
 						initialFocus={initialFocus === "popup" ? (type) => type === "keyboard" || popup.current : undefined}
 						finalFocus={restoreFocus ? undefined : false}
 						data-slot="popover-content"
+						data-size={size}
 						aria-label={title ? undefined : label}
 						data-monti-surface="popover"
 						className={`${POPUP[size]} data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2 data-open:fade-in-0 data-open:zoom-in-95 data-closed:fade-out-0 data-closed:zoom-out-95 flex max-h-[min(24rem,var(--available-height))] origin-(--transform-origin) flex-col overflow-y-auto bg-popover font-sans text-ink text-type-body shadow-float outline-hidden duration-100 ease-out motion-safe:data-closed:animate-out motion-safe:data-open:animate-in`}

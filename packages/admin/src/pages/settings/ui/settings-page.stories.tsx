@@ -333,7 +333,7 @@ export const AdmSet7: Story = {
 		await saveAll(canvas);
 		const dialog = await findDialog();
 		// ADM-SET-7.1
-		await waitFor(() => expect(dialog.getByText(/기본 언어로 선택돼요/)).toBeVisible());
+		await waitFor(() => expect(dialog.getByText(/기본 언어가 바뀌고/)).toBeVisible());
 		// ADM-SET-7.1
 		expect(languageCalls).toEqual([]);
 		await answerDialog("저장");

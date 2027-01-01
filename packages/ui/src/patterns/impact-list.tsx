@@ -7,13 +7,10 @@ export interface ImpactListProps {
 	children: ReactNode;
 }
 
-/** 채운 면 안에 가는 선으로 나눈 영향 목록. */
+/** 대화상자 바탕 위에 바로 얹고 항목 사이만 가는 선으로 나눈 영향 목록. */
 export function ImpactList({ children }: ImpactListProps) {
 	return (
-		<ul
-			data-slot="impact-list"
-			className="m-0 flex list-none flex-col divide-y divide-line rounded-control bg-fill p-0"
-		>
+		<ul data-slot="impact-list" className="m-0 flex list-none flex-col divide-y divide-line p-0">
 			{children}
 		</ul>
 	);
@@ -21,7 +18,6 @@ export function ImpactList({ children }: ImpactListProps) {
 
 const TAG_TONE = {
 	neutral: "text-ink-soft",
-	warning: "text-status-changed",
 	danger: "text-danger",
 } as const;
 
@@ -30,7 +26,7 @@ export interface ImpactItemProps {
 	name: ReactNode;
 	/** 오른쪽에 서는 짧은 작업 이름(`필드 삭제`). */
 	tag: ReactNode;
-	/** 작업의 결. `danger`는 지워지는 것, `warning`은 크게 달라지는 것이다. */
+	/** 작업의 결. `danger`는 되돌릴 수 없는 삭제, `neutral`은 데이터를 지우지 않는 변경이다. */
 	tone?: keyof typeof TAG_TONE;
 	/** 이름 아래의 결과 설명. */
 	children?: ReactNode;
@@ -39,7 +35,7 @@ export interface ImpactItemProps {
 /** 영향 하나: 왼쪽에 이름, 오른쪽에 작업 이름, 아래에 결과 설명. */
 export function ImpactItem({ name, tag, tone = "neutral", children }: ImpactItemProps) {
 	return (
-		<li data-slot="impact-item" data-tone={tone} className="flex flex-col gap-0.5 px-3 py-2.5">
+		<li data-slot="impact-item" data-tone={tone} className="flex flex-col gap-0.5 py-2.5 first:pt-0 last:pb-0">
 			<div className="flex items-baseline justify-between gap-3">
 				<span data-slot="impact-item-name" className="wrap-anywhere min-w-0 font-semibold text-ink text-type-control">
 					{name}

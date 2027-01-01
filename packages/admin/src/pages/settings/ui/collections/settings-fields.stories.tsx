@@ -235,7 +235,7 @@ export const AdmSet57: Story = {
 		await waitFor(() =>
 			// ADM-SET-57.1
 			expect(
-				["글 › 머리 › 영상", "분기 삭제", /하위 필드 1개와 저장된 값이 모두 지워지고/].map((text) =>
+				["글 › 머리 › 영상", "분기 삭제", /하위 필드 1개와 값이 지워지고/].map((text) =>
 					dialog.getByText(text).checkVisibility(),
 				),
 			).toEqual([true, true, true]),

@@ -537,7 +537,6 @@ export interface Messages {
 		/** 저장하면 지워지거나 크게 달라지는 것을 모아 묻는 창. */
 		confirm: {
 			title: string;
-			note: string;
 			impacts: Record<
 				"source" | "locale" | "collection" | "body" | "field" | "branch",
 				{ action: string; note: (fields: number) => string }
@@ -1312,19 +1311,18 @@ export const ko: Messages = {
 		},
 		confirm: {
 			title: "이대로 저장할까요?",
-			note: "저장하면 아래 변경이 바로 적용돼요.",
 			impacts: {
 				source: {
 					action: "원문으로 정하기",
-					note: () => "새 글을 만들 때 이 언어가 기본 언어로 선택돼요. 기존 글의 원문 언어는 그대로 유지돼요.",
+					note: () => "새 글의 기본 언어가 바뀌고, 기존 글은 유지돼요.",
 				},
 				locale: {
 					action: "언어 빼기",
-					note: () => "편집기와 목록의 언어 선택에서 보이지 않아요. 이미 저장된 번역 글은 지워지지 않아요.",
+					note: () => "언어 선택에서 숨겨지고, 저장된 번역 글은 남아요.",
 				},
 				collection: {
 					action: "컬렉션 삭제",
-					note: () => "휴지통의 글까지 지워지고 되돌릴 수 없어요.",
+					note: () => "휴지통 글까지 모두 지워지고 되돌릴 수 없어요.",
 				},
 				body: {
 					action: "본문 끄기",
@@ -1332,13 +1330,13 @@ export const ko: Messages = {
 				},
 				field: {
 					action: "필드 삭제",
-					note: () => "모든 글에서 이 값이 지워지고 되돌릴 수 없어요.",
+					note: () => "모든 글의 이 값이 지워지고 되돌릴 수 없어요.",
 				},
 				branch: {
 					action: "분기 삭제",
 					note: (fields) =>
 						fields > 0
-							? `하위 필드 ${fields}개와 저장된 값이 모두 지워지고 되돌릴 수 없어요.`
+							? `하위 필드 ${fields}개와 값이 지워지고 되돌릴 수 없어요.`
 							: "이 분기를 고른 글은 다시 골라야 발행할 수 있어요.",
 				},
 			},

@@ -18,13 +18,12 @@ const meta = {
 	args: {
 		children: (
 			<>
-				<ImpactItem name="영어 (en)" tag="언어 빼기" tone="warning">
-					이미 저장된 번역 글은 지워지지 않아요.
+				<ImpactItem name="영어 (en)" tag="언어 빼기" tone="neutral">
+					언어 선택에서 숨겨지고, 저장된 번역 글은 남아요.
 				</ImpactItem>
 				<ImpactItem name="글 › 머리 › 영상" tag="분기 삭제" tone="danger">
-					하위 필드 2개와 저장된 값이 모두 지워지고 되돌릴 수 없어요.
+					하위 필드 2개와 값이 지워지고 되돌릴 수 없어요.
 				</ImpactItem>
-				<ImpactItem name="태그" tag="순서 변경" />
 			</>
 		),
 	},
@@ -34,11 +33,11 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 export const Default: Story = {
-	name: "기본 · 결마다 작업 이름의 색이 다르다",
+	name: "기본 · 삭제와 일반 변경의 색이 다르다",
 	play: async ({ canvas }) => {
-		await expect(canvas.getAllByRole("listitem")).toHaveLength(3);
-		const colors = ["언어 빼기", "분기 삭제", "순서 변경"].map((tag) => getComputedStyle(canvas.getByText(tag)).color);
-		await expect(new Set(colors).size).toBe(3);
+		await expect(canvas.getAllByRole("listitem")).toHaveLength(2);
+		const colors = ["언어 빼기", "분기 삭제"].map((tag) => getComputedStyle(canvas.getByText(tag)).color);
+		await expect(new Set(colors).size).toBe(2);
 	},
 };
 

@@ -52,7 +52,7 @@ export function Tab({ children, count, dot = false, dotLabel, ...props }: TabPro
 				<span
 					data-slot="tab-dot"
 					aria-hidden="true"
-					className="absolute top-1 right-1 size-1.5 rounded-full bg-primary"
+					className="absolute top-1.5 right-1.5 size-1.5 rounded-full bg-primary"
 				/>
 			) : null}
 			{isDescribed ? (

@@ -1,4 +1,4 @@
-import { Button, ConfirmDialog, ImpactItem, ImpactList } from "@monti-cms/ui";
+import { Button, ConfirmDialog, Divider, ImpactItem, ImpactList } from "@monti-cms/ui";
 import { useMessages } from "../../../shared/i18n/i18n.tsx";
 import { usePref } from "../../../shared/settings/prefs.ts";
 import { localeLabel } from "../model/language-options.ts";
@@ -8,14 +8,19 @@ import type { SettingsWork } from "./use-settings-work.ts";
 
 // 화면 머리의 저장 버튼들, 저장하기 전에 묻는 창, 새로 만드는 폼의 버튼들.
 
-/** 통합 초안의 `되돌리기` · `저장`. 탭을 옮기거나 설정을 읽는 동안에도 그대로 서고, 개발 서버가 아니면 눌리지 않는다. */
+/** 통합 초안의 `변경 N건` · `되돌리기` · `저장`. 탭을 옮기거나 설정을 읽는 동안에도 그대로 서고, 개발 서버가 아니면 눌리지 않는다. */
 export function SaveActions({ work }: { work: SettingsWork }) {
 	const m = useMessages();
 	const { isDev, isDirty, pending, creating, revert, save } = work;
 	const isLocked = !isDev || pending;
 	return (
 		<>
-			{isDirty ? <ChangesPopover work={work} /> : null}
+			{isDirty ? (
+				<>
+					<ChangesPopover work={work} />
+					<Divider orientation="vertical" />
+				</>
+			) : null}
 			<Button variant="quiet" disabled={!isDirty || isLocked} onClick={revert}>
 				{m.settings.revert}
 			</Button>
@@ -26,9 +31,9 @@ export function SaveActions({ work }: { work: SettingsWork }) {
 	);
 }
 
-const IMPACT_TONE: Record<ImpactKind, "warning" | "danger"> = {
-	source: "warning",
-	locale: "warning",
+const IMPACT_TONE: Record<ImpactKind, "neutral" | "danger"> = {
+	source: "neutral",
+	locale: "neutral",
 	collection: "danger",
 	body: "danger",
 	field: "danger",
@@ -39,7 +44,8 @@ const IMPACT_TONE: Record<ImpactKind, "warning" | "danger"> = {
 export function SaveConfirm({ work: { isAsking, asking, answer } }: { work: SettingsWork }) {
 	const m = useMessages();
 	const [uiLocale] = usePref("language");
-	const { title, note, impacts } = m.settings.confirm;
+	const { title, impacts } = m.settings.confirm;
+	const hasDanger = asking.some(({ kind }) => IMPACT_TONE[kind] === "danger");
 	return (
 		<ConfirmDialog
 			open={isAsking}
@@ -47,10 +53,9 @@ export function SaveConfirm({ work: { isAsking, asking, answer } }: { work: Sett
 				if (!open) answer(false);
 			}}
 			title={title}
-			description={note}
 			confirmLabel={m.settings.save}
 			cancelLabel={m.cancel}
-			danger
+			danger={hasDanger}
 			onConfirm={() => answer(true)}
 		>
 			<ImpactList>

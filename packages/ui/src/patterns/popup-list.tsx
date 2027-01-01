@@ -10,10 +10,14 @@ export interface PopupListProps {
 	children: ReactNode;
 }
 
-/** 줄 목록. 줄의 안쪽 여백(10px)만큼 좌우로 내어 서서, 줄의 글자가 창 제목과 같은 세로줄에서 시작한다. */
+/** 줄 목록. 패널 안에서는 좌우로 내어 제목과 세로줄을 맞추고, `Popover size="list"` 안에서는 4면 6px 여백을 그대로 따른다. */
 export function PopupList({ label, children }: PopupListProps) {
 	return (
-		<ul data-slot="popup-list" aria-label={label} className="m-0 -mx-2.5 flex list-none flex-col gap-0.5 p-0">
+		<ul
+			data-slot="popup-list"
+			aria-label={label}
+			className="m-0 -mx-2.5 in-data-[size=list]:mx-0 flex list-none flex-col gap-0.5 p-0"
+		>
 			{children}
 		</ul>
 	);
