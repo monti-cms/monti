@@ -51,7 +51,7 @@ export function BlockBox({
 			<div
 				data-slot="block-box-line"
 				aria-hidden="true"
-				className={`pointer-events-none absolute inset-0 [:focus-visible>&]:ring-2 [:focus-visible>&]:ring-focus [[data-pointable]:not([data-selected]):hover>&]:ring-1 [[data-pointable]:not([data-selected]):hover>&]:ring-line-strong [[data-selected]>&]:ring-2 [[data-selected]>&]:ring-primary [[data-surface]:not([data-selected])>&]:ring-1 [[data-surface]:not([data-selected])>&]:ring-line ${radius}`}
+				className={`pointer-events-none absolute inset-0 [:focus-visible>&]:ring-2 [:focus-visible>&]:ring-focus [[data-pointable]:not([data-selected]):not([data-surface]):hover>&]:ring-1 [[data-pointable]:not([data-selected]):not([data-surface]):hover>&]:ring-line-strong [[data-selected]:not([data-surface])>&]:ring-2 [[data-selected]:not([data-surface])>&]:ring-primary [[data-surface]:not([data-selected])>&]:inset-ring-1 [[data-surface]:not([data-selected])>&]:inset-ring-line [[data-surface][data-pointable]:not([data-selected]):hover>&]:inset-ring-1 [[data-surface][data-pointable]:not([data-selected]):hover>&]:inset-ring-line-strong [[data-surface][data-selected]>&]:inset-ring-2 [[data-surface][data-selected]>&]:inset-ring-primary ${radius}`}
 			/>
 			{measure ? (
 				// 크기는 끄는 손잡이가 화면 읽기 프로그램에 알리므로 여기서는 숨긴다.
