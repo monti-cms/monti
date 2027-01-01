@@ -30,6 +30,30 @@ export const Mono: Story = {
 	args: { label: "슬러그", mine: "spring-news", latest: "spring-sale", mono: true },
 };
 
+const LONG_URL =
+	"https://example.com/docs/2027/01/a-very-long-address-without-any-space-that-never-breaks?utm_source=newsletter";
+
+/** 충돌 창의 좁은 칸에서도 끊을 곳이 없는 긴 주소가 상자를 넘어 옆 칸에 겹치지 않는다. */
+export const LongUrl: Story = {
+	name: "끊을 곳 없는 긴 주소 · 상자 안에서 줄바꿈",
+	args: { label: "링크", mine: LONG_URL, latest: <p className="m-0">{LONG_URL}</p> },
+	render: (args) => (
+		<div className="w-76">
+			<CompareRow {...args} />
+		</div>
+	),
+	play: async ({ canvasElement }) => {
+		const boxes = [
+			...canvasElement.querySelectorAll<HTMLElement>('[data-slot="compare-mine"], [data-slot="compare-latest"]'),
+		];
+		await expect(boxes).toHaveLength(2);
+		for (const box of boxes) await expect(box.scrollWidth).toBeLessThanOrEqual(box.clientWidth);
+		const [mine, latest] = boxes.map((box) => box.getBoundingClientRect()) as [DOMRect, DOMRect];
+		await expect(mine.width).toBe(latest.width);
+		await expect(mine.right).toBeLessThan(latest.left);
+	},
+};
+
 export const Lines: Story = {
 	name: "여러 줄 본문",
 	args: {

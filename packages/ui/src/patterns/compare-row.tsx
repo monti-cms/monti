@@ -14,7 +14,7 @@ export interface CompareRowProps {
 
 /**
  * 두 판의 값 비교 한 줄(동시 수정 충돌): 위 1px 옅은 선 아래 항목 이름, 그 아래 [내 작업본 | 최신본] 두 상자를 나란히 놓는다.
- * 내 것은 채운 면, 최신본은 선 상자로 어느 쪽이 지금 내 화면에 있는 것인지 구별한다.
+ * 끊을 곳이 없는 긴 값(주소)도 자기 상자 안에서 줄을 바꾼다. 내 것은 채운 면, 최신본은 선 상자로 어느 쪽이 지금 내 화면에 있는 것인지 구별한다.
  */
 export function CompareRow({ label, mine, latest, mono = false }: CompareRowProps) {
 	return (
@@ -23,14 +23,17 @@ export function CompareRow({ label, mine, latest, mono = false }: CompareRowProp
 			<div className="grid grid-cols-2 gap-3 text-type-menu">
 				<div
 					data-slot="compare-mine"
-					className={cn("flex flex-col gap-1 rounded-control bg-fill p-2.5 text-ink", mono && "font-mono")}
+					className={cn(
+						"wrap-anywhere flex min-w-0 flex-col gap-1 rounded-control bg-fill p-2.5 text-ink",
+						mono && "font-mono",
+					)}
 				>
 					{mine}
 				</div>
 				<div
 					data-slot="compare-latest"
 					className={cn(
-						"flex flex-col gap-1 rounded-control p-2.5 text-ink-soft ring-1 ring-line ring-inset",
+						"wrap-anywhere flex min-w-0 flex-col gap-1 rounded-control p-2.5 text-ink-soft ring-1 ring-line ring-inset",
 						mono && "font-mono",
 					)}
 				>
