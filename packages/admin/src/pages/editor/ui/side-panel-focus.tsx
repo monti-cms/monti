@@ -61,7 +61,7 @@ export function useStayInPanel({
 
 /**
  * 상세 패널은 서면서 초점을 받는다(`takesFocus`). 닫혀서 초점이 갈 곳을 잃으면 목록에 있는 그 항목의 이름 링크로 되돌리고,
- * 목록에 없으면(새 항목) 패널을 연 자리로 되돌린다.
+ * 목록에 없으면(새 항목) 패널을 연 자리로 되돌린다. 사용자가 다른 단추나 링크로 옮긴 초점은 그대로 둔다.
  */
 export function useReturnToOpener(entry: Pick<Entry, "collection" | "id">) {
 	const hrefOf = useHrefOf();
@@ -69,9 +69,10 @@ export function useReturnToOpener(entry: Pick<Entry, "collection" | "id">) {
 	const [opened] = useState(() => ({ href: hrefOf(entryPath(entry)), from: document.activeElement }));
 	useEffect(
 		() => () => {
-			if (document.activeElement !== document.body) return;
 			const link = document.querySelector(`[data-slot="item-link"][href="${CSS.escape(opened.href)}"]`);
 			const target = link ?? opened.from;
+			// 좁은 창에서는 `PageShell`이 먼저 초점을 목록의 스크롤 칸으로 되돌려 놓는다. 그렇게 링크를 감싼 상자에 있는 초점도 갈 곳을 잃은 것이다.
+			if (document.activeElement !== document.body && !document.activeElement?.contains(target)) return;
 			if (target instanceof HTMLElement) target.focus({ preventScroll: true });
 		},
 		[opened],
