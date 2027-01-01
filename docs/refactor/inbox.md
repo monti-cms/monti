@@ -87,6 +87,8 @@ export interface InboxItemSummary {
 	has_body: boolean;
 	tags: string[];
 	status: InboxStatus;
+	/** 위로 고정한 시각. 고정하지 않았거나 보관한 조각은 `null`이다. */
+	pinned_at: Date | null;
 	entries: InboxEntryLink[];
 	created_at: Date;
 	updated_at: Date;
@@ -128,6 +130,8 @@ export interface InboxCreateInput {
 	body?: Doc | null;
 	tags?: string[];
 	status?: InboxStatus;
+	/** 목록 맨 앞에 고정할지. 보관한 조각은 고정할 수 없다. */
+	pinned?: boolean;
 	entries?: InboxEntryLink[];
 }
 
@@ -139,6 +143,7 @@ export type InboxUpdateInput =
 			body?: Doc | null;
 			tags?: string[];
 			status?: InboxStatus;
+			pinned?: boolean;
 			entries?: InboxEntryLink[];
 			expected_updated_at?: string;
 	  }
@@ -230,7 +235,7 @@ export default inboxAdmin;
 
 | 테이블 | 열 정의와 제약 |
 |---|---|
-| `inbox.items` | `id uuid PRIMARY KEY`, `title text`, `link_url text`, `link_title text`, `link_description text`, `link_image text`, `link_site_name text`, `body jsonb`, `tags text[] NOT NULL DEFAULT '{}'`, `status text NOT NULL DEFAULT 'inbox' CHECK (status IN ('inbox', 'archived'))`, `created_at timestamptz(3) NOT NULL DEFAULT date_trunc('milliseconds', now())`, `updated_at timestamptz(3) NOT NULL DEFAULT date_trunc('milliseconds', now())`.<br>제약: `CHECK (title IS NOT NULL OR link_url IS NOT NULL OR body IS NOT NULL)`(빈 조각 차단), `CHECK (link_url IS NOT NULL OR (link_title IS NULL AND link_description IS NULL AND link_image IS NULL AND link_site_name IS NULL))`.<br>색인: `(status, created_at DESC, id DESC)`, `(status, updated_at DESC, id DESC)`, `GIN (tags)`. |
+| `inbox.items` | `id uuid PRIMARY KEY`, `title text`, `link_url text`, `link_title text`, `link_description text`, `link_image text`, `link_site_name text`, `body jsonb`, `tags text[] NOT NULL DEFAULT '{}'`, `status text NOT NULL DEFAULT 'inbox' CHECK (status IN ('inbox', 'archived'))`, `pinned_at timestamptz(3)`, `created_at timestamptz(3) NOT NULL DEFAULT date_trunc('milliseconds', now())`, `updated_at timestamptz(3) NOT NULL DEFAULT date_trunc('milliseconds', now())`.<br>제약: `CHECK (title IS NOT NULL OR link_url IS NOT NULL OR body IS NOT NULL)`(빈 조각 차단), `CHECK (link_url IS NOT NULL OR (link_title IS NULL AND link_description IS NULL AND link_image IS NULL AND link_site_name IS NULL))`.<br>색인: `(status, pinned_at DESC NULLS LAST, created_at DESC, id DESC)`, `(status, pinned_at DESC NULLS LAST, updated_at DESC, id DESC)`, `GIN (tags)`. |
 | `inbox.item_entries` | `item_id uuid NOT NULL REFERENCES inbox.items(id) ON DELETE CASCADE`, `collection text NOT NULL`, `entry_id uuid NOT NULL`, `created_at timestamptz(3) NOT NULL DEFAULT date_trunc('milliseconds', now())`, `PRIMARY KEY (item_id, collection, entry_id)`.<br>색인: `(collection, entry_id)`. |
 
 - **동적 컬렉션 참조**: 컬렉션 테이블(`<collection>`)은 스키마 변경으로 생성·삭제되므로 `inbox.item_entries.entry_id`에는 DB 외래 키를 걸지 않고, 쓰기 시점에 원글 행을 잠그고 활성 여부를 검사한 뒤 삭제 이벤트(`onEvent`)로 고아 연결을 정리한다.
@@ -266,6 +271,7 @@ export default inboxAdmin;
 - **빈 조각 차단**: `title`(공백 제거 후 비어 있으면 `null`로 정규화), `link`, `body`(블록이 0개면 `null`로 정규화) 중 최소 하나는 값이 있어야 한다. `inbox.update` 결과 셋 모두 비게 되면 `BAD_REQUEST`로 거절한다.
 - **URL 검증 (`link.url`, `link.image`)**: `http:` 또는 `https:` 스킴만 허용하고 제어 문자(`U+0000..U+001F`, `U+007F`)와 2,048자 초과는 `BAD_REQUEST`로 거절한다.
 - **태그(`tags`)**: 각 태그는 앞뒤 공백을 제거한 1~50자 문자열(빈 문자열 `BAD_REQUEST`), 조각당 최대 30개이며 중복은 첫 등장 순서를 유지해 제거한다.
+- **고정(`pinned`)**: `true`면 `pinned_at`에 지금 시각을 적고(이미 고정한 조각은 처음 고정한 시각을 지킨다), `false`면 `null`로 비운다. 저장한 결과가 `"archived"`인데 `pinned: true`를 주면 `BAD_REQUEST`다. 단건 · 다건 수정이나 승격으로 보관되는 조각은 고정이 저절로 풀리고, 복원해도 다시 고정되지 않는다.
 - **본문(`body`)과 미디어 참조 검증·사용처 색인 (`media_uses`)**:
   - `validateDoc(body, { blocks: ctx.config.blocks, marks: ctx.config.marks })`로 검사해 문제가 있으면 `BAD_REQUEST`다.
   - 본문 저장 시 코어가 플러그인에 공개하는 `replacePluginMediaUses(ctx, { source_kind: "inbox", source_id }, "body", body, prevBody)`로 검증·잠금(`FOR KEY SHARE`)·`media_uses` 갱신을 한 번에 수행한다([core.md](core.md) 6.5절과 동일한 규칙).
@@ -282,7 +288,7 @@ export default inboxAdmin;
 
 - **`inbox.list`**:
   - `limit`: `1..200` 정수(기본 `50`), `offset`: `0..2_147_483_647` 정수(기본 `0`).
-  - `sort`: `"created_at"`(기본) | `"updated_at"`, `order`: `"desc"`(기본) | `"asc"`. 동률이면 `id` 보조 정렬.
+  - `sort`: `"created_at"`(기본) | `"updated_at"`, `order`: `"desc"`(기본) | `"asc"`. 동률이면 `id` 보조 정렬. 어떤 정렬이든 고정한 조각이 최근에 고정한 차례로 먼저 온다(`pinned_at DESC NULLS LAST`).
   - `search`: `1..200`자 대소문자 무시 부분 일치(`%`·`_`·`\` 리터럴 이스케이프). `title`, `link_url`, `link_title`, `link_description`, `tags`, 그리고 본문(`body`) 텍스트를 함께 검색한다. 본문 검색은 raw JSON 문자열 캐스팅이 아니라 코어의 `bodyMatches` 방식(텍스트 블록 안의 인라인 글자 조각을 이어 붙여 검색, 표 셀은 코어와 동일하게 제외)을 따른다.
   - `collection`과 `entry_id`: 둘 다 함께 지정하면 해당 글에 연결된 조각만 필터링한다(둘 중 하나만 지정하면 `BAD_REQUEST`).
   - `has_link`: `true`면 `link_url IS NOT NULL`, `false`면 `link_url IS NULL`.
@@ -408,19 +414,21 @@ packages/inbox/src/
     - **1줄 통합 도구 막대**: 왼쪽에 아이콘 전용 상태 전환(`인박스` / `보관됨`), 가운데에 Keep식 확장 캡처 카드(`max-w-xl mx-auto`), 오른쪽에 메이슨리 전용 다중 태그 필터 팝오버(`Checkbox` 다중 선택, 9개 이상 검색칸, 리스트 보기에서는 표 `태그` 헤더 필터만 표시)와 아이콘 전용 보기 전환(`리스트` · `메이슨리`)을 한 줄에 배치한다(활성 태그는 아래 칩 목록으로 표시·해제).
     - **Keep식 확장 캡처 카드 (`max-w-xl mx-auto`)**: 1줄 카드(`메모 작성하거나 링크 붙여넣기…` + 우측 `파일 올리기` 아이콘)로 접혀 있다가, 클릭·초점 시 **제목**(선택) + 여러 줄 자동 확장 메모 입력칸 + 인라인 링크 자동 미리보기(`http://`·`https://` 입력/붙여넣기 시 디바운스 후 `inbox.fetchLink`, 실패해도 URL만으로 저장 가능하며 메모·태그를 함께 남길 수 있음. 주소는 `link`에 미리보기와 함께 저장하고, `body`에도 적은 차례 그대로 `link` 마크가 붙은 문단으로 남긴다. 문단의 글자와 `href`는 저장한 `link.url`과 같다. 제목은 직접 적은 것만 `title`에 저장한다) + 하단 도구 줄(`파일 올리기` · `+ 태그` 인라인 토글 · 우측 `닫기`)로 펼쳐진다. 별도 `남기기` 제출 단추 없이 **`닫기` · 카드 바깥 클릭 · `Cmd/Ctrl+Enter` · `Esc`** 시 내용이 있으면 자동 저장 후 접히고 비어 있으면 그대로 접힌다(저장 실패 시 입력을 유지한 채 오류 배너 표시). 화면 전체 파일 드롭으로도 즉시 조각을 만든다.
   - **미디어 전용 폴더 자동 정리**: 인박스에서 파일을 올릴 때는 `folders.list({ scope: "media" })`에서 루트 `mediaFolder`(기본 `"inbox"`) 폴더를 찾아(없으면 `folders.create`로 생성, 동시 생성 `CONFLICT` 시 재조회) `media.startUpload → 호스트 업로드 → media.create({ folder_id }) → inbox.create/update` 순으로 저장한다. `storage`가 설정되지 않은 사이트에서는 파일 선택·드롭을 안내와 함께 비활성화한다.
-  - **메이슨리(무드보드) ↔ 리스트 전환 · 우클릭 메뉴 · 카드 좌상단 체크박스**: 보기 방식은 브라우저 `localStorage`에 저장한다(보기 전환 순서: 좌측 `리스트` · 우측 `메이슨리`). 메이슨리 카드는 `BlockBox surface="fill"`과 `p-3` 통일 여백에 `preview_media_id`(풀블리드 이미지) → 제목 → 메모 → 링크 띠 → 태그 차례로 담는다. 링크 띠는 작은 정사각 그림(안전한 `link.image`를 불러왔을 때만) · 링크 제목 · 도메인과 호버 `원문 ↗`을 가로로 놓으며, 띠를 눌러도 상세 모달이 열린다. 제목 · 메모 · 이미지 없이 링크뿐인 조각은 카드 자체가 가로 링크 카드(왼쪽 정사각 그림, 오른쪽 링크 제목 · 도메인, 우상단 호버 `원문 ↗`)가 된다. 메모에는 본문에 남긴 링크 주소를 다시 보이지 않는다. 둥근 `Checkbox variant="badge"`는 형제 화면과 동일하게 카드 안 좌상단(`start-2 top-2`)에 호버·선택 시 겹쳐 띄운다. 리스트 표는 `태그` 열 머리에 상호작용형 태그 필터를, `태그` 셀에 `Chip`을 표시한다. 메이슨리 카드와 리스트 행 모두 공용 우클릭 `ContextMenu`(`열기` · `초안에 담기`/`초안에서 빼기` · `원문` · `보관`/`복원` · `삭제`)를 지원한다. 카드나 행의 본체를 누르면 체크박스로 고르는 중이어도 늘 상세 모달이 열리고, 선택은 체크박스와 `Cmd/Ctrl+클릭`으로만 바뀐다. 초안 바구니에 담은 조각은 카드 맨 아래 줄과 리스트 이름 칸 끝에 조용한 `담김` 표시를 단다.
-  - **두 구역 상세·편집 모달 (`Dialog side`)**: 카드를 클릭하면 `760px` 폭의 모달이 열린다. 높이는 내용에 맞춰 `400px`에서 `672px`까지 자라고, 왼쪽 본문 구역(`512px`, `block`)과 오른쪽 정리 구역(`248px`, `frame`, 경계는 `line`)이 따로 스크롤한다. 좁은 창에서는 정리 구역이 본문 아래로 내려간다.
+  - **메이슨리(무드보드) ↔ 리스트 전환 · 우클릭 메뉴 · 카드 좌상단 체크박스**: 보기 방식은 브라우저 `localStorage`에 저장한다(보기 전환 순서: 좌측 `리스트` · 우측 `메이슨리`). 메이슨리 카드는 `BlockBox surface="fill"`과 `p-3` 통일 여백에 `preview_media_id`(풀블리드 이미지) → 제목 → 메모 → 링크 띠 → 태그 차례로 담는다. 링크 띠는 작은 정사각 그림(안전한 `link.image`를 불러왔을 때만) · 링크 제목 · 도메인과 호버 `원문 ↗`을 가로로 놓으며, 띠를 눌러도 상세 모달이 열린다. 제목 · 메모 · 이미지 없이 링크뿐인 조각은 카드 자체가 가로 링크 카드(왼쪽 정사각 그림, 오른쪽 링크 제목 · 도메인, 우상단 호버 막대의 `원문 ↗`)가 된다. 메모에는 본문에 남긴 링크 주소를 다시 보이지 않는다. 둥근 `Checkbox variant="badge"`는 형제 화면과 동일하게 카드 안 좌상단(`start-2 top-2`)에 호버·선택 시 겹쳐 띄운다. 리스트 표는 `태그` 열 머리에 상호작용형 태그 필터를, `태그` 셀에 `Chip`을 표시한다. 메이슨리 카드와 리스트 행 모두 공용 우클릭 `ContextMenu`(`열기` · `초안에 담기`/`초안에서 빼기` · `원문` · `상단 고정`/`고정 해제` · `보관`/`복원` · `삭제`)를 지원한다. 카드나 행의 본체를 누르면 체크박스로 고르는 중이어도 늘 상세 모달이 열리고, 선택은 체크박스와 `Cmd/Ctrl+클릭`으로만 바뀐다. 초안 바구니에 담은 조각은 카드 맨 아래 줄과 리스트 이름 칸 끝에 조용한 `담김` 표시를 단다.
+  - **고정**: 미보관 조각은 메이슨리 카드 우상단 호버 막대(`BlockBarPlace`의 `FloatingBar`, 링크뿐인 카드는 `원문 ↗`과 나란히) · 상세 모달 머리 줄 · 우클릭 메뉴에서 고정하고 푼다. 불러온 조각 가운데 고정한 것이 하나라도 있으면 두 보기 모두 `고정됨`과 `기타` 두 묶음으로 나누고, 없으면 머리 글 없이 지금처럼 보인다. 고정한 카드에는 따로 표시를 달지 않는다. `보관됨`에서는 고정에 관한 것을 모두 감춘다.
+  - **영구 삭제한 조각**: 상세 모달 · 우클릭 · 일괄 삭제가 끝나면 목록을 다시 읽기를 기다리지 않고 읽어 둔 목록과 선택에서 곧바로 뺀다.
+  - **두 구역 상세·편집 모달 (`Dialog side`)**: 카드를 클릭하면 `760px` 폭, `600px` 높이(창이 낮으면 `100dvh - 2rem`)의 모달이 열린다. 긴 조각과 짧은 조각을 오가도 넘기는 단추가 움직이지 않게 높이는 내용과 상관없이 같고, 왼쪽 본문 구역(`512px`, `block`)과 오른쪽 정리 구역(`248px`, `frame`, 경계는 `line`)이 따로 스크롤한다. 좁은 창에서는 정리 구역이 본문 아래로 내려가고 높이는 내용을 따른다.
     - **본문 구역**은 메모 · 이미지 · 링크 어떤 조각이든 `제목` → `DocEditor compact` 차례다.
       - 링크가 있으면 본문 아래에 가로 링크 띠(안전한 `link.image`를 불러왔을 때만 작은 정사각 그림 · 링크 제목 · 도메인 · `↗`)를 붙인다. 어디를 눌러도 원문이 새 탭(`rel="noopener noreferrer"`)으로 열리고, 안전하지 않은 주소면 글만 남는다. 띠가 출처이므로 정리 구역에 출처를 다시 적지 않는다.
       - 저장 · 보관 실패, `CONFLICT`(`새로 불러오기`), 담기 상한 안내는 본문을 내려도 남게 본문 구역 맨 위에 고정한다.
-    - **정리 구역**은 어떤 조각이든 단추 자리가 같다. 머리 줄에 `초안에 담기`/`담김` 토글(`aria-pressed`)과 아이콘 전용 `보관`/`복원` · `삭제` · `×`(모두 `Tooltip`), 가운데에 `모은 날 · 상태`와 저장 상태(`저장` · `저장 중` · `저장했어요`) · `태그` · `연결된 글`(있을 때만)을 둔다. 태그가 많으면 가운데만 스크롤한다.
-    - **앞뒤로 넘기기**: 조각이 지금 불러온 목록에 있고 목록이 2건 이상이면 바닥 줄에 `1 / 12`와 `이전 조각` · `다음 조각`이 선다. 입력칸과 편집기 밖에서는 `←` · `→`로도 넘긴다. 모달은 닫히지 않고 담긴 조각만 바뀐다.
-    - **떠나기**: 닫기 · `Esc` · 바깥 클릭 · 넘기기는 모두 같은 확인을 거친다. 보내는 중인 저장이 있으면 끝나기를 최대 2초 기다리고, 그래도 저장하지 않은 변경이 남았을 때만 이탈 확인 창을 띄운다.
-  - **다중 선택 & 하단 `BulkActionBar`**: 체크박스 선택은 목록을 정리하는 데 쓴다. 메이슨리 카드 안 좌상단 `Checkbox` · 리스트 좌측 `Checkbox` · `Cmd/Ctrl+클릭`으로 다중 선택하면 하단 `BulkActionBar`(`N개 선택 · 초안에 담기 · 일괄 보관/복원 · 일괄 삭제`)가 뜬다. `초안에 담기`는 고른 조각을 초안 바구니에 담고 체크를 푼다.
+    - **정리 구역**은 어떤 조각이든 단추 자리가 같다. 머리 줄에 `초안에 담기`/`담김` 토글(`aria-pressed`)과 아이콘 전용 `상단 고정`(미보관만, `aria-pressed`) · `보관`/`복원` · `삭제` · `×`(모두 `Tooltip`)를 둔다. 가운데는 가는 선으로 나눈 세 구역(`SectionStack` · `StackSection size="sm"`)이다: `정보`(`모은 날` · `상태`, 제목 줄 오른쪽 끝에 `저장` · `저장 중` · `저장했어요`) · `태그` · `연결된 글`(있을 때만). 머리 · 가운데 · 바닥의 글자는 모두 왼쪽 `20px`에서 시작하고, 태그가 많으면 가운데만 스크롤한다.
+    - **앞뒤로 넘기기**: 조각이 지금 불러온 목록에 있고 목록이 2건 이상이면 바닥 줄에 `1 / 12`와 `이전 조각` · `다음 조각`이 선다. 입력칸과 편집기 밖에서는 `←` · `→`로도 넘긴다. 모달은 닫히지 않고 담긴 조각만 바뀐다. 주소의 `?item=`으로 연 모달이면 주소도 지금 보는 조각으로 바꾼다(`replace`).
+    - **떠나기**: 닫기 · `Esc` · 바깥 클릭 · 넘기기 · `연결된 글` 누르기는 모두 같은 확인을 거친다. 보내는 중인 저장이 있으면 끝나기를 최대 2초 기다리고, 그래도 저장하지 않은 변경이 남았을 때만 이탈 확인 창을 띄운다. 창이 열린 사이 저장이 끝나 남은 변경이 없으면 창이 저절로 닫히고 하려던 일을 이어 간다([admin.md](admin.md)의 `useUnsavedGuard`).
+  - **다중 선택 & 하단 `BulkActionBar`**: 체크박스 선택은 목록을 정리하는 데 쓴다. 메이슨리 카드 안 좌상단 `Checkbox` · 리스트 좌측 `Checkbox` · `Cmd/Ctrl+클릭`으로 다중 선택하면 하단 `BulkActionBar`(`N개 선택 · 초안에 담기 · 일괄 보관/복원 · 일괄 삭제`)가 뜬다. `초안에 담기`는 고른 조각을 초안 바구니에 담고 체크를 푼다. 고른 뒤에 고치거나 고정한 조각은 고친 값으로 담는다.
   - **초안 바구니 (`PageShell sidePanel`의 `FloatingPanel`)**: 조각을 하나씩 읽으며 글감을 모으는 자리다. 상세 모달 · 우클릭 메뉴 · 하단 막대에서 담고, 담은 차례를 지키며 같은 조각은 한 번만 담는다. 서버 `inbox.promote`의 상한과 같은 50개까지 담고, 넘치면 앞에서부터 담은 뒤 알리며 담지 못한 조각은 고른 채로 남긴다.
     - **유지**: 바구니는 관리자 앱을 연 동안(`QueryClient` 하나에 하나) 남아 `인박스`/`보관됨` · 검색 · 태그 필터 · 보기 전환과 다른 화면 이동을 넘나든다. 새로고침하면 비고 서버에는 저장하지 않는다. 영구 삭제한 조각은 바구니에서도 빠지고, 보관한 조각은 남는다.
-    - **화면**: `PageHeader` 검색칸 오른쪽의 아이콘 전용 `초안 바구니` 단추(`FileStack`, 1개 이상이면 `CountBadge`, 이름은 `Tooltip`과 `aria-label`)로 오른쪽 패널을 여닫는다. 패널은 머리(`초안 바구니 N` · `비우기` · `×`), 담은 조각 목록(썸네일 · 이름을 누르면 상세 모달 · 개별 빼기 `×`), 바닥의 주 버튼 `초안 만들기`로 이룬다. 초안을 만들면 바구니를 비우며, 경고가 있으면 경고 창을 닫거나 `초안 열기`를 누른 뒤에 비운다.
-  - **참고 자료 중심 `초안 만들기`**: 초안은 초안 바구니에서만 만든다. 조각은 글의 재료이므로 기계적 이어붙이기(`합칠 순서`) 대신 빈 초안(`inbox.promote({ ids, collection, locale, body: { blocks: [] } })`)을 만들고 담은 조각을 모두 참고 자료로 연결해 새 글 편집기로 이동하며 우하단 `자료` 패널을 자동으로 연다. 언어 선택지는 Monti 공통 규칙에 따라 고유 언어명(`한국어`, `English`)만 표시한다. 담은 조각이 하나뿐이고 본문이 있으면 `"본문 내용을 초안에 담아 시작"` 체크박스(선택 시 `body` 생략으로 서버 병합)를 제공한다. (`AdminPluginApi.resource`에서는 `update` 반환 타입을 `Array.isArray()`로 좁혀 사용한다.)
+    - **화면**: `PageHeader` 검색칸 오른쪽의 아이콘 전용 `초안 바구니` 단추(`Bookmark`, 1개 이상이면 `CountBadge`, 이름은 `Tooltip`과 `aria-label`)로 오른쪽 패널을 여닫는다. 패널은 머리(`초안 바구니 N` · `×`), 담은 조각 목록(썸네일 · 이름을 누르면 상세 모달 · 개별 빼기 `×`), 바닥(왼쪽 `비우기`, 오른쪽 주 버튼 `초안 만들기`)으로 이룬다. 담는 일의 아이콘은 모두 책갈피다: 담기 `BookmarkPlus`, 담김 `BookmarkCheck`, 빼기 `BookmarkMinus`. 초안을 만들면 바구니를 비우며, 경고가 있으면 경고 창을 닫거나 `초안 열기`를 누른 뒤에 비운다.
+  - **참고 자료 중심 `초안 만들기`**: 초안은 초안 바구니에서만 만든다. 조각은 글의 재료이므로 기계적 이어붙이기(`합칠 순서`) 대신 빈 초안(`inbox.promote({ ids, collection, locale, body: { blocks: [] } })`)을 만들고 담은 조각을 모두 참고 자료로 연결해 새 글 편집기로 이동하며 우하단 `자료` 패널을 자동으로 연다. 언어 선택지는 Monti 공통 규칙에 따라 고유 언어명(`한국어`, `English`)만 표시한다. 담은 조각이 하나뿐이고 링크 말고 적은 글이나 그림이 있으면 `"본문 내용을 초안에 담아 시작"` 체크박스(선택 시 `body` 생략으로 서버 병합)를 제공한다. (`AdminPluginApi.resource`에서는 `update` 반환 타입을 `Array.isArray()`로 좁혀 사용한다.)
   - **AI 제안 흐름**: `inbox.*` 작업은 `@monti-cms/ai`에 자동 노출되므로 AI가 인박스 쓰기·승격을 제안할 때 기존 Monti 빨간 배지·제안 승인 카드(`ProposalCard`) 흐름을 그대로 탄다.
 - **편집기 하단 상태 줄 `자료` 패널 (`statusBar`, `frame: "none"`) & `/인박스` 슬래시 명령 (`editorSlash`)**:
   - `when(ctx)`는 저장된 글 편집 화면(`ctx.screen === "editor"`, `ctx.entryId`가 있고 `"new"`가 아니며 `ctx.collection`이 있음)에서만 참이다.

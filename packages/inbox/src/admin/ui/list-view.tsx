@@ -7,12 +7,14 @@ import {
 	Table,
 	TableBody,
 	TableCell,
+	TableGroupRow,
 	TableHead,
 	TableHeader,
 	TableRow,
 	Thumbnail,
 } from "@monti-cms/ui";
 import { Link2, StickyNote } from "lucide-react";
+import { pinGroups } from "../model/list.ts";
 import type { InboxListItem } from "./client.ts";
 import { TrayMark } from "./draft-tray.tsx";
 import { useInboxUi } from "./inbox-context.tsx";
@@ -25,6 +27,9 @@ import { TagColumnFilter } from "./tag-filter-menu.tsx";
 
 /** 표 태그 칸에 한 줄로 보일 최대 칩 수. 넘으면 `+N` 칩으로 줄인다. */
 const MAX_CELL_CHIPS = 2;
+
+/** 표의 열 수: 체크박스 · 제목 · 태그 · 모은 날. */
+const COLUMNS = 4;
 
 /** 표의 모은 날: 올해는 `MM. DD`, 다른 해는 `YY. MM. DD`로 줄여 좁은 화면에서도 잘리지 않게 한다. */
 function shortDate(date: Date, language: string): string {
@@ -118,7 +123,7 @@ function Row({
 	);
 }
 
-/** 조각을 한 줄씩 보는 보기. 글 · 미디어 표와 같은 좌측 체크박스 열, 태그 다중 필터 머리, 칩 태그 칸을 쓴다. */
+/** 조각을 한 줄씩 보는 보기. 글 · 미디어 표와 같은 좌측 체크박스 열, 태그 다중 필터 머리, 칩 태그 칸을 쓴다. 고정한 것이 있으면 `고정됨`과 `기타`로 나눠 선다. */
 export function ListView({
 	items,
 	status = "inbox",
@@ -129,6 +134,7 @@ export function ListView({
 	...view
 }: ItemsViewProps) {
 	const { m } = useInboxUi();
+	const { pinned, rest } = pinGroups(items);
 	const filterable = onToggleTag !== undefined && onClearTags !== undefined;
 	return (
 		<div data-view="list">
@@ -154,8 +160,17 @@ export function ListView({
 						</TableHead>
 					</TableRow>
 				</TableHeader>
-				<TableBody>
-					{items.map((item) => (
+				{pinned.length > 0 ? (
+					<TableBody key="pinned">
+						<TableGroupRow colSpan={COLUMNS}>{m.pinned}</TableGroupRow>
+						{pinned.map((item) => (
+							<Row key={item.id} item={item} {...view} />
+						))}
+					</TableBody>
+				) : null}
+				<TableBody key="rest">
+					{pinned.length > 0 && rest.length > 0 ? <TableGroupRow colSpan={COLUMNS}>{m.others}</TableGroupRow> : null}
+					{rest.map((item) => (
 						<Row key={item.id} item={item} {...view} />
 					))}
 				</TableBody>

@@ -1,7 +1,9 @@
-import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
+import { useQueryClient } from "@tanstack/react-query";
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { type InboxDetail, updateItem } from "./client.ts";
 import { useInboxUi } from "./inbox-context.tsx";
 import { createItemSession, type ItemSession } from "./item-session.ts";
+import { itemOptions } from "./queries.ts";
 import { useDraftTray } from "./use-draft-tray.ts";
 
 const nothing = () => () => {};
@@ -19,10 +21,17 @@ interface Editing {
 
 /**
  * `id` 조각을 처음 읽은 값으로 편집을 시작한다. 그 뒤에 목록과 함께 다시 읽은 값은 고치던 것을 덮지 않는다.
- * 다른 조각으로 바뀌면 앞의 편집을 버리므로, 돌아와도 새로 시작한다.
+ * 다른 조각으로 바뀌면 앞의 편집을 버리므로, 돌아와도 새로 시작한다. 고칠 때마다 새 값을 `onSaved`로 알린다.
  */
-export function useItemSession(id: string, item: InboxDetail | undefined) {
+export function useItemSession(
+	id: string,
+	item: InboxDetail | undefined,
+	onSaved: ((updated: InboxDetail) => void) | undefined,
+) {
 	const { api } = useInboxUi();
+	const client = useQueryClient();
+	const saved = useRef(onSaved);
+	saved.current = onSaved;
 	const { refresh } = useDraftTray();
 	const [editing, setEditing] = useState<Editing>();
 	const [revision, setRevision] = useState(0);
@@ -33,6 +42,8 @@ export function useItemSession(id: string, item: InboxDetail | undefined) {
 				async (change) => {
 					const updated = await updateItem(api, change);
 					refresh(updated);
+					saved.current?.(updated);
+					client.setQueryData(itemOptions(api, updated.id).queryKey, (old) => old && updated);
 					void api.invalidate("inbox");
 					return updated;
 				},
@@ -40,7 +51,7 @@ export function useItemSession(id: string, item: InboxDetail | undefined) {
 			);
 			setEditing({ opened: fresh, session });
 		},
-		[api, refresh],
+		[api, client, refresh],
 	);
 	const current = editing?.opened.id === id ? editing : undefined;
 	if (editing && !current) setEditing(undefined);

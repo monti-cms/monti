@@ -37,3 +37,22 @@ export function nextInboxOffset(pages: readonly Page[]): number | undefined {
 	const loaded = pages.reduce((sum, page) => sum + page.items.length, 0);
 	return last && last.items.length > 0 && loaded < last.total ? loaded : undefined;
 }
+
+/** 읽어 둔 묶음들에서 `ids`를 뺀다. 이어 부를 자리가 어긋나지 않게 전체 개수도 뺀 만큼 줄인다. */
+export function withoutItems<T extends { id: string }, P extends { items: T[]; total: number }>(
+	pages: readonly P[],
+	ids: readonly string[],
+): P[] {
+	const gone = pages.flatMap((page) => page.items).filter((item) => ids.includes(item.id)).length;
+	return pages.map((page) => ({
+		...page,
+		items: page.items.filter((item) => !ids.includes(item.id)),
+		total: page.total - gone,
+	}));
+}
+
+/** 고정한 것과 나머지. 고정한 것이 하나도 없으면 나누지 않는다. 서버가 고정한 것을 앞에 주므로 차례는 그대로다. */
+export function pinGroups<T extends { pinned_at: unknown }>(items: readonly T[]) {
+	const pinned = items.filter((item) => item.pinned_at !== null);
+	return { pinned, rest: pinned.length > 0 ? items.filter((item) => item.pinned_at === null) : items };
+}

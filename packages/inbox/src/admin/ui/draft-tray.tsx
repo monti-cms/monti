@@ -1,6 +1,7 @@
 import { Button, CountBadge, FloatingPanel, Icon, ItemLink, Thumbnail, ToggleButton, Tooltip } from "@monti-cms/ui";
-import { FileCheck2, FileStack, Link2, StickyNote, X } from "lucide-react";
+import { Bookmark, BookmarkCheck, Link2, StickyNote, X } from "lucide-react";
 import { type MouseEvent, useState } from "react";
+import { isLinkOnly } from "../model/link.ts";
 import type { InboxListItem } from "./client.ts";
 import { useInboxUi } from "./inbox-context.tsx";
 import { isFallbackName, itemPath, nameOf } from "./item-text.ts";
@@ -19,7 +20,7 @@ export function DraftTrayButton({ open, onToggle }: { open: boolean; onToggle: (
 		<Tooltip label={label}>
 			<ToggleButton pressed={open} iconOnly={items.length === 0} aria-label={label} onClick={onToggle}>
 				<span className="flex items-center gap-1.5">
-					<Icon icon={FileStack} />
+					<Icon icon={Bookmark} />
 					{items.length > 0 ? <CountBadge>{items.length}</CountBadge> : null}
 				</span>
 			</ToggleButton>
@@ -33,7 +34,7 @@ export function TrayMark({ id }: { id: string }) {
 	if (!useDraftTray().has(id)) return null;
 	return (
 		<span className="inline-flex shrink-0 items-center gap-1 text-ink-soft text-type-caption">
-			<Icon icon={FileCheck2} size="sm" />
+			<Icon icon={BookmarkCheck} size="sm" />
 			{m.kept}
 		</span>
 	);
@@ -96,6 +97,8 @@ export function DraftTrayPanel({ onOpen, onClose }: { onOpen: (id: string) => vo
 	const { m } = useInboxUi();
 	const { items, remove, clear } = useDraftTray();
 	const [making, setMaking] = useState(false);
+	/** 하나만 담았을 때의 그 조각. 링크뿐인 조각의 본문은 주소 하나라 초안으로 옮길 것이 없다. */
+	const single = items.length === 1 ? items[0] : undefined;
 	const promotion = usePromote(() => {
 		setMaking(false);
 		clear();
@@ -106,20 +109,11 @@ export function DraftTrayPanel({ onOpen, onClose }: { onOpen: (id: string) => vo
 				title={m.trayCount(items.length)}
 				closeLabel={m.close}
 				onClose={onClose}
-				headerActions={
-					items.length > 0 ? (
-						<Button
-							variant="quiet"
-							size="sm"
-							// 패널이 열리며 이 단추가 머리의 `초안 바구니` 단추 자리에 선다. 그 단추를 두 번 누른 둘째 누름으로는 비우지 않는다.
-							onClick={(event) => event.detail < 2 && clear()}
-						>
+				footer={
+					<div className="flex items-center justify-between gap-2">
+						<Button variant="quiet" disabled={items.length === 0} onClick={clear}>
 							{m.trayClear}
 						</Button>
-					) : undefined
-				}
-				footer={
-					<div className="flex justify-end">
 						<Button
 							variant="primary"
 							disabled={items.length === 0 || !promotion.ready}
@@ -147,7 +141,7 @@ export function DraftTrayPanel({ onOpen, onClose }: { onOpen: (id: string) => vo
 				open={making && promotion.made === undefined}
 				promotion={promotion}
 				count={items.length}
-				showIncludeBody={items.length === 1 && items[0]?.has_body === true}
+				showIncludeBody={single?.has_body === true && !isLinkOnly(single)}
 				onClose={() => setMaking(false)}
 				onPromote={(includeBody) =>
 					void promotion.promote(

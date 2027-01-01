@@ -55,6 +55,8 @@ await items.update({
 	tags: ["리서치"],
 	expected_updated_at: detail.updated_at.toISOString(),
 });
+// 목록 맨 앞에 고정 (보관하거나 승격하면 저절로 풀림)
+await items.update({ id: saved.id, pinned: true });
 await items.update({ ids: [saved.id], status: "archived" });
 
 // 1~50개 조각을 새 초안으로 승격 (dryRun 미리보기 지원)
@@ -95,6 +97,7 @@ pnpm --filter @monti-cms/inbox dev
 ## 동작 규칙
 
 - **발행 전제가 없는 가벼운 조각 (`inbox.items`, `inbox.item_entries`)**: `slug`, `locale`, 발행 상태 없이 링크·메모·이미지를 자유롭게 수집합니다. 본문은 코어 `Doc` 규격을 사용하며 미디어 참조는 `media_uses`(`source_kind: "inbox"`)로 동기화됩니다.
+- **고정 (`pinned`, `pinned_at`)**: 고정한 조각은 `sort`와 상관없이 최근에 고정한 차례로 `inbox.list`의 맨 앞에 옵니다. 단건·다건 수정이나 승격으로 보관하면 고정이 풀리고, 보관한 조각을 고정하려 하면 `BAD_REQUEST`로 거절합니다.
 - **자동 연결 정리**: 글·폴더 영구 삭제(`trash.delete`)나 컬렉션 제거(`schema.update`) 시 `onEvent`로 사라진 글의 `inbox.item_entries` 연결만 정리하고 조각 자체는 유지합니다. 휴지통 이동(`trash.move`) 중에는 연결을 유지합니다.
 - **안전한 초안 승격 (`inbox.promote`)**: 1~50개 조각을 전달 순서대로 합쳐 `ctx.core.entries.create`로 새 초안을 만듭니다. 블록 ID를 새로 발급하고 조각별 각주 ID 충돌을 재매핑하며, 본문에 같은 주소의 링크가 이미 있으면 링크 문단을 따로 더하지 않습니다. 비활성 미디어 참조는 제거(`dropped_reference`)하고 현재 스키마와 맞지 않는 블록을 가진 조각은 해당 조각만 건너뛰고(`incompatible_body`) 원래 상태를 유지합니다.
 - **SSRF 방어 링크 미리보기 (`inbox.fetchLink`)**: 매 홉(최대 3회 리다이렉트)마다 DNS 응답을 검사해 검증된 공개 IP로 직접 연결하면서 원래 `Host`와 TLS SNI·인증서 검증을 유지합니다. 전체 체인 누적 시간 제한과 압축 해제 크기 상한을 적용하며 `<head>` 메타데이터만 파싱합니다.
@@ -103,4 +106,4 @@ pnpm --filter @monti-cms/inbox dev
 
 - `inbox(options?)`: 코어 서버 플러그인(`name: "@monti-cms/inbox"`).
 - `inboxOf(monti | tx)`: `Monti`에서는 8종 전체, `monti.transaction`에서는 `fetchLink`를 뺀 7종, `monti.dryRun`에서는 쓰기 4종(`create`, `update`, `delete`, `promote`)만 타입 안전하게 노출하는 보조 함수.
-- `@monti-cms/inbox/admin`: 사이드바 `인박스` 페이지(메이슨리·리스트 보기, 상단 옴니바 수집, 가로형 링크 카드, 앞뒤 조각으로 넘기는 두 구역 상세 모달, 다중 선택 일괄 막대, 읽으며 글감을 모아 초안 하나로 만드는 초안 바구니), 글 편집기 상태 줄 `자료` 팝업, 미디어 `쓰는 곳` 연결을 등록하는 기본 `inboxAdmin` 및 `createInboxAdminPlugin({ mediaFolder? })`. 스타일은 `@monti-cms/admin/styles.css`와 함께 `@monti-cms/inbox/admin.css`를 불러옵니다.
+- `@monti-cms/inbox/admin`: 사이드바 `인박스` 페이지(`고정됨`·`기타`로 나뉘는 메이슨리·리스트 보기, 상단 옴니바 수집, 가로형 링크 카드, 앞뒤 조각으로 넘기는 높이가 일정한 두 구역 상세 모달, 다중 선택 일괄 막대, 읽으며 글감을 모아 초안 하나로 만드는 초안 바구니), 글 편집기 상태 줄 `자료` 팝업, 미디어 `쓰는 곳` 연결을 등록하는 기본 `inboxAdmin` 및 `createInboxAdminPlugin({ mediaFolder? })`. 스타일은 `@monti-cms/admin/styles.css`와 함께 `@monti-cms/inbox/admin.css`를 불러옵니다.

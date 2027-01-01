@@ -163,7 +163,7 @@ export function PromoteDialog({
 	promotion: Promotion;
 	/** 연결할 조각 수. */
 	count: number;
-	/** 단건 승격이고 조각에 본문/링크가 있을 때 본문 복사 시작 옵션을 보인다. */
+	/** 단건 승격이고 조각에 링크 말고 적은 글이나 그림이 있을 때 본문 복사 시작 옵션을 보인다. */
 	showIncludeBody?: boolean;
 	onClose: () => void;
 	onPromote: (includeBody: boolean) => void;

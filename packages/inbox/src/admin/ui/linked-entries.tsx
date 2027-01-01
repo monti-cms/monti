@@ -6,7 +6,7 @@ import type { InboxEntryLink } from "../../types.ts";
 import { useInboxUi } from "./inbox-context.tsx";
 
 /** 글 하나로 가는 링크. 제목을 아직 모르면 컬렉션 이름으로 선다. */
-function LinkedEntry({ collection, entry_id }: InboxEntryLink) {
+function LinkedEntry({ collection, entry_id, onOpen }: InboxEntryLink & { onOpen: (path: string) => void }) {
 	const { api, m } = useInboxUi();
 	const { data } = useQuery({
 		queryKey: ["entries", "title", entry_id],
@@ -26,7 +26,7 @@ function LinkedEntry({ collection, entry_id }: InboxEntryLink) {
 			onClick={(event) => {
 				if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
 				event.preventDefault();
-				api.navigate(path);
+				onOpen(path);
 			}}
 		>
 			{data ?? collection}
@@ -34,8 +34,14 @@ function LinkedEntry({ collection, entry_id }: InboxEntryLink) {
 	);
 }
 
-/** 이 조각을 쓴 글들. */
-export function LinkedEntries({ entries }: { entries: readonly InboxEntryLink[] }) {
+/** 이 조각을 쓴 글들. 누르면 그 글의 화면 경로를 `onOpen`에 준다. */
+export function LinkedEntries({
+	entries,
+	onOpen,
+}: {
+	entries: readonly InboxEntryLink[];
+	onOpen: (path: string) => void;
+}) {
 	const { m } = useInboxUi();
 	if (entries.length === 0) return null;
 	return (
@@ -43,7 +49,7 @@ export function LinkedEntries({ entries }: { entries: readonly InboxEntryLink[] 
 			<ul className="m-0 flex list-none flex-wrap gap-x-3 gap-y-1 p-0 text-type-menu">
 				{entries.map((entry) => (
 					<li key={entry.entry_id} className="flex">
-						<LinkedEntry {...entry} />
+						<LinkedEntry {...entry} onOpen={onOpen} />
 					</li>
 				))}
 			</ul>

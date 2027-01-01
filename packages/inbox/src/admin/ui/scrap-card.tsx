@@ -7,7 +7,7 @@ import { TrayMark } from "./draft-tray.tsx";
 import { useInboxUi } from "./inbox-context.tsx";
 import { ItemMenuItems } from "./item-menu.tsx";
 import { itemPath, nameOf, safeUrl } from "./item-text.ts";
-import { SourceButton } from "./item-tools.tsx";
+import { PinButton, SourceButton } from "./item-tools.tsx";
 import { activateItem, type ItemsViewProps } from "./item-view.ts";
 import { LinkStrip, LinkSummary } from "./link-strip.tsx";
 import { MediaImage } from "./media-image.tsx";
@@ -53,14 +53,14 @@ function CardFoot({ item: { id, tags } }: { item: InboxListItem }) {
 	);
 }
 
-/** 링크 하나뿐인 카드의 몸: 왼쪽에 작은 그림, 오른쪽에 제목과 도메인. 오른쪽 위는 `원문` 단추가 설 자리로 비운다. */
+/** 링크 하나뿐인 카드의 몸: 왼쪽에 작은 그림, 오른쪽에 제목과 도메인. 오른쪽 위는 `고정` · `원문` 단추가 설 자리로 비운다. */
 function LinkOnlyBody(card: CardProps & { link: InboxLink }) {
 	const { m } = useInboxUi();
 	const { item, link } = card;
 	return (
 		<div className="flex w-full min-w-0 flex-col gap-2 p-3 text-left">
 			<LinkSummary link={link} size="lg">
-				<span className="pe-8">
+				<span className={item.status === "inbox" ? "pe-14" : "pe-8"}>
 					<CardLink {...card}>
 						<span className="line-clamp-2 whitespace-normal break-words">{nameOf(item, m)}</span>
 					</CardLink>
@@ -126,6 +126,7 @@ export function ScrapCard(card: CardProps) {
 	const { m } = useInboxUi();
 	const picked = picks.ids.includes(item.id);
 	const source = isLinkOnly(item) ? safeUrl(item.link?.url) : undefined;
+	const tools = !picks.picking && (source !== undefined || (menuActions !== undefined && item.status === "inbox"));
 	const name = nameOf(item, m);
 	const box = (
 		<BlockBox surface="fill" pointable selected={picked} corner="block">
@@ -147,11 +148,19 @@ export function ScrapCard(card: CardProps) {
 					onCheckedChange={() => picks.toggle(item)}
 				/>
 			</span>
-			{source && !picks.picking ? (
+			{tools ? (
 				<div className={ON_HOVER}>
 					<BlockBarPlace placement="inset-top-right">
-						<FloatingBar label={m.openSource}>
-							<SourceButton item={item} />
+						<FloatingBar label={m.itemTools}>
+							{menuActions ? (
+								<PinButton
+									item={item}
+									size="xs"
+									disabled={menuDisabled}
+									onToggle={() => menuActions.onTogglePin(item)}
+								/>
+							) : null}
+							{source ? <SourceButton item={item} /> : null}
 						</FloatingBar>
 					</BlockBarPlace>
 				</div>

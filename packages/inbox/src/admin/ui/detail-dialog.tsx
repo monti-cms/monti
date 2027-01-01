@@ -3,6 +3,7 @@ import { Banner, Button, ConfirmDialog, Dialog } from "@monti-cms/ui";
 import { useQuery } from "@tanstack/react-query";
 import { type RefObject, useCallback, useEffect, useRef, useState } from "react";
 import { neighborsOf } from "../model/neighbors.ts";
+import type { InboxDetail } from "./client.ts";
 import { ContentSkeleton, DetailContent, LoadFailure } from "./detail-content.tsx";
 import { SideDetails, SideTools, StepBar, TrayToggle } from "./detail-side.tsx";
 import { useInboxUi } from "./inbox-context.tsx";
@@ -24,6 +25,8 @@ export interface DetailDialogProps {
 	onMoved: (id: string) => void;
 	/** 보관 · 복원 · 삭제처럼 조각이 현재 목록에서 빠졌을 때 알린다. */
 	onMutated?: (id: string) => void;
+	/** 저장 · 고정처럼 조각이 바뀌었을 때 새 값을 알린다. */
+	onSaved?: (item: InboxDetail) => void;
 	/** 다른 조각을 열기 전에 저장하지 않은 변경을 버려도 되는지 묻는 함수를 여기에 둔다. */
 	leave: RefObject<() => Promise<boolean>>;
 }
@@ -89,12 +92,12 @@ function Problem({ message, onReload }: { message: string; onReload?: () => void
 }
 
 /** 조각 하나를 읽고 고치는 창: 왼쪽은 모은 것, 오른쪽은 정리하는 것. 창을 연 채 목록의 앞뒤 조각으로 넘긴다. */
-export function DetailDialog({ id, ids, onClosed, onMoved, onMutated, leave }: DetailDialogProps) {
+export function DetailDialog({ id, ids, onClosed, onMoved, onMutated, onSaved, leave }: DetailDialogProps) {
 	useBlockOuterFileDrop();
 	const { api, m } = useInboxUi();
 	const query = useQuery(itemOptions(api, id));
 	const item = query.data;
-	const { opened, session, state, revision, reset } = useItemSession(id, item);
+	const { opened, session, state, revision, reset } = useItemSession(id, item, onSaved);
 	const { asking, setAsking, busy, error, ...actions } = useItemActions(id, session, () => {
 		onMutated?.(id);
 		onClosed();
@@ -150,14 +153,23 @@ export function DetailDialog({ id, ids, onClosed, onMoved, onMutated, leave }: D
 				) : undefined,
 				tools: editing ? (
 					<SideTools
-						status={editing.item.status}
+						item={editing.item}
 						disabled={busy}
+						onTogglePin={() => void actions.togglePin(editing.item.pinned_at !== null)}
 						onToggleStatus={() => void actions.toggleStatus(editing.item.status)}
 						onRemove={() => setAsking(true)}
 					/>
 				) : undefined,
 				footer: place ? <StepBar place={place} disabled={busy} onMove={move} /> : undefined,
-				children: editing ? <SideDetails {...editing} busy={busy} /> : undefined,
+				children: editing ? (
+					<SideDetails
+						{...editing}
+						busy={busy}
+						onOpenEntry={(path) => {
+							if (!busy) void leaveTo(() => api.navigate(path));
+						}}
+					/>
+				) : undefined,
 			}}
 		>
 			{editing ? (

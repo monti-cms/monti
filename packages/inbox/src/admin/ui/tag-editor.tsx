@@ -95,6 +95,7 @@ export function TagEditor({
 					ref={triggerRef}
 					variant="quiet"
 					size="sm"
+					alignStart={tags.length === 0}
 					disabled={disabled}
 					aria-label={m.addTag}
 					onClick={() => setEditing(true)}

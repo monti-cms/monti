@@ -49,6 +49,9 @@ export function usePicks(locked = false) {
 				known.delete(id);
 				return { ids: was.ids.filter((each) => each !== id), known };
 			}),
+		/** 고른 조각을 고쳤으면 쥐고 있던 값을 새 값으로 바꾼다. */
+		refresh: (item: InboxListItem) =>
+			setPicks((was) => (was.known.has(item.id) ? { ...was, known: new Map(was.known).set(item.id, item) } : was)),
 		/** 일괄 작업이 성공해 끝났을 때 잠금과 무관하게 선택을 비운다. */
 		reset: () => setPicks(NONE),
 	};

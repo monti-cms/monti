@@ -1,13 +1,14 @@
-import { Button, Icon, StackSection, ToggleButton, Tooltip } from "@monti-cms/ui";
-import { Archive, ArchiveRestore, ChevronLeft, ChevronRight, FileCheck2, FilePlus2, Trash2 } from "lucide-react";
+import { Button, DetailItem, DetailList, Icon, SectionStack, StackSection, ToggleButton, Tooltip } from "@monti-cms/ui";
+import { Archive, ArchiveRestore, BookmarkCheck, BookmarkPlus, ChevronLeft, ChevronRight, Trash2 } from "lucide-react";
 import type { Neighbors } from "../model/neighbors.ts";
 import type { InboxDetail } from "./client.ts";
 import { useInboxUi } from "./inbox-context.tsx";
 import type { ItemSession, ItemState } from "./item-session.ts";
+import { PinButton } from "./item-tools.tsx";
 import { LinkedEntries } from "./linked-entries.tsx";
 import { TagEditor } from "./tag-editor.tsx";
 
-// 상세 창의 곁 구역: 조각을 정리하는 단추 · 태그 · 연결된 글과 앞뒤로 넘기는 줄. 어떤 조각이든 같은 자리에 선다.
+// 상세 창의 곁 구역: 조각을 정리하는 단추 · 정보 · 태그 · 연결된 글과 앞뒤로 넘기는 줄. 어떤 조각이든 같은 자리에 선다.
 
 /** 글감으로 담고 빼는 단추. 이름은 그대로 두고 눌린 상태로 담겼음을 알린다. */
 export function TrayToggle({ kept, disabled, onToggle }: { kept: boolean; disabled: boolean; onToggle: () => void }) {
@@ -15,7 +16,7 @@ export function TrayToggle({ kept, disabled, onToggle }: { kept: boolean; disabl
 	return (
 		<ToggleButton size="sm" pressed={kept} aria-label={m.trayAdd} disabled={disabled} onClick={onToggle}>
 			<span className="flex items-center gap-1.5">
-				<Icon icon={kept ? FileCheck2 : FilePlus2} size="sm" />
+				<Icon icon={kept ? BookmarkCheck : BookmarkPlus} size="sm" />
 				{kept ? m.kept : m.trayAdd}
 			</span>
 		</ToggleButton>
@@ -23,21 +24,24 @@ export function TrayToggle({ kept, disabled, onToggle }: { kept: boolean; disabl
 }
 
 export function SideTools({
-	status,
+	item,
 	disabled,
+	onTogglePin,
 	onToggleStatus,
 	onRemove,
 }: {
-	status: InboxDetail["status"];
+	item: InboxDetail;
 	disabled: boolean;
+	onTogglePin: () => void;
 	onToggleStatus: () => void;
 	onRemove: () => void;
 }) {
 	const { m } = useInboxUi();
-	const inInbox = status === "inbox";
+	const inInbox = item.status === "inbox";
 	const move = inInbox ? m.archive : m.restore;
 	return (
 		<>
+			<PinButton item={item} disabled={disabled} onToggle={onTogglePin} />
 			<Tooltip label={move}>
 				<Button variant="quiet" size="sm" iconOnly aria-label={move} disabled={disabled} onClick={onToggleStatus}>
 					<Icon icon={inInbox ? Archive : ArchiveRestore} size="sm" />
@@ -52,62 +56,69 @@ export function SideTools({
 	);
 }
 
-/** 모은 날 · 상태와, 그 오른쪽의 `저장` 단추(고친 것이 있을 때)나 저장했다는 말. */
-function SaveLine({
-	item,
+/** 고친 것이 있으면 `저장` 단추, 저장한 뒤에는 저장했다는 말. 둘 다 없으면 비어 있다. */
+function SaveState({
 	state: { draft, saved, saving, stored, failure },
 	busy,
 	onSave,
 }: {
-	item: InboxDetail;
 	state: ItemState;
 	busy: boolean;
 	onSave: () => void;
 }) {
-	const { api, m } = useInboxUi();
+	const { m } = useInboxUi();
 	const dirty = draft !== saved || failure !== undefined;
-	const createdAt = new Intl.DateTimeFormat(api.language, { dateStyle: "medium" }).format(new Date(item.created_at));
 	return (
-		<div className="flex min-h-6 items-center justify-between gap-2 text-ink-soft text-type-label">
-			<span className="min-w-0 truncate tabular-nums">
-				{createdAt} · {item.status === "inbox" ? m.title : m.archived}
-			</span>
+		<>
 			{dirty ? (
 				<Button size="xs" loading={saving} disabled={busy} onClick={onSave}>
 					{saving ? m.saving : m.save}
 				</Button>
 			) : null}
-			<span role="status" className="shrink-0 empty:hidden">
+			<span role="status" className="shrink-0 text-ink-soft text-type-label empty:hidden">
 				{stored && !dirty ? m.saved : null}
 			</span>
-		</div>
+		</>
 	);
 }
 
+/** 곁 구역의 몸: 정보 · 태그 · 연결된 글. 연결된 글이 없으면 그 구역도 없다. */
 export function SideDetails({
 	item,
 	state,
 	session,
 	busy,
+	onOpenEntry,
 }: {
 	item: InboxDetail;
 	state: ItemState;
 	session: ItemSession;
 	busy: boolean;
+	/** 연결된 글의 화면 경로로 떠난다. */
+	onOpenEntry: (path: string) => void;
 }) {
-	const { m } = useInboxUi();
+	const { api, m } = useInboxUi();
+	const createdAt = new Intl.DateTimeFormat(api.language, { dateStyle: "medium" }).format(new Date(item.created_at));
+	const save = () => void session.save().catch(() => {});
 	return (
-		<div className="flex flex-col gap-6">
-			<SaveLine item={item} state={state} busy={busy} onSave={() => void session.save().catch(() => {})} />
-			<StackSection title={m.tags}>
+		<SectionStack>
+			<StackSection size="sm" title={m.info} action={<SaveState state={state} busy={busy} onSave={save} />}>
+				<DetailList>
+					<DetailItem label={m.created}>
+						<span className="tabular-nums">{createdAt}</span>
+					</DetailItem>
+					<DetailItem label={m.status}>{item.status === "inbox" ? m.title : m.archived}</DetailItem>
+				</DetailList>
+			</StackSection>
+			<StackSection size="sm" title={m.tags}>
 				<TagEditor tags={state.draft.tags} disabled={busy} onChange={(tags) => session.change({ tags })} />
 			</StackSection>
 			{item.entries.length > 0 ? (
-				<StackSection title={m.linkedEntries}>
-					<LinkedEntries entries={item.entries} />
+				<StackSection size="sm" title={m.linkedEntries}>
+					<LinkedEntries entries={item.entries} onOpen={onOpenEntry} />
 				</StackSection>
 			) : null}
-		</div>
+		</SectionStack>
 	);
 }
 

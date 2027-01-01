@@ -55,6 +55,8 @@ await items.update({
 	tags: ["research"],
 	expected_updated_at: detail.updated_at.toISOString(),
 });
+// Pin a scrap so it is listed first (archiving or promoting it unpins it)
+await items.update({ id: saved.id, pinned: true });
 await items.update({ ids: [saved.id], status: "archived" });
 
 // Preview or execute promotion of 1..50 scraps into a new draft entry
@@ -95,6 +97,7 @@ pnpm --filter @monti-cms/inbox dev
 ## Behavior
 
 - **Lightweight scraps (`inbox.items`, `inbox.item_entries`)**: Scraps do not require `slug`, `locale`, or publication state. Body content uses Monti's core `Doc` format and synchronizes media references via `media_uses` (`source_kind: "inbox"`).
+- **Pinning (`pinned`, `pinned_at`)**: Pinned scraps come first in `inbox.list`, most recently pinned first, whatever the `sort`. Archiving (single, bulk, or through promotion) unpins a scrap, and pinning an archived one is rejected with `BAD_REQUEST`.
 - **Automatic cleanup**: Permanently deleting entries or folders (`trash.delete`) or dropping a collection (`schema.update`) removes stale rows in `inbox.item_entries` via `onEvent` while leaving the scraps themselves intact. Moving entries to trash (`trash.move`) keeps links until permanent deletion.
 - **Safe draft promotion (`inbox.promote`)**: Merges 1–50 scraps in caller order into a new draft via `ctx.core.entries.create`, reissues block IDs, remaps footnote IDs per scrap, skips the separate link paragraph when the scrap's body already links to the same URL, strips inactive media references (`dropped_reference`), and skips incompatible custom blocks per scrap (`incompatible_body`, keeping those scraps unarchived).
 - **SSRF-guarded link preview (`inbox.fetchLink`)**: Validates DNS answers and pins every HTTP/HTTPS hop (up to 3 redirects) to verified public IPs while preserving original `Host` and TLS SNI/certificate verification, enforces a single cumulative timeout and post-decompression size cap, and parses `<head>` metadata only.
@@ -103,4 +106,4 @@ pnpm --filter @monti-cms/inbox dev
 
 - `inbox(options?)`: Core server plugin (`name: "@monti-cms/inbox"`).
 - `inboxOf(monti | tx)`: Type-safe accessor exposing all 8 operations on `Monti`, 7 inside `monti.transaction` (without `fetchLink`), and 4 write operations inside `monti.dryRun` (`create`, `update`, `delete`, `promote`).
-- `@monti-cms/inbox/admin`: Default `inboxAdmin` plugin and `createInboxAdminPlugin({ mediaFolder? })` factory registering the sidebar `Inbox` page (masonry/list view, omni-bar capture, compact link cards, two-zone detail modal with previous/next navigation, multi-select bulk bar, and a draft tray that gathers scraps while you read and turns them into one draft), editor status-bar `References` popup, and Media `Used in` resolver. Import `@monti-cms/inbox/admin.css` alongside `@monti-cms/admin/styles.css`.
+- `@monti-cms/inbox/admin`: Default `inboxAdmin` plugin and `createInboxAdminPlugin({ mediaFolder? })` factory registering the sidebar `Inbox` page (masonry/list view with `Pinned` and `Others` groups, omni-bar capture, compact link cards, fixed-height two-zone detail modal with previous/next navigation, multi-select bulk bar, and a draft tray that gathers scraps while you read and turns them into one draft), editor status-bar `References` popup, and Media `Used in` resolver. Import `@monti-cms/inbox/admin.css` alongside `@monti-cms/admin/styles.css`.

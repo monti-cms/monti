@@ -122,6 +122,8 @@ export function createItemSession(
 				await flush();
 				await send({ status });
 			}),
+		/** 위로 고정하거나 푼다. 고치던 것은 그대로 두고 고정만 보낸다. */
+		setPinned: (pinned: boolean) => inLine(() => send({ pinned })),
 		/** 보내는 중인 저장이 끝나기를 기다린다. 새로 저장하지는 않고, 너무 오래 걸리면 그만 기다린다. */
 		settle: async () => {
 			if (!state.saving) return;

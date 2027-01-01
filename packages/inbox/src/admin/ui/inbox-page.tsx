@@ -14,6 +14,7 @@ import { TagFilterButton } from "./tag-filter-menu.tsx";
 import { useCapture } from "./use-capture.ts";
 import { useDraftTray } from "./use-draft-tray.ts";
 import { useFilters, useViewMode } from "./use-filters.ts";
+import { useOpenItem } from "./use-open-item.ts";
 import { usePicks } from "./use-picks.ts";
 
 /** 화면 어디에든 파일을 끌어 놓는다. 저장소가 없는 사이트에서는 브라우저가 파일을 열어 화면을 떠나는 것만 막는다. */
@@ -37,30 +38,6 @@ function useFileDrop(enabled: boolean, onUpload: (files: readonly File[]) => voi
 				setOver(false);
 				if (enabled) onUpload([...event.dataTransfer.files]);
 			},
-		},
-	};
-}
-
-/** 열린 조각. 주소의 `?item=`을 따르고, 고치던 것이 있으면 옮기기 전에 묻는다. */
-function useOpenItem(search: string) {
-	const { api } = useInboxUi();
-	const requested = new URLSearchParams(search).get("item");
-	const [openId, setOpenId] = useState(requested);
-	const leave = useRef(async () => true);
-	const followed = useRef(requested);
-	useEffect(() => {
-		if (followed.current === requested) return;
-		followed.current = requested;
-		if (requested === null) return;
-		void leave.current().then((left) => left && setOpenId(requested));
-	}, [requested]);
-	return {
-		openId,
-		leave,
-		open: setOpenId,
-		close: () => {
-			setOpenId(null);
-			if (requested !== null) api.navigate("/p/inbox/inbox", { replace: true });
 		},
 	};
 }
@@ -107,6 +84,7 @@ export function InboxPage({ search = "" }: Pick<AdminPluginPageProps, "search">)
 			if (!tray.toggle(target)) showNotice(m.trayLimit);
 		},
 		onMutated: (id) => picks.drop(id),
+		onSaved: (updated) => picks.refresh(updated),
 		onError: setActionError,
 	});
 	const busy = bulkBusy || contextMenu.busy;
@@ -246,8 +224,9 @@ export function InboxPage({ search = "" }: Pick<AdminPluginPageProps, "search">)
 					id={item.openId}
 					ids={list.items.map((each) => each.id)}
 					onClosed={item.close}
-					onMoved={item.open}
+					onMoved={item.move}
 					onMutated={picks.drop}
+					onSaved={picks.refresh}
 					leave={item.leave}
 				/>
 			) : null}

@@ -1,11 +1,12 @@
-import { BulkActionBar, Button, ConfirmDialog } from "@monti-cms/ui";
+import { BulkActionBar, Button, ConfirmDialog, Icon } from "@monti-cms/ui";
+import { BookmarkPlus } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import type { InboxStatus } from "../../types.ts";
 import { inboxOf } from "./client.ts";
 import { useInboxUi } from "./inbox-context.tsx";
 import { nameOf } from "./item-text.ts";
-import { useDraftTray } from "./use-draft-tray.ts";
 import type { PickedItems } from "./use-picks.ts";
+import { useRemoveItems } from "./use-remove-items.ts";
 
 /** 서버 일괄 작업의 최대 건수 및 삭제 확인 창에 보여 줄 대상 이름 최대 개수. */
 const MAX_BULK = 100;
@@ -14,7 +15,7 @@ const SHOWN_TARGETS = 5;
 /** 고른 조각 모두에 하는 일. 하나가 끝날 때까지 다른 하나도 받지 않는다. */
 function useBulkActions({ ids, reset }: PickedItems, onError: (message: string | undefined) => void) {
 	const { api, m } = useInboxUi();
-	const tray = useDraftTray();
+	const removeItems = useRemoveItems();
 	const [pending, setPending] = useState<"status" | "remove">();
 	const running = useRef(false);
 	const run = async (kind: "status" | "remove", work: () => Promise<unknown>) => {
@@ -36,11 +37,7 @@ function useBulkActions({ ids, reset }: PickedItems, onError: (message: string |
 	return {
 		pending,
 		setStatus: (status: InboxStatus) => run("status", () => inboxOf(api).update({ ids: [...ids], status })),
-		remove: () =>
-			run("remove", async () => {
-				await inboxOf(api).delete({ ids: [...ids] });
-				tray.remove(...ids);
-			}),
+		remove: () => run("remove", () => removeItems({ ids: [...ids] })),
 	};
 }
 
@@ -82,6 +79,7 @@ export function SelectionPanel({
 				onClear={picks.clear}
 			>
 				<Button variant="quiet" size="sm" disabled={busy} onClick={onAddToTray}>
+					<Icon icon={BookmarkPlus} size="sm" />
 					{m.trayAdd}
 				</Button>
 				<Button

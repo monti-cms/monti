@@ -1,4 +1,6 @@
 import { useLayoutEffect, useRef, useState } from "react";
+import { pinGroups } from "../model/list.ts";
+import { useInboxUi } from "./inbox-context.tsx";
 import type { ItemsViewProps } from "./item-view.ts";
 import { ScrapCard } from "./scrap-card.tsx";
 
@@ -21,11 +23,10 @@ function useColumns() {
 	return { ref, columns };
 }
 
-/** 높이가 제각각인 카드를 열에 나눠 쌓는 보기. 차례대로 나눠 주므로 더 불러와도 이미 선 카드는 움직이지 않는다. */
-export function MasonryView({ items, ...view }: ItemsViewProps) {
-	const { ref, columns } = useColumns();
+/** 높이가 제각각인 카드를 열에 나눠 쌓는다. 차례대로 나눠 주므로 더 불러와도 이미 선 카드는 움직이지 않는다. */
+function Columns({ items, columns, ...view }: ItemsViewProps & { columns: number }) {
 	return (
-		<div ref={ref} data-view="masonry" className="flex items-start gap-4">
+		<div className="flex items-start gap-4">
 			{Array.from({ length: columns }, (_, column) => column).map((column) => (
 				<div key={column} className="flex min-w-0 flex-1 flex-col gap-4">
 					{items
@@ -34,6 +35,27 @@ export function MasonryView({ items, ...view }: ItemsViewProps) {
 							<ScrapCard key={item.id} item={item} {...view} />
 						))}
 				</div>
+			))}
+		</div>
+	);
+}
+
+/** 카드 보기. 고정한 것이 있으면 `고정됨`과 `기타`로 나눠 선다. */
+export function MasonryView({ items, ...view }: ItemsViewProps) {
+	const { m } = useInboxUi();
+	const { ref, columns } = useColumns();
+	const { pinned, rest } = pinGroups(items);
+	const groups = [
+		{ key: "pinned", label: m.pinned, items: pinned },
+		{ key: "rest", label: pinned.length > 0 ? m.others : undefined, items: rest },
+	].filter((group) => group.items.length > 0);
+	return (
+		<div ref={ref} data-view="masonry" className="flex flex-col gap-6">
+			{groups.map(({ key, label, items: grouped }) => (
+				<section key={key} aria-label={label} className="flex flex-col gap-2">
+					{label ? <h2 className="m-0 text-ink-soft text-type-label">{label}</h2> : null}
+					<Columns items={grouped} columns={columns} {...view} />
+				</section>
 			))}
 		</div>
 	);
