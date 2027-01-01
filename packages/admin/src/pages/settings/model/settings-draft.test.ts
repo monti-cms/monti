@@ -161,16 +161,16 @@ describe("통합 초안의 저장 준비", () => {
 			["ko", "en", "ja"],
 			["en", "ko", "fr"],
 		);
-		expect(impactsOf(draft).map(({ kind, label, fields }) => [kind, label, fields])).toEqual([
-			["source", "en", []],
-			["locale", "ja", []],
-			["body", "글", []],
-			["field", "글 › 제목", []],
-			["branch", "글 › 머리 › 영상", ["url"]],
-			["collection", "태그", []],
+		expect(impactsOf(draft).map(({ kind, path, fields }) => [kind, path, fields])).toEqual([
+			["source", ["en"], []],
+			["locale", ["ja"], []],
+			["body", ["글"], []],
+			["field", ["글", "제목"], []],
+			["branch", ["글", "머리", "영상"], ["url"]],
+			["collection", ["태그"], []],
 		]);
 		const inner = edited((edit) => dropField(edit, at("hero.영상.url")));
-		expect(impactsOf(inner).map(({ kind, label }) => [kind, label])).toEqual([["field", "글 › 머리 › 영상 › 주소"]]);
+		expect(impactsOf(inner).map(({ kind, path }) => [kind, path])).toEqual([["field", ["글", "머리", "영상", "주소"]]]);
 	});
 
 	it("회귀: 바뀐 것만 고치기 시작할 때의 기준과 함께 보낸다", () => {

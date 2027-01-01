@@ -21,6 +21,7 @@ import {
 	until,
 } from "../../../fixtures/story-actions.ts";
 import { AdminClientError } from "../../../shared/api/client.ts";
+import { ko } from "../../../shared/i18n/ko.ts";
 import koSource from "../../../shared/i18n/ko.ts?raw";
 import { collectionsAt, settingsAt } from "./collections/collections-story-rig.tsx";
 
@@ -73,11 +74,14 @@ async function openChanges(canvas: Canvas, count: number) {
 }
 const isChangesClosed = () => screen.queryByRole("list", { name: "저장 전 변경 있음" }) === null;
 
-/** 펼친 목록의 줄들을 `이름 · 갈래`로 읽는다. */
-const changesIn = (list: Canvas) =>
+/** 펼친 목록의 줄들을 `[이름, 갈래]`로 읽는다. */
+const changesIn = (list: Canvas): [string, string][] =>
 	list
 		.getAllByRole("button")
-		.map((row: HTMLElement) => [...row.children].map((part: Element) => part.textContent).join(" · "));
+		.map((row: HTMLElement) => [
+			row.querySelector('[data-slot="popup-list-item-main"]')?.textContent?.trim().replace(/\s+/g, " ") ?? "",
+			row.querySelector('[data-slot="popup-list-item-tag"]')?.textContent?.trim() ?? "",
+		]);
 const choose = async (list: Canvas, name: RegExp) => userEvent.click(list.getByRole("button", { name }));
 
 export const AdmSet131: Story = {
@@ -138,9 +142,13 @@ export const AdmSet132: Story = {
 
 		const list = await openChanges(canvas, 3);
 		// ADM-SET-132.1
-		expect(changesIn(list)).toEqual(["사이트 이름 · 수정", "일본어 ja · 추가", "글 › 글 제목 · 수정"]);
+		expect(changesIn(list)).toEqual([
+			[ko.settings.site.name, ko.settings.changes.kinds.siteName],
+			["일본어 ja", ko.settings.changes.kinds.localeAdded],
+			["글 글 제목", ko.settings.changes.kinds.fieldEdited],
+		]);
 
-		await choose(list, /^글 › 글 제목/);
+		await choose(list, /글 제목/);
 		const panel = await findPanel(canvas, "글 제목");
 		await until(isChangesClosed, "변경 목록 닫힘");
 		// ADM-SET-132.2
@@ -173,7 +181,7 @@ export const AdmSet132: Story = {
 		finishUpdate();
 		const left = await openChanges(canvas, 1);
 		// ADM-SET-132.4
-		expect(changesIn(left)).toEqual(["사이트 이름 · 수정"]);
+		expect(changesIn(left)).toEqual([[ko.settings.site.name, ko.settings.changes.kinds.siteName]]);
 	},
 };
 
@@ -192,14 +200,14 @@ export const AdmSet133: Story = {
 		await fill(await findPanel(canvas, "새 필드"), "이름", "임시");
 		const noDialog = () => until(() => screen.queryByRole("alertdialog") === null, "확인 창 닫힘");
 
-		await choose(await openChanges(canvas, 2), /^글 › 제목/);
+		await choose(await openChanges(canvas, 2), /제목/);
 		await answerDialog("취소");
 		await noDialog();
 		const creating = await findPanel(canvas, "새 필드");
 		// ADM-SET-133.1
 		expect((creating.getByRole("textbox", { name: "이름" }) as HTMLInputElement).value).toBe("임시");
 
-		await choose(await openChanges(canvas, 2), /^글 › 제목/);
+		await choose(await openChanges(canvas, 2), /제목/);
 		await answerDialog("나가기");
 		await noDialog();
 		const postsFields = () => [
@@ -238,6 +246,7 @@ export const AdmSet134: Story = {
 		const dialog = await findDialog();
 		const list = dialog.getByRole("list");
 		const rows = within(list).getAllByRole("listitem");
+		const { impacts } = ko.settings.confirm;
 		// ADM-SET-134.1
 		expect([
 			list.dataset.slot,
@@ -249,8 +258,8 @@ export const AdmSet134: Story = {
 		]).toEqual([
 			"impact-list",
 			[
-				["영어 en · 언어 삭제", "danger", "언어 선택에서 숨겨지고, 저장된 번역 글은 남아요."],
-				["글 › 머리 › 영상 · 분기 삭제", "danger", "하위 필드 1개와 값이 지워지고 되돌릴 수 없어요."],
+				[["영어 en", impacts.locale.action], "danger", impacts.locale.note(0)],
+				[["글 머리 영상", impacts.branch.action], "danger", impacts.branch.note(1)],
 			],
 		]);
 		// ADM-SET-134.2
@@ -275,11 +284,12 @@ export const GroupedChangesPopover: Story = {
 		await fill(await openField(canvas, "제목"), "이름", "글 제목");
 		await chooseMenu(await openField(canvas, "요약"), "요약", "삭제");
 		const list = await openChanges(canvas, 4);
+		const { kinds } = ko.settings.changes;
 		expect(changesIn(list)).toEqual([
-			"사이트 이름 · 수정",
-			"글 › 글 제목 · 수정",
-			"영어 en · 삭제",
-			"글 › 요약 · 삭제",
+			[ko.settings.site.name, kinds.siteName],
+			["글 글 제목", kinds.fieldEdited],
+			["영어 en", kinds.localeRemoved],
+			["글 요약", kinds.fieldRemoved],
 		]);
 		expect(list.getAllByRole("separator")).toHaveLength(1);
 	},

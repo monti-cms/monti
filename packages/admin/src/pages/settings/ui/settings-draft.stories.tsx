@@ -21,6 +21,7 @@ import {
 	until,
 } from "../../../fixtures/story-actions.ts";
 import { AdminClientError } from "../../../shared/api/client.ts";
+import { ko } from "../../../shared/i18n/ko.ts";
 import { collectionsAt, rig, settingsAt } from "./collections/collections-story-rig.tsx";
 
 // 설정 화면의 통합 초안: 여러 탭에서 고친 것을 한 번에 저장하고 되돌린다 (`ADM-SET-111..114`).
@@ -152,8 +153,12 @@ export const AdmSet112: Story = {
 		const { locales, collections } = rig().start;
 		const hero = { ...HERO, options: { 그림: HERO.options.그림 } };
 		await noDialog();
+		const { impacts: confirmImpacts } = ko.settings.confirm;
 		// ADM-SET-112.2
-		expect(impacts).toEqual(["영어 en · 언어 삭제", "글 › 머리 › 영상 · 분기 삭제"]);
+		expect(impacts).toEqual([
+			["영어 en", confirmImpacts.locale.action],
+			["글 머리 영상", confirmImpacts.branch.action],
+		]);
 		// ADM-SET-112.2
 		expect(rig().updates).toStrictEqual([
 			{ locales: ["ko"], collections: { posts: postsOf({ hero }) }, expected: { locales, collections } },

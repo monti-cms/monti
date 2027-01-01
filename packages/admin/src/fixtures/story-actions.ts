@@ -107,9 +107,11 @@ export const openTab = async (canvas: Canvas, name: string) =>
 
 export const findDialog = async () => within(await screen.findByRole("alertdialog"));
 
-/** 저장을 묻는 창의 영향 한 줄을 `이름 · 작업`으로 읽는다. */
-export const impactOf = (item: HTMLElement): string =>
-	["name", "tag"].map((part) => item.querySelector(`[data-slot="impact-item-${part}"]`)?.textContent).join(" · ");
+/** 저장을 묻는 창의 영향 한 줄을 `[이름, 작업]`으로 읽는다. */
+export const impactOf = (item: HTMLElement): [string, string] => [
+	item.querySelector('[data-slot="impact-item-name"]')?.textContent?.trim().replace(/\s+/g, " ") ?? "",
+	item.querySelector('[data-slot="impact-item-tag"]')?.textContent?.trim() ?? "",
+];
 
 /** 확인 창에서 `name`을 누르고 창이 닫힐 때까지 기다린다. */
 export async function answerDialog(name: string) {

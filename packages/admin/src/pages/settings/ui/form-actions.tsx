@@ -57,10 +57,12 @@ export function SaveConfirm({ work: { isAsking, asking, answer } }: { work: Sett
 			onConfirm={() => answer(true)}
 		>
 			<ImpactList>
-				{asking.map(({ kind, name, label, fields }) => (
+				{asking.map(({ kind, name, path, fields }) => (
 					<ImpactItem
 						key={name}
-						name={kind === "source" || kind === "locale" ? <LocaleName code={label} /> : <TargetPath label={label} />}
+						name={
+							kind === "source" || kind === "locale" ? <LocaleName code={path[0] ?? ""} /> : <TargetPath path={path} />
+						}
 						tag={impacts[kind].action}
 						tone={IMPACT_TONE[kind]}
 					>

@@ -19,14 +19,14 @@ const TONE: Partial<Record<SettingsChangeKind, "danger">> = {
 export function ChangesPopover({ work: { changes, pending, goToChange } }: { work: SettingsWork }) {
 	const m = useMessages().settings;
 	const [open, setOpen] = useState(false);
-	const nameOf = ({ kind, label }: SettingsChange): ReactNode => {
+	const nameOf = ({ kind, path }: SettingsChange): ReactNode => {
 		if (kind === "siteName") return m.site.name;
 		if (kind === "localeReordered") return m.languages.title;
 		if (kind === "collectionsReordered") return m.collections.nav;
 		return kind === "localeSource" || kind === "localeAdded" || kind === "localeRemoved" ? (
-			<LocaleName code={label} />
+			<LocaleName code={path[0] ?? ""} />
 		) : (
-			<TargetPath label={label} />
+			<TargetPath path={path} />
 		);
 	};
 	const regular = changes.filter((change) => TONE[change.kind] !== "danger");

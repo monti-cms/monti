@@ -24,6 +24,7 @@ import {
 	until,
 } from "../../../../fixtures/story-actions.ts";
 import { AdminClientError } from "../../../../shared/api/client.ts";
+import { ko } from "../../../../shared/i18n/ko.ts";
 import { collectionsAt, detailsIn, fieldsUpdate, rig } from "./collections-story-rig.tsx";
 
 // 설정 > 컬렉션: 필드 더하기 · 고치기 · 옮기기 · 지우기, 저장하지 않은 초안 지키기.
@@ -235,12 +236,13 @@ export const AdmSet57: Story = {
 		const dialog = await removeVideoBranch(canvas);
 		await waitFor(() => {
 			const row = dialog.getByRole("listitem");
+			const { branch } = ko.settings.confirm.impacts;
 			// ADM-SET-57.1
 			expect([
 				impactOf(row),
 				row.checkVisibility(),
-				dialog.getByText(/하위 필드 1개와 값이 지워지고/).checkVisibility(),
-			]).toEqual(["글 › 머리 › 영상 · 분기 삭제", true, true]);
+				row.querySelector('[data-slot="impact-item-note"]')?.textContent,
+			]).toEqual([["글 머리 영상", branch.action], true, branch.note(1)]);
 		});
 		await answerDialog("취소");
 		await until(() => screen.queryByRole("alertdialog") === null, "확인 창 닫힘");
