@@ -43,4 +43,15 @@ export const IconOnly: Story = {
 			{ value: "grid", label: <Icon icon={LayoutGrid} />, ariaLabel: "격자" },
 		],
 	},
+	play: async ({ args, canvas, userEvent }) => {
+		const list = canvas.getByRole("radio", { name: "목록" });
+		const grid = canvas.getByRole("radio", { name: "격자" });
+		// 아이콘 전용이어도 선택 항목이 `tabIndex=0`으로 Tab 진입과 방향키 이동을 유지해야 한다.
+		await expect(list).toHaveAttribute("tabindex", "0");
+		await userEvent.tab();
+		await expect(list).toHaveFocus();
+		await userEvent.keyboard("{ArrowRight}");
+		await expect(grid).toHaveFocus();
+		await expect(args.onValueChange).toHaveBeenCalledWith("grid");
+	},
 };
