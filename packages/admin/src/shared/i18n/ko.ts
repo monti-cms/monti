@@ -293,7 +293,7 @@ export interface Messages {
 				source: string;
 				align: string;
 			};
-			/** 원문 칸 머리 줄의 언어이자 닫힌 원문 칸을 여는 단추 이름(`원문 · 한국어`). */
+			/** 원문 제목 위 메타 줄의 언어이자 닫힌 원문 칸을 여는 단추 이름(`원문 · 한국어`). */
 			sourceLabel: (locale: string) => string;
 			closeSource: string;
 			/** `확인할 일` 창의 번역 항목: 갈래 이름과 본문 블록 줄의 이름. */

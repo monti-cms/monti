@@ -70,7 +70,7 @@ export function UntranslatedEntry(props: UntranslatedProps) {
 				actions={open ? undefined : <SourceOpenButton {...pane.openProps} />}
 			/>
 			<SourceFrame
-				source={<PlainSource title={title} body={source.body} />}
+				source={<PlainSource title={title} source={source} />}
 				header={<SourceHeader {...pane.closeProps} />}
 				open={open}
 			>

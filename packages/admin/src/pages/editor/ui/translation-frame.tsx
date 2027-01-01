@@ -23,7 +23,7 @@ export function useSourcePane(sourceLocale: string, setOpen: (open: boolean) => 
 	};
 	return {
 		openProps: { sourceLocale, ref: openRef, onClick: () => change(true) },
-		closeProps: { sourceLocale, closeRef, onClose: () => change(false) },
+		closeProps: { closeRef, onClose: () => change(false) },
 	};
 }
 
@@ -65,33 +65,25 @@ function AlignToggle({ aligned, onAlignedChange }: RowAlign) {
 	);
 }
 
-/** 원문 칸 우상단 모서리에 뜨는 원문 머리: 원문 언어 · `행 맞춤`(맞출 번역 본문이 있을 때) · 닫기. */
-export function SourceHeader({
-	sourceLocale,
-	closeRef,
-	onClose,
-	align,
-}: SourcePaneControls["closeProps"] & { align?: RowAlign }) {
+/** 원문 칸 우상단 모서리에 뜨는 단추: `행 맞춤`(맞출 번역 본문이 있을 때) · 닫기. 원문 언어는 원문 제목 위(`SourceLocaleMeta`)에 선다. */
+export function SourceHeader({ closeRef, onClose, align }: SourcePaneControls["closeProps"] & { align?: RowAlign }) {
 	const { translation: t } = useMessages().editor;
 	return (
 		<>
-			<span className="min-w-0 truncate">{t.sourceLabel(localeName(sourceLocale, sourceLocale))}</span>
-			<span className="flex flex-none items-center gap-1">
-				{align ? <AlignToggle {...align} /> : null}
-				<Tooltip label={t.closeSource}>
-					<Button
-						ref={closeRef}
-						variant="quiet"
-						size="sm"
-						iconOnly
-						aria-label={t.closeSource}
-						data-keep-cursor=""
-						onClick={onClose}
-					>
-						<Icon icon={X} />
-					</Button>
-				</Tooltip>
-			</span>
+			{align ? <AlignToggle {...align} /> : null}
+			<Tooltip label={t.closeSource}>
+				<Button
+					ref={closeRef}
+					variant="quiet"
+					size="sm"
+					iconOnly
+					aria-label={t.closeSource}
+					data-keep-cursor=""
+					onClick={onClose}
+				>
+					<Icon icon={X} />
+				</Button>
+			</Tooltip>
 		</>
 	);
 }

@@ -1,6 +1,7 @@
 import { Banner, Button, DocumentCanvas, SourceDiff } from "@monti-cms/ui";
 import type { ReactNode } from "react";
-import type { Block, Doc } from "../../../data/types.ts";
+import type { Block, Entry } from "../../../data/types.ts";
+import { localeName } from "../../../shared/i18n/format.ts";
 import { useMessages } from "../../../shared/i18n/i18n.tsx";
 import { diffWords } from "../../../shared/lib/text-diff.ts";
 import { comparableText } from "../model/source-doc.ts";
@@ -32,6 +33,12 @@ export function SourceChange({ before, after }: { before: Block; after: Block })
 	);
 }
 
+/** 원문 제목 바로 위의 원문 언어(`원문 · 한국어`). 번역 칸의 발행 상태 줄과 같은 높이에 서서 두 제목이 나란해진다. */
+export function SourceLocaleMeta({ locale }: { locale: string }) {
+	const { translation: t } = useMessages().editor;
+	return <span className="min-w-0 truncate">{t.sourceLabel(localeName(locale, locale))}</span>;
+}
+
 /** 원문이나 확인 상태를 읽지 못했다는 안내와 `다시 시도`. 원문 칸과 상세 패널이 함께 쓴다. */
 export function SourceLoadError({ onRetry }: { onRetry: () => void }) {
 	const m = useMessages();
@@ -51,10 +58,14 @@ export function SourceLoadError({ onRetry }: { onRetry: () => void }) {
  * 확인 상태 없이 읽기만 하는 원문: 아직 번역하지 않은 언어와, 상태를 읽지 못했을 때. 번역 편집기와 같은 도화지 · 본문 렌더러로
  * 원문 전체(목록 · 인용 · 각주 · 맞춤 블록)를 그대로 그린다. `banner`는 제목 위의 알림(`다시 시도`)이다.
  */
-export function PlainSource({ banner, title, body }: { banner?: ReactNode; title: string; body: Doc | undefined }) {
+export function PlainSource({ banner, title, source }: { banner?: ReactNode; title: string; source: Entry }) {
 	return (
-		<DocumentCanvas banner={banner} title={<h1 className="m-0 break-keep text-ink text-type-prose-h1">{title}</h1>}>
-			{body ? <BodyEditor doc={body} readOnly /> : null}
+		<DocumentCanvas
+			banner={banner}
+			meta={<SourceLocaleMeta locale={source.source_locale} />}
+			title={<h1 className="m-0 break-keep text-ink text-type-prose-h1">{title}</h1>}
+		>
+			{source.body ? <BodyEditor doc={source.body} readOnly /> : null}
 		</DocumentCanvas>
 	);
 }

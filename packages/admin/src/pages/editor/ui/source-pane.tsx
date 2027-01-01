@@ -17,7 +17,7 @@ import { insertAfter } from "../model/source-copy.ts";
 import { type SourceUnit, sourceUnits } from "../model/translation-model.ts";
 import { BodyEditor } from "./body-editor.tsx";
 import type { SourceMark } from "./engine/source-decorations.ts";
-import { PlainSource, SourceChange, SourceLoadError } from "./source-content.tsx";
+import { PlainSource, SourceChange, SourceLoadError, SourceLocaleMeta } from "./source-content.tsx";
 import type { EditorTranslation } from "./use-editor-translation.ts";
 import { useSourceHover } from "./use-source-hover.ts";
 import { type UnitBox, useUnitBoxes } from "./use-unit-boxes.ts";
@@ -201,7 +201,12 @@ function SourceDocument({ t, source, status, units }: SourceDocumentProps) {
 	});
 	return (
 		<div ref={setRoot}>
-			<DocumentCanvas gutter="source" title={heading} titleGutter={gutter}>
+			<DocumentCanvas
+				gutter="source"
+				meta={<SourceLocaleMeta locale={source.source_locale} />}
+				title={heading}
+				titleGutter={gutter}
+			>
 				{/* 강조 면(`-z-1`)이 본문 글 뒤, 이 칸 바탕 위에 서도록 따로 쌓는다. */}
 				<div ref={setWrap} className="relative isolate">
 					<BodyEditor doc={source.body ?? EMPTY_DOC} readOnly sourceMarks={sourceMarks} />
@@ -229,7 +234,7 @@ export function SourcePane({ translation: t }: { translation: EditorTranslation 
 			<PlainSource
 				banner={<SourceLoadError onRetry={t.retry} />}
 				title={String(source.fields[t.titleKey] ?? "") || m.list.untitled}
-				body={source.body}
+				source={source}
 			/>
 		);
 	}
