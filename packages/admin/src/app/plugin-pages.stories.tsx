@@ -1302,6 +1302,7 @@ function GuardedBoardPage({ startsDirty, api, search }: { startsDirty: boolean }
 				</Button>
 				<Button onClick={() => api.navigate("/p/demo/board?item=b")}>다른 항목</Button>
 				<Button onClick={saveAndMove}>저장 후 이동</Button>
+				<Button onClick={() => setTimeout(() => setDirty(false), 500)}>늦게 저장</Button>
 				<Button onClick={() => void discardAndMove()}>확인 후 이동</Button>
 			</div>
 			<output className="pt-4">답: {answers.join(", ")}</output>
@@ -1426,6 +1427,32 @@ export const RegressionSaveOrDiscardMoveNoDoublePrompt: Story = {
 		app66History?.push("/p/demo/board");
 		await userEvent.click(await screen.findByRole("button", { name: "확인 후 이동" }));
 		await answerLeave("나가기");
+		await waitFor(() => expect(app66History?.location.pathname).toBe("/media"));
+		expect(screen.queryByRole("alertdialog")).toBeNull();
+	},
+};
+
+export const RegressionLateSaveAnswersLeaveDialog: Story = {
+	name: "회귀: 이탈 확인 창이 열린 사이 저장이 끝나 남은 변경이 없으면 창이 저절로 닫히고 하려던 이동을 한다",
+	render: () => (
+		<PluginAppHost
+			initialEntries={["/p/demo/board"]}
+			plugins={[cleanBoardPlugin]}
+			onHistory={(history) => {
+				app66History = history;
+			}}
+		/>
+	),
+	play: async () => {
+		await userEvent.click(await screen.findByRole("button", { name: "고치기" }));
+		await userEvent.click(screen.getByRole("button", { name: "늦게 저장" }));
+		await userEvent.click(screen.getByRole("button", { name: "버리기 묻기" }));
+		await leaveDialog();
+		await waitFor(() => expect([screen.queryByRole("alertdialog"), answersShown()]).toEqual([null, "답: true"]));
+		await userEvent.click(screen.getByRole("button", { name: "고치기" }));
+		await userEvent.click(screen.getByRole("button", { name: "늦게 저장" }));
+		await userEvent.click(sidebar().getByRole("button", { name: /^미디어/ }));
+		await leaveDialog();
 		await waitFor(() => expect(app66History?.location.pathname).toBe("/media"));
 		expect(screen.queryByRole("alertdialog")).toBeNull();
 	},

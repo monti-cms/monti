@@ -329,7 +329,7 @@ export const Admin = () => <MontiAdmin baseUrl="/admin/api" basePath="/admin" pl
 
 - `DocEditor`(`{ doc, readOnly?, onChange?, uploadFolderId? }`): `MediaWorkspace`와 미디어 피커가 포함된 본문 리치 텍스트 편집기다. `uploadFolderId`에 폴더 ID나 비동기 조회 함수를 주면 붙여넣기·드롭 파일을 해당 폴더로 올린다.
 - `api.uploadMedia(file, { folderId?, onProgress?, signal? })`: 호스트의 `UploadTransport`로 파일을 올리고 미디어를 등록한 뒤 `["media"]` 쿼리 캐시를 무효화한다.
-- `useUnsavedGuard(dirty)`: `dirty`가 참인 동안 라우트 이동과 창 닫기를 호스트 이탈 확인 창으로 막고, 페이지 내부 확인용 `confirmDiscard()`를 함께 제공한다.
+- `useUnsavedGuard(dirty)`: `dirty`가 참인 동안 라우트 이동과 창 닫기를 호스트 이탈 확인 창으로 막고, 페이지 내부 확인용 `confirmDiscard()`를 함께 제공한다. 확인 창이 열린 사이 저장이 끝나 남은 변경이 없으면 창이 닫히고 하려던 이동을 이어 간다.
 - `AdminPlugin.mediaUses`: 미디어 라이브러리 상세 패널의 `쓰는 곳`에서 `"entry"`·`"template"` 외 플러그인 `source_kind` 항목의 제목과 안전한 이동 링크를 표시한다.
 
 ## 구성

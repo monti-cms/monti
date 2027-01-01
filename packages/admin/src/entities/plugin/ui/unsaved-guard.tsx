@@ -21,6 +21,8 @@ interface UnsavedWork {
 	/** 변경을 가진 곳을 더한다. 돌려준 함수로 빼면, 변경이 더 남지 않은 창은 `false`로 닫힌다. */
 	watch: (isDirty: () => boolean) => () => void;
 	isDirty: () => boolean;
+	/** 변경 하나가 저장되었음을 알린다. 더 남은 변경이 없으면 물을 까닭도 없으므로 열린 창은 `true`로 닫힌다. */
+	settle: () => void;
 	/** 버려도 되는지 묻는다. 변경을 가진 곳이 이미 사라졌으면 `false`다. */
 	confirm: () => Promise<boolean>;
 }
@@ -28,16 +30,20 @@ interface UnsavedWork {
 function createUnsavedWork(question: LeaveQuestion): UnsavedWork {
 	const places = new Set<() => boolean>();
 	let discarded = false;
-	const isDirty = () => !discarded && [...places].some((place) => place());
+	const hasChanges = () => [...places].some((place) => place());
+	const isDirty = () => !discarded && hasChanges();
 	return {
 		watch: (place) => {
 			places.add(place);
 			return () => {
 				places.delete(place);
-				if (![...places].some((entry) => entry())) question.answer(false);
+				if (!hasChanges()) question.answer(false);
 			};
 		},
 		isDirty,
+		settle: () => {
+			if (!hasChanges()) question.answer(true);
+		},
 		confirm: async () => {
 			if (!isDirty()) return true;
 			const leave = await question.ask();
@@ -97,6 +103,7 @@ function createStandaloneQuestion(languageOf: () => Language): LeaveQuestion {
  * 페이지에서 쿼리만 바뀌는 이동은 묻지 않으므로, 페이지 안에서 다른 항목을 열 때는 `confirmDiscard`로 직접 묻는다.
  *
  * `confirmDiscard()`는 `dirty`가 거짓이면 바로 `true`다. 참이면 확인 창을 열어 `나가기`는 `true`, 취소나 화면이 사라지는 것은 `false`다.
+ * 창이 열린 사이 저장이 끝나 `dirty`가 거짓이 되면 창이 저절로 닫히고 `true`다.
  * 사이드바 페이지 밖(도구 · 설정 탭, 팝업)에서는 `confirmDiscard`만 동작하고 화면 이동은 막지 않는다.
  */
 export function useUnsavedGuard(dirty: boolean): { confirmDiscard: () => Promise<boolean> } {
@@ -106,6 +113,9 @@ export function useUnsavedGuard(dirty: boolean): { confirmDiscard: () => Promise
 	const [standalone] = useState(() => createUnsavedWork(createStandaloneQuestion(() => latest.current.language)));
 	const work = useContext(UnsavedWorkContext) ?? standalone;
 	useLayoutEffect(() => work.watch(() => latest.current.dirty), [work]);
+	useEffect(() => {
+		if (!dirty) work.settle();
+	}, [dirty, work]);
 	const confirmDiscard = useCallback(() => (latest.current.dirty ? work.confirm() : Promise.resolve(true)), [work]);
 	return { confirmDiscard };
 }

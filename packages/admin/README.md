@@ -329,7 +329,7 @@ Plugins can also reuse the host's editor, upload transport, leave guard, and med
 
 - `DocEditor` (`{ doc, readOnly?, onChange?, uploadFolderId? }`): the same rich-text editor with `MediaWorkspace` and media picker included; `uploadFolderId` accepts a folder ID or async resolver for pasted/dropped files.
 - `api.uploadMedia(file, { folderId?, onProgress?, signal? })`: uploads through the host's `UploadTransport`, registers the media item, and invalidates `["media"]` queries.
-- `useUnsavedGuard(dirty)`: blocks route navigation and browser unload with the host's confirmation dialog while `dirty` is `true`, and exposes `confirmDiscard()` for in-page checks.
+- `useUnsavedGuard(dirty)`: blocks route navigation and browser unload with the host's confirmation dialog while `dirty` is `true`, and exposes `confirmDiscard()` for in-page checks. If a save finishes while the dialog is open and nothing is left unsaved, the dialog closes and the move goes on.
 - `AdminPlugin.mediaUses`: resolves plugin `media_uses` rows (`source_kind` other than `"entry"` / `"template"`) in the Media Library detail panel with titles and safe admin links.
 
 ## Layout
