@@ -263,7 +263,7 @@ export function HeaderCrumbButton({
 			data-slot="header-crumb-button"
 			data-variant={variant}
 			className={cn(
-				"inline-flex h-7 min-w-0 max-w-full cursor-pointer items-center rounded-control in-data-[slot=dialog-title]:text-type-heading text-type-title outline-none",
+				"inline-flex h-7 min-w-0 max-w-full cursor-pointer items-center rounded-control in-data-[size=lg]:in-data-[slot=dialog-title]:text-type-heading-lg in-data-[slot=dialog-title]:text-type-heading text-type-title outline-none",
 				variant === "title"
 					? "gap-1 px-0 font-bold text-ink transition-colors hover:text-ink-soft"
 					: cn(

@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
+import { ArrowLeft } from "lucide-react";
 import { expect, fn, screen, waitFor } from "storybook/test";
-import { Field, Input, Select, Textarea } from "../foundation.ts";
+import { Button, Field, Icon, Input, Select, Textarea } from "../foundation.ts";
 import { FloatingPanel } from "./floating-panel.tsx";
 
 const meta = {
@@ -43,6 +44,22 @@ export const Default: Story = {
 };
 
 export const Narrow: Story = { name: "좁은 너비", args: { width: "sm" } };
+
+export const WithLeadingAction: Story = {
+	name: "앞쪽 단추(뒤로 가기)",
+	args: {
+		title: "찾기",
+		leadingAction: (
+			<Button variant="quiet" size="sm" iconOnly aria-label="뒤로">
+				<Icon icon={ArrowLeft} size="sm" />
+			</Button>
+		),
+	},
+	play: async ({ canvas }) => {
+		await expect(canvas.getByRole("button", { name: "뒤로" })).toBeVisible();
+		await expect(canvas.getByRole("heading", { name: "찾기" })).toBeVisible();
+	},
+};
 
 export const TakesFocus: Story = {
 	name: "드나드는 패널 · 서면 초점을 받고 Escape로 닫힌다",

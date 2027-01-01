@@ -17,6 +17,7 @@ const HEADER = "flex flex-col gap-1.5";
 const HEADER_ROW = "flex min-h-8 items-center justify-between gap-3";
 const HEADER_END = "flex flex-none items-center gap-2";
 const TITLE = "min-w-0 flex-1 truncate text-type-heading";
+const TITLE_LG = "min-w-0 flex-1 truncate text-type-heading-lg";
 const DESCRIPTION = "text-ink-soft text-type-menu";
 const FOOTER = "flex justify-end gap-2 pt-1";
 /** `danger` 확인 창은 취소·확인 모두 투명 텍스트 버튼이라 버튼 안쪽 상·하 여백을 감안해 간격과 바닥 여백을 보정한다. */
@@ -25,8 +26,8 @@ const DANGER_FOOTER = "pt-0";
 
 /** 넓은 대화상자: 높이를 592px(미디어 격자 두 줄 반)로 고정해 찾은 개수가 달라져도 창이 출렁이지 않는다. 내용은 버튼 줄 위 선까지 스크롤된다. */
 const WIDE_CONTENT = "h-148 max-h-[calc(100%-2rem)] sm:max-w-[min(54rem,calc(100%-2rem))]";
-/** 읽기 · 편집 대화상자: 한 열 본문에 맞춘 672px 폭과 640px 높이. 스크롤바가 판 오른쪽 끝에 바로 붙는다. */
-const READING_CONTENT = "h-160 max-h-[calc(100%-2rem)] sm:max-w-[min(42rem,calc(100%-2rem))]";
+/** 읽기 · 편집 대화상자: 양쪽 여백을 대칭으로 둔 한 열 본문에 맞춘 736px 폭과 640px 높이. 스크롤바가 판 오른쪽 끝에 바로 붙는다. */
+const READING_CONTENT = "h-160 max-h-[calc(100%-2rem)] sm:max-w-[min(46rem,calc(100%-2rem))]";
 /** 넓은 · 읽기 대화상자의 버튼 줄: 판 가장자리까지 닿는 49px 띠(선 1 + 위아래 10 + 28px 버튼). 버튼은 `size="sm"`으로 준다. */
 const WIDE_FOOTER = "-mx-5 -mb-5 border-line border-t dark:border-line-soft px-3 py-2.5";
 
@@ -34,7 +35,7 @@ export interface DialogProps {
 	open?: boolean;
 	defaultOpen?: boolean;
 	onOpenChange?: (open: boolean) => void;
-	/** 너비. 기본 `"md"`(384px), `"reading"`(672px, 본문 읽기 · 편집용), `"lg"`(864px, 높이 고정 격자용). */
+	/** 너비. 기본 `"md"`(384px), `"reading"`(736px, 본문 읽기 · 편집용), `"lg"`(864px, 높이 고정 격자용). */
 	size?: "md" | "reading" | "lg";
 	title: ReactNode;
 	/** 제목을 시각적으로 감추고 화면 읽기 프로그램에만 남긴다. 본문 안에 직접 편집하는 제목이 있을 때 쓴다. */
@@ -106,7 +107,10 @@ export function Dialog({
 				>
 					<div data-slot="dialog-header" className={HEADER}>
 						<div className={HEADER_ROW}>
-							<DialogPrimitive.Title data-slot="dialog-title" className={hideTitle ? "sr-only" : TITLE}>
+							<DialogPrimitive.Title
+								data-slot="dialog-title"
+								className={hideTitle ? "sr-only" : wide ? TITLE_LG : TITLE}
+							>
 								{title}
 							</DialogPrimitive.Title>
 							{hideTitle ? <div className="flex min-w-0 flex-1 items-center gap-2">{headerStart}</div> : null}

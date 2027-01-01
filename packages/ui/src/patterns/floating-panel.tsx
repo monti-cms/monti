@@ -8,6 +8,8 @@ import { type Surface, SurfaceProvider } from "../lib/surface.tsx";
 const WIDTH = { sm: "w-72", md: "w-85" } as const;
 
 export interface FloatingPanelProps {
+	/** 머리 줄 왼쪽(제목 앞)에 서는 단추(뒤로 가기 등). */
+	leadingAction?: ReactNode;
 	title?: ReactNode;
 	/** 머리 줄 오른쪽(닫기 앞)에 서는 버튼들. */
 	headerActions?: ReactNode;
@@ -42,6 +44,7 @@ export interface FloatingPanelProps {
  * 편집·미디어 화면 옆에 서는 둥근 패널: 속성 패널(흰 판)과 Monti 창(틀 바탕 · 떠 있는 그림자)이 쓴다.
  */
 export function FloatingPanel({
+	leadingAction,
 	title,
 	headerActions,
 	onClose,
@@ -68,7 +71,8 @@ export function FloatingPanel({
 		event.stopPropagation();
 		onClose?.();
 	};
-	const hasHeader = title !== undefined || headerActions !== undefined || onClose !== undefined;
+	const hasHeader =
+		leadingAction !== undefined || title !== undefined || headerActions !== undefined || onClose !== undefined;
 	const hasBody = children !== null && children !== undefined && children !== false;
 	// floating(Monti 창)은 틀 바탕이고, 안쪽 보내기 칸(ChatInput, 바닥 여백 p-3)을 감싸 모서리를 그 칸 + 여백으로 계산한다.
 	const ground: Surface = surface === "floating" ? "frame" : "block";
@@ -89,8 +93,9 @@ export function FloatingPanel({
 				{hasHeader ? (
 					<div
 						data-slot="floating-panel-header"
-						className={`flex h-13 flex-none items-center gap-1 ps-5 pe-3 ${hasBody ? "border-line border-b" : ""}`}
+						className={`flex h-13 flex-none items-center gap-1 ${leadingAction ? "ps-3" : "ps-5"} pe-3 ${hasBody ? "border-line border-b" : ""}`}
 					>
+						{leadingAction}
 						{title === undefined ? (
 							<span className="flex-1" />
 						) : (
