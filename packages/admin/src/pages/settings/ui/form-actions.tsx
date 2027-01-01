@@ -1,9 +1,8 @@
 import { Button, ConfirmDialog, Divider, ImpactItem, ImpactList } from "@monti-cms/ui";
 import { useMessages } from "../../../shared/i18n/i18n.tsx";
-import { usePref } from "../../../shared/settings/prefs.ts";
-import { localeLabel } from "../model/language-options.ts";
 import type { ImpactKind } from "../model/settings-save.ts";
 import { ChangesPopover } from "./changes-popover.tsx";
+import { LocaleName } from "./locale-name.tsx";
 import type { SettingsWork } from "./use-settings-work.ts";
 
 // 화면 머리의 저장 버튼들, 저장하기 전에 묻는 창, 새로 만드는 폼의 버튼들.
@@ -43,7 +42,6 @@ const IMPACT_TONE: Record<ImpactKind, "neutral" | "danger"> = {
 /** 저장하면 지워지거나 크게 달라지는 것을 한 번에 모아 묻는 창. */
 export function SaveConfirm({ work: { isAsking, asking, answer } }: { work: SettingsWork }) {
 	const m = useMessages();
-	const [uiLocale] = usePref("language");
 	const { title, impacts } = m.settings.confirm;
 	const hasDanger = asking.some(({ kind }) => IMPACT_TONE[kind] === "danger");
 	return (
@@ -62,7 +60,7 @@ export function SaveConfirm({ work: { isAsking, asking, answer } }: { work: Sett
 				{asking.map(({ kind, name, label, fields }) => (
 					<ImpactItem
 						key={name}
-						name={kind === "source" || kind === "locale" ? localeLabel(label, uiLocale) : label}
+						name={kind === "source" || kind === "locale" ? <LocaleName code={label} /> : label}
 						tag={impacts[kind].action}
 						tone={IMPACT_TONE[kind]}
 					>

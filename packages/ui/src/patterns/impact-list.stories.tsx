@@ -1,5 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect } from "storybook/test";
+import { Badge } from "../foundation.ts";
 import { ImpactItem, ImpactList } from "./impact-list.tsx";
 
 const LONG_NAME = "WithoutAnySpacesSoItCannotBeBrokenAtAWordBoundaryAndKeepsRunning › 아주 긴 이름을 가진 하위 필드";
@@ -18,7 +19,15 @@ const meta = {
 	args: {
 		children: (
 			<>
-				<ImpactItem name="영어 (en)" tag="원문으로 정하기" tone="neutral">
+				<ImpactItem
+					name={
+						<span className="inline-flex items-center gap-1.5">
+							<span>영어</span> <Badge mono>en</Badge>
+						</span>
+					}
+					tag="원문으로 정하기"
+					tone="neutral"
+				>
 					새 글의 기본 언어가 바뀌고, 기존 글은 유지돼요.
 				</ImpactItem>
 				<ImpactItem name="글 › 머리 › 영상" tag="분기 삭제" tone="danger">

@@ -68,7 +68,9 @@ export function PopupListItem({
 				className={`state-layer flex min-h-9 w-full min-w-0 cursor-pointer justify-between gap-4 rounded-control border-0 bg-transparent px-2.5 py-2 text-start font-sans text-ink outline-none aria-current:bg-selected ${wrap ? "items-start" : "items-center"} ${focusRing}`}
 			>
 				<span data-slot="popup-list-item-main" className="flex min-w-0 flex-1 flex-col gap-0.5">
-					<span className={`${wrap ? "wrap-anywhere" : "truncate"} font-semibold text-type-label`}>{label}</span>
+					<span className={`${wrap ? "wrap-anywhere leading-5" : "truncate"} font-semibold text-type-label`}>
+						{label}
+					</span>
 					{detail === undefined ? null : (
 						<span data-slot="popup-list-item-detail" className="truncate text-ink-soft text-type-caption">
 							{detail}
@@ -78,7 +80,7 @@ export function PopupListItem({
 				{tag === undefined ? null : (
 					<span
 						data-slot="popup-list-item-tag"
-						className={`flex-none whitespace-nowrap font-semibold text-type-caption ${TAG_TONE[tone]}`}
+						className={`flex-none whitespace-nowrap font-semibold text-type-caption ${wrap ? "leading-5" : ""} ${TAG_TONE[tone]}`}
 					>
 						{tag}
 					</span>
@@ -88,7 +90,13 @@ export function PopupListItem({
 	);
 }
 
-/** 갈래가 다른 줄 묶음 사이의 가로 선. 틀 바탕의 떠 있는 창에서도 보이도록 `line-soft`가 아니라 `line`으로 긋는다. */
+/** 갈래가 다른 줄 묶음 사이의 가로 선. 틀 바탕의 떠 있는 창에서도 보이도록 `line`으로 긋고, 어두운 팝오버에서는 `line-soft`로 선다. */
 export function PopupListSeparator() {
-	return <Separator render={<li />} data-slot="popup-list-separator" className="mx-2.5 my-1.5 h-px bg-line" />;
+	return (
+		<Separator
+			render={<li />}
+			data-slot="popup-list-separator"
+			className="mx-2.5 my-1.5 h-px bg-line in-data-[monti-surface=popover]:dark:bg-line-soft"
+		/>
+	);
 }

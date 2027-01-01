@@ -65,12 +65,6 @@ export function localeDisplayName(code: string, uiLocale: string): string | null
 	}
 }
 
-/** 언어의 이름과 코드(`일본어 (ja)`). 이름을 모르는 코드면 코드만이다. */
-export function localeLabel(code: string, uiLocale: string): string {
-	const name = localeDisplayName(code, uiLocale);
-	return name === null ? code : `${name} (${code})`;
-}
-
 /** 아직 없는 언어 가운데 한국어 · 영어 이름이나 코드가 `query`에 맞는 것. 빈 검색어면 모두다. */
 export function filterLanguageOptions(query: string, existing: readonly string[], uiLocale: string): LanguageOption[] {
 	const needle = query.trim().toLowerCase();

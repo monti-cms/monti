@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Field } from "../../../data/types.ts";
-import { filterLanguageOptions, localeDisplayName, localeLabel, validateNewLocale } from "./language-options.ts";
+import { filterLanguageOptions, localeDisplayName, validateNewLocale } from "./language-options.ts";
 import {
 	addLocale,
 	describeCollectionFields,
@@ -193,10 +193,6 @@ describe("언어 추가 후보", () => {
 		expect(new Set(options.map(({ code }) => code)).size).toBe(options.length);
 		expect(options.filter(({ code, name }) => code === name)).toEqual([]);
 		expect(localeDisplayName("ko_KR", "ko")).toBeNull();
-	});
-
-	it("회귀: 언어는 이름과 코드를 함께 쓰고 이름을 모르는 코드는 코드만 쓴다", () => {
-		expect(["ja", "ko_KR"].map((code) => localeLabel(code, "ko"))).toEqual(["일본어 (ja)", "ko_KR"]);
 	});
 });
 

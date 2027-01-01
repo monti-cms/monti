@@ -153,7 +153,7 @@ export const AdmSet112: Story = {
 		const hero = { ...HERO, options: { 그림: HERO.options.그림 } };
 		await noDialog();
 		// ADM-SET-112.2
-		expect(impacts).toEqual(["영어 (en) · 언어 삭제", "글 › 머리 › 영상 · 분기 삭제"]);
+		expect(impacts).toEqual(["영어 en · 언어 삭제", "글 › 머리 › 영상 · 분기 삭제"]);
 		// ADM-SET-112.2
 		expect(rig().updates).toStrictEqual([
 			{ locales: ["ko"], collections: { posts: postsOf({ hero }) }, expected: { locales, collections } },

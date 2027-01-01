@@ -227,7 +227,7 @@ Lucide 아이콘을 한 굵기(1.75)와 세 크기(`sm` 14 · `md` 16 · `lg` 20
 
 이름 옆의 작은 표시다. 스토리: `badge.stories.tsx`.
 
-- `Badge`는 한두 낱말의 상태 말(`원문 바뀜`)이다. `fill` 바탕에 `control` 모서리, `caption` 500 글자, 좌우 안쪽 여백 6px이고 좁은 자리에서도 줄지 않는다. `tone="warning"`이면 글자가 `status-changed`, 기본은 흐린 글자다.
+- `Badge`는 한두 낱말의 상태 말(`원문 바뀜`)이나 언어 코드(`en`, `mono`)다. `fill` 바탕에 `control` 모서리, `caption` 500(또는 `mono` 고정폭) 글자, 좌우 안쪽 여백 6px이고 좁은 자리에서도 줄지 않는다. `tone="warning"`이면 글자가 `status-changed`, 기본은 흐린 글자다.
 - `CountBadge`는 참 원 모양의 개수, `FieldAffix`는 입력칸 옆에 같은 높이(32px)로 붙는 고정 글자(`.png`)다.
 - `IconHint`는 이름 옆에 글자·바탕 없이 붙는 옅은 12px 상태 아이콘(`Lock` 등)이다. 가리키거나 키보드 초점이 닿으면 `Tooltip`으로 이유를 알리고 접근성 이름(`role="img"`, `aria-label`)을 제공한다.
 

@@ -138,7 +138,7 @@ export const AdmSet132: Story = {
 
 		const list = await openChanges(canvas, 3);
 		// ADM-SET-132.1
-		expect(changesIn(list)).toEqual(["사이트 이름 · 수정", "일본어 (ja) · 추가", "글 › 글 제목 · 수정"]);
+		expect(changesIn(list)).toEqual(["사이트 이름 · 수정", "일본어 ja · 추가", "글 › 글 제목 · 수정"]);
 
 		await choose(list, /^글 › 글 제목/);
 		const panel = await findPanel(canvas, "글 제목");
@@ -249,7 +249,7 @@ export const AdmSet134: Story = {
 		]).toEqual([
 			"impact-list",
 			[
-				["영어 (en) · 언어 삭제", "danger", "언어 선택에서 숨겨지고, 저장된 번역 글은 남아요."],
+				["영어 en · 언어 삭제", "danger", "언어 선택에서 숨겨지고, 저장된 번역 글은 남아요."],
 				["글 › 머리 › 영상 · 분기 삭제", "danger", "하위 필드 1개와 값이 지워지고 되돌릴 수 없어요."],
 			],
 		]);
@@ -258,5 +258,29 @@ export const AdmSet134: Story = {
 			false,
 			false,
 		]);
+	},
+};
+
+export const GroupedChangesPopover: Story = {
+	name: "회귀: 변경 N건 팝오버는 일반 변경을 위에, 삭제를 구분선 아래에 모아 보여 준다",
+	render: settingsAt(SITE, {
+		collections: { posts: postsOf({ title: TITLE, summary: { type: "text", label: "요약" } }) },
+	}),
+	play: async ({ canvas }) => {
+		await fill(canvas, "사이트 이름", "Monti 저널");
+		await goTo(canvas, "언어");
+		await chooseMenu(canvas, "en", "en 삭제");
+		await goTo(canvas, "컬렉션");
+		await userEvent.click(await canvas.findByRole("radio", { name: "필드" }));
+		await fill(await openField(canvas, "제목"), "이름", "글 제목");
+		await chooseMenu(await openField(canvas, "요약"), "요약", "삭제");
+		const list = await openChanges(canvas, 4);
+		expect(changesIn(list)).toEqual([
+			"사이트 이름 · 수정",
+			"글 › 글 제목 · 수정",
+			"영어 en · 삭제",
+			"글 › 요약 · 삭제",
+		]);
+		expect(list.getAllByRole("separator")).toHaveLength(1);
 	},
 };
