@@ -235,7 +235,7 @@ export function DetailDialog({ id, onClosed, leave }: DetailDialogProps) {
 		if (!result.isError && result.data) reset(result.data);
 	};
 	const accessibleTitle = item ? nameOf(item, m) : m.detail;
-	const hasContent = Boolean(item && ((state?.draft.body?.blocks.length ?? 0) > 0 || item.link !== null));
+	const hasBodyContent = (state?.draft.body?.blocks.length ?? 0) > 0;
 
 	return (
 		<Dialog
@@ -314,7 +314,7 @@ export function DetailDialog({ id, onClosed, leave }: DetailDialogProps) {
 				open={asking === "promote" && promotion.made === undefined}
 				promotion={promotion}
 				count={1}
-				showIncludeBody={hasContent}
+				showIncludeBody={hasBodyContent}
 				onClose={() => {
 					promotion.reset();
 					setAsking(undefined);

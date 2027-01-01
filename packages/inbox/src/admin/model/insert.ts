@@ -10,12 +10,25 @@ export interface InsertableItem {
 	body?: Doc | null;
 }
 
-function rekeyBlocks(blocks: readonly Block[]): Block[] {
-	return blocks.map((block) => ({
-		...block,
-		id: crypto.randomUUID(),
-		...(block.children ? { children: rekeyBlocks(block.children) } : undefined),
-	}));
+function collectIds(blocks: readonly Block[], map: Map<string, string>): void {
+	for (const block of blocks) {
+		map.set(block.id, crypto.randomUUID());
+		if (block.children) collectIds(block.children, map);
+	}
+}
+
+function applyIds(blocks: readonly Block[], map: ReadonlyMap<string, string>): Block[] {
+	return blocks.map((block) => {
+		const content = block.content?.map((span) =>
+			span.type === "footnoteRef" ? { ...span, id: map.get(span.id) ?? span.id } : span,
+		);
+		return {
+			...block,
+			id: map.get(block.id) ?? block.id,
+			...(content ? { content } : undefined),
+			...(block.children ? { children: applyIds(block.children, map) } : undefined),
+		};
+	});
 }
 
 function linkParagraph(link: InboxLink): Block {
@@ -26,11 +39,15 @@ function linkParagraph(link: InboxLink): Block {
 	};
 }
 
-/** 조각의 안전한 링크와 본문을 편집기 삽입용 블록 배열(새 고유 ID)로 만든다. */
+/** 조각의 안전한 링크와 본문을 편집기 삽입용 블록 배열(새 고유 ID · 각주 참조 치환 포함)로 만든다. */
 export function blocksForInsert({ title, link, body }: InsertableItem): Block[] {
 	const out: Block[] = [];
 	if (link && isSafeExternalUrl(link.url)) out.push(linkParagraph(link));
-	if (body && body.blocks.length > 0) out.push(...rekeyBlocks(body.blocks));
+	if (body && body.blocks.length > 0) {
+		const map = new Map<string, string>();
+		collectIds(body.blocks, map);
+		out.push(...applyIds(body.blocks, map));
+	}
 	if (out.length === 0 && title) {
 		out.push({ id: crypto.randomUUID(), type: "paragraph", content: [{ type: "text", text: title }] });
 	}

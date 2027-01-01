@@ -288,11 +288,12 @@ export function InboxPage({ search = "" }: Pick<AdminPluginPageProps, "search">)
 					open={askingPromote && promotion.made === undefined}
 					promotion={promotion}
 					count={picks.ids.length}
+					showIncludeBody={picks.ids.length === 1 && picks.items[0]?.has_body === true}
 					onClose={() => {
 						promotion.reset();
 						setAskingPromote(false);
 					}}
-					onPromote={() => void promotion.promote(picks.ids)}
+					onPromote={(includeBody) => void promotion.promote(picks.ids, { includeBody })}
 				/>
 				<PromoteWarnings
 					promotion={promotion}

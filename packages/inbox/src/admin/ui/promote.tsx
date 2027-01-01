@@ -32,10 +32,13 @@ function usePromoteTarget() {
 		label: label ?? value,
 	}));
 	const locales = (schema?.locales ?? []).map((value) => ({ value, label: localeLabel(value, api.language) }));
+	const collection = picked.collection ?? collections[0]?.value ?? "";
+	const hasBody = schema?.collections[collection]?.body === true;
 	return {
 		collections,
 		locales,
-		collection: picked.collection ?? collections[0]?.value ?? "",
+		collection,
+		hasBody,
 		locale: picked.locale ?? locales[0]?.value ?? "",
 		pick: (change: typeof picked) => setPicked((was) => ({ ...was, ...change })),
 	};
@@ -76,7 +79,7 @@ interface Made {
 export function usePromote() {
 	const { api, m } = useInboxUi();
 	const target = usePromoteTarget();
-	const { collection, locale } = target;
+	const { collection, locale, hasBody } = target;
 	const [pending, setPending] = useState(false);
 	const [error, setError] = useState<string>();
 	const [made, setMade] = useState<Made>();
@@ -100,7 +103,7 @@ export function usePromote() {
 				ids: [...ids],
 				collection,
 				locale,
-				...(options?.includeBody ? {} : { body: EMPTY_BODY }),
+				...(hasBody && !options?.includeBody ? { body: EMPTY_BODY } : {}),
 			});
 			void api.invalidate("inbox", "entries");
 			const path = `/c/${encodeURIComponent(collection)}/${encodeURIComponent(entry.id)}?locale=${encodeURIComponent(locale)}`;
@@ -189,6 +192,7 @@ export function PromoteDialog({
 		if (!open) setIncludeBody(false);
 	}, [open]);
 	const overLimit = count > MAX_PROMOTE;
+	const canIncludeBody = showIncludeBody && promotion.target.hasBody;
 	return (
 		<Dialog
 			open={open}
@@ -203,7 +207,7 @@ export function PromoteDialog({
 					variant="primary"
 					loading={promotion.pending}
 					disabled={!promotion.ready || overLimit}
-					onClick={() => onPromote(showIncludeBody && includeBody)}
+					onClick={() => onPromote(canIncludeBody && includeBody)}
 				>
 					{m.make}
 				</Button>
@@ -213,7 +217,7 @@ export function PromoteDialog({
 				{promotion.error ? <Banner tone="error">{promotion.error}</Banner> : null}
 				{overLimit ? <Banner tone="info">{m.promoteLimit}</Banner> : null}
 				<PromoteFields {...promotion.target} />
-				{showIncludeBody ? (
+				{canIncludeBody ? (
 					<Checkbox label={m.includeBody} checked={includeBody} onCheckedChange={setIncludeBody} />
 				) : null}
 			</div>

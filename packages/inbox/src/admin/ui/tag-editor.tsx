@@ -13,10 +13,13 @@ export function TagEditor({
 	tags,
 	disabled = false,
 	onChange,
+	onPendingChange,
 }: {
 	tags: readonly string[];
 	disabled?: boolean;
 	onChange: (tags: readonly string[]) => void;
+	/** 입력 중 아직 확정하지 않은 태그 문자열을 바깥에 알린다(바깥 클릭 저장 시 누락 방지). */
+	onPendingChange?: (pending: string) => void;
 }) {
 	const { m } = useInboxUi();
 	const [editing, setEditing] = useState(false);
@@ -26,12 +29,16 @@ export function TagEditor({
 	useEffect(() => {
 		if (editing) inputRef.current?.focus();
 	}, [editing]);
+	const updateText = (next: string) => {
+		setText(next);
+		onPendingChange?.(next);
+	};
 	const commit = (closeAfter: boolean) => {
 		if (!disabled && !full) {
 			const tag = text.trim();
 			if (tag !== "" && !tags.includes(tag)) onChange([...tags, tag]);
 		}
-		setText("");
+		updateText("");
 		if (closeAfter) setEditing(false);
 	};
 	const onKeyDown = (event: KeyboardEvent) => {
@@ -39,7 +46,7 @@ export function TagEditor({
 		if (event.key === "Escape") {
 			markDialogEscapeHandled(event.nativeEvent);
 			event.preventDefault();
-			setText("");
+			updateText("");
 			setEditing(false);
 			return;
 		}
@@ -70,7 +77,7 @@ export function TagEditor({
 						maxLength={MAX_TAG}
 						disabled={disabled}
 						value={text}
-						onValueChange={setText}
+						onValueChange={updateText}
 						onKeyDown={onKeyDown}
 						onBlur={() => commit(true)}
 					/>

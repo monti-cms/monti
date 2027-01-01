@@ -99,6 +99,8 @@ const ko = {
 	copy: "복사",
 	copied: "복사했어요",
 	backToRefs: "자료 목록으로",
+	foldPanel: "패널 접기",
+	expandPanel: "패널 펼치기",
 
 	slashLabel: "인박스",
 	slashKeywords: "inbox 인박스 자료 참고 스크랩 scrap reference",
@@ -206,6 +208,8 @@ const en: InboxMessages = {
 	copy: "Copy",
 	copied: "Copied",
 	backToRefs: "Back to references",
+	foldPanel: "Collapse panel",
+	expandPanel: "Expand panel",
 
 	slashLabel: "Inbox",
 	slashKeywords: "inbox 인박스 자료 참고 스크랩 scrap reference",

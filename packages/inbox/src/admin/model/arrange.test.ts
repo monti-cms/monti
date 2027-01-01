@@ -36,6 +36,26 @@ it("INB-ADM-26 다중 선택 토글 · 조각 삽입 블록 변환 · 루트 폴
 	]);
 	// INB-ADM-26.1
 	expect(safeBlocks[1]?.id).not.toBe("old-id");
+	const footnoteBlocks = blocksForInsert({
+		title: null,
+		link: null,
+		body: {
+			blocks: [
+				{
+					id: "p1",
+					type: "paragraph",
+					content: [
+						{ type: "text", text: "각주" },
+						{ type: "footnoteRef", id: "fn1" },
+					],
+				},
+				{ id: "fn1", type: "footnote", content: [{ type: "text", text: "설명" }] },
+			],
+		},
+	});
+	const refSpan = footnoteBlocks[0]?.content?.[1];
+	// INB-ADM-26.1
+	expect(refSpan?.type === "footnoteRef" && refSpan.id === footnoteBlocks[1]?.id && refSpan.id !== "fn1").toBe(true);
 	const unsafeBlocks = blocksForInsert({
 		title: "수상한 링크",
 		link: { url: "javascript:alert(1)", title: "위험", description: null, image: null, site_name: null },

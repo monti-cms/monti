@@ -222,6 +222,9 @@ export function createDemoClient({
 	const promote = (state: Fixtures, { ids, collection, locale, body }: InboxPromoteInput) => {
 		const items = ids.map(store.find);
 		const hasBody = state.schema.collections[collection]?.body === true;
+		if (!hasBody && body !== undefined) {
+			throw new AdminClientError("BAD_REQUEST", "본문이 없는 컬렉션에는 본문을 보낼 수 없다");
+		}
 		// 본문을 직접 넘기지 않았을 때만 `자료` 태그 조각의 휴지통 경고를 보여 준다.
 		const warnings: PromoteWarning[] = [
 			...(hasBody ? [] : [{ kind: "dropped_body" as const }]),

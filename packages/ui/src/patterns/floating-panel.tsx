@@ -69,6 +69,7 @@ export function FloatingPanel({
 		onClose?.();
 	};
 	const hasHeader = title !== undefined || headerActions !== undefined || onClose !== undefined;
+	const hasBody = children !== null && children !== undefined && children !== false;
 	// floating(Monti 창)은 틀 바탕이고, 안쪽 보내기 칸(ChatInput, 바닥 여백 p-3)을 감싸 모서리를 그 칸 + 여백으로 계산한다.
 	const ground: Surface = surface === "floating" ? "frame" : "block";
 	const frame = surface === "floating" ? "rounded-around-5.5 bg-frame shadow-float" : "rounded-block bg-block";
@@ -88,7 +89,7 @@ export function FloatingPanel({
 				{hasHeader ? (
 					<div
 						data-slot="floating-panel-header"
-						className="flex h-13 flex-none items-center gap-1 border-line border-b ps-5 pe-3"
+						className={`flex h-13 flex-none items-center gap-1 ps-5 pe-3 ${hasBody ? "border-line border-b" : ""}`}
 					>
 						{title === undefined ? (
 							<span className="flex-1" />
@@ -105,7 +106,7 @@ export function FloatingPanel({
 						) : null}
 					</div>
 				) : null}
-				{scroll === "none" ? (
+				{!hasBody ? null : scroll === "none" ? (
 					<div
 						data-slot="floating-panel-body"
 						data-scroll="none"

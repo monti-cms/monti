@@ -1,12 +1,16 @@
-import { isComposingKey } from "@monti-cms/admin";
+import { isComposingKey, useUnsavedGuard } from "@monti-cms/admin";
 import { Banner, BlockBox, Button, FloatingCard, Icon, Skeleton, Textarea, Thumbnail, Tooltip } from "@monti-cms/ui";
+import { type QueryClient, useQueryClient } from "@tanstack/react-query";
 import { Link2, Tag, Upload } from "lucide-react";
 import { type KeyboardEvent, useCallback, useEffect, useRef, useState } from "react";
 import { extractLinkUrl } from "../model/capture.ts";
 import { useInboxUi } from "./inbox-context.tsx";
 import { safeUrl, siteOf } from "./item-text.ts";
 import { TagEditor } from "./tag-editor.tsx";
-import { type useCapture, useLinkPreview } from "./use-capture.ts";
+import { type ComposerDraft, type useCapture, useLinkPreview } from "./use-capture.ts";
+
+/** 화면 이동 중 저장이 실패한 캡처 초안을 앱 인스턴스(`QueryClient`)별로 보관해 복구한다. */
+const failedDrafts = new WeakMap<QueryClient, ComposerDraft>();
 
 /** 저장할 링크의 인라인 미리보기. 읽지 못했어도 주소는 저장할 수 있다. */
 function LinkPreview({ url, preview: { data, isError } }: { url: string; preview: ReturnType<typeof useLinkPreview> }) {
@@ -95,11 +99,15 @@ export interface ComposerCardProps {
 /** Keep식 가운데 정렬 확장 캡처 카드: 1줄로 접혀 있다가 누르면 펼쳐지고, 닫기 · 바깥 클릭 · Cmd+Enter · Esc로 자동 저장한다. */
 export function ComposerCard({ capture, hasStorage, onCreated }: ComposerCardProps) {
 	const { m } = useInboxUi();
-	const [open, setOpen] = useState(false);
-	const [title, setTitle] = useState("");
-	const [text, setText] = useState("");
-	const [tags, setTags] = useState<readonly string[]>([]);
-	const [showTags, setShowTags] = useState(false);
+	const queryClient = useQueryClient();
+	const initialDraft = failedDrafts.get(queryClient) ?? null;
+	const [open, setOpen] = useState(() => initialDraft !== null);
+	const [title, setTitle] = useState(() => initialDraft?.title ?? "");
+	const [text, setText] = useState(() => initialDraft?.text ?? "");
+	const [tags, setTags] = useState<readonly string[]>(() => initialDraft?.tags ?? []);
+	const [showTags, setShowTags] = useState(() => (initialDraft?.tags.length ?? 0) > 0);
+	const [recoveredError, setRecoveredError] = useState(() => (initialDraft !== null ? m.createError : undefined));
+	const pendingTagRef = useRef("");
 	const cardRef = useRef<HTMLDivElement>(null);
 	const bodyRef = useRef<HTMLTextAreaElement>(null);
 	const linkUrl = open ? extractLinkUrl(text) : null;
@@ -108,26 +116,45 @@ export function ComposerCard({ capture, hasStorage, onCreated }: ComposerCardPro
 	const live = useRef({ title, text, tags, previewData: preview.data, saving: capture.saving });
 	live.current = { title, text, tags, previewData: preview.data, saving: capture.saving };
 
+	const errorMessage = capture.error ?? recoveredError;
+	// 저장에 실패해 오류가 남아 있는 동안 다른 화면으로 옮기려 하면 이탈 확인으로 보호한다.
+	useUnsavedGuard(open && errorMessage !== undefined);
+
 	const collapse = useCallback(() => {
+		failedDrafts.delete(queryClient);
+		pendingTagRef.current = "";
 		setOpen(false);
 		setTitle("");
 		setText("");
 		setTags([]);
 		setShowTags(false);
+		setRecoveredError(undefined);
 		capture.clearError();
-	}, [capture]);
+	}, [capture, queryClient]);
 
 	const commitAndClose = useCallback(async () => {
 		const { title: t, text: body, tags: currentTags, previewData, saving } = live.current;
 		if (saving) return;
+		const pendingTag = pendingTagRef.current.trim();
+		const mergedTags =
+			pendingTag !== "" && !currentTags.includes(pendingTag) && currentTags.length < 30
+				? [...currentTags, pendingTag]
+				: currentTags;
+		if (mergedTags !== currentTags) {
+			pendingTagRef.current = "";
+			setTags(mergedTags);
+		}
 		const hasContent = t.trim() !== "" || body.trim() !== "";
 		if (!hasContent) {
 			collapse();
 			return;
 		}
-		const ok = await capture.save({ title: t, text: body, tags: currentTags }, previewData, onCreated);
+		const draft: ComposerDraft = { title: t, text: body, tags: mergedTags };
+		setRecoveredError(undefined);
+		const ok = await capture.save(draft, previewData, onCreated);
 		if (ok) collapse();
-	}, [capture, collapse, onCreated]);
+		else failedDrafts.set(queryClient, draft);
+	}, [capture, collapse, onCreated, queryClient]);
 
 	useEffect(() => {
 		if (open) bodyRef.current?.focus();
@@ -200,9 +227,16 @@ export function ComposerCard({ capture, hasStorage, onCreated }: ComposerCardPro
 						/>
 						{linkUrl ? <LinkPreview url={linkUrl} preview={preview} /> : null}
 						{showTags || tags.length > 0 ? (
-							<TagEditor tags={tags} disabled={capture.saving} onChange={setTags} />
+							<TagEditor
+								tags={tags}
+								disabled={capture.saving}
+								onChange={setTags}
+								onPendingChange={(pending) => {
+									pendingTagRef.current = pending;
+								}}
+							/>
 						) : null}
-						{capture.error ? <Banner tone="error">{capture.error}</Banner> : null}
+						{errorMessage ? <Banner tone="error">{errorMessage}</Banner> : null}
 						<div className="flex items-center justify-between gap-2 pt-1">
 							<div className="flex items-center gap-1">
 								<UploadButton loading={capture.uploading} hasStorage={hasStorage} onUpload={upload} />
@@ -244,7 +278,7 @@ export function ComposerCard({ capture, hasStorage, onCreated }: ComposerCardPro
 							<UploadButton loading={capture.uploading} hasStorage={hasStorage} onUpload={upload} />
 						</div>
 					</BlockBox>
-					{capture.error ? <Banner tone="error">{capture.error}</Banner> : null}
+					{errorMessage ? <Banner tone="error">{errorMessage}</Banner> : null}
 				</>
 			)}
 		</div>
