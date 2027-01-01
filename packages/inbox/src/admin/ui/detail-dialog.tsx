@@ -14,9 +14,10 @@ import {
 	ScrollArea,
 	Skeleton,
 	Textarea,
+	Tooltip,
 } from "@monti-cms/ui";
 import { useQuery } from "@tanstack/react-query";
-import { ArrowUpRight, Link2 } from "lucide-react";
+import { Archive, ArchiveRestore, ArrowUpRight, FilePlus2, Link2, Trash2 } from "lucide-react";
 import { type RefObject, useCallback, useEffect, useRef } from "react";
 import type { InboxLink } from "../../types.ts";
 import { codeOf, ensureUploadFolder, type InboxDetail } from "./client.ts";
@@ -102,8 +103,8 @@ function Editor({
 		new Date(item.created_at),
 	)} · ${item.status === "inbox" ? m.title : m.archived}`;
 	return (
-		// 왼쪽 56px(`ps-14`)을 비워 `DocEditor`의 `[+][⋮⋮]` 블록 손잡이가 스크롤 영역에서 잘리지 않게 한다.
-		<div className="flex w-full flex-col gap-4 ps-14 pe-6 pt-2 pb-8">
+		// 양쪽 56px(`px-14`)을 대칭으로 비워 한 열 본문을 가운데에 두고, 왼쪽 `DocEditor` 블록 손잡이도 잘리지 않게 한다.
+		<div className="flex w-full flex-col gap-4 px-14 pt-3 pb-10">
 			{message ? (
 				<Banner tone="error">
 					<span className="flex items-center justify-between gap-2">
@@ -253,28 +254,45 @@ export function DetailDialog({ id, onClosed, leave }: DetailDialogProps) {
 			headerActions={
 				item && session && state ? (
 					<>
-						<Button
-							variant="primary"
-							size="sm"
-							disabled={actions.busy}
-							onClick={() => {
-								promotion.reset();
-								setAsking("promote");
-							}}
-						>
-							{m.promote}
-						</Button>
-						<Button
-							variant="quiet"
-							size="sm"
-							disabled={actions.busy}
-							onClick={() => void actions.toggleStatus(item.status)}
-						>
-							{item.status === "inbox" ? m.archive : m.restore}
-						</Button>
-						<Button variant="danger" size="sm" disabled={actions.busy} onClick={() => setAsking("remove")}>
-							{m.remove}
-						</Button>
+						<Tooltip label={m.promote}>
+							<Button
+								variant="quiet"
+								size="sm"
+								iconOnly
+								aria-label={m.promote}
+								disabled={actions.busy}
+								onClick={() => {
+									promotion.reset();
+									setAsking("promote");
+								}}
+							>
+								<Icon icon={FilePlus2} size="sm" />
+							</Button>
+						</Tooltip>
+						<Tooltip label={item.status === "inbox" ? m.archive : m.restore}>
+							<Button
+								variant="quiet"
+								size="sm"
+								iconOnly
+								aria-label={item.status === "inbox" ? m.archive : m.restore}
+								disabled={actions.busy}
+								onClick={() => void actions.toggleStatus(item.status)}
+							>
+								<Icon icon={item.status === "inbox" ? Archive : ArchiveRestore} size="sm" />
+							</Button>
+						</Tooltip>
+						<Tooltip label={m.remove}>
+							<Button
+								variant="quiet"
+								size="sm"
+								iconOnly
+								aria-label={m.remove}
+								disabled={actions.busy}
+								onClick={() => setAsking("remove")}
+							>
+								<Icon icon={Trash2} size="sm" />
+							</Button>
+						</Tooltip>
 					</>
 				) : undefined
 			}

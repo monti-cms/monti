@@ -12,11 +12,10 @@ const REFERENCES_KEY = "inbox:references";
 
 // 조각을 참고 자료로 연결한 새 글 초안을 만든다. 상세 창과 일괄 막대가 함께 쓴다.
 
-/** 언어 코드를 사람이 읽기 쉬운 이름으로 바꾼다(`"ko"` → `"한국어 (ko)"`). */
-function localeLabel(code: string, language: string): string {
+/** 언어 코드를 그 언어의 고유 이름으로 바꾼다(`"ko"` → `"한국어"`, `"en"` → `"English"`). */
+function localeLabel(code: string): string {
 	try {
-		const name = new Intl.DisplayNames([language], { type: "language" }).of(code);
-		return name && name !== code ? `${name} (${code})` : code;
+		return new Intl.DisplayNames([code], { type: "language" }).of(code) ?? code;
 	} catch {
 		return code;
 	}
@@ -31,7 +30,7 @@ function usePromoteTarget() {
 		value,
 		label: label ?? value,
 	}));
-	const locales = (schema?.locales ?? []).map((value) => ({ value, label: localeLabel(value, api.language) }));
+	const locales = (schema?.locales ?? []).map((value) => ({ value, label: localeLabel(value) }));
 	const collection = picked.collection ?? collections[0]?.value ?? "";
 	const hasBody = schema?.collections[collection]?.body === true;
 	return {

@@ -71,7 +71,8 @@ it("INB-ADM-3 태그 · 검색 · 상태로 목록을 좁힌다", async () => {
 		stored({ title: "지난 것", status: "archived" }),
 	]);
 	openInbox(inbox);
-	await button("설계").click();
+	await button("태그 필터").click();
+	await page.getByRole("button", { name: /^설계/ }).click();
 	// INB-ADM-3.1
 	await expect
 		.poll(() => inbox.list.mock.lastCall?.[0])

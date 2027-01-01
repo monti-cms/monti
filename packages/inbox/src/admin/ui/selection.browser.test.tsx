@@ -16,7 +16,7 @@ import {
 // 조각 여럿을 체크박스로 골라 하단 일괄 막대와 새 글 쓰기 창에서 한꺼번에 다룬다.
 
 const bar = () => page.getByRole("toolbar", { name: "일괄 작업" });
-const promoteDialog = () => page.getByRole("dialog", { name: "새 글 쓰기" });
+const promoteDialog = () => page.getByRole("dialog", { name: "초안 만들기" });
 
 async function pickTwo() {
 	await page.getByRole("checkbox", { name: "첫째 선택" }).click();
@@ -38,7 +38,7 @@ it("INB-ADM-19 체크박스로 여러 카드를 골라 새 글 쓰기로 빈 초
 	// INB-ADM-19.1
 	expect(detail().elements()).toEqual([]);
 
-	await bar().getByRole("button", { name: "새 글 쓰기" }).click();
+	await bar().getByRole("button", { name: "초안 만들기" }).click();
 	await promoteDialog().getByRole("button", { name: "만들기", exact: true }).click();
 	// INB-ADM-19.2
 	await expect
@@ -93,7 +93,7 @@ it("INB-ADM-21 초안을 만드는 동안 다시 누를 수 없고 실패하면 
 	inbox.promote.mockImplementationOnce(held.answer);
 	openInbox(inbox);
 	await pickTwo();
-	await bar().getByRole("button", { name: "새 글 쓰기" }).click();
+	await bar().getByRole("button", { name: "초안 만들기" }).click();
 	const make = promoteDialog().getByRole("button", { name: "만들기", exact: true }).element() as HTMLButtonElement;
 	make.click();
 	make.click();

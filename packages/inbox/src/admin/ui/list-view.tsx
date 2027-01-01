@@ -1,5 +1,7 @@
 import {
 	Checkbox,
+	Chip,
+	ContextMenu,
 	Icon,
 	ItemLink,
 	Table,
@@ -13,10 +15,15 @@ import {
 import { Link2, StickyNote } from "lucide-react";
 import type { InboxListItem } from "./client.ts";
 import { useInboxUi } from "./inbox-context.tsx";
+import { ItemMenuItems } from "./item-menu.tsx";
 import { isFallbackName, itemPath, nameOf } from "./item-text.ts";
 import { SourceButton } from "./item-tools.tsx";
 import { activateItem, type ItemsViewProps } from "./item-view.ts";
 import { MediaImage } from "./media-image.tsx";
+import { TagColumnFilter } from "./tag-filter-menu.tsx";
+
+/** 표 태그 칸에 한 줄로 보일 최대 칩 수. 넘으면 `+N` 칩으로 줄인다. */
+const MAX_CELL_CHIPS = 2;
 
 /** 표의 모은 날: 올해는 `MM. DD`, 다른 해는 `YY. MM. DD`로 줄여 좁은 화면에서도 잘리지 않게 한다. */
 function shortDate(date: Date, language: string): string {
@@ -29,7 +36,13 @@ function shortDate(date: Date, language: string): string {
 		.replace(/\.$/, "");
 }
 
-function Row({ item, picks, onOpen }: Omit<ItemsViewProps, "items"> & { item: InboxListItem }) {
+function Row({
+	item,
+	picks,
+	onOpen,
+	menuActions,
+	menuDisabled,
+}: Omit<ItemsViewProps, "items"> & { item: InboxListItem }) {
 	const { api, m } = useInboxUi();
 	const picked = picks.ids.includes(item.id);
 	const createdAt = new Date(item.created_at);
@@ -38,7 +51,7 @@ function Row({ item, picks, onOpen }: Omit<ItemsViewProps, "items"> & { item: In
 	const fallback = isFallbackName(item);
 	const kindIcon = item.link ? Link2 : StickyNote;
 	const name = nameOf(item, m);
-	return (
+	const row = (
 		<TableRow interactive selected={picked} onClick={(event) => activateItem(event, item, { picks, onOpen })}>
 			<TableCell compact>
 				<Checkbox
@@ -71,7 +84,16 @@ function Row({ item, picks, onOpen }: Omit<ItemsViewProps, "items"> & { item: In
 				</span>
 			</TableCell>
 			<TableCell>
-				<span className="text-ink-soft">{item.tags.map((tag) => `#${tag}`).join(" ")}</span>
+				{item.tags.length > 0 ? (
+					<span className="flex min-w-0 items-center gap-1 overflow-hidden">
+						{item.tags.slice(0, MAX_CELL_CHIPS).map((tag) => (
+							<Chip key={tag}>
+								<span className="block max-w-24 truncate">{tag}</span>
+							</Chip>
+						))}
+						{item.tags.length > MAX_CELL_CHIPS ? <Chip>{m.moreTags(item.tags.length - MAX_CELL_CHIPS)}</Chip> : null}
+					</span>
+				) : null}
 			</TableCell>
 			<TableCell align="end">
 				<span title={fullCreated} className="text-ink-soft tabular-nums">
@@ -80,10 +102,16 @@ function Row({ item, picks, onOpen }: Omit<ItemsViewProps, "items"> & { item: In
 			</TableCell>
 		</TableRow>
 	);
+	if (!menuActions) return row;
+	return (
+		<ContextMenu disabled={menuDisabled} trigger={row}>
+			<ItemMenuItems item={item} kind="context" actions={menuActions} />
+		</ContextMenu>
+	);
 }
 
-/** 조각을 한 줄씩 보는 보기. 글 · 미디어 표와 같은 좌측 체크박스 열과 고정 비율 열을 쓴다. */
-export function ListView({ items, ...view }: ItemsViewProps) {
+/** 조각을 한 줄씩 보는 보기. 글 · 미디어 표와 같은 좌측 체크박스 열, 태그 필터 머리, 칩 태그 칸을 쓴다. */
+export function ListView({ items, status = "inbox", tag, onTagChange, ...view }: ItemsViewProps) {
 	const { m } = useInboxUi();
 	return (
 		<div data-view="list">
@@ -91,9 +119,11 @@ export function ListView({ items, ...view }: ItemsViewProps) {
 				<TableHeader>
 					<TableRow>
 						<TableHead compact />
-						<TableHead widthPercent={54}>{m.titleField}</TableHead>
-						<TableHead widthPercent={24}>{m.tags}</TableHead>
-						<TableHead widthPercent={22} align="end">
+						<TableHead widthPercent={52}>{m.titleField}</TableHead>
+						<TableHead widthPercent={28} interactive={onTagChange !== undefined}>
+							{onTagChange ? <TagColumnFilter status={status} tag={tag} onTagChange={onTagChange} /> : m.tags}
+						</TableHead>
+						<TableHead widthPercent={20} align="end">
 							{m.created}
 						</TableHead>
 					</TableRow>
