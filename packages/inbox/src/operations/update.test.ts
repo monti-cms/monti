@@ -19,7 +19,7 @@ import {
 	trashedMedia,
 	useRows,
 } from "../__test__/site";
-import type { InboxUpdateInput } from "../types";
+import type { InboxItem, InboxUpdateInput } from "../types";
 
 let site: Site;
 
@@ -126,6 +126,49 @@ it("INB-UPD-3 다건 수정으로 여러 조각의 상태를 한 번에 바꾸�
 	expect(isLater([items[0], items[2]], [second, first])).toEqual([true, true]);
 	// INB-UPD-3.3
 	expect(items[1].updated_at).toEqual(archived.updated_at);
+});
+
+it("INB-UPD-11 글에 썼다는 표시는 글마다 따로 남고 생략하면 그대로이다", async () => {
+	const first = await newEntry(site.monti);
+	const second = await newEntry(site.monti);
+	const third = await newEntry(site.monti);
+	/** 세 글의 `used_at`, 첫째 · 둘째 · 셋째 글 차례로. 연결이 없으면 `undefined`다. */
+	const usedAt = ({ entries }: InboxItem) =>
+		[first, second, third].map(({ entry_id }) => entries.find((link) => link.entry_id === entry_id)?.used_at);
+
+	const created = await site.inbox.create({ title: "조각", entries: [{ ...first, used: true }, second] });
+	const { id } = created;
+	const omitted = await site.inbox.update({ id, entries: [first, second] });
+	const repeated = await site.inbox.update({
+		id,
+		entries: [
+			{ ...first, used: true },
+			{ ...second, used: false },
+		],
+	});
+	const cleared = await site.inbox.update({ id, entries: [{ ...first, used: false }, second] });
+	const marked = await site.inbox.update({
+		id,
+		entries: [first, { ...second, used: true }, { ...third, used: true }],
+	});
+	const listed = await site.inbox.list();
+
+	// INB-UPD-11.1
+	expect(usedAt(created)).toEqual([expect.any(Date), null, undefined]);
+	// INB-UPD-11.2
+	expect([omitted, repeated]).toEqual([created, created]);
+	// INB-UPD-11.3
+	expect({ used: usedAt(cleared), later: isLater([cleared], [created]) }).toEqual({
+		used: [null, null, undefined],
+		later: [true],
+	});
+	// INB-UPD-11.4
+	expect({ used: usedAt(marked), later: isLater([marked], [cleared]) }).toEqual({
+		used: [null, expect.any(Date), expect.any(Date)],
+		later: [true],
+	});
+	// INB-UPD-11.5
+	expect(listed.items[0].entries).toEqual(marked.entries);
 });
 
 it("INB-UPD-4 단건 수정에서 기대한 수정 시각이 다르거나 같은 시각으로 동시에 두 번 수정하면 하나만 성공한다", async () => {

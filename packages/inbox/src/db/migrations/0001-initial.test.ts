@@ -108,6 +108,7 @@ it("INB-SCH-1 첫 마이그레이션이 inbox 스키마에 조각과 글 연결 
 			item_id: "uuid not null",
 			collection: "text not null",
 			entry_id: "uuid not null",
+			used_at: "timestamp(3) with time zone",
 			created_at: STAMP,
 		},
 		primaryKey: ["PRIMARY KEY (item_id, collection, entry_id)"],
