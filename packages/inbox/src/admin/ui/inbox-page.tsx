@@ -217,7 +217,8 @@ export function InboxPage({ search = "" }: Pick<AdminPluginPageProps, "search">)
 		resetPromote();
 		if (picks.ids.length === 0) setAskingPromote(false);
 	}, [picks.ids, resetPromote]);
-	const toastMessage = bulkError ?? (picks.ids.length > 100 ? m.bulkLimit : savedNotice ? m.savedToInbox : undefined);
+	const toastMessage = savedNotice ? m.savedToInbox : (bulkError ?? (picks.ids.length > 100 ? m.bulkLimit : undefined));
+	const toastIsError = !savedNotice && bulkError !== undefined;
 	return (
 		<>
 			{/* 상세 창은 이 칸 밖에 둔다. 창의 본문에 놓은 파일이 여기까지 올라와 조각이 하나 더 생기지 않게 한다. */}
@@ -249,7 +250,7 @@ export function InboxPage({ search = "" }: Pick<AdminPluginPageProps, "search">)
 					toast={
 						toastMessage ? (
 							<Toast>
-								<span role={bulkError ? "alert" : "status"}>{toastMessage}</span>
+								<span role={toastIsError ? "alert" : "status"}>{toastMessage}</span>
 							</Toast>
 						) : undefined
 					}
