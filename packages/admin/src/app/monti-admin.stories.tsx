@@ -238,33 +238,53 @@ export const RegressionSidePanelKeepsListSearch: Story = {
 };
 
 export const RegressionSidePanelEscapeReturnsToRow: Story = {
-	name: "회귀: 키보드로 연 태그 옆 패널을 Escape로 닫으면, 저장하지 않고 나가도 열었던 태그로 초점이 돌아온다",
+	name: "회귀: 태그를 키보드로 열든 행의 이름 아닌 칸을 눌러 열든, 옆 패널을 Escape로 닫거나 저장하지 않고 나가면 그 태그로 초점이 돌아온다",
 	args: { hash: "#/c/tags" },
-	play: async ({ canvas, canvasElement, userEvent }) => {
-		const firstTag = () => canvasElement.querySelector<HTMLElement>('tbody a[href^="#/c/tags/"]');
-		await waitFor(() => expect(firstTag()).toBeVisible(), { timeout: 5000 });
-		const row = firstTag();
-		const open = async () => {
-			row?.focus();
+	play: async ({ canvas, userEvent }) => {
+		const row = await canvas.findByRole("link", { name: "소식" }, { timeout: 5000 });
+		const byKeyboard = async () => {
+			row.focus();
 			await userEvent.keyboard("{Enter}");
-			const name = await canvas.findByRole("textbox", { name: "이름" }, { timeout: 5000 });
-			name.focus();
-			return name;
+		};
+		const bySlugCell = async () => {
+			row.blur();
+			await userEvent.click(canvas.getByText("tag-2"));
 		};
 		const gone = () => waitFor(() => expect(canvas.queryByRole("textbox", { name: "이름" })).toBeNull());
-		await open();
-		await userEvent.keyboard("{Escape}");
-		await gone();
-		expect(document.activeElement).toBe(row);
+		for (const press of [byKeyboard, bySlugCell]) {
+			const open = async () => {
+				await press();
+				const name = await canvas.findByRole("textbox", { name: "이름" }, { timeout: 5000 });
+				name.focus();
+				return name;
+			};
+			await open();
+			await userEvent.keyboard("{Escape}");
+			await gone();
+			expect(document.activeElement).toBe(row);
 
-		await userEvent.type(await open(), "!");
-		await userEvent.keyboard("{Escape}");
-		await userEvent.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: "나가기" }));
-		await gone();
+			await userEvent.type(await open(), "!");
+			await userEvent.keyboard("{Escape}");
+			await userEvent.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: "나가기" }));
+			await gone();
+			await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
+			// 확인 창이 제 초점까지 돌려줄 만큼 기다린다.
+			await new Promise((resolve) => setTimeout(resolve, 200));
+			expect(document.activeElement).toBe(row);
+		}
+	},
+};
+
+export const RegressionSidePanelCancelSwitchKeepsFocus: Story = {
+	name: "회귀: 고친 태그를 두고 다른 태그의 행을 눌렀다가 취소하면 초점이 열려 있던 옆 패널에 남는다",
+	args: { hash: "#/c/tags" },
+	play: async ({ canvas, userEvent }) => {
+		await userEvent.click(await canvas.findByRole("link", { name: "소식" }, { timeout: 5000 }));
+		await userEvent.type(await canvas.findByRole("textbox", { name: "이름" }, { timeout: 5000 }), "!");
+		await userEvent.click(canvas.getByText("tag-1"));
+		await userEvent.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: "취소" }));
 		await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
-		// 확인 창이 제 초점까지 돌려줄 만큼 기다린다.
-		await new Promise((resolve) => setTimeout(resolve, 200));
-		expect(document.activeElement).toBe(row);
+		expect(document.activeElement?.getAttribute("data-slot")).toBe("floating-panel");
 	},
 };
 

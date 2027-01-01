@@ -126,10 +126,36 @@ export const EscapeAsksBeforeLosingEdits: Story = {
 		await userEvent.keyboard("{Escape}");
 		await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
 		expect([closed.mock.calls.length, (input as HTMLInputElement).value]).toEqual([0, "리뷰!"]);
+		expect(document.activeElement).toBe(input);
 
-		input.focus();
 		await userEvent.keyboard("{Escape}");
 		await userEvent.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: "나가기" }));
 		await waitFor(() => expect(closed).toHaveBeenCalledOnce());
+	},
+};
+
+export const CancelLeaveAfterAutosaveKeepsFocus: Story = {
+	name: "회귀: 저장 단추에서 연 이탈 확인 창이 떠 있는 동안 자동 저장이 끝나도, 취소하면 초점이 패널에 있어 Escape로 닫힌다",
+	render: () => {
+		closed.mockClear();
+		return (
+			<SideEditorHarness client={heldSaves()} collection="tags" id={TAG_ID} autosaveDelayMs={100} onClose={closed} />
+		);
+	},
+	play: async ({ canvas, canvasElement }) => {
+		const input = await canvas.findByRole("textbox", { name: "이름" });
+		await userEvent.type(input, "!");
+		await waitFor(() => expect(held.started).toBe(1));
+		canvas.getByRole("button", { name: "저장" }).focus();
+		await userEvent.keyboard("{Escape}");
+		const dialog = await screen.findByRole("alertdialog");
+		await waitFor(() => expect(dialog.contains(document.activeElement)).toBe(true));
+		held.answer();
+		await waitFor(() => expect(canvasElement.textContent).toContain("저장됨"));
+		await userEvent.keyboard("{Escape}");
+		await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
+		expect(document.activeElement).toBe(panel());
+		await userEvent.keyboard("{Escape}");
+		expect(closed).toHaveBeenCalledOnce();
 	},
 };

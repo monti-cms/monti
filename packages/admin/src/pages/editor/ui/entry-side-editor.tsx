@@ -13,7 +13,7 @@ import type { LeaveGuard } from "./leave-guard.ts";
 import { SideLocaleMenuItems } from "./locale-switcher.tsx";
 import { type EditorToast, useEditorToast } from "./notice-text.ts";
 import { EntryMetadataForm } from "./settings-panel.tsx";
-import { SideSaveButton, useReturnToOpener } from "./side-panel-focus.tsx";
+import { SideSaveButton, useReturnToOpener, useStayInPanel } from "./side-panel-focus.tsx";
 import { SourceLoadError } from "./source-content.tsx";
 import { TranslationDialogs } from "./translation-dialogs.tsx";
 import { UntranslatedSidePanel } from "./untranslated-entry.tsx";
@@ -72,7 +72,7 @@ function SideEditor({
 }: SideEditorProps) {
 	const m = useMessages();
 	const copy = usePublishCopy();
-	useReturnToOpener();
+	useReturnToOpener({ collection: collectionKey, id });
 	const ctrl = useEditorController({
 		collectionKey,
 		id,
@@ -86,6 +86,7 @@ function SideEditor({
 		adopt,
 		pushToast,
 	});
+	const stay = useStayInPanel(ctrl.dialogProps);
 	const translation = useEditorTranslation({ ctrl, openSettings: () => undefined, onOpenEntry, pushToast });
 	const { data, session, state, setVersion, isPublishedView } = ctrl;
 
@@ -156,7 +157,7 @@ function SideEditor({
 				closeLabel={m.editor.panel.closeDetail}
 				onClose={ctrl.requestBack}
 				headerActions={
-					<div className="flex items-center gap-1.5">
+					<div ref={stay.ref} className="flex items-center gap-1.5">
 						{isPublishedView ? (
 							<span className="pe-1 text-ink-soft text-type-caption tabular-nums">
 								{publishedAt ? copy.publishedAt(m.format.date(publishedAt)) : copy.publishedVersion}
@@ -233,7 +234,7 @@ function SideEditor({
 				)}
 			</FloatingPanel>
 
-			<EditorDialogs {...ctrl.dialogProps} />
+			<EditorDialogs {...ctrl.dialogProps} onLeaveOpenChange={stay.onLeaveOpenChange} />
 			<TranslationDialogs translation={translation} />
 		</>
 	);
