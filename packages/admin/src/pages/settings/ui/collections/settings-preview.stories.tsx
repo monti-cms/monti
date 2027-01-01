@@ -256,3 +256,16 @@ export const PreviewButtonComesLast: Story = {
 		expect(info.right).toBeLessThanOrEqual(pressed.left);
 	},
 };
+
+export const FieldsTabDoesNotShift: Story = {
+	name: "회귀: 기본 보기에서 필드 단추를 눌러도 자리가 움직이지 않아 연속 클릭으로 미리보기가 열리지 않는다",
+	...windowOf(1440, 900),
+	render: collectionsAt({ collection: "posts" }, { dev: true, collections: { posts: postsOf(FIELDS) } }),
+	play: async ({ canvas }) => {
+		const fieldsTab = await canvas.findByRole("radio", { name: "필드" });
+		const before = fieldsTab.getBoundingClientRect();
+		await userEvent.dblClick(fieldsTab);
+		await until(() => fieldsTab.getAttribute("aria-checked") === "true", "필드 보기 전환");
+		expect([fieldsTab.getBoundingClientRect().left, queryPreview(canvas)]).toEqual([before.left, null]);
+	},
+};

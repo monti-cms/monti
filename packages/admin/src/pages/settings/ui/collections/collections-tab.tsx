@@ -160,17 +160,15 @@ function CollectionsView({ location, onNavigate, work, panelSlot, confirmLeave }
 										]}
 										onValueChange={(view) => onNavigate({ collection, view: view === "fields" ? "fields" : undefined })}
 									/>
-									{screen.kind === "fields" ? (
-										<ToggleButton
-											ref={previewButton}
-											pressed={isPreviewing}
-											onClick={() =>
-												onNavigate(isPreviewing ? { collection, view: "fields" } : { collection, preview: "form" })
-											}
-										>
-											{t.preview.open}
-										</ToggleButton>
-									) : null}
+									<ToggleButton
+										ref={previewButton}
+										pressed={isPreviewing}
+										onClick={() =>
+											onNavigate(isPreviewing ? { collection, view: "fields" } : { collection, preview: "form" })
+										}
+									>
+										{t.preview.open}
+									</ToggleButton>
 								</>
 							}
 						>

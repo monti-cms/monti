@@ -127,6 +127,13 @@ export function IconPicker({
 		neighborOf(tilesIn(body), event.currentTarget, event.key)?.focus();
 	};
 
+	// 검색어가 바뀌면 가려진 아이콘의 말풍선이 남아 되살아나지 않게 함께 비운다.
+	const handleQueryChange = (next: string) => {
+		setTip(undefined);
+		setFocused(undefined);
+		onQueryChange(next);
+	};
+
 	// 말풍선은 격자 밖에 떠서, 아이콘이 밀려나면 검색칸 위에 혼자 남는다. 키보드로 옮겨 온 아이콘만 다 보이는 동안 이름을 남긴다.
 	const handleGridScroll = ({ currentTarget }: UIEvent<HTMLDivElement>) => {
 		if (tip !== focused || !isShownIn(currentTarget, document.activeElement)) setTip(undefined);
@@ -153,7 +160,7 @@ export function IconPicker({
 					<div className="-mx-3 flex-none border-line-soft border-b px-3 pb-3">
 						<SearchInput
 							value={query}
-							onValueChange={onQueryChange}
+							onValueChange={handleQueryChange}
 							placeholder={searchPlaceholder}
 							clearLabel={clearLabel}
 							onKeyDown={handleSearchKeys}

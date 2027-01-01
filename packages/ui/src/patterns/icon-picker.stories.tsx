@@ -2,11 +2,11 @@ import type { Meta, StoryObj } from "@storybook/react-vite";
 import {
 	BookOpen,
 	Camera,
+	EighthNotes,
 	FileText,
 	Film,
 	Heart,
 	Image,
-	Music,
 	Newspaper,
 	NotebookPen,
 	Rocket,
@@ -31,7 +31,7 @@ const GROUPS: readonly IconPickerGroup[] = [
 			{ value: "image", label: "그림", icon: Image },
 			{ value: "camera", label: "카메라", icon: Camera },
 			{ value: "film", label: "필름", icon: Film },
-			{ value: "music", label: "음악", icon: Music },
+			{ value: "eighth-notes", label: "음악", icon: EighthNotes },
 			{ value: "rocket", label: "로켓", icon: Rocket },
 			{ value: "heart", label: "하트", icon: Heart },
 			{ value: "star", label: "별", icon: Star },
@@ -194,6 +194,21 @@ export const ScrollHidesTooltip: Story = {
 		await waitFor(() => expect(openTips()).toEqual([focused]));
 		grid.scrollTop = grid.scrollHeight;
 		await waitFor(() => expect(openTips()).toEqual([]));
+
+		// 격자가 길어져도 `기본값` 줄은 34px 높이를 그대로 유지한다.
+		await expect(Math.round(popup.getByRole("button", { name: "기본값" }).getBoundingClientRect().height)).toBe(34);
+
+		// 아이콘을 가리킨 채 검색으로 숨겼다가 검색어를 지워도 옛 말풍선이 되살아나지 않는다.
+		grid.scrollTop = 0;
+		const search = popup.getByRole("searchbox");
+		await userEvent.hover(popup.getByRole("button", { name: "신문 1" }));
+		await waitFor(() => expect(openTips()).toEqual(["신문 1"]));
+		await userEvent.click(search);
+		await userEvent.keyboard("zzz");
+		await waitFor(() => expect(openTips()).toEqual([]));
+		await userEvent.click(popup.getByRole("button", { name: "지우기" }));
+		await waitFor(() => expect(popup.getByRole("button", { name: "신문 1" })).toBeVisible());
+		await expect(openTips()).toEqual([]);
 	},
 };
 
