@@ -4,7 +4,7 @@ import { resolvePluginSettingsTabs } from "../../../entities/plugin/model/pages.
 import { findActivePluginTab, PluginTabbedShell, PluginTabView } from "../../../entities/plugin/ui/plugin-tab-view.tsx";
 import { usePlugins } from "../../../entities/plugin/ui/plugins-provider.tsx";
 import { StatusBarScope, useStatusBarContext } from "../../../entities/plugin/ui/status-bar-scope.tsx";
-import { useMessages } from "../../../shared/i18n/i18n.tsx";
+import { useLanguage, useMessages } from "../../../shared/i18n/i18n.tsx";
 import { useOptionalAppNotice } from "../../../shared/lib/app-notice.tsx";
 import type { LeaveGuard } from "../../../shared/lib/leave-guard.ts";
 import { useNotice } from "../../../shared/lib/use-notice.ts";
@@ -47,9 +47,10 @@ function SettingsPageBody({
 	onNavigateCollections,
 	leaveGuard,
 }: SettingsPageProps) {
+	const language = useLanguage();
 	const m = useMessages();
 	const plugins = usePlugins();
-	const pluginTabs = useMemo(() => resolvePluginSettingsTabs(plugins), [plugins]);
+	const pluginTabs = useMemo(() => resolvePluginSettingsTabs(plugins, language), [plugins, language]);
 	const appNotice = useOptionalAppNotice();
 	const notice = useNotice({ plainMs: 3500, undoMs: 5000 });
 

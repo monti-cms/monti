@@ -1,4 +1,5 @@
 import type { Editor } from "@tiptap/react";
+import { useEffect, useState } from "react";
 import { useMediaRef } from "../../../../entities/media/ui/media-library.tsx";
 import { useMessages } from "../../../../shared/i18n/i18n.tsx";
 import type { MediaBlockType } from "../../model/media-adapter.ts";
@@ -27,8 +28,17 @@ export function useMediaBlock(type: MediaBlockType, { editor, node, getPos }: Me
 	const usable = url !== undefined || (type === "file" && ref.item !== undefined);
 	const problem = ref.status === "error" ? m.media.loadErrorTitle : m.editor[type].missing;
 	const set = (attrs: Record<string, unknown>) => setBlockAttrs(editor, getPos(), attrs);
+	const [touched, setTouched] = useState(editor.isFocused);
+	useEffect(() => {
+		const touch = () => setTouched(true);
+		editor.on("focus", touch);
+		return () => {
+			editor.off("focus", touch);
+		};
+	}, [editor]);
 	return {
 		readOnly,
+		touched,
 		item: ref.item,
 		url,
 		loading,
@@ -38,6 +48,7 @@ export function useMediaBlock(type: MediaBlockType, { editor, node, getPos }: Me
 		/** 글자를 쳐서 고치는 속성. 빈 글은 `null`로 둔다. */
 		type: (name: "caption" | "alt" | "label", value: string) => typeBlockAttr(editor, getPos(), name, value || null),
 		select: () => {
+			setTouched(true);
 			const pos = getPos();
 			if (pos !== undefined) editor.commands.setNodeSelection(pos);
 		},

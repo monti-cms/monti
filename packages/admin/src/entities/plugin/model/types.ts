@@ -5,6 +5,8 @@ import type { Collection, Doc, Entry, Jsonified, MediaItem } from "../../../data
 /** 상태 줄 플러그인이 받는 지금 화면의 맥락. */
 export interface AdminPluginContext {
 	screen: "list" | "editor" | "media" | "other";
+	/** 관리자 표시 언어. 상태 줄 항목 라벨을 언어에 맞게 바꿀 때 쓴다. */
+	language?: "ko" | "en";
 	collection?: string;
 	/** 편집 화면에 열린 컬렉션의 스키마. */
 	collectionSchema?: Collection;
@@ -117,7 +119,7 @@ export interface EditorViewSpec extends StatusBarItemSpec {
 /** 사이드바 플러그인 페이지에서 순수 계산이 읽는 부분. */
 export interface PluginPageSpec {
 	id: string;
-	label: string;
+	label: string | ((language: "ko" | "en") => string);
 }
 
 /** 미디어 `쓰는 곳`의 플러그인 출처에서 순수 계산이 읽는 부분. */

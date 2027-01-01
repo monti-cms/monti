@@ -1,4 +1,5 @@
 import { createContext, type ReactNode, useContext, useEffect, useMemo, useRef, useState } from "react";
+import { useLanguage } from "../../../shared/i18n/i18n.tsx";
 import { usePref } from "../../../shared/settings/prefs.ts";
 import { EntryReplacerProvider } from "../api/entry-replacer.tsx";
 import {
@@ -71,8 +72,10 @@ function stillShown(panel: StatusBarPopup | null, items: readonly StatusBarTool[
 
 export function StatusBarProvider({ children }: { children: ReactNode }) {
 	const plugins = usePlugins();
+	const language = useLanguage();
 	const [prefs] = usePref("statusBarTools");
-	const [context, setContext] = useState(OTHER);
+	const [rawContext, setContext] = useState(OTHER);
+	const context = useMemo<AdminPluginContext>(() => ({ ...rawContext, language }), [rawContext, language]);
 	const [issues, setIssues] = useState<StatusBarIssues | null>(null);
 	const [panel, setPanel] = useState<{ popup: StatusBarPopup; seq: number } | null>(null);
 	const nextSeqRef = useRef(1);

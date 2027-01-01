@@ -6,7 +6,7 @@ import { PluginErrorBoundary } from "../entities/plugin/ui/plugin-error-boundary
 import { usePlugins } from "../entities/plugin/ui/plugins-provider.tsx";
 import { useStatusBarContext } from "../entities/plugin/ui/status-bar-scope.tsx";
 import { UnsavedGuardProvider } from "../entities/plugin/ui/unsaved-guard.tsx";
-import { useMessages } from "../shared/i18n/i18n.tsx";
+import { useLanguage, useMessages } from "../shared/i18n/i18n.tsx";
 import type { LeaveGuard } from "../shared/lib/leave-guard.ts";
 
 // `/p/$plugin/$page` 경로의 플러그인 페이지 호스트. 유효·무효 경로 모두 상태 줄 맥락을 `"other"`로 맞춘다.
@@ -39,11 +39,12 @@ export function PluginPageView({
 	leaveGuard: LeaveGuard;
 }) {
 	const plugins = usePlugins();
+	const language = useLanguage();
 	const api = usePluginApi();
 	useStatusBarContext(OTHER_CONTEXT);
 	const resolved = useMemo(
-		() => resolvePluginPages(plugins).find((item) => item.plugin === plugin && item.id === page),
-		[plugins, plugin, page],
+		() => resolvePluginPages(plugins, language).find((item) => item.plugin === plugin && item.id === page),
+		[plugins, language, plugin, page],
 	);
 	if (resolved === undefined) return <PluginNotFoundView />;
 	const { Component } = resolved.page;

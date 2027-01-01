@@ -217,7 +217,7 @@ function BodySurface({
 		<BodyHostProvider value={host}>
 			<BodySessionProvider value={body}>
 				<div
-					className="ma-editor-canvas relative"
+					className="ma-editor-canvas relative [[data-slot=dialog-body]_&:not([data-readonly])_.ProseMirror]:min-h-32"
 					data-code-scope={body.scope}
 					data-readonly={readOnly || undefined}
 					data-linking={linking || undefined}

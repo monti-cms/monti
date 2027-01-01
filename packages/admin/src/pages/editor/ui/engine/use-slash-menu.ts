@@ -1,3 +1,4 @@
+import { markDialogEscapeHandled } from "@monti-cms/ui";
 import { closeHistory, isHistoryTransaction } from "@tiptap/pm/history";
 import type { Transaction } from "@tiptap/pm/state";
 import type { Editor } from "@tiptap/react";
@@ -65,8 +66,10 @@ export function useSlashMenu(allItems: readonly SlashItem[], host: BodyHost) {
 	const onKeyDown = (editor: Editor | null, event: KeyboardEvent): boolean => {
 		if (!command || !editor || isComposingKey(event)) return false;
 		const chosen = items[index];
-		if (event.key === "Escape") close();
-		else if (!chosen) return false;
+		if (event.key === "Escape") {
+			markDialogEscapeHandled(event);
+			close();
+		} else if (!chosen) return false;
 		else if (event.key === "ArrowDown") move(1);
 		else if (event.key === "ArrowUp") move(-1);
 		else if (event.key === "Enter") choose(editor, chosen);

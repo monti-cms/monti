@@ -8,7 +8,7 @@ import { usePlugins } from "../../../entities/plugin/ui/plugins-provider.tsx";
 import { StatusBarScope, useStatusBarContext } from "../../../entities/plugin/ui/status-bar-scope.tsx";
 import { keyQueries, schemaQueries, templateQueries } from "../../../entities/schema/api/queries.ts";
 import { useAdminClient } from "../../../shared/api/provider.tsx";
-import { useMessages } from "../../../shared/i18n/i18n.tsx";
+import { useLanguage, useMessages } from "../../../shared/i18n/i18n.tsx";
 import { useNotice } from "../../../shared/lib/use-notice.ts";
 import { HeaderSearchForm } from "../../../shared/ui/header-search-form.tsx";
 import { bodyCollectionsOf, filterAndSortTemplates } from "../model/tools-model.ts";
@@ -40,9 +40,10 @@ export function ToolsPage(props: ToolsPageProps) {
 
 function ToolsPageBody({ activeTab, onSelectTab, onCreateTemplate, onEditTemplate }: ToolsPageProps) {
 	const client = useAdminClient();
+	const language = useLanguage();
 	const m = useMessages();
 	const plugins = usePlugins();
-	const pluginTabs = useMemo(() => resolvePluginToolsTabs(plugins), [plugins]);
+	const pluginTabs = useMemo(() => resolvePluginToolsTabs(plugins, language), [plugins, language]);
 	const notice = useNotice({ plainMs: 3500, undoMs: 5000 });
 	const [keyDialog, setKeyDialog] = useState<KeyDialogState>(null);
 	const [templateSearch, setTemplateSearch] = useState("");

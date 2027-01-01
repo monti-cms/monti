@@ -44,12 +44,22 @@ function isSafePathSegment(segment: string): boolean {
 	}
 }
 
+function resolveLabel(page: PluginPageSpec, language: "ko" | "en"): string {
+	if (typeof page.label === "string") return page.label;
+	try {
+		return page.label(language);
+	} catch {
+		return page.id;
+	}
+}
+
 function resolveEntries<P extends PluginPageSpec>(
 	plugins: readonly PluginSpec<StatusBarItemSpec, PluginPageSpec, PluginPageSpec, PluginPageSpec>[],
 	pick: (
 		plugin: PluginSpec<StatusBarItemSpec, PluginPageSpec, PluginPageSpec, PluginPageSpec>,
 	) => readonly P[] | undefined,
 	allowPlugin: (name: string) => boolean,
+	language: "ko" | "en",
 ): ResolvedPluginPage<P>[] {
 	const entries = firstOfEach(plugins, (plugin) => plugin.name).flatMap((plugin) => {
 		if (!isSafePathSegment(plugin.name) || !allowPlugin(plugin.name)) return [];
@@ -61,7 +71,7 @@ function resolveEntries<P extends PluginPageSpec>(
 							routeKey: pluginPageRouteKey(plugin.name, page.id),
 							plugin: plugin.name,
 							id: page.id,
-							label: page.label,
+							label: resolveLabel(page, language),
 							page,
 						},
 					]
@@ -74,32 +84,38 @@ function resolveEntries<P extends PluginPageSpec>(
 /** 등록된 플러그인들의 사이드바 페이지를 등록 순서대로 추린다. 중복 플러그인·중복 페이지 id는 먼저 등록한 것만 남긴다. */
 export function resolvePluginPages<P extends PluginPageSpec>(
 	plugins: readonly PluginSpec<StatusBarItemSpec, P, PluginPageSpec>[],
+	language: "ko" | "en" = "ko",
 ): ResolvedPluginPage<P>[] {
 	return resolveEntries(
 		plugins,
 		(plugin) => plugin.pages as readonly P[] | undefined,
 		() => true,
+		language,
 	);
 }
 
 /** 등록된 플러그인들의 도구 탭을 등록 순서대로 추린다. 내장 도구 이름(`keys` · `templates`, 대소문자 무시)과 안전하지 않은 경로는 제외한다. */
 export function resolvePluginToolsTabs<T extends PluginPageSpec>(
 	plugins: readonly PluginSpec<StatusBarItemSpec, PluginPageSpec, T, PluginPageSpec>[],
+	language: "ko" | "en" = "ko",
 ): ResolvedPluginPage<T>[] {
 	return resolveEntries(
 		plugins,
 		(plugin) => plugin.toolsTabs as readonly T[] | undefined,
 		(name) => !RESERVED_TOOL_PLUGINS.has(name.toLowerCase()),
+		language,
 	);
 }
 
 /** 등록된 플러그인들의 설정 탭을 등록 순서대로 추린다. 내장 설정 이름(`site` · `languages` · `collections` · `admin`, 대소문자 무시)과 안전하지 않은 경로는 제외한다. */
 export function resolvePluginSettingsTabs<S extends PluginPageSpec>(
 	plugins: readonly PluginSpec<StatusBarItemSpec, PluginPageSpec, PluginPageSpec, S>[],
+	language: "ko" | "en" = "ko",
 ): ResolvedPluginPage<S>[] {
 	return resolveEntries(
 		plugins,
 		(plugin) => plugin.settingsTabs as readonly S[] | undefined,
 		(name) => !RESERVED_SETTINGS_PLUGINS.has(name.toLowerCase()),
+		language,
 	);
 }
