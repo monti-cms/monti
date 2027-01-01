@@ -5,8 +5,8 @@
 | 영역 | 하는 일 | 주요 경계 · 거절 |
 |---|---|---|
 | 인박스 목록 · 배지 · 필터 | 사이드바 `인박스` 페이지(`id: "inbox"`, `useBadge`로 `status: "inbox"` 건수 표시)에서 `inbox.list` · `inbox.tags`를 불러와 메이슨리(기본) · 리스트 보기를 전환(보기 전환 순서: 좌측 리스트 · 우측 메이슨리, `localStorage` 저장)하고, 상단 헤더 검색(`search`) · 태그 필터 · `인박스`/`보관됨` 상태 전환 · 이어 불러오기를 제공한다. `api.language`에 따라 한국어·영어를 전환한다 | `inbox` 0건 시 배지 숨김, 인박스 빈 상태와 검색/필터 결과 없음 구분, 목록 조회 실패 시 오류 안내와 `다시 시도` 복구 |
-| Keep식 확장 캡처 카드 · 미디어 폴더 | 가운데 정렬된 1줄 캡처 카드를 눌러 펼치면 제목(선택) · 여러 줄 메모 · `http://`·`https://` URL 입력 시 `inbox.fetchLink` 인라인 미리보기(메모·태그 함께 입력 가능, `link.title`을 최상위 `title`에 중복 복사하지 않음) · `+ 태그` · 파일 업로드를 입력하고, 별도 제출 단추 없이 `닫기` · 바깥 클릭 · `Cmd/Ctrl+Enter` · `Esc`로 자동 저장한다. 이미지·일반 파일 선택/드롭 시 루트 `mediaFolder`(기본 `"inbox"`, 옵션 변경 가능) 폴더를 찾아(없으면 생성, `CONFLICT` 시 재조회) `api.uploadMedia` → `inbox.create`로 `image`/`file` 블록 조각을 만든다 | `fetchLink` 실패 시에도 URL만으로 저장, `storage` 미설정 사이트에서는 파일 선택·드롭 비활성화 및 안내, 빈 입력·중복 제출·한글 IME 조합 중(`isComposingKey`) `Enter`/`Esc` 오동작 차단, 업로드·생성 실패 시 입력을 유지한 채 오류 안내 |
-| 두 구역 상세 모달 · 미디어 사용처 | 카드 클릭(또는 `?item=<id>` 쿼리)으로 760px 모달을 열어 왼쪽 본문 구역(링크 조각은 원문 카드 → 제목 → `DocEditor`, 이미지 조각은 `DocEditor` → 제목, 나머지는 제목 → `DocEditor`, `uploadFolderId` → `mediaFolder`)과 오른쪽 정리 구역(`초안에 담기` 토글 · `보관`/`복원` · `삭제` · `×`, `모은 날 · 상태` · 저장 상태 · 변경 시 `저장`, `태그` · `연결된 글`)에서 편집·저장하고, `이전 조각`/`다음 조각` 단추와 `←`/`→`로 목록의 앞뒤 조각으로 넘기며, 확인 창을 거친 삭제를 수행한다. `mediaUses`(`kind: "inbox"`)로 미디어 상세 패널 `쓰는 곳`에 조각 제목과 `/p/inbox/inbox?item=<id>` 링크를 제공한다 | 안전하지 않은 `link.url`·`link.image` 차단, 상세 조회 실패(`INTERNAL_ERROR` 재시도 · `NOT_FOUND` 닫기), 미저장 변경 중 닫기·넘기기·이탈 시 `useUnsavedGuard` 확인 창으로 보호, 보내는 중인 저장은 끝나기를 기다린 뒤 판단, 동시 수정 `CONFLICT` 안내, 삭제 확인 창 필수 |
+| Keep식 확장 캡처 카드 · 미디어 폴더 | 가운데 정렬된 1줄 캡처 카드를 눌러 펼치면 제목(선택) · 여러 줄 메모 · `http://`·`https://` URL 입력 시 `inbox.fetchLink` 인라인 미리보기(메모·태그 함께 입력 가능, URL은 `link`와 함께 `body`에도 링크 문단으로 남기고, `link.title`을 최상위 `title`에 중복 복사하지 않음) · `+ 태그` · 파일 업로드를 입력하고, 별도 제출 단추 없이 `닫기` · 바깥 클릭 · `Cmd/Ctrl+Enter` · `Esc`로 자동 저장한다. 이미지·일반 파일 선택/드롭 시 루트 `mediaFolder`(기본 `"inbox"`, 옵션 변경 가능) 폴더를 찾아(없으면 생성, `CONFLICT` 시 재조회) `api.uploadMedia` → `inbox.create`로 `image`/`file` 블록 조각을 만든다 | `fetchLink` 실패 시에도 URL만으로 저장, `storage` 미설정 사이트에서는 파일 선택·드롭 비활성화 및 안내, 빈 입력·중복 제출·한글 IME 조합 중(`isComposingKey`) `Enter`/`Esc` 오동작 차단, 업로드·생성 실패 시 입력을 유지한 채 오류 안내 |
+| 두 구역 상세 모달 · 미디어 사용처 | 카드 클릭(또는 `?item=<id>` 쿼리)으로 760px 모달을 열어 왼쪽 본문 구역(모든 조각이 제목 → `DocEditor`, 링크가 있으면 그 아래 가로 링크 띠, `uploadFolderId` → `mediaFolder`)과 오른쪽 정리 구역(`초안에 담기` 토글 · `보관`/`복원` · `삭제` · `×`, `모은 날 · 상태` · 저장 상태 · 변경 시 `저장`, `태그` · `연결된 글`)에서 편집·저장하고, `이전 조각`/`다음 조각` 단추와 `←`/`→`로 목록의 앞뒤 조각으로 넘기며, 확인 창을 거친 삭제를 수행한다. `mediaUses`(`kind: "inbox"`)로 미디어 상세 패널 `쓰는 곳`에 조각 제목과 `/p/inbox/inbox?item=<id>` 링크를 제공한다 | 안전하지 않은 `link.url`·`link.image` 차단, 상세 조회 실패(`INTERNAL_ERROR` 재시도 · `NOT_FOUND` 닫기), 미저장 변경 중 닫기·넘기기·이탈 시 `useUnsavedGuard` 확인 창으로 보호, 보내는 중인 저장은 끝나기를 기다린 뒤 판단, 동시 수정 `CONFLICT` 안내, 삭제 확인 창 필수 |
 | 다중 선택 · 하단 `BulkActionBar` | 메이슨리 카드 안 좌상단 둥근 `Checkbox` · 리스트 좌측 `Checkbox` · `Cmd/Ctrl+클릭`으로 여러 조각을 선택하면 하단 `BulkActionBar`가 열려 `초안에 담기` · `일괄 보관`/`일괄 복원`(`inbox.update`) · 확인 창을 거친 `일괄 삭제`(`inbox.delete`)를 실행한다. 카드·행 본체 클릭은 선택 중에도 상세 모달을 연다 | `Escape`로 선택 해제, 보관·삭제 진행 중 선택 변경 및 중복 클릭 차단, 실패 시 오류 안내 및 선택 유지 |
 | 초안 바구니 · 참고 자료 기반 `초안 만들기` | 상세 모달 · 우클릭 메뉴 · 하단 막대의 `초안에 담기`로 글감을 모으고, 상단 `초안 바구니` 단추로 여는 우측 `FloatingPanel`에서 열어 보기 · 개별 빼기 · `비우기` · `초안 만들기`를 한다. 담은 조각은 상태 전환·검색·필터·보기 전환·화면 이동에도 남는다. `초안 만들기`는 대상 컬렉션·언어를 골라 빈 초안(`body: { blocks: [] }`)을 만들고 담은 조각을 모두 참고 자료로 연결한 뒤 새 글 편집기로 이동하며 우하단 `자료` 패널을 자동으로 연다(경고가 있으면 경고 확인 창에서 `초안 열기` 후 이동·열기). 본문 있는 조각 하나면 `"본문 내용을 초안에 담아 시작"`을 고를 수 있다 | 50개 초과 시 앞의 50개만 담고 안내, 영구 삭제한 조각 자동 제외, 승격 중 중복 클릭 차단, 실패 시 오류 안내 및 바구니 유지, 성공 시 비움 |
 | 글 편집기 `자료` 패널 · `/인박스` 슬래시 명령 | 저장된 글 편집 화면(`screen === "editor"`, `entryId !== "new"`)에서만 상태 줄 `자료` 단추와 연결 조각 수 배지를 표시하고, `frame: "none"` 전용 `FloatingPanel`의 단일 헤더(`자료 N` / 하위 화면 `←` 아이콘 + `조각`·`찾기` + `×`)와 균일 여백 아래 읽기 좋은 참고 카드(이미지 미리보기 · 메모/링크 요약 · 패널 내 전문 읽기 · 1줄 도구 줄의 `본문에 넣기` · `복사` · `연결 해제`)와 찾기 화면을 제공한다. 본문 `/` 메뉴의 `/인박스`(별칭 `자료`·`inbox`)로 커서 아래에서 연결/검색 조각을 바로 본문에 넣고 미연결 조각은 자동 연결한다 | 새 글·다른 화면 숨김, 연결 0건 시 배지 숨김, 연결·해제 진행 중 중복 클릭 차단 및 실패(`CONFLICT` 등) 시 오류 안내 |
@@ -63,6 +63,18 @@
 
 </details>
 
+<details>
+<summary><strong><code>INB-ADM-40</code></strong> 메이슨리 카드는 링크를 제목과 도메인으로 보여 주고 본문에 남긴 주소는 다시 보이지 않는다</summary>
+
+- **전제**: 본문이 주소뿐인 링크 조각과, 주소 아래에 메모를 적은 링크 조각이 있다
+- **행동**: 메이슨리 보기에서 두 카드를 확인하고, 메모 있는 카드의 링크 띠를 클릭한다
+- **결과**:
+  - `INB-ADM-40.1` 주소뿐인 조각의 카드에는 링크 제목과 도메인만 보인다
+  - `INB-ADM-40.2` 메모 있는 조각의 카드에는 메모, 링크 제목, 도메인 차례로 보인다
+  - `INB-ADM-40.3` 링크 띠를 누르면 그 조각의 상세 모달이 열린다
+
+</details>
+
 ### 경계 · 방어 검증
 
 <details>
@@ -105,13 +117,14 @@
 </details>
 
 <details>
-<summary><strong><code>INB-ADM-8</code></strong> 확장 캡처 카드에 URL을 입력하면 링크 미리보기를 불러와 보여 주고 저장하며 조회 실패 시에도 URL만으로 저장한다</summary>
+<summary><strong><code>INB-ADM-8</code></strong> 확장 캡처 카드에 URL을 입력하면 링크 미리보기를 보여 주고 본문에도 그 주소를 링크로 남겨 저장하며 미리보기를 읽지 못해도 저장한다</summary>
 
 - **전제**: ① `inbox.fetchLink`가 `{ url, title: "로컬 퍼스트", description: "요약", image: null, site_name: "inkandswitch.com" }`를 돌려주는 URL과, ② `inbox.fetchLink`가 `BAD_REQUEST`로 실패하는 URL이 준비되어 있다
-- **행동**: ①을 펼친 캡처 카드에 입력해 미리보기 표시를 확인한 뒤 `닫기`로 저장하고, 이어 ②를 입력해 실패 상태를 확인한 뒤 `닫기`로 저장한다
+- **행동**: ①을 펼친 캡처 카드에 입력해 미리보기 표시를 확인한 뒤 `닫기`로 저장하고, 이어 ②를 입력해 실패 상태를 확인한 뒤 `닫기`로 저장한다. 끝으로 `inbox.fetchLink`가 적은 것과 다른 최종 주소를 돌려주는 URL을 메모 두 줄 사이에 적어 저장한다
 - **결과**:
-  - `INB-ADM-8.1` ①에서 `inbox.fetchLink`로 제목·도메인 미리보기가 표시되고, 저장 시 `inbox.create`가 채워진 `link`로 호출되며 `link.title`을 최상위 `title`에 중복 복사하지 않는다
-  - `INB-ADM-8.2` ②에서 `fetchLink`가 실패해도 막히지 않고 `{ link: { url } }`로 `inbox.create`가 정상 호출된다
+  - `INB-ADM-8.1` ①에서 `inbox.fetchLink`로 제목·도메인 미리보기가 표시되고, 저장 시 `inbox.create`가 채워진 `link`와, URL에 `link` 마크(`href`는 그 URL)를 붙인 `paragraph` 블록의 `body`로 호출되며 `link.title`을 최상위 `title`에 중복 복사하지 않는다
+  - `INB-ADM-8.2` ②에서 `fetchLink`가 실패해도 막히지 않고 `link: { url }`과 같은 링크 문단의 `body`로 `inbox.create`가 정상 호출된다
+  - `INB-ADM-8.3` `body`에 메모와 링크 문단이 적은 차례대로 들어가고, 링크 문단의 글자와 `href`가 저장한 `link.url`(최종 주소)과 같다
 
 </details>
 
@@ -213,13 +226,13 @@
 </details>
 
 <details>
-<summary><strong><code>INB-ADM-38</code></strong> 상세 모달은 조각을 모은 목적에 맞는 것을 맨 위에 보여 준다</summary>
+<summary><strong><code>INB-ADM-38</code></strong> 상세 모달은 어떤 조각이든 제목 다음에 본문을 보이고 링크는 본문 아래에 붙인다</summary>
 
 - **전제**: 링크가 있는 조각, 링크 없이 본문이 이미지로 시작하는 조각, 글만 적은 조각이 있다
 - **행동**: 세 조각의 상세 모달을 차례로 연다
 - **결과**:
-  - `INB-ADM-38.1` 링크 조각은 원문 카드, 제목, 본문 차례로 보인다
-  - `INB-ADM-38.2` 이미지 조각은 본문이 제목보다 위에 보인다
+  - `INB-ADM-38.1` 링크 조각은 제목, 본문, 원문 링크 띠 차례로 보인다
+  - `INB-ADM-38.2` 이미지 조각은 제목이 본문보다 위에 보인다
   - `INB-ADM-38.3` 글만 적은 조각은 제목이 본문보다 위에 보인다
 
 </details>
@@ -448,23 +461,25 @@
 <summary><strong><code>INB-ADM-25</code></strong> 캡처 입력 파싱·안전 외부 URL·목록 요청 조립·다음 오프셋·업로드 블록 생성이 정확히 동작한다</summary>
 
 - **전제**: `http://`·`https://` URL, URL + 코멘트, 여러 줄 메모, `javascript:`·제어 문자 URL, 205자 검색어, 이미지/PDF 파일 메타, 목록 페이징 인자가 주어진다
-- **행동**: `parseOmniInput`, `extractLinkUrl`, `isSafeExternalUrl`, `buildInboxListInput`, `nextInboxOffset`, `mediaBlockForUpload`를 호출한다
+- **행동**: `parseOmniInput`, `extractLinkUrl`, `isSafeExternalUrl`, `captureParagraphs`, `buildInboxListInput`, `nextInboxOffset`, `mediaBlockForUpload`를 호출한다
 - **결과**:
   - `INB-ADM-25.1` `parseOmniInput`, `extractLinkUrl`, `isSafeExternalUrl`은 제어 문자 없는 `http:`·`https:`만 허용하고 `javascript:`·`data:`·일반 텍스트를 거절한다
   - `INB-ADM-25.2` `buildInboxListInput`은 공백 검색어를 제외하고 200자를 넘는 검색어를 자른 `search`와 `status`·`tag`·`limit`·`offset`을 조립하며, `nextInboxOffset`은 마지막 페이지에서 `undefined`를 돌려준다
   - `INB-ADM-25.3` `mediaBlockForUpload`는 `image/*`에 `image` 블록을, 그 외 MIME에 `file` 블록을 만든다
+  - `INB-ADM-25.4` `captureParagraphs`는 빈 줄을 빼고 적은 차례대로 문단을 만들며, 링크로 뽑은 줄에만 `link` 마크를 붙인다
 
 </details>
 
 <details>
 <summary><strong><code>INB-ADM-26</code></strong> 다중 선택 토글·조각 삽입 블록 변환·루트 미디어 폴더 찾기·승격 경고 문구·자료 표시 조건이 정확히 동작한다</summary>
 
-- **전제**: 선택 ID 배열, 제목·링크·본문·안전하지 않은 링크를 가진 조각 상세, 루트/하위 미디어 폴더 목록(정확 일치 `"inbox"`와 대소문자 다른 `"Inbox"` 공존 포함), 승격 경고 3종, `AdminPluginContext` 조합이 주어진다
-- **행동**: `togglePickedId`, `blocksForInsert`, `findRootFolderByName`, `formatPromoteWarning`, `canShowEntryReferences`를 호출한다
+- **전제**: 선택 ID 배열, 제목·링크·본문·안전하지 않은 링크를 가진 조각 상세, 본문에 이미 같은 주소의 링크가 있는 조각 상세, 루트/하위 미디어 폴더 목록(정확 일치 `"inbox"`와 대소문자 다른 `"Inbox"` 공존 포함), 승격 경고 3종, `AdminPluginContext` 조합이 주어진다
+- **행동**: `togglePickedId`, `blocksForInsert`, `copyTextOf`, `findRootFolderByName`, `formatPromoteWarning`, `canShowEntryReferences`를 호출한다
 - **결과**:
   - `INB-ADM-26.1` `togglePickedId`는 추가·제거 시 나머지 순서를 유지하고, `blocksForInsert`는 안전한 링크와 본문 블록을 새 ID로 변환하며 안전하지 않은 링크 주소는 제외한다
   - `INB-ADM-26.2` `findRootFolderByName`은 `parent_id === null`인 루트 폴더 중 정확 일치를 우선 반환하고 하위 폴더는 무시한다
   - `INB-ADM-26.3` `formatPromoteWarning`은 3종 경고를 `"ko"`·`"en"` 문구로 변환하고, `canShowEntryReferences`는 저장된 글 편집 화면에서만 `true`를 돌려준다
+  - `INB-ADM-26.4` `blocksForInsert`는 본문(표 셀 포함)에 `link.url`로 가는 `link` 마크가 이미 있으면 링크 문단을 더하지 않고, `copyTextOf`는 본문 글에 `link.url`이 이미 적혀 있으면 주소 줄을 더하지 않는다
 
 </details>
 
@@ -481,14 +496,15 @@
 </details>
 
 <details>
-<summary><strong><code>INB-ADM-39</code></strong> 조각 종류 판별과 목록에서의 앞뒤 조각 찾기가 정확히 동작한다</summary>
+<summary><strong><code>INB-ADM-39</code></strong> 링크뿐인 조각 판별과 목록에서의 앞뒤 조각 찾기가 정확히 동작한다</summary>
 
-- **전제**: 링크 · 이미지로 시작하는 본문 · 글로 시작하는 본문 · 빈 본문을 가진 조각과, 조각 ID 목록이 주어진다
-- **행동**: `pieceKindOf`와 `neighborsOf`를 호출한다
+- **전제**: 링크만 있는 조각, 링크에 제목 · 메모 · 이미지를 더한 조각, 링크 없는 조각, 200자에서 잘린 `excerpt`, 조각 ID 목록이 주어진다
+- **행동**: `memoOf`, `isLinkOnly`, `neighborsOf`를 호출한다
 - **결과**:
-  - `INB-ADM-39.1` `pieceKindOf`는 링크가 있으면 `"link"`, 링크 없이 첫 블록이 `image`면 `"image"`, 나머지는 `"note"`를 돌려준다
   - `INB-ADM-39.2` `neighborsOf`는 1부터 센 자리와 전체 개수, 앞뒤 조각의 ID를 돌려주고 끝에서는 그쪽 ID를 비운다
   - `INB-ADM-39.3` `neighborsOf`는 목록에 없는 조각이거나 목록이 2건보다 적으면 `undefined`를 돌려준다
+  - `INB-ADM-39.4` `memoOf`는 `excerpt`에서 조각의 `link.url`(200자에서 잘린 주소 포함)을 뺀 메모를 돌려주고, 주소뿐이면 `null`을 돌려준다
+  - `INB-ADM-39.5` `isLinkOnly`는 링크가 있고 제목 · 메모 · `preview_media_id`가 없을 때만 `true`를 돌려준다
 
 </details>
 

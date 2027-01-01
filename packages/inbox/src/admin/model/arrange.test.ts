@@ -102,6 +102,29 @@ it("INB-ADM-26 다중 선택 토글 · 조각 삽입 블록 변환 · 루트 폴
 		}),
 	).toBe("제목\nhttps://example.com/post\n본문 요약");
 
+	const linkTo = (href: string) => ({ type: "text" as const, text: href, marks: [{ type: "link", href }] });
+	const link = {
+		url: "https://example.com/post",
+		title: "원문",
+		description: null,
+		image: null,
+		site_name: null,
+	};
+	const inParagraph = { blocks: [{ id: "p", type: "paragraph", content: [linkTo(link.url)] }] };
+	const inTable = { blocks: [{ id: "t", type: "table", attrs: { rows: [[[linkTo(link.url)]]] } }] };
+	const elsewhere = { blocks: [{ id: "p", type: "paragraph", content: [linkTo("https://example.com/post-2")] }] };
+	// INB-ADM-26.4
+	expect(
+		[inParagraph, inTable, elsewhere].map((body) =>
+			blocksForInsert({ title: null, link, body }).map(({ type }) => type),
+		),
+	).toEqual([["paragraph"], ["table"], ["paragraph", "paragraph"]]);
+	// INB-ADM-26.4
+	expect([inParagraph, elsewhere].map((body) => copyTextOf({ title: null, link, body }))).toEqual([
+		"https://example.com/post",
+		"https://example.com/post\nhttps://example.com/post-2",
+	]);
+
 	const folder = (id: string, name: string, parent_id: string | null) => ({ id, name, parent_id });
 	const loose = folder("loose", "Inbox", null);
 	const exact = folder("exact", "inbox", null);

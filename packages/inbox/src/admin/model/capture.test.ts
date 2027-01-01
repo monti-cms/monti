@@ -50,26 +50,20 @@ it("INB-ADM-25 캡처 입력 · 외부 URL · 목록 요청 · 다음 오프셋 
 		{ kind: "empty" },
 	]);
 	// INB-ADM-25.1
-	expect([
-		extractLinkUrl("https://example.com/a\n코멘트 줄"),
-		extractLinkUrl("javascript:alert(1)\n메모"),
-		captureParagraphs(" 앞 메모 \n\nhttps://example.com/a\n뒷 메모", "https://example.com/a").map(
-			({ content }) => content,
-		),
-	]).toEqual([
+	expect([extractLinkUrl("https://example.com/a\n코멘트 줄"), extractLinkUrl("javascript:alert(1)\n메모")]).toEqual([
 		"https://example.com/a",
 		null,
-		[
-			[{ type: "text", text: "앞 메모" }],
-			[
-				{
-					type: "text",
-					text: "https://example.com/a",
-					marks: [{ type: "link", href: "https://example.com/a" }],
-				},
-			],
-			[{ type: "text", text: "뒷 메모" }],
-		],
+	]);
+	const url = "https://example.com/a";
+	// INB-ADM-25.4
+	expect(captureParagraphs(` 앞 메모 \n\n${url}\n뒷 메모`, url)).toEqual([
+		{ id: expect.any(String), type: "paragraph", content: [{ type: "text", text: "앞 메모" }] },
+		{
+			id: expect.any(String),
+			type: "paragraph",
+			content: [{ type: "text", text: url, marks: [{ type: "link", href: url }] }],
+		},
+		{ id: expect.any(String), type: "paragraph", content: [{ type: "text", text: "뒷 메모" }] },
 	]);
 
 	const page = { limit: 20, offset: 40 };

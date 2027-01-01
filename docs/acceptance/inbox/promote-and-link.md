@@ -75,6 +75,16 @@
 
 </details>
 
+<details>
+<summary><strong><code>INB-PRM-17</code></strong> 본문에 이미 같은 주소의 링크가 있는 조각은 초안에 그 링크를 한 번만 넣는다</summary>
+
+- **전제**: 본문이 켜진(`body: true`) 컬렉션과, 본문 문단에 `link.url`로 가는 링크가 있는 조각, 본문 표 셀에 그 링크가 있는 조각, 본문에 다른 주소의 링크만 있는 조각이 있다
+- **행동**: 세 조각의 `ids`로 `inbox.promote`를 실행한다
+- **결과**:
+  - `INB-PRM-17.1` 생성된 글의 `body`에서 앞의 두 조각은 본문 블록만 들어가고, 셋째 조각만 `link` 문단이 본문 앞에 더해진다
+
+</details>
+
 ### 경계 · 방어 검증
 
 <details>

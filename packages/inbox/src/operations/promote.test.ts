@@ -208,6 +208,33 @@ it("INB-PRM-5 승격 시험 실행은 결과를 미리 계산해 돌려주고 DB
 	expect(items).toEqual({ links: [], statuses: ["inbox"] });
 });
 
+it("INB-PRM-17 본문에 이미 같은 주소의 링크가 있는 조각은 초안에 그 링크를 한 번만 넣는다", async () => {
+	const linkText = (href: string) => ({ ...text(href), marks: [{ type: "link", href }] });
+	const link = { url: "https://example.com/a", title: "링크 제목" };
+	const bodies: Block[] = [
+		{ id: randomUUID(), type: "paragraph", content: [linkText(link.url)] },
+		{ id: randomUUID(), type: "table", attrs: { rows: [[[linkText(link.url)]]] } },
+		{ id: randomUUID(), type: "paragraph", content: [linkText("https://example.com/b")] },
+	];
+	const ids: string[] = [];
+	for (const body of bodies) ids.push((await site.inbox.create({ link, body: { blocks: [body] } })).id);
+
+	const { entry } = await site.inbox.promote(toArticles(...ids));
+
+	const [paragraphLink, tableLink, otherLink] = bodies.map((body) => ({ ...body, id: expect.stringMatching(UUID) }));
+	// INB-PRM-17.1
+	expect(entry.body?.blocks).toEqual([
+		paragraphLink,
+		tableLink,
+		{
+			id: expect.stringMatching(UUID),
+			type: "paragraph",
+			content: [{ ...text("링크 제목"), marks: [{ type: "link", href: link.url }] }],
+		},
+		otherLink,
+	]);
+});
+
 it("INB-PRM-6 본문이 꺼진 컬렉션으로 승격하면 본문과 제목·링크 본문화를 건너뛰고 경고를 돌려준다", async () => {
 	const { id } = await site.inbox.create({ title: "조각", link: { url: "https://example.com" } });
 

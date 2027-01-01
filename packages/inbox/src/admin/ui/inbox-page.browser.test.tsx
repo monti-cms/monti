@@ -2,9 +2,11 @@ import { expect, it } from "vitest";
 import { page } from "vitest/browser";
 import { doc, stored } from "../../../dev/memory-store.ts";
 import inboxAdmin from "../index.ts";
+import { captureParagraphs } from "../model/capture.ts";
 import {
 	button,
 	card,
+	detail,
 	failure,
 	fakeInbox,
 	notes,
@@ -100,6 +102,24 @@ it("INB-ADM-4 관리자 언어가 영어면 상태와 보기 방식도 영어다
 	await expect.poll(() => shown(radio("List"))).toBe(true);
 	// INB-ADM-4.1
 	await expect.poll(() => shown(radio("Masonry"))).toBe(true);
+});
+
+it("INB-ADM-40 카드는 링크를 제목과 도메인으로 보이고 본문에 남긴 주소는 다시 보이지 않는다", async () => {
+	const url = "https://typesafe.ai/jev";
+	const scrap = (title: string, text: string) =>
+		stored({ link_url: url, link_title: title, body: { blocks: captureParagraphs(text, url) } });
+	openInbox(fakeInbox([scrap("주소뿐", url), scrap("붙은 링크", `${url}\n읽고 정리하기`)]));
+	const lines = (name: string) =>
+		(page.getByRole("article").filter({ hasText: name }).query() as HTMLElement | null)?.innerText.split(/\n+/);
+	// INB-ADM-40.1
+	await expect.poll(() => lines("주소뿐")).toEqual(["주소뿐", "typesafe.ai"]);
+	// INB-ADM-40.2
+	expect(lines("붙은 링크")).toEqual(["읽고 정리하기", "붙은 링크", "typesafe.ai"]);
+
+	// 띠는 누름을 아래의 카드 링크로 흘려보내므로 글자가 있는 자리를 누른다.
+	await page.getByText("붙은 링크", { exact: true }).click({ force: true });
+	// INB-ADM-40.3
+	await expect.poll(() => shown(detail().getByText("읽고 정리하기"))).toBe(true);
 });
 
 it("INB-ADM-5 목록을 못 읽으면 알리고 다시 읽어 빈 인박스를 안내한다", async () => {

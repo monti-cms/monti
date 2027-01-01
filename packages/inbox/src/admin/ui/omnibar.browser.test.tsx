@@ -66,7 +66,9 @@ it("INB-ADM-8 주소를 적으면 미리보기와 함께, 미리보기를 못 �
 		site_name: "inkandswitch.com",
 	};
 	const inbox = fakeInbox([]);
+	const moved = { ...link, url: "https://inkandswitch.com/moved" };
 	inbox.fetchLink.mockImplementation(async ({ url }) => {
+		if (url === "https://short.example/a") return moved;
 		if (url !== link.url) throw failure("BAD_REQUEST");
 		return link;
 	});
@@ -94,6 +96,16 @@ it("INB-ADM-8 주소를 적으면 미리보기와 함께, 미리보기를 못 �
 			link: { url: "https://closed.example/post" },
 			body: { blocks: [linkParagraph("https://closed.example/post")] },
 		});
+
+	const memo = (text: string) => ({ id: expect.any(String), type: "paragraph", content: [{ type: "text", text }] });
+	await openComposer();
+	await omnibar().fill("앞 메모\nhttps://short.example/a\n뒷 메모");
+	await page.getByRole("status").getByText("로컬 퍼스트").hover();
+	await button("닫기").click();
+	// INB-ADM-8.3
+	await expect
+		.poll(() => inbox.create.mock.calls[2]?.[0])
+		.toStrictEqual({ link: moved, body: { blocks: [memo("앞 메모"), linkParagraph(moved.url), memo("뒷 메모")] } });
 });
 
 it("INB-ADM-9 파일을 정한 미디어 폴더에 올리고 종류에 맞는 조각을 만든다", async () => {
