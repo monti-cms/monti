@@ -123,7 +123,10 @@ export function createPendingReferences() {
 		/** 새 글이 첫 저장으로 글이 되어도 이어지는 지금 글의 이름. 패널이 읽던 자리를 지키는 데 쓴다. */
 		nameOf: ({ collection, entryId, editorSessionId = "" }: AdminPluginContext) =>
 			entryId === NEW_ENTRY || records.has(editorSessionId) ? editorSessionId : `${collection}:${entryId}`,
-		/** 조각과 지금 글의 연결을 바꾼다(`null`이면 푼다). 아직 저장하지 않은 새 글이면 서버에 적지 않고 담아 둔다. */
+		/**
+		 * 조각과 지금 글의 연결을 바꾼다(`null`이면 푼다). 아직 저장하지 않은 새 글이면 서버에 적지 않고 담아 둔다.
+		 * `latest`는 본문에 넣으며 읽은 조각이다.
+		 */
 		change: async (
 			api: AdminPluginApi,
 			context: AdminPluginContext,
@@ -141,11 +144,17 @@ export function createPendingReferences() {
 			}
 			const waiting = read(context).links.some((link) => link.item.id === item.id);
 			// 적지 못하고 남은 조각은 담을 때의 값이라 낡았을 수 있다.
-			const { entries, updated_at } = latest ?? (waiting ? await inboxOf(api).get({ id: item.id }) : item);
-			await updateItem(api, {
-				id: item.id,
-				entries: linksWith(entries, entry, change),
-				expected_updated_at: updated_at,
+			const write = ({ entries, updated_at }: Pick<InboxListItem, "entries" | "updated_at">) =>
+				updateItem(api, {
+					id: item.id,
+					entries: linksWith(entries, entry, change),
+					expected_updated_at: updated_at,
+				});
+			const readNow = () => inboxOf(api).get({ id: item.id });
+			await write(latest ?? (waiting ? await readNow() : item)).catch(async (error) => {
+				// 본문에 넣을 값을 읽은 뒤 첫 저장이 연결을 적었으면 그 값은 낡았다. 본문은 이미 들어갔으니 표시만 새로 읽어 한 번 더 적는다.
+				if (!latest || codeOf(error) !== "CONFLICT") throw error;
+				await write(await readNow());
 			});
 			if (!waiting || key === undefined) return;
 			await api.invalidate("inbox");

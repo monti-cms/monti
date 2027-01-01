@@ -417,13 +417,14 @@ it("INB-ADM-49 본문에 넣기를 기다리는 사이 다른 글을 열면 그 
 	await button("자료 목록으로").click();
 	const read = inbox.get.getMockImplementation();
 	if (!read) throw new Error("읽는 작업이 없다");
-	/** `본문에 넣기`를 누르고, 조각의 답을 붙들어 둔다. */
+	/** `본문에 넣기`를 누르고, 그때 읽은 조각의 답을 붙들어 둔다. 놓아줄 때는 그사이 첫 저장이 고친 것을 모르는 낡은 답이다. */
 	const startInsert = async () => {
 		const gate = Promise.withResolvers<void>();
 		const before = inbox.get.mock.calls.length;
 		inbox.get.mockImplementationOnce(async (input) => {
+			const answer = await read(input);
 			await gate.promise;
-			return read(input);
+			return answer;
 		});
 		await rowButton("늦은 조각", "본문에 넣기");
 		await vi.waitFor(() => {
