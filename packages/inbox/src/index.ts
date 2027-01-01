@@ -8,6 +8,7 @@ export type {
 	InboxDeleteInput,
 	InboxDryRunClient,
 	InboxEntryLink,
+	InboxEntryLinkInput,
 	InboxItem,
 	InboxItemSummary,
 	InboxLink,

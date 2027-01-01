@@ -56,6 +56,7 @@ async function createItemEntries(db: MigrationDb): Promise<void> {
 		.addColumn("item_id", "uuid", (column) => column.notNull().references("inbox.items.id").onDelete("cascade"))
 		.addColumn("collection", "text", (column) => column.notNull())
 		.addColumn("entry_id", "uuid", (column) => column.notNull())
+		.addColumn("used_at", MS_TIMESTAMP)
 		.addColumn("created_at", MS_TIMESTAMP, stampedNow)
 		.addPrimaryKeyConstraint("item_entries_pkey", ["item_id", "collection", "entry_id"])
 		.execute();

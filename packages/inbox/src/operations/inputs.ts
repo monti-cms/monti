@@ -31,7 +31,11 @@ const tagsInput = z
 
 const statusInput = z.enum(["inbox", "archived"]);
 
-const entryLinkInput = z.object({ collection: z.string(), entry_id: uuidInput });
+const entryLinkInput = z.object({
+	collection: z.string(),
+	entry_id: uuidInput,
+	used: z.boolean().optional().describe("이 글에 쓴 조각인지. 생략하면 저장된 표시를 그대로 둔다"),
+});
 
 /** 조각의 내용: 만들 때와 하나를 고칠 때 함께 받는다. */
 const contentShape = {

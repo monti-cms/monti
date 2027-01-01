@@ -5,6 +5,8 @@ import type {
 	FetchLinkInput,
 	InboxCreateInput,
 	InboxDeleteInput,
+	InboxEntryLink,
+	InboxEntryLinkInput,
 	InboxItem,
 	InboxItemSummary,
 	InboxLink,
@@ -26,8 +28,13 @@ export const doc = (...texts: string[]): Doc => ({
 	})),
 });
 
+/** 조각 한 행에 적을 값. 글 연결은 `used_at`을 적지 않으면 아직 쓰지 않은 것이다. */
+type StoredChange = Omit<Partial<StoredItem>, "entries"> & {
+	entries?: (Omit<InboxEntryLink, "used_at"> & Partial<InboxEntryLink>)[];
+};
+
 /** 조각 한 행. 적지 않은 값은 비어 있다. */
-export const stored = (change: Partial<StoredItem> = {}): StoredItem => ({
+export const stored = ({ entries = [], ...change }: StoredChange = {}): StoredItem => ({
 	id: crypto.randomUUID(),
 	title: null,
 	link_url: null,
@@ -39,19 +46,30 @@ export const stored = (change: Partial<StoredItem> = {}): StoredItem => ({
 	tags: [],
 	status: "inbox",
 	pinned_at: null,
-	entries: [],
+	entries: entries.map((link) => ({ used_at: null, ...link })),
 	created_at: new Date(Date.UTC(2027, 0, 1)),
 	updated_at: new Date(Date.UTC(2027, 0, 1)),
 	...change,
 });
 
-function columnsOf({ title, link, body, tags, status, entries }: InboxCreateInput): Partial<StoredItem> {
+/** 저장할 글 연결들. 서버처럼 `used`를 생략한 연결은 저장된 표시를 지키고, 이미 쓴 연결은 처음 표시한 시각을 지킨다. */
+const linksOf = (wanted: InboxEntryLinkInput[], current: InboxEntryLink[]): InboxEntryLink[] =>
+	wanted.map(({ collection, entry_id, used }) => {
+		const was = current.find((link) => link.entry_id === entry_id && link.collection === collection);
+		const used_at = used === false ? null : (was?.used_at ?? (used ? new Date() : null));
+		return { collection, entry_id, used_at };
+	});
+
+function columnsOf(
+	{ title, link, body, tags, status, entries }: InboxCreateInput,
+	current: StoredItem,
+): Partial<StoredItem> {
 	const given = {
 		title,
 		body,
 		tags,
 		status,
-		entries,
+		entries: entries && linksOf(entries, current.entries),
 		...(link === undefined
 			? {}
 			: {
@@ -126,8 +144,8 @@ export function createInboxStore(rows: StoredItem[]) {
 		},
 		create(input: InboxCreateInput): InboxItem {
 			const now = new Date();
-			const columns = { ...columnsOf(input), ...pinnedAtOf(input, stored()) };
-			const row = stored({ ...columns, created_at: now, updated_at: now });
+			const blank = stored();
+			const row = stored({ ...columnsOf(input, blank), ...pinnedAtOf(input, blank), created_at: now, updated_at: now });
 			rows.push(row);
 			return itemOf(row);
 		},
@@ -140,7 +158,7 @@ export function createInboxStore(rows: StoredItem[]) {
 			if (input.expected_updated_at !== undefined && input.expected_updated_at !== row.updated_at.toISOString()) {
 				throw new AdminClientError("CONFLICT", "읽어 둔 뒤 다른 수정이 먼저 저장되었다");
 			}
-			return itemOf(write(row, { ...columnsOf(input), ...pinnedAtOf(input, row) }));
+			return itemOf(write(row, { ...columnsOf(input, row), ...pinnedAtOf(input, row) }));
 		},
 		delete(input: InboxDeleteInput): void {
 			for (const id of "ids" in input ? input.ids : [input.id]) rows.splice(rows.indexOf(find(id)), 1);

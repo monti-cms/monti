@@ -28,10 +28,10 @@ async function updateOne(input: UpdateOneInput, ctx: WriteContext): Promise<Inbo
 	const pinned_at = pinnedAtOf(input.pinned, input.status ?? current.status, current.pinned_at);
 	const columns = { ...columnsOf(input), pinned_at };
 	rejectEmpty(columns, current);
-	const { added, removed } = diffLinks(current.entries, input.entries ?? current.entries);
-	await requireActiveEntries(ctx, added);
+	const changes = diffLinks(current.entries, input.entries ?? current.entries);
+	await requireActiveEntries(ctx, changes.added);
 	await syncMediaUses(ctx, id, columns.body, current.body ?? undefined);
-	const relinked = await applyLinks(ctx, id, added, removed);
+	const relinked = await applyLinks(ctx, id, changes);
 	await updateItem(ctx.db, id, columns, relinked);
 	return getItem({ id }, ctx);
 }

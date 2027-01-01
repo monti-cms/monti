@@ -67,7 +67,10 @@ it("INB-ADM-36 상세 창을 연 채 단추와 방향키로 목록의 앞뒤 조
 });
 
 it("INB-ADM-37 저장하는 중에 떠나면 저장이 끝나기를 기다렸다가 남은 변경이 있을 때만 묻는다", async () => {
-	const rows = notes("첫째", "둘째").map((row) => ({ ...row, entries: [{ collection: "posts", entry_id: "post-1" }] }));
+	const rows = notes("첫째", "둘째").map((row) => ({
+		...row,
+		entries: [{ collection: "posts", entry_id: "post-1", used_at: null }],
+	}));
 	const inbox = fakeInbox(rows);
 	const asked = vi.fn();
 	const watching = new MutationObserver(() => confirmation().query() && asked());

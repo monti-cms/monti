@@ -23,6 +23,16 @@ export interface InboxLink {
 export interface InboxEntryLink {
 	collection: string;
 	entry_id: string;
+	/** 이 글에 썼다고 표시한 시각. 아직 쓰지 않았으면 `null`. 글마다 따로 남는다. */
+	used_at: Date | null;
+}
+
+/** 조각에 저장할 글 연결 하나. */
+export interface InboxEntryLinkInput {
+	collection: string;
+	entry_id: string;
+	/** 이 글에 썼는지. 생략하면 저장된 표시를 그대로 둔다(새 연결이면 쓰지 않은 것이다). */
+	used?: boolean;
 }
 
 /** 태그 하나와 그 태그를 쓰는 조각 수. */
@@ -94,7 +104,7 @@ export interface InboxCreateInput {
 	status?: InboxStatus;
 	/** 인박스 맨 위에 고정할지. 보관한 조각은 고정할 수 없고, 고정한 조각을 보관하면 고정이 풀린다. */
 	pinned?: boolean;
-	entries?: InboxEntryLink[];
+	entries?: InboxEntryLinkInput[];
 }
 
 /** `inbox.update` 입력: 조각 하나(`id`)를 고치거나, 여러 조각(`ids`)의 상태를 한 번에 바꾼다. */
@@ -201,6 +211,7 @@ interface ItemEntriesTable {
 	item_id: string;
 	collection: string;
 	entry_id: string;
+	used_at: ColumnType<Date | null, Date | null | undefined, Date | null>;
 	created_at: TimestampColumn;
 }
 

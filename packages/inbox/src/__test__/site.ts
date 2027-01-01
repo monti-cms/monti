@@ -96,7 +96,10 @@ export function itemRows(db: Kysely<Database>) {
 
 /** `inbox.item_entries`의 모든 연결. */
 export function linkRows(db: Kysely<Database>) {
-	return inboxDb(db).selectFrom("inbox.item_entries").select(["item_id", "collection", "entry_id"]).execute();
+	return inboxDb(db)
+		.selectFrom("inbox.item_entries")
+		.select(["item_id", "collection", "entry_id", "used_at"])
+		.execute();
 }
 
 /** 본문이 켜진 컬렉션(`articles`)이나 `collection`의 모든 글 ID. 휴지통에 있는 글도 담는다. */
@@ -110,10 +113,10 @@ export function useRows(db: Kysely<Database>) {
 	return db.selectFrom("media_uses").selectAll().execute();
 }
 
-/** `collection`에 글 하나를 만들어 그 연결을 돌려준다. */
+/** `collection`에 글 하나를 만들어 아직 쓰지 않은 그 연결을 돌려준다. */
 export async function newEntry(monti: Monti, collection = "posts", folder_id?: string): Promise<InboxEntryLink> {
 	const entry = await monti.entries.create({ collection, locale: "ko", folder_id, fields: { title: "글" } });
-	return { collection, entry_id: entry.id };
+	return { collection, entry_id: entry.id, used_at: null };
 }
 
 /** 휴지통에 들어간 글 하나의 연결. */

@@ -14,6 +14,9 @@ const HOUR = 3_600_000;
 
 type Scenario = "default" | "extreme" | "empty";
 
+/** 데모 조각 하나에 적을 값. */
+type Piece = Parameters<typeof stored>[0] & object;
+
 /** 캡처 카드로 남긴 링크 조각. 본문은 주소 한 줄이고(안전하지 않은 주소는 글로만 남는다), `memo`를 적었으면 그 아래에 이어진다. */
 const link = (
 	url: string,
@@ -67,7 +70,7 @@ function syncMediaUses(state: Fixtures, rows: readonly StoredItem[]): Fixtures {
 }
 
 /** 링크 · 메모 · 그림 · 파일이 섞인 조각들. */
-function pieces({ media: files, entries: posts }: Fixtures): Partial<StoredItem>[] {
+function pieces({ media: files, entries: posts }: Fixtures): Piece[] {
 	const images = files.filter((file) => file.mime_type.startsWith("image/"));
 	/** 링크 그림으로 쓸 데모 이미지의 바깥 주소. */
 	const ogImage = (index: number) => (images[index]?.url ? `${location.origin}${images[index].url}` : null);
@@ -141,14 +144,15 @@ function pieces({ media: files, entries: posts }: Fixtures): Partial<StoredItem>
 }
 
 /** 이미 글로 옮겼거나 정리해 보관함에 넣어 둔 과거 조각들. 인박스 목록과 한눈에 구분된다. */
-function archivedPieces({ entries: posts }: Fixtures): Partial<StoredItem>[] {
+function archivedPieces({ entries: posts }: Fixtures): Piece[] {
 	const firstPost = posts.find((entry) => entry.collection === "posts");
 	return [
 		{
 			title: "블로그 리뉴얼 초안 메모",
 			body: doc("글 목록과 미디어 화면의 선택 표시를 하나로 통일하기로 했다."),
 			tags: ["회고", "설계"],
-			entries: firstPost ? [{ collection: "posts", entry_id: firstPost.id }] : [],
+			// 이미 글에 쓴 자료도 `자료` 패널에서 바로 보이게 한다.
+			entries: firstPost ? [{ collection: "posts", entry_id: firstPost.id, used_at: new Date(Date.now() - HOUR) }] : [],
 		},
 		{
 			...link(
@@ -177,7 +181,7 @@ function seed(state: Fixtures, scenario: Scenario): StoredItem[] {
 	if (scenario === "empty") return [];
 	const base = pieces(state);
 	const archived = archivedPieces(state);
-	const extreme: Partial<StoredItem>[] = [
+	const extreme: Piece[] = [
 		{
 			title: LONG,
 			body: doc(`https://example.com/${"path".repeat(60)}`),
@@ -312,7 +316,7 @@ export function createDemoClient({
 					store.write(item, {
 						status: "archived",
 						pinned_at: null,
-						entries: [...item.entries, { collection, entry_id: out.id }],
+						entries: [...item.entries, { collection, entry_id: out.id, used_at: null }],
 					});
 				}
 			},
