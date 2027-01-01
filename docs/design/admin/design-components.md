@@ -547,7 +547,7 @@ Bear · Obsidian처럼 기호까지 모두 보이는 마크다운 · MDX 원문�
 - `anchor`는 요소이거나, 지금 자리를 재어 돌려주는 `spot`(고른 글자 · 첫 줄 · 표의 한 열)이다. `null`이면 아무것도 띄우지 않는다.
 - 담긴 단추는 떠 있는 동안 늘 Tab 순서에 있다. 초점이 본문으로 돌아온 뒤에도 Tab으로 다시 들어간다.
 - `place`는 여섯 가지다. `block-left`는 블록 왼쪽 4px, 첫 줄 높이의 가운데(블록 손잡이), `selection-above`는 고른 글자 위 8px(서식 막대), `below-start`는 글자 아래 6px(슬래시 메뉴 · 링크 카드), `table-above` · `table-left`는 표 바깥 4px(표 손잡이), `over-box`는 상자 위에 같은 크기로 겹친 자리(놓을 자리 선 · 표의 `+` 띠 · 열 너비)다.
-- `selection-above`와 `below-start`는 자리가 모자라면 반대쪽으로 넘어가고, `within`을 주면 그 글 칸의 양옆을 벗어나지 않는다. 이 둘은 WorkspaceShell의 층에 선다.
+- `selection-above`와 `below-start`는 자리가 모자라면 반대쪽으로 넘어가고, `within`을 주면 그 글 칸의 양옆을 벗어나지 않는다. 이 둘은 WorkspaceShell의 층에 서고, 오른쪽 아래에 뜬 창(Monti 창 · 상태 줄 팝업)은 그 위에 뜬다. 열어서 고르거나 적고 나면 닫히는 판(슬래시 메뉴 · 플러그인 선택 창 · 속성 입력 창)은 `overPanels`를 주어 메뉴처럼 그 창 위에 세운다.
 - 나머지는 시킨 자리에 그대로 선다. ScrollArea 안에서 쓰며, 글과 함께 스크롤되고 끝에서 글자처럼 잘린다.
 
 #### FloatingBar · FloatingBarButton · FloatingBarSeparator
