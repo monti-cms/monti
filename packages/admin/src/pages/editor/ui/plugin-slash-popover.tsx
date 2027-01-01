@@ -47,7 +47,7 @@ export function PluginSlashPopover({ editor, site, request, onClose }: PluginSla
 	const insert = useCallback((blocks: readonly Block[]) => insertBodyBlocks(editor, site, blocks), [editor, site]);
 	const { Picker } = request.item;
 	return (
-		<Anchored anchor={request.anchor} place="below-start">
+		<Anchored anchor={request.anchor} place="below-start" overPanels>
 			<div ref={boxRef}>
 				<PluginErrorBoundary key={request.key} wrapError={(content) => <FloatingCard>{content}</FloatingCard>}>
 					<Picker api={api} context={context} insert={insert} onClose={close} />

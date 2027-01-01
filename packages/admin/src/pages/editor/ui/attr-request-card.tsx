@@ -37,7 +37,7 @@ export function AttrRequestCard({
 		onSubmit(attrs);
 	};
 	return (
-		<Anchored anchor={anchor} place="below-start" within={editor.view.dom.parentElement}>
+		<Anchored anchor={anchor} place="below-start" overPanels within={editor.view.dom.parentElement}>
 			<FloatingCard>
 				<div className="flex w-64 flex-col gap-3 p-2">
 					<p className="m-0 truncate font-semibold text-type-body">{custom.type}</p>

@@ -1,5 +1,7 @@
+import { Button, FloatingCard } from "@monti-cms/ui";
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, fireEvent, screen, waitFor, within } from "storybook/test";
+import { defineAdminPlugin } from "../entities/plugin/plugin.ts";
 import { collectByScrolling, scrollerOf, scrollToEnd } from "../fixtures/batches.ts";
 import { deployPlugin } from "../fixtures/plugins.tsx";
 import { fixturesOf } from "../fixtures/scenarios.ts";
@@ -402,6 +404,62 @@ export const RegressionPopupClearsBars: Story = {
 
 		await userEvent.click(within(row).getByRole("checkbox"));
 		await waitFor(() => expect(statusBarTop - box("workspace-floating").bottom).toBe(4));
+	},
+};
+
+const pickerPlugin = defineAdminPlugin({
+	name: "picker",
+	editorSlash: [
+		{
+			id: "main",
+			label: "골라 넣기",
+			Picker: ({ insert, onClose }) => (
+				<FloatingCard>
+					<Button
+						onClick={() => {
+							insert([{ id: "picked", type: "paragraph", content: [{ type: "text", text: "골라 넣은 문장" }] }]);
+							onClose();
+						}}
+					>
+						이 문장 넣기
+					</Button>
+				</FloatingCard>
+			),
+		},
+	],
+});
+
+export const RegressionSlashOverPopup: Story = {
+	name: "회귀: 900×800에서 배포 팝업과 겹친 자리에 슬래시 메뉴와 플러그인 선택 창을 열어도 팝업에 가리지 않는다",
+	args: { hash: "#/c/posts", plugins: [deployPlugin, pickerPlugin] },
+	globals: { viewport: { value: "narrow" } },
+	parameters: { viewport: { options: { narrow: { name: "900×800", styles: { width: "900px", height: "800px" } } } } },
+	play: async ({ canvas, userEvent }) => {
+		await userEvent.click(await canvas.findByRole("link", { name: "초안과 발행본" }, { timeout: 5000 }));
+		const body = await canvas.findByRole("textbox", { name: "본문" }, { timeout: 5000 });
+		await userEvent.click(canvas.getByRole("button", { name: /^배포/ }));
+		const popup = await screen.findByRole("region", { name: "배포" });
+		await userEvent.click(body);
+		await userEvent.keyboard(`${"{Enter}".repeat(8)}${"팝업 아래까지 이어지는 긴 문장 ".repeat(4)}/`);
+		/** `element` 가운데가 팝업과 겹친 자리인지, 그 자리에서 눌리는 것이 `element`인지. */
+		const place = (element: HTMLElement) => {
+			const { left, top, width, height } = element.getBoundingClientRect();
+			const [x, y] = [left + width / 2, top + height / 2];
+			const under = popup.getBoundingClientRect();
+			return {
+				overlaps: x > under.left && x < under.right && y > under.top && y < under.bottom,
+				pressed: element.contains(document.elementFromPoint(x, y)),
+			};
+		};
+		const option = await screen.findByRole("option", { name: "골라 넣기" });
+		option.scrollIntoView({ block: "nearest" });
+		await waitFor(() => expect(place(option)).toEqual({ overlaps: true, pressed: true }));
+		await userEvent.click(option);
+		const pick = await screen.findByRole("button", { name: "이 문장 넣기" });
+		await waitFor(() => expect(place(pick)).toEqual({ overlaps: true, pressed: true }));
+		await userEvent.click(pick);
+		await waitFor(() => expect(within(body).getByText("골라 넣은 문장")).toBeVisible());
+		expect(popup).toBeVisible();
 	},
 };
 
