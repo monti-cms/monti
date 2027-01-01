@@ -1,10 +1,11 @@
 import { expect, it } from "vitest";
 import { isLinkOnly, memoOf } from "./link.ts";
+import { pinGroups, withoutItems } from "./list.ts";
 import { neighborsOf } from "./neighbors.ts";
 
 const link = { url: "https://typesafe.ai/jev", title: "JEV", description: null, image: null, site_name: null };
 
-it("INB-ADM-39 링크뿐인 조각과 목록에서의 앞뒤 조각을 계산한다", () => {
+it("INB-ADM-39 링크뿐인 조각과 목록에서의 앞뒤 조각, 고정 묶음, 삭제한 조각을 뺀 목록을 계산한다", () => {
 	// INB-ADM-39.2
 	expect([neighborsOf(["a", "b", "c"], "b"), neighborsOf(["a", "b"], "a"), neighborsOf(["a", "b"], "b")]).toEqual([
 		{ position: 2, total: 3, previous: "a", next: "c" },
@@ -42,4 +43,27 @@ it("INB-ADM-39 링크뿐인 조각과 목록에서의 앞뒤 조각을 계산한
 			{ ...bare, link: null },
 		].map(isLinkOnly),
 	).toEqual([true, true, false, false, false, false]);
+
+	const [plain, pinned, later] = [
+		{ id: "a", pinned_at: null },
+		{ id: "b", pinned_at: "2027-01-01" },
+		{ id: "c", pinned_at: null },
+	];
+	// INB-ADM-39.6
+	expect([pinGroups([pinned, plain, later]), pinGroups([plain, later])]).toEqual([
+		{ pinned: [pinned], rest: [plain, later] },
+		{ pinned: [], rest: [plain, later] },
+	]);
+	const pages = [
+		{ items: [pinned, plain], total: 5 },
+		{ items: [later], total: 5 },
+	];
+	// INB-ADM-39.7
+	expect([withoutItems(pages, ["b", "c"]), withoutItems(pages, ["z"])]).toEqual([
+		[
+			{ items: [plain], total: 3 },
+			{ items: [], total: 3 },
+		],
+		pages,
+	]);
 });

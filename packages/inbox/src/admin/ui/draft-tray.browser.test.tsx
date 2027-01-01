@@ -90,7 +90,13 @@ it("INB-ADM-30 우클릭으로 담은 조각을 바구니 패널에서 열어 �
 	// INB-ADM-30.3
 	await expect.poll(kept).toEqual(["셋째"]);
 
-	await trayPanel().getByRole("button", { name: "비우기" }).click();
+	const clear = trayPanel().getByRole("button", { name: "비우기" });
+	const [emptying, making] = [clear, trayPanel().getByRole("button", { name: "초안 만들기" })].map((target) =>
+		target.element().getBoundingClientRect(),
+	);
+	// INB-ADM-30.5
+	expect([emptying.top === making.top, emptying.right < making.left]).toEqual([true, true]);
+	await clear.click();
 	// INB-ADM-30.4
 	await expect.poll(() => shown(trayPanel().getByText("담은 조각이 없어요"))).toBe(true);
 });
@@ -115,7 +121,10 @@ it("INB-ADM-31 보관됨 · 검색 · 보기를 바꾸거나 다른 화면에 �
 });
 
 it("INB-ADM-32 영구 삭제한 조각은 바구니에서도 빠지고 보관한 조각은 남는다", async () => {
-	openInbox(fakeInbox(notes("하나", "둘", "셋", "넷")));
+	const inbox = fakeInbox(notes("하나", "둘", "셋", "넷"));
+	const read = inbox.list.getMockImplementation();
+	if (!read) throw new Error("목록을 읽는 작업이 없다");
+	openInbox(inbox);
 	await keep("하나", "둘", "셋", "넷");
 	const confirm = () => confirmation().getByRole("button", { name: "삭제" }).click();
 
@@ -127,9 +136,17 @@ it("INB-ADM-32 영구 삭제한 조각은 바구니에서도 빠지고 보관한
 
 	await card("둘").click({ button: "right" });
 	await menuItem("삭제").click();
+	const answering = Promise.withResolvers<void>();
+	inbox.list.mockImplementation(async (input) => {
+		await answering.promise;
+		return read(input);
+	});
 	await confirm();
 	// INB-ADM-32.1
 	await expect.poll(trayName).toBe("초안 바구니 2");
+	// INB-ADM-32.3
+	await expect.poll(() => card("둘").query()).toBeNull();
+	answering.resolve();
 
 	await page.getByRole("checkbox", { name: "셋 선택" }).click();
 	await button("일괄 삭제").click();
@@ -146,7 +163,10 @@ it("INB-ADM-32 영구 삭제한 조각은 바구니에서도 빠지고 보관한
 
 it("INB-ADM-33 조각 하나의 본문으로 초안을 시작하고 초안을 만들면 바구니를 비운다", async () => {
 	const inbox = fakeInbox(
-		[stored({ title: "본문 있는 조각", body: doc("쓸 말") })],
+		[
+			stored({ title: "본문 있는 조각", body: doc("쓸 말") }),
+			stored({ link_url: "https://example.com/", link_title: "링크뿐", body: doc("https://example.com/") }),
+		],
 		[{ kind: "dropped_reference", item_id: "item-1", path: "body", refId: "gone" }],
 	);
 	openInbox(inbox);
@@ -173,6 +193,13 @@ it("INB-ADM-33 조각 하나의 본문으로 초안을 시작하고 초안을 �
 	await make();
 	// INB-ADM-33.3
 	await expect.poll(kept).toEqual([]);
+
+	await keep("링크뿐");
+	await trayPanel().getByRole("button", { name: "초안 만들기" }).click();
+	const asking = page.getByRole("dialog", { name: "초안 만들기" });
+	await asking.getByRole("button", { name: "만들기", exact: true }).hover();
+	// INB-ADM-33.4
+	expect(asking.getByRole("checkbox").elements()).toEqual([]);
 });
 
 it("INB-ADM-34 50개를 넘겨 담으면 앞의 50개만 담고 알리며 나머지는 고른 채로 남긴다", async () => {

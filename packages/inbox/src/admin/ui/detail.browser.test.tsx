@@ -189,9 +189,12 @@ it("INB-ADM-16 주소로 조각을 바로 열고 미디어의 쓰는 곳에 이�
 		stored({ id: "memo", title: "영감 메모" }),
 		stored({ id: "shot", body: { blocks: [{ id: "b1", type: "image", attrs: { mediaId: "m1" } }] } }),
 	]);
-	openInbox(inbox, { search: "?item=memo" });
+	const { navigate } = openInbox(inbox, { search: "?item=memo" });
 	// INB-ADM-16.1
 	await expect.poll(() => typedIn(title())).toBe("영감 메모");
+	await button("다음 조각").click();
+	// INB-ADM-16.3
+	await expect.poll(() => navigate.mock.lastCall).toEqual(["/p/inbox/inbox?item=shot", { replace: true }]);
 
 	const use = inboxAdmin.mediaUses?.find(({ kind }) => kind === "inbox");
 	if (!use) throw new Error("쓰는 곳이 등록되어 있지 않다");

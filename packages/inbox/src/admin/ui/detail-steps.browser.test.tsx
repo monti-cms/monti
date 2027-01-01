@@ -66,7 +66,7 @@ it("INB-ADM-36 상세 창을 연 채 단추와 방향키로 목록의 앞뒤 조
 });
 
 it("INB-ADM-37 저장하는 중에 떠나면 저장이 끝나기를 기다렸다가 남은 변경이 있을 때만 묻는다", async () => {
-	const rows = notes("첫째", "둘째");
+	const rows = notes("첫째", "둘째").map((row) => ({ ...row, entries: [{ collection: "posts", entry_id: "post-1" }] }));
 	const inbox = fakeInbox(rows);
 	const write = inbox.update.getMockImplementation();
 	if (!write) throw new Error("저장하는 작업이 없다");
@@ -89,7 +89,7 @@ it("INB-ADM-37 저장하는 중에 떠나면 저장이 끝나기를 기다렸다
 		await button("저장 중").hover({ force: true });
 		return gate;
 	};
-	openInbox(inbox);
+	const { navigate } = openInbox(inbox);
 	await card("첫째").click();
 
 	const moving = await saveHeld("고친 첫째");
@@ -126,11 +126,23 @@ it("INB-ADM-37 저장하는 중에 떠나면 저장이 끝나기를 기다렸다
 	await expect.poll(() => shown(confirmation())).toBe(true);
 	await confirmation().getByRole("button", { name: "취소" }).click();
 
-	await saveHeld("답이 없는 저장");
+	const late = await saveHeld("늦게 끝난 저장");
 	await button("닫기").click();
 	// INB-ADM-37.3
 	await expect.poll(() => shown(confirmation()), { timeout: 4000 }).toBe(true);
+	late.resolve();
+	// INB-ADM-37.4
+	await expect.poll(() => [confirmation().query(), detail().query()]).toEqual([null, null]);
 	watching.disconnect();
+
+	await card("늦게 끝난 저장").click();
+	const reading = await saveHeld("글로 떠나기 전 저장");
+	await detail().getByRole("link", { name: "posts" }).click();
+	// INB-ADM-37.5
+	expect(navigate).not.toHaveBeenCalled();
+	reading.resolve();
+	// INB-ADM-37.5
+	await expect.poll(() => navigate.mock.calls).toEqual([["/c/posts/post-1"]]);
 });
 
 it("INB-ADM-38 어떤 조각이든 제목 다음에 본문을 보이고 링크는 그 아래에 붙인다", async () => {

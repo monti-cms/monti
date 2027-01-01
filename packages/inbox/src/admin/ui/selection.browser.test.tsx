@@ -26,10 +26,15 @@ async function pickTwo() {
 	await bar().getByText("2개 선택").hover();
 }
 
-/** 고른 둘을 바구니에 담고 초안 만들기 창을 연다. */
-async function promotePicks() {
+/** 고른 둘을 바구니에 담고 바구니를 연다. */
+async function keepPicks() {
 	await bar().getByRole("button", { name: "초안에 담기" }).click();
 	await trayButton().click();
+}
+
+/** 고른 둘을 바구니에 담고 초안 만들기 창을 연다. */
+async function promotePicks() {
+	await keepPicks();
 	await trayPanel().getByRole("button", { name: "초안 만들기" }).click();
 }
 
@@ -48,7 +53,22 @@ it("INB-ADM-19 체크박스로 고른 여러 카드를 초안에 담아 빈 초�
 	// INB-ADM-19.1
 	expect(bar().element().textContent).toContain("2개 선택");
 
-	await promotePicks();
+	await card("첫째").click();
+	await detail().getByRole("textbox", { name: "제목" }).fill("고친 첫째");
+	await button("저장").click();
+	await detail().getByText("저장했어요").hover();
+	await button("닫기").click();
+	await keepPicks();
+	// INB-ADM-19.4
+	await expect
+		.poll(() =>
+			trayPanel()
+				.getByRole("link")
+				.elements()
+				.map((link) => link.textContent),
+		)
+		.toEqual(["고친 첫째", "둘째"]);
+	await trayPanel().getByRole("button", { name: "초안 만들기" }).click();
 	await promoteDialog().getByRole("button", { name: "만들기", exact: true }).click();
 	// INB-ADM-19.2
 	await expect

@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { setTimeout as sleep } from "node:timers/promises";
 import type { Doc } from "@monti-cms/core";
 import { afterEach, beforeEach, expect, it } from "vitest";
 import { codeOf, codesOf } from "../__test__/database";
@@ -250,4 +251,46 @@ it("INB-UPD-9 여러 조각을 서로 반대 순서로 동시에 수정하고 �
 	expect([null, "NOT_FOUND"]).toContain(updated);
 	// INB-UPD-9.3
 	expect(await itemRows(site.db)).toEqual([]);
+});
+
+it("INB-UPD-10 고정한 조각은 목록 맨 앞에 오고 보관하면 고정이 풀린다", async () => {
+	const ids: string[] = [];
+	for (const title of ["첫째", "둘째", "셋째", "넷째"]) {
+		ids.push((await site.inbox.create({ title })).id);
+		await sleep(2);
+	}
+	const [first, second, third] = ids;
+	const pin = async (id: string, pinned = true) => {
+		const { pinned_at } = await site.inbox.update({ id, pinned });
+		await sleep(2);
+		return pinned_at;
+	};
+	const listed = async (order: "asc" | "desc") => (await site.inbox.list({ order })).items.map(({ title }) => title);
+
+	const firstPinned = await pin(first);
+	await pin(second);
+	await pin(third);
+	// INB-UPD-10.1
+	expect([await listed("desc"), await listed("asc")]).toEqual([
+		["셋째", "둘째", "첫째", "넷째"],
+		["셋째", "둘째", "첫째", "넷째"],
+	]);
+	// INB-UPD-10.2
+	expect([firstPinned, await pin(first), await pin(second, false)]).toEqual([expect.any(Date), firstPinned, null]);
+
+	await pin(second);
+	await site.inbox.update({ id: first, status: "archived" });
+	await site.inbox.update({ ids: [second], status: "archived" });
+	await site.inbox.promote({ ids: [third], collection: "articles", locale: "ko" });
+	const { items } = await site.inbox.list({ status: "archived" });
+	// INB-UPD-10.3
+	expect(new Map(items.map((item) => [item.id, item.pinned_at]))).toEqual(
+		new Map([
+			[first, null],
+			[second, null],
+			[third, null],
+		]),
+	);
+	// INB-UPD-10.4
+	expect(await codeOf(site.inbox.update({ id: first, pinned: true }))).toBe("BAD_REQUEST");
 });
