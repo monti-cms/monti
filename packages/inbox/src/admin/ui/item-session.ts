@@ -34,13 +34,19 @@ function changesOf({ title, tags, body }: ItemDraft, saved: ItemDraft): Omit<Ite
 	};
 }
 
-export function createItemSession(item: InboxDetail, update: (change: ItemChange) => Promise<InboxDetail>) {
+export function createItemSession(
+	item: InboxDetail,
+	update: (change: ItemChange) => Promise<InboxDetail>,
+	options: { canAutosave?: () => boolean } = {},
+) {
 	const { id, title, tags, body } = item;
 	const first: ItemDraft = { title: title ?? "", tags, body };
 	let state: ItemState = { draft: first, saved: first, saving: false };
 	let updatedAt = item.updated_at;
 	let queue: Promise<unknown> = Promise.resolve();
 	let timer: ReturnType<typeof setTimeout> | undefined;
+	let paused = false;
+	let discarded = false;
 	const listeners = new Set<() => void>();
 
 	const set = (change: Partial<ItemState>) => {
@@ -48,7 +54,10 @@ export function createItemSession(item: InboxDetail, update: (change: ItemChange
 		for (const listener of listeners) listener();
 	};
 	const inLine = (write: () => Promise<void>): Promise<void> => {
-		const done = queue.then(write);
+		const done = queue.then(() => {
+			if (discarded) return;
+			return write();
+		});
 		queue = done.catch(() => {});
 		return done;
 	};
@@ -57,18 +66,33 @@ export function createItemSession(item: InboxDetail, update: (change: ItemChange
 	};
 	const flush = async () => {
 		clearTimeout(timer);
+		if (discarded) return;
 		const { draft, saved } = state;
 		if (draft === saved) return;
 		set({ saving: true, failure: undefined });
 		try {
 			await send(changesOf(draft, saved));
-			set({ saving: false, stored: true, saved: draft });
+			if (!discarded) set({ saving: false, stored: true, saved: draft });
 		} catch (error) {
-			set({ saving: false, failure: codeOf(error) === "CONFLICT" ? "conflict" : "error" });
+			if (!discarded) set({ saving: false, failure: codeOf(error) === "CONFLICT" ? "conflict" : "error" });
 			throw error;
 		}
 	};
 	const save = () => inLine(flush);
+	const schedule = () => {
+		clearTimeout(timer);
+		// 다른 곳에서 먼저 고쳤거나 버렸거나 확인 창이 열려 있으면 자동 저장을 미룬다.
+		if (discarded || paused || state.failure === "conflict" || state.draft === state.saved) return;
+		timer = setTimeout(() => {
+			if (discarded || paused) return;
+			// 슬래시 메뉴가 열려 있으면 `/` 문자가 자동 저장되지 않게 닫힐 때까지 미룬다.
+			if (options.canAutosave && !options.canAutosave()) {
+				schedule();
+				return;
+			}
+			void save().catch(() => {});
+		}, AUTOSAVE_DELAY);
+	};
 	return {
 		getState: () => state,
 		subscribe: (listener: () => void) => {
@@ -77,9 +101,7 @@ export function createItemSession(item: InboxDetail, update: (change: ItemChange
 		},
 		change: (change: Partial<ItemDraft>) => {
 			set({ draft: { ...state.draft, ...change } });
-			clearTimeout(timer);
-			// 다른 곳에서 먼저 고쳤으면 다시 보내도 거절될 뿐이다.
-			if (state.failure !== "conflict") timer = setTimeout(() => void save().catch(() => {}), AUTOSAVE_DELAY);
+			schedule();
 		},
 		/** 저장할 것이 있으면 지금 저장한다. 실패하면 거절하고, 까닭은 `failure`에 남는다. */
 		save,
@@ -89,6 +111,21 @@ export function createItemSession(item: InboxDetail, update: (change: ItemChange
 				await flush();
 				await send({ status });
 			}),
+		/** 이탈 확인 창이 열린 동안 자동 저장을 멈춘다. */
+		pause: () => {
+			paused = true;
+			clearTimeout(timer);
+		},
+		/** 이탈을 취소하면 멈췄던 자동 저장을 다시 켠다. */
+		resume: () => {
+			paused = false;
+			schedule();
+		},
+		/** 변경을 버리고 닫는다. 줄에 선 저장도 모두 건너뛴다. */
+		discard: () => {
+			discarded = true;
+			clearTimeout(timer);
+		},
 		/** 저절로 저장하기를 그만둔다. */
 		stop: () => clearTimeout(timer),
 	};

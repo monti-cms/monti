@@ -26,6 +26,36 @@ const media = (type: "image" | "file", mediaId: string | undefined): Block => ({
 	attrs: { mediaId },
 });
 
+/** 본문 블록 트리에서 참조하는 미디어 ID를 뽑는다. */
+function mediaIdsIn(blocks: readonly Block[] | undefined): string[] {
+	if (!blocks) return [];
+	return blocks.flatMap(({ attrs = {}, children = [] }) => [
+		...[attrs.mediaId, ...(Array.isArray(attrs.mediaIds) ? attrs.mediaIds : [])].filter(
+			(id): id is string => typeof id === "string" && id !== "",
+		),
+		...mediaIdsIn(children),
+	]);
+}
+
+/** 데모 조각의 본문 미디어 참조를 픽스처의 `media[].uses`에 맞춘다. */
+function syncMediaUses(state: Fixtures, rows: readonly StoredItem[]): Fixtures {
+	const byMedia = new Map<string, { source_kind: string; source_id: string; field_path: string }[]>();
+	for (const row of rows) {
+		for (const mediaId of new Set(mediaIdsIn(row.body?.blocks))) {
+			const list = byMedia.get(mediaId) ?? [];
+			list.push({ source_kind: "inbox", source_id: row.id, field_path: "body" });
+			byMedia.set(mediaId, list);
+		}
+	}
+	return {
+		...state,
+		media: state.media.map((file) => ({
+			...file,
+			uses: [...file.uses.filter((use) => use.source_kind !== "inbox"), ...(byMedia.get(file.id) ?? [])],
+		})),
+	};
+}
+
 /** 링크 · 메모 · 그림 · 파일이 섞인 조각들. */
 function pieces({ media: files, entries: posts }: Fixtures): Partial<StoredItem>[] {
 	const images = files.filter((file) => file.mime_type.startsWith("image/"));
@@ -185,7 +215,10 @@ export function createDemoClient({
 	};
 	const on = <I>(kind: "read" | "write" | "effect", run: (input: I) => unknown) => ({
 		kind,
-		handle: (_state: Fixtures, input: unknown) => ({ out: run(input as I) }),
+		handle: (state: Fixtures, input: unknown) => {
+			const out = run(input as I);
+			return kind === "write" ? { out, next: syncMediaUses(state, rows) } : { out };
+		},
 	});
 	const client = createMemoryClient({
 		scenario,
@@ -211,5 +244,6 @@ export function createDemoClient({
 		},
 	});
 	rows.push(...seed(client.getSnapshot(), scenario));
+	client.updateSnapshot((state) => syncMediaUses(state, rows));
 	return client;
 }

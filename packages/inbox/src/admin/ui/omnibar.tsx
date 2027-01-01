@@ -8,9 +8,14 @@ import { safeUrl, siteOf } from "./item-text.ts";
 import { type useCapture, useLinkPreview } from "./use-capture.ts";
 
 /** 저장할 링크의 미리보기. 읽지 못했어도 주소는 저장할 수 있다. */
-function LinkPreview({ input }: { input: Extract<OmniInput, { kind: "link" }> }) {
+function LinkPreview({
+	input,
+	preview: { data, isError },
+}: {
+	input: Extract<OmniInput, { kind: "link" }>;
+	preview: ReturnType<typeof useLinkPreview>;
+}) {
 	const { m } = useInboxUi();
-	const { data, isError } = useLinkPreview(input);
 	if (!data && !isError) {
 		return (
 			<div role="status" aria-label={m.loading}>
@@ -89,12 +94,21 @@ export interface OmnibarProps {
 export function Omnibar({ value, onValueChange, capture, hasStorage }: OmnibarProps) {
 	const { m } = useInboxUi();
 	const input = parseOmniInput(value);
-	const preview = useLinkPreview(input).data;
+	const preview = useLinkPreview(input);
+	const latest = useRef(value);
+	latest.current = value;
 	const save = () => {
-		if (input.kind !== "empty") void capture.save(input, preview, () => onValueChange(""));
+		if (input.kind === "empty") return;
+		const submitted = value;
+		// 저장이 끝나기 전에 새로 적은 글은 지우지 않는다.
+		void capture.save(input, preview.data, () => {
+			if (latest.current === submitted) onValueChange("");
+		});
 	};
 	const onKeyDown = (event: KeyboardEvent) => {
 		if (event.key !== "Enter" || !(event.target instanceof HTMLInputElement) || isComposingKey(event)) return;
+		// 일반 텍스트 검색 중 습관적 Enter로 메모가 생기지 않게, 메모는 단추나 Cmd/Ctrl+Enter로만 저장한다.
+		if (input.kind === "memo" && !(event.metaKey || event.ctrlKey)) return;
 		event.preventDefault();
 		save();
 	};
@@ -110,13 +124,13 @@ export function Omnibar({ value, onValueChange, capture, hasStorage }: OmnibarPr
 					name="inbox"
 				/>
 				{input.kind === "empty" ? null : (
-					<Button variant="primary" loading={capture.pending === "save"} onClick={save}>
+					<Button variant="primary" loading={capture.saving} onClick={save}>
 						{input.kind === "link" ? m.saveLink : m.saveMemo}
 					</Button>
 				)}
-				<UploadButton loading={capture.pending === "upload"} hasStorage={hasStorage} onUpload={capture.upload} />
+				<UploadButton loading={capture.uploading} hasStorage={hasStorage} onUpload={capture.upload} />
 			</div>
-			{input.kind === "link" ? <LinkPreview input={input} /> : null}
+			{input.kind === "link" ? <LinkPreview input={input} preview={preview} /> : null}
 			{capture.error ? <Banner tone="error">{capture.error}</Banner> : null}
 		</search>
 	);

@@ -6,6 +6,7 @@ export interface DetailFooterProps {
 	status: InboxStatus;
 	busy: boolean;
 	saving: boolean;
+	dirty: boolean;
 	onStatus: () => void;
 	onRemove: () => void;
 	onSave: () => void;
@@ -13,7 +14,16 @@ export interface DetailFooterProps {
 }
 
 /** 상세 창의 맨 아래 한 줄: 왼쪽은 정리, 오른쪽은 저장과 초안. */
-export function DetailFooter({ status, busy, saving, onStatus, onRemove, onSave, onPromote }: DetailFooterProps) {
+export function DetailFooter({
+	status,
+	busy,
+	saving,
+	dirty,
+	onStatus,
+	onRemove,
+	onSave,
+	onPromote,
+}: DetailFooterProps) {
 	const { m } = useInboxUi();
 	return (
 		<>
@@ -25,7 +35,7 @@ export function DetailFooter({ status, busy, saving, onStatus, onRemove, onSave,
 					{m.remove}
 				</Button>
 			</div>
-			<Button size="sm" loading={saving} disabled={busy} onClick={onSave}>
+			<Button size="sm" loading={saving} disabled={busy || !dirty} onClick={onSave}>
 				{m.save}
 			</Button>
 			<Button variant="primary" size="sm" disabled={busy} onClick={onPromote}>

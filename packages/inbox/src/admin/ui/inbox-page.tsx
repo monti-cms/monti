@@ -141,10 +141,10 @@ function useOpenItem(search: string) {
 		openId,
 		leave,
 		open: setOpenId,
-		close: () => {
+		close: (options?: { navigated?: boolean }) => {
 			setOpenId(null);
-			// 닫은 조각이 주소에 남으면 같은 링크로 다시 열 수 없다.
-			if (requested !== null) api.navigate("/p/inbox/inbox", { replace: true });
+			// 닫은 조각이 주소에 남으면 같은 링크로 다시 열 수 없다. 단, 초안 등 다른 경로로 이미 옮겼으면 덮어쓰지 않는다.
+			if (!options?.navigated && requested !== null) api.navigate("/p/inbox/inbox", { replace: true });
 		},
 	};
 }
@@ -158,9 +158,16 @@ export function InboxPage({ search = "" }: Pick<AdminPluginPageProps, "search">)
 	const capture = useCapture();
 	const hasStorage = useHasStorage(api);
 	const drop = useFileDrop(hasStorage === true, capture.upload);
-	const picks = usePicks();
 	const promotion = usePromote();
+	const [bulkBusy, setBulkBusy] = useState(false);
+	const picks = usePicks(bulkBusy || promotion.pending);
 	const item = useOpenItem(search);
+	const resetPromote = promotion.reset;
+	// 고른 조각이 바뀌면 이전 승격 오류를 지운다.
+	useEffect(() => {
+		void picks.ids;
+		resetPromote();
+	}, [picks.ids, resetPromote]);
 	return (
 		<>
 			{/* 상세 창은 이 칸 밖에 둔다. 창의 본문에 놓은 파일이 여기까지 올라와 조각이 하나 더 생기지 않게 한다. */}
@@ -170,7 +177,9 @@ export function InboxPage({ search = "" }: Pick<AdminPluginPageProps, "search">)
 					sidePanelBeside
 					header={<PageHeader title={m.title} meta={list.total === undefined ? undefined : m.count(list.total)} />}
 					sidePanel={
-						picks.picking ? <SelectionPanel picks={picks} promotion={promotion} status={filters.status} /> : undefined
+						picks.picking ? (
+							<SelectionPanel picks={picks} promotion={promotion} status={filters.status} onBusyChange={setBulkBusy} />
+						) : undefined
 					}
 				>
 					{/* 끊기지 않는 긴 글이 화면을 옆으로 밀지 않게, 너비는 담긴 것이 아니라 화면이 정한다. */}

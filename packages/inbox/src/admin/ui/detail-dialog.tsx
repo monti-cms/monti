@@ -11,7 +11,7 @@ import {
 	Textarea,
 } from "@monti-cms/ui";
 import { useQuery } from "@tanstack/react-query";
-import { type RefObject, useEffect, useRef } from "react";
+import { type DragEvent, type RefObject, useCallback, useEffect, useRef } from "react";
 import { codeOf, ensureUploadFolder, type InboxDetail } from "./client.ts";
 import { DetailFooter } from "./detail-footer.tsx";
 import { useInboxUi } from "./inbox-context.tsx";
@@ -41,41 +41,60 @@ function LoadFailure({ error, onRetry }: { error: unknown; onRetry: () => void }
 	);
 }
 
-/** 한 열로 이어지는 조각의 내용: 링크 · 제목 · 태그 · 연결된 글 · 본문. */
+/** 한 열로 이어지는 조각의 내용: 링크 · 제목 · 본문 · 태그 · 연결된 글. */
 function Editor({
 	item,
 	state,
 	session,
+	revision,
+	busy,
 	error,
+	onReload,
 }: {
 	item: InboxDetail;
 	state: ItemState;
 	session: ItemSession;
+	revision: number;
+	busy: boolean;
 	error: string | undefined;
+	onReload: () => void;
 }) {
 	const { api, m, mediaFolder } = useInboxUi();
 	const { draft, failure } = state;
 	const message = failure === undefined ? error : failure === "conflict" ? m.conflict : m.saveError;
 	return (
 		<div className="mx-auto flex w-full max-w-155 flex-col gap-5">
-			{message ? <Banner tone="error">{message}</Banner> : null}
+			{message ? (
+				<Banner tone="error">
+					<span className="flex items-center justify-between gap-2">
+						<span>{message}</span>
+						{failure === "conflict" ? (
+							<Button size="xs" onClick={onReload}>
+								{m.reload}
+							</Button>
+						) : null}
+					</span>
+				</Banner>
+			) : null}
 			{item.link ? <SourceCard link={item.link} /> : null}
 			<Textarea
 				variant="title"
 				rows={1}
+				disabled={busy}
 				aria-label={m.titleField}
 				placeholder={m.titleField}
 				value={draft.title}
 				onChange={(event) => session.change({ title: event.target.value.replaceAll("\n", " ") })}
 			/>
-			{/* 본문 편집기는 비어 있어도 키가 커서, 태그와 연결된 글을 그 아래 두면 스크롤해야 보인다. */}
-			<TagEditor tags={draft.tags} onChange={(tags) => session.change({ tags })} />
-			<LinkedEntries entries={item.entries} />
 			<DocEditor
-				doc={item.body ?? EMPTY_BODY}
+				key={revision}
+				doc={draft.body ?? EMPTY_BODY}
+				readOnly={busy}
 				onChange={(body) => session.change({ body })}
 				uploadFolderId={() => ensureUploadFolder(api, mediaFolder)}
 			/>
+			<TagEditor tags={draft.tags} disabled={busy} onChange={(tags) => session.change({ tags })} />
+			<LinkedEntries entries={item.entries} />
 		</div>
 	);
 }
@@ -93,42 +112,65 @@ function SaveStatus({ state }: { state: ItemState }) {
 
 export interface DetailDialogProps {
 	id: string;
-	/** 버려도 되는 것을 확인한 뒤 창을 닫는다. */
-	onClosed: () => void;
+	/** 버려도 되는 것을 확인한 뒤 창을 닫는다. 이미 다른 화면으로 옮겨 가는 중이면 `navigated: true`다. */
+	onClosed: (options?: { navigated?: boolean }) => void;
 	/** 다른 조각을 열기 전에 저장하지 않은 변경을 버려도 되는지 묻는 함수를 여기에 둔다. */
 	leave: RefObject<() => Promise<boolean>>;
 }
+
+/** 모달 안 본문 편집기 바깥에 파일을 놓아도 브라우저가 파일을 열어 화면을 떠나지 않게 막는다. */
+const blockOuterFileDrop = (event: DragEvent) => {
+	if (!event.dataTransfer.types.includes("Files")) return;
+	if (event.target instanceof Element && event.target.closest(".ProseMirror")) return;
+	event.preventDefault();
+};
 
 /** 조각 하나를 읽고 고치는 한 열짜리 창. */
 export function DetailDialog({ id, onClosed, leave }: DetailDialogProps) {
 	const { api, m } = useInboxUi();
 	const query = useQuery(itemOptions(api, id));
-	const { session, state } = useItemSession(query.data);
+	const { session, state, revision, reset } = useItemSession(query.data);
 	const { confirmDiscard } = useUnsavedGuard(state !== undefined && state.draft !== state.saved);
-	const actions = useItemActions(id, session, onClosed);
+	const actions = useItemActions(id, session, () => onClosed());
 	const { promotion, asking, setAsking } = actions;
 	const item = query.data;
+	const askLeave = useCallback(async () => {
+		session?.pause();
+		const left = await confirmDiscard();
+		if (left) session?.discard();
+		else session?.resume();
+		return left;
+	}, [confirmDiscard, session]);
 	// 확인 창을 누르는 것이 이 창의 바깥을 누른 것으로 다시 들어와도 한 번만 묻는다.
 	const closing = useRef(false);
 	const close = async () => {
-		if (closing.current) return;
+		if (closing.current || actions.busy) return;
 		closing.current = true;
-		if (await confirmDiscard()) onClosed();
+		if (await askLeave()) onClosed();
 		closing.current = false;
 	};
 	useEffect(() => {
-		leave.current = confirmDiscard;
+		leave.current = askLeave;
 		return () => {
 			leave.current = async () => true;
 		};
-	}, [leave, confirmDiscard]);
+	}, [leave, askLeave]);
+	const reload = async () => {
+		const { data } = await query.refetch();
+		if (data) reset(data);
+	};
+	const heading = item
+		? `${new Intl.DateTimeFormat(api.language, { dateStyle: "medium" }).format(new Date(item.created_at))} · ${
+				item.status === "inbox" ? m.title : m.archived
+			}`
+		: m.detail;
 
 	return (
 		<Dialog
 			open
 			size="lg"
 			onOpenChange={() => void close()}
-			title={m.detail}
+			title={heading}
 			closeLabel={m.close}
 			headerActions={state ? <SaveStatus state={state} /> : undefined}
 			actions={
@@ -137,21 +179,38 @@ export function DetailDialog({ id, onClosed, leave }: DetailDialogProps) {
 						status={item.status}
 						busy={actions.busy}
 						saving={state.saving}
+						dirty={state.draft !== state.saved || state.failure !== undefined}
 						onStatus={() => void actions.toggleStatus(item.status)}
 						onRemove={() => setAsking("remove")}
 						onSave={() => void session.save().catch(() => {})}
-						onPromote={() => setAsking("promote")}
+						onPromote={() => {
+							promotion.reset();
+							setAsking("promote");
+						}}
 					/>
 				) : undefined
 			}
 		>
 			{item && session && state ? (
 				// 본문 손잡이가 글과 함께 스크롤되고 잘리게, 스크롤은 창이 아니라 이 칸이 한다.
-				<div className="flex h-full flex-col">
+				<section
+					aria-label={heading}
+					className="flex h-full flex-col"
+					onDragOver={blockOuterFileDrop}
+					onDrop={blockOuterFileDrop}
+				>
 					<ScrollArea corner="none">
-						<Editor item={item} state={state} session={session} error={actions.error} />
+						<Editor
+							item={item}
+							state={state}
+							session={session}
+							revision={revision}
+							busy={actions.busy}
+							error={actions.error}
+							onReload={() => void reload()}
+						/>
 					</ScrollArea>
-				</div>
+				</section>
 			) : query.isError ? (
 				<LoadFailure error={query.error} onRetry={() => void query.refetch()} />
 			) : (
@@ -174,7 +233,10 @@ export function DetailDialog({ id, onClosed, leave }: DetailDialogProps) {
 			<PromoteDialog
 				open={asking === "promote" && promotion.made === undefined}
 				promotion={promotion}
-				onClose={() => setAsking(undefined)}
+				onClose={() => {
+					promotion.reset();
+					setAsking(undefined);
+				}}
 				onPromote={() => void actions.promote()}
 			/>
 			<PromoteWarnings promotion={promotion} onClose={onClosed} />

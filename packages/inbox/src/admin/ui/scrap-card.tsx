@@ -1,8 +1,9 @@
-import { BlockBarPlace, BlockBox, FloatingBar, ItemLink, Thumbnail } from "@monti-cms/ui";
+import { BlockBarPlace, BlockBox, FloatingBar, Icon, ItemLink } from "@monti-cms/ui";
+import { Paperclip } from "lucide-react";
 import type { ReactNode } from "react";
 import type { InboxListItem } from "./client.ts";
 import { useInboxUi } from "./inbox-context.tsx";
-import { itemPath, nameOf, safeUrl, siteOf } from "./item-text.ts";
+import { isFallbackName, isFileLike, itemPath, nameOf, safeUrl, siteOf } from "./item-text.ts";
 import { ItemTools, PickOrder } from "./item-tools.tsx";
 import { activateItem, type ItemsViewProps } from "./item-view.ts";
 import { MediaImage } from "./media-image.tsx";
@@ -24,31 +25,46 @@ function CardLink({ item, picks, onOpen, children }: CardProps & { children: Rea
 	);
 }
 
-/** 카드의 글: 사이트 · 이름 · 발췌 · 태그. 글이 없는 그림은 이름만 화면 읽기에 남긴다. */
+/** 카드의 글: 사이트 · 이름 · 발췌 · 태그. 글이 없는 그림은 대체 이름을 화면 읽기에만 남긴다. */
 function CardText(card: CardProps) {
 	const { m } = useInboxUi();
 	const { link, excerpt, tags, title, preview_media_id } = card.item;
 	const name = nameOf(card.item, m);
 	const heading = title || link?.title;
 	const more = heading ? excerpt || link?.description : undefined;
-	if (preview_media_id && !heading && !excerpt && !link && tags.length === 0) {
+	const fallback = isFallbackName(card.item);
+	const fileLike = isFileLike(card.item);
+	// 제목·글·링크가 없는 이미지 카드는 그림 아래에 불필요한 `이미지` 글자를 그리지 않는다.
+	if (preview_media_id && !heading && !excerpt && !link) {
 		return (
-			<CardLink {...card}>
-				<span className="sr-only">{name}</span>
-			</CardLink>
+			<>
+				<CardLink {...card}>
+					<span className="sr-only">{name}</span>
+				</CardLink>
+				{tags.length > 0 ? (
+					<span className="block w-full min-w-0 truncate px-3.5 py-2.5 text-left text-ink-soft text-type-caption">
+						{tags.map((tag) => `#${tag}`).join(" ")}
+					</span>
+				) : null}
+			</>
 		);
 	}
 	return (
 		<span className="flex w-full min-w-0 flex-col gap-1.5 p-4 text-left">
-			{link ? <span className="truncate text-type-caption">{siteOf(link)}</span> : null}
+			{link ? <span className="truncate pe-10 text-ink-soft text-type-caption">{siteOf(link)}</span> : null}
 			<CardLink {...card}>
-				<span className={`whitespace-normal break-words ${heading ? "line-clamp-3" : "line-clamp-8 font-normal"}`}>
-					{name}
+				<span
+					className={`flex items-center gap-1.5 whitespace-normal break-words ${link ? "" : "pe-10"} ${
+						fallback ? "font-normal text-ink-soft" : heading ? "line-clamp-3" : "line-clamp-8 font-normal"
+					}`}
+				>
+					{fileLike ? <Icon icon={Paperclip} size="sm" soft /> : null}
+					<span className="min-w-0">{name}</span>
 				</span>
 			</CardLink>
-			{more ? <span className="line-clamp-4 break-words text-type-menu">{more}</span> : null}
+			{more ? <span className="line-clamp-4 break-words text-ink-soft text-type-menu">{more}</span> : null}
 			{tags.length > 0 ? (
-				<span className="truncate text-type-caption">{tags.map((tag) => `#${tag}`).join(" ")}</span>
+				<span className="truncate text-ink-soft text-type-caption">{tags.map((tag) => `#${tag}`).join(" ")}</span>
 			) : null}
 		</span>
 	);
@@ -60,29 +76,25 @@ export function ScrapCard(card: CardProps) {
 	const { m } = useInboxUi();
 	const order = picks.ids.indexOf(item.id) + 1;
 	const image = safeUrl(item.link?.image);
-	// 그림이 없는 카드는 첫 줄이 오른쪽 위까지 차므로 아래쪽에 세운다.
-	const placement = item.preview_media_id || image ? "inset-top-right" : "inset-bottom-right";
 	return (
 		<article className="group/card">
-			<BlockBox pointable selected={order > 0} corner="control">
-				<Thumbnail size="preview">
-					<span className="flex w-full min-w-0 flex-col">
-						{item.preview_media_id ? (
-							<MediaImage id={item.preview_media_id} />
-						) : image ? (
-							<img src={image} alt="" loading="lazy" draggable={false} className="block h-auto w-full" />
-						) : null}
-						<CardText {...card} />
-					</span>
-				</Thumbnail>
+			<BlockBox surface="fill" pointable selected={order > 0} corner="block">
+				<span className="flex w-full min-w-0 flex-col">
+					{item.preview_media_id ? (
+						<MediaImage id={item.preview_media_id} />
+					) : image ? (
+						<img src={image} alt="" loading="lazy" draggable={false} className="block h-auto w-full" />
+					) : null}
+					<CardText {...card} />
+				</span>
 				{order > 0 ? (
-					<BlockBarPlace placement={placement}>
+					<BlockBarPlace placement="inset-top-right">
 						<PickOrder order={order} />
 					</BlockBarPlace>
 				) : null}
 				{picks.picking ? null : (
 					<div className="opacity-0 transition-opacity focus-within:opacity-100 group-focus-within/card:opacity-100 group-hover/card:opacity-100">
-						<BlockBarPlace placement={placement}>
+						<BlockBarPlace placement="inset-top-right">
 							<FloatingBar label={m.tools(nameOf(item, m))}>
 								<ItemTools item={item} onPick={() => picks.toggle(item)} />
 							</FloatingBar>

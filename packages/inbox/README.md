@@ -71,6 +71,27 @@ const { entry, warnings } = await items.promote({
 await items.delete({ ids: [saved.id] });
 ```
 
+### 3. Mount the Admin UI plugin
+
+```tsx
+import "@monti-cms/admin/styles.css";
+import "@monti-cms/inbox/admin.css";
+import { MontiAdmin } from "@monti-cms/admin";
+import inboxAdmin, { createInboxAdminPlugin } from "@monti-cms/inbox/admin";
+
+// Default media folder ("inbox")
+<MontiAdmin endpoint="/api/monti" plugins={[inboxAdmin]} />;
+
+// Or customize the root media folder for inbox uploads
+<MontiAdmin endpoint="/api/monti" plugins={[createInboxAdminPlugin({ mediaFolder: "scraps" })]} />;
+```
+
+Run the standalone in-memory preview (`http://localhost:5176`) during development:
+
+```bash
+pnpm --filter @monti-cms/inbox dev
+```
+
 ## Behavior
 
 - **Lightweight scraps (`inbox.items`, `inbox.item_entries`)**: Scraps do not require `slug`, `locale`, or publication state. Body content uses Monti's core `Doc` format and synchronizes media references via `media_uses` (`source_kind: "inbox"`).
@@ -82,3 +103,4 @@ await items.delete({ ids: [saved.id] });
 
 - `inbox(options?)`: Core server plugin (`name: "@monti-cms/inbox"`).
 - `inboxOf(monti | tx)`: Type-safe accessor exposing all 8 operations on `Monti`, 7 inside `monti.transaction` (without `fetchLink`), and 4 write operations inside `monti.dryRun` (`create`, `update`, `delete`, `promote`).
+- `@monti-cms/inbox/admin`: Default `inboxAdmin` plugin and `createInboxAdminPlugin({ mediaFolder? })` factory registering the sidebar `Inbox` page (masonry/list view, omni-bar capture, single-column detail modal, multi-select promotion panel), editor status-bar `References` popup, and Media `Used in` resolver. Import `@monti-cms/inbox/admin.css` alongside `@monti-cms/admin/styles.css`.

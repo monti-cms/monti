@@ -73,13 +73,18 @@ export function useLinkedItems(api: AdminPluginApi, context: AdminPluginContext)
 	});
 }
 
-/** 상태와 상관없이 인박스 전체에서 찾은 조각들. */
-export const useInboxSearch = (api: AdminPluginApi, search: string) =>
-	useQuery({
+/** 상태와 상관없이 인박스 전체에서 찾은 조각들(이어 불러오기). */
+export function useInboxSearch(api: AdminPluginApi, search: string) {
+	const query = useInfiniteQuery({
 		queryKey: ["inbox", "search", search],
-		queryFn: ({ signal }) => inboxOf(api).list(buildInboxListInput({ search, limit: 50, offset: 0 }), { signal }),
+		queryFn: ({ pageParam, signal }) =>
+			inboxOf(api).list(buildInboxListInput({ search, limit: 50, offset: pageParam }), { signal }),
+		initialPageParam: 0,
+		getNextPageParam: (_last, pages) => nextInboxOffset(pages),
 		placeholderData: keepPreviousData,
 	});
+	return { query, items: query.data?.pages.flatMap((page) => page.items) ?? [] };
+}
 
 /** 파일 저장소가 있는 사이트인지. 아직 모르면 `undefined`다. 관리자의 설정 조회와 같은 캐시를 쓴다. */
 export const useHasStorage = (api: AdminPluginApi): boolean | undefined =>

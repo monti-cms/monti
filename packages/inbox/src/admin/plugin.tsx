@@ -19,9 +19,9 @@ export interface InboxAdminPluginOptions {
 /** 미디어 상세의 `쓰는 곳`에 보일 조각의 이름과 자리. */
 function useItemUse(id: string, api: AdminPluginApi) {
 	const { data, error } = useQuery(itemOptions(api, id));
+	if (codeOf(error) === "NOT_FOUND") return null;
 	// 제목 없는 조각도 `null`이면 링크까지 사라지므로 대신할 이름을 준다.
-	if (data) return { label: nameOf(data, MESSAGES[api.language]), to: itemPath(id) };
-	return codeOf(error) === "NOT_FOUND" ? null : undefined;
+	return data ? { label: nameOf(data, MESSAGES[api.language]), to: itemPath(id) } : undefined;
 }
 
 /** 인박스 화면: 사이드바의 `인박스`, 편집기 상태 줄의 `자료`, 미디어의 `쓰는 곳`. */
@@ -32,7 +32,7 @@ export function createInboxAdminPlugin(options: InboxAdminPluginOptions = {}): A
 		pages: [
 			{
 				id: "inbox",
-				label: "인박스",
+				label: (language) => MESSAGES[language].title,
 				icon: Inbox,
 				useBadge: useInboxTotal,
 				Component: ({ api, search }) => (
@@ -45,7 +45,7 @@ export function createInboxAdminPlugin(options: InboxAdminPluginOptions = {}): A
 		statusBar: [
 			{
 				id: "references",
-				label: "자료",
+				label: ({ language = "ko" }) => MESSAGES[language].references,
 				icon: Paperclip,
 				when: canShowEntryReferences,
 				useBadge: (api, context) => useLinkedItems(api, context).data?.total || undefined,

@@ -166,7 +166,7 @@ it("INB-ADM-15 삭제는 확인한 뒤에만 하고 조각 하나로 만든 초�
 	await asking.getByRole("combobox", { name: "컬렉션" }).click();
 	await page.getByRole("option", { name: "글", exact: true }).click();
 	await asking.getByRole("combobox", { name: "언어" }).click();
-	await page.getByRole("option", { name: "ko", exact: true }).click();
+	await page.getByRole("option", { name: "한국어 (ko)", exact: true }).click();
 	await asking.getByRole("button", { name: "만들기", exact: true }).click();
 	// INB-ADM-15.2
 	await expect

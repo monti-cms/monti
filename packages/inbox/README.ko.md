@@ -71,6 +71,27 @@ const { entry, warnings } = await items.promote({
 await items.delete({ ids: [saved.id] });
 ```
 
+### 3. 어드민 UI 플러그인 연결
+
+```tsx
+import "@monti-cms/admin/styles.css";
+import "@monti-cms/inbox/admin.css";
+import { MontiAdmin } from "@monti-cms/admin";
+import inboxAdmin, { createInboxAdminPlugin } from "@monti-cms/inbox/admin";
+
+// 기본 미디어 폴더("inbox") 사용
+<MontiAdmin endpoint="/api/monti" plugins={[inboxAdmin]} />;
+
+// 인박스 업로드용 최상위 미디어 폴더 이름 변경
+<MontiAdmin endpoint="/api/monti" plugins={[createInboxAdminPlugin({ mediaFolder: "scraps" })]} />;
+```
+
+개발 중 메모리 데모 프리뷰(`http://localhost:5176`)를 바로 띄워 확인할 수 있습니다.
+
+```bash
+pnpm --filter @monti-cms/inbox dev
+```
+
 ## 동작 규칙
 
 - **발행 전제가 없는 가벼운 조각 (`inbox.items`, `inbox.item_entries`)**: `slug`, `locale`, 발행 상태 없이 링크·메모·이미지를 자유롭게 수집합니다. 본문은 코어 `Doc` 규격을 사용하며 미디어 참조는 `media_uses`(`source_kind: "inbox"`)로 동기화됩니다.
@@ -82,3 +103,4 @@ await items.delete({ ids: [saved.id] });
 
 - `inbox(options?)`: 코어 서버 플러그인(`name: "@monti-cms/inbox"`).
 - `inboxOf(monti | tx)`: `Monti`에서는 8종 전체, `monti.transaction`에서는 `fetchLink`를 뺀 7종, `monti.dryRun`에서는 쓰기 4종(`create`, `update`, `delete`, `promote`)만 타입 안전하게 노출하는 보조 함수.
+- `@monti-cms/inbox/admin`: 사이드바 `인박스` 페이지(메이슨리·리스트 보기, 상단 옴니바 수집, 단일 컬럼 상세 모달, 다중 선택 승격 패널), 글 편집기 상태 줄 `자료` 팝업, 미디어 `쓰는 곳` 연결을 등록하는 기본 `inboxAdmin` 및 `createInboxAdminPlugin({ mediaFolder? })`. 스타일은 `@monti-cms/admin/styles.css`와 함께 `@monti-cms/inbox/admin.css`를 불러옵니다.

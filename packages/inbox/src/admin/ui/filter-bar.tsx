@@ -38,6 +38,10 @@ function TagFilter({ status, tag, onTagChange }: TagFilterProps) {
 				<ToggleButton size="sm" pressed={false} onClick={() => setOpen(true)}>
 					{m.moreTags(tags.length - shown.length)}
 				</ToggleButton>
+			) : open && tags.length > SHOWN_TAGS ? (
+				<ToggleButton size="sm" pressed={false} onClick={() => setOpen(false)}>
+					{m.collapseTags}
+				</ToggleButton>
 			) : null}
 		</fieldset>
 	);

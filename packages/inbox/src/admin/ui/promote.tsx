@@ -1,11 +1,21 @@
 import { Banner, Button, ConfirmDialog, Dialog, Field, Select } from "@monti-cms/ui";
-import { useRef, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import { formatPromoteWarning } from "../model/warning.ts";
 import { inboxOf } from "./client.ts";
 import { useInboxUi } from "./inbox-context.tsx";
 import { useSchema } from "./queries.ts";
 
 // 조각을 글 초안으로 만드는 일. 상세 창과 여러 조각 패널이 함께 쓴다.
+
+/** 언어 코드를 사람이 읽기 쉬운 이름으로 바꾼다(`"ko"` → `"한국어 (ko)"`). */
+function localeLabel(code: string, language: string): string {
+	try {
+		const name = new Intl.DisplayNames([language], { type: "language" }).of(code);
+		return name && name !== code ? `${name} (${code})` : code;
+	} catch {
+		return code;
+	}
+}
 
 /** 초안을 만들 컬렉션과 언어. 처음에는 스키마의 첫 번째 것들이다. */
 function usePromoteTarget() {
@@ -16,7 +26,7 @@ function usePromoteTarget() {
 		value,
 		label: label ?? value,
 	}));
-	const locales = (schema?.locales ?? []).map((value) => ({ value, label: value }));
+	const locales = (schema?.locales ?? []).map((value) => ({ value, label: localeLabel(value, api.language) }));
 	return {
 		collections,
 		locales,
@@ -85,6 +95,8 @@ export function usePromote() {
 			setPending(false);
 		}
 	};
+	const close = useCallback(() => setMade(undefined), []);
+	const reset = useCallback(() => setError(undefined), []);
 	return {
 		target,
 		ready: collection !== "" && locale !== "",
@@ -92,31 +104,37 @@ export function usePromote() {
 		error,
 		made,
 		promote,
-		close: () => setMade(undefined),
-		reset: () => setError(undefined),
+		close,
+		reset,
 	};
 }
 
 export type Promotion = ReturnType<typeof usePromote>;
 
 /** 초안은 만들었지만 옮기지 못한 것이 있을 때. 읽고 나서 새 글로 간다. */
-export function PromoteWarnings({ promotion, onClose }: { promotion: Promotion; onClose?: () => void }) {
+export function PromoteWarnings({
+	promotion,
+	onClose,
+}: {
+	promotion: Promotion;
+	onClose?: (options?: { navigated?: boolean }) => void;
+}) {
 	const { api, m } = useInboxUi();
 	const { made, close } = promotion;
-	const finish = () => {
+	const finish = (navigated = false) => {
 		close();
-		onClose?.();
+		onClose?.({ navigated });
 	};
 	return (
 		<ConfirmDialog
 			open={made !== undefined}
-			onOpenChange={finish}
+			onOpenChange={() => finish(false)}
 			title={m.promoted}
 			confirmLabel={m.openDraft}
 			cancelLabel={m.close}
 			onConfirm={() => {
 				if (made) api.navigate(made.path);
-				finish();
+				finish(made !== undefined);
 			}}
 		>
 			<ul className="m-0 flex list-none flex-col gap-1 p-0 text-type-menu">

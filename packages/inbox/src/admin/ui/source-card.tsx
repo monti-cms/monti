@@ -1,4 +1,4 @@
-import { ButtonLink, Icon, Thumbnail } from "@monti-cms/ui";
+import { BlockBox, ButtonLink, Icon } from "@monti-cms/ui";
 import { ArrowUpRight } from "lucide-react";
 import type { InboxLink } from "../../types.ts";
 import { useInboxUi } from "./inbox-context.tsx";
@@ -10,15 +10,15 @@ export function SourceCard({ link }: { link: InboxLink }) {
 	const source = safeUrl(link.url);
 	const image = safeUrl(link.image);
 	return (
-		<Thumbnail size="preview">
+		<BlockBox surface="fill" corner="block">
 			<span className="flex w-full min-w-0 items-stretch text-left">
 				<span className="flex min-w-0 flex-1 flex-col items-start gap-1 p-4">
-					<span className="max-w-full truncate text-type-caption">{siteOf(link)}</span>
+					<span className="max-w-full truncate text-ink-soft text-type-caption">{siteOf(link)}</span>
 					{link.title ? (
 						<span className="line-clamp-2 break-words font-semibold text-ink text-type-control">{link.title}</span>
 					) : null}
 					{link.description ? (
-						<span className="line-clamp-2 break-words text-type-label">{link.description}</span>
+						<span className="line-clamp-2 break-words text-ink-soft text-type-label">{link.description}</span>
 					) : null}
 					{source ? (
 						<span className="pt-1">
@@ -35,6 +35,6 @@ export function SourceCard({ link }: { link: InboxLink }) {
 					</span>
 				) : null}
 			</span>
-		</Thumbnail>
+		</BlockBox>
 	);
 }

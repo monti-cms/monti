@@ -14,12 +14,12 @@ const NONE: Picks = { ids: [], known: new Map() };
 /** 창이나 목록이 열려 있으면 Escape는 그것을 닫는 데 쓴다. */
 const OWN_ESCAPE = "[role=dialog], [role=alertdialog], [role=listbox], [role=searchbox], input, textarea";
 
-/** 고른 조각들. 고른 순서가 초안으로 합치는 순서다. */
-export function usePicks() {
+/** 고른 조각들. 고른 순서가 초안으로 합치는 순서다. `locked`가 참이면 진행 중인 작업이 끝나기 전까지 Escape 해제를 막는다. */
+export function usePicks(locked = false) {
 	const [{ ids, known }, setPicks] = useState(NONE);
 	const picking = ids.length > 0;
 	useEffect(() => {
-		if (!picking) return;
+		if (!picking || locked) return;
 		const onKeyDown = (event: KeyboardEvent) => {
 			if (event.key !== "Escape" || event.defaultPrevented || isComposingKey(event)) return;
 			if (event.target instanceof Element && event.target.closest(OWN_ESCAPE)) return;
@@ -27,7 +27,7 @@ export function usePicks() {
 		};
 		window.addEventListener("keydown", onKeyDown);
 		return () => window.removeEventListener("keydown", onKeyDown);
-	}, [picking]);
+	}, [picking, locked]);
 	const items = useMemo(() => ids.flatMap((id) => known.get(id) ?? []), [ids, known]);
 	return {
 		ids,
