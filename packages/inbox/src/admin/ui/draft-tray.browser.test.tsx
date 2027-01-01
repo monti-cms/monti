@@ -7,6 +7,7 @@ import {
 	confirmation,
 	detail,
 	fakeInbox,
+	goTo,
 	notes,
 	openInbox,
 	searchBox,
@@ -105,7 +106,7 @@ it("INB-ADM-31 보관됨 · 검색 · 보기를 바꾸거나 다른 화면에 �
 	const inbox = fakeInbox([stored({ title: "새 조각" }), stored({ title: "옛 조각", status: "archived" })]);
 	const { revisit } = openInbox(inbox);
 	await keep("새 조각");
-	await radio("보관됨").click();
+	await goTo("보관됨");
 	await keep("옛 조각");
 	await radio("리스트").click();
 	await searchBox().fill("없는 말");
@@ -162,10 +163,12 @@ it("INB-ADM-32 영구 삭제한 조각은 바구니에서도 빠지고 보관한
 });
 
 it("INB-ADM-33 조각 하나의 본문으로 초안을 시작하고 초안을 만들면 바구니를 비운다", async () => {
+	const longUrl = `https://example.com/${"a".repeat(230)}`;
 	const inbox = fakeInbox(
 		[
 			stored({ title: "본문 있는 조각", body: doc("쓸 말") }),
 			stored({ link_url: "https://example.com/", link_title: "링크뿐", body: doc("https://example.com/") }),
+			stored({ link_url: longUrl, link_title: "긴 주소", body: doc(longUrl, "꼭 옮길 메모") }),
 		],
 		[{ kind: "dropped_reference", item_id: "item-1", path: "body", refId: "gone" }],
 	);
@@ -200,6 +203,13 @@ it("INB-ADM-33 조각 하나의 본문으로 초안을 시작하고 초안을 �
 	await asking.getByRole("button", { name: "만들기", exact: true }).hover();
 	// INB-ADM-33.4
 	expect(asking.getByRole("checkbox").elements()).toEqual([]);
+	await asking.getByRole("button", { name: "닫기" }).click();
+
+	await trayPanel().getByRole("button", { name: "비우기" }).click();
+	await keep("꼭 옮길 메모");
+	await trayPanel().getByRole("button", { name: "초안 만들기" }).click();
+	// INB-ADM-33.5
+	await expect.poll(() => shown(asking.getByRole("checkbox", { name: "본문 내용을 초안에 담아 시작" }))).toBe(true);
 });
 
 it("INB-ADM-34 50개를 넘겨 담으면 앞의 50개만 담고 알리며 나머지는 고른 채로 남긴다", async () => {

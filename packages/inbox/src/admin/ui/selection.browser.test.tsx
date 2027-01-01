@@ -7,6 +7,7 @@ import {
 	DRAFT_ENTRY,
 	detail,
 	fakeInbox,
+	goTo,
 	heldFailure,
 	notes,
 	openInbox,
@@ -104,7 +105,7 @@ it("INB-ADM-20 고른 것을 Escape로 풀고 하단 막대에서 한꺼번에 �
 	// INB-ADM-20.2
 	await expect.poll(() => bar().query()).toBeNull();
 
-	await page.getByRole("radio", { name: "보관됨" }).click();
+	await goTo("보관됨");
 	await pickTwo();
 	await bar().getByRole("button", { name: "일괄 삭제" }).click();
 	await confirmation().getByText("2개를 삭제할까요?").hover();

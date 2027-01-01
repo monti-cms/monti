@@ -57,7 +57,10 @@ it("INB-LST-1 목록 조회는 본문 대신 앞부분 200자 발췌문과 첫 �
 		},
 	});
 
-	const { items } = await site.inbox.list();
+	const url = `https://example.com/${"a".repeat(230)}`;
+	await site.inbox.create({ link: { url }, body: { blocks: [paragraph(url), paragraph("꼭 옮길 메모")] } });
+
+	const [linked, ...items] = (await site.inbox.list()).items;
 
 	// INB-LST-1.1
 	expect(items.map((item) => ({ has_body: item.has_body, body: "body" in item }))).toEqual([
@@ -67,6 +70,8 @@ it("INB-LST-1 목록 조회는 본문 대신 앞부분 200자 발췌문과 첫 �
 	expect(items[0].excerpt).toBe(`${lines[0]} ${lines[1]} ${"다".repeat(49)}`);
 	// INB-LST-1.3
 	expect(items[0].preview_media_id).toBe(first);
+	// INB-LST-1.4
+	expect(linked.excerpt).toBe("꼭 옮길 메모");
 });
 
 it("INB-LST-2 목록 조회는 정렬 기준·방향·페이지 크기·오프셋과 동률 보조 정렬을 지켜 같은 스냅샷에서 돌려준다", async () => {

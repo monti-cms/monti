@@ -8,6 +8,7 @@ import {
 	detail,
 	failure,
 	fakeInbox,
+	holdUpdate,
 	notes,
 	openInbox,
 	shown,
@@ -68,22 +69,11 @@ it("INB-ADM-36 상세 창을 연 채 단추와 방향키로 목록의 앞뒤 조
 it("INB-ADM-37 저장하는 중에 떠나면 저장이 끝나기를 기다렸다가 남은 변경이 있을 때만 묻는다", async () => {
 	const rows = notes("첫째", "둘째").map((row) => ({ ...row, entries: [{ collection: "posts", entry_id: "post-1" }] }));
 	const inbox = fakeInbox(rows);
-	const write = inbox.update.getMockImplementation();
-	if (!write) throw new Error("저장하는 작업이 없다");
-	/** 다음 저장을 붙들어 두고, 놓아주는 함수를 돌려준다. */
-	const hold = () => {
-		const gate = Promise.withResolvers<void>();
-		inbox.update.mockImplementationOnce(async (input) => {
-			await gate.promise;
-			return write(input);
-		});
-		return gate;
-	};
 	const asked = vi.fn();
 	const watching = new MutationObserver(() => confirmation().query() && asked());
 	watching.observe(document.body, { childList: true, subtree: true });
 	const saveHeld = async (text: string) => {
-		const gate = hold();
+		const gate = holdUpdate(inbox);
 		await title().fill(text);
 		await button("저장").click();
 		await button("저장 중").hover({ force: true });

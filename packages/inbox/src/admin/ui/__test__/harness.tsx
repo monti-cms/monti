@@ -66,6 +66,18 @@ export async function listAnswered(inbox: FakeInbox, count: number) {
 	await new Promise((resolve) => setTimeout(resolve, 50));
 }
 
+/** 다음 `inbox.update`를 붙들어 두고, 놓아주는 손잡이를 돌려준다. */
+export function holdUpdate(inbox: FakeInbox) {
+	const write = inbox.update.getMockImplementation();
+	if (!write) throw new Error("저장하는 작업이 없다");
+	const gate = Promise.withResolvers<void>();
+	inbox.update.mockImplementationOnce(async (input) => {
+		await gate.promise;
+		return write(input);
+	});
+	return gate;
+}
+
 /** 관리자 클라이언트의 작업 하나를 지켜보거나(`run` 없이) 바꿔 끼운다. */
 export function spyOn(client: MemoryClient, resource: "folders" | "media", action: string, run?: () => unknown) {
 	const actions = client[resource] as unknown as Record<string, (input: unknown) => Promise<unknown>>;
@@ -218,6 +230,11 @@ export const typedIn = (target: Locator): string | undefined => (target.query() 
 
 /** 이름이 같은 단추. */
 export const button = (name: string) => page.getByRole("button", { name, exact: true });
+/** 머리의 제목 메뉴에서 `인박스`나 `보관됨`으로 옮긴다. */
+export async function goTo(place: "인박스" | "보관됨") {
+	await page.getByRole("heading", { level: 1 }).getByRole("button").click();
+	await page.getByRole("menuitem", { name: place, exact: true }).click();
+}
 /** 조각의 상세 모달. */
 export const detail = () => page.getByRole("dialog");
 /** 되돌리기 어려운 일을 한 번 더 묻는 확인 창. */

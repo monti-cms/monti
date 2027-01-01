@@ -9,6 +9,7 @@ import {
 	detail,
 	failure,
 	fakeInbox,
+	goTo,
 	notes,
 	openInbox,
 	readHook,
@@ -68,7 +69,7 @@ it("INB-ADM-2 목록과 태그를 불러와 두 보기로 보고 끝까지 이�
 
 it("INB-ADM-3 태그 · 검색 · 상태로 목록을 좁힌다", async () => {
 	const inbox = fakeInbox([
-		stored({ title: "시스템 그림", tags: ["설계"] }),
+		stored({ title: "시스템 그림", tags: ["설계"], pinned_at: new Date(Date.UTC(2027, 0, 1)) }),
 		stored({ title: "다른 것", tags: ["AI"] }),
 		stored({ title: "지난 것", status: "archived" }),
 	]);
@@ -85,7 +86,19 @@ it("INB-ADM-3 태그 · 검색 · 상태로 목록을 좁힌다", async () => {
 	// INB-ADM-3.2
 	await expect.poll(() => inbox.list.mock.lastCall?.[0]).toMatchObject({ search: "시스템" });
 
-	await radio("보관됨").click();
+	const read = inbox.list.getMockImplementation();
+	const answering = Promise.withResolvers<void>();
+	inbox.list.mockImplementation(async (input) => {
+		await answering.promise;
+		return read?.(input) ?? { items: [], total: 0 };
+	});
+	await card("시스템 그림").hover();
+	await goTo("보관됨");
+	// INB-ADM-3.3
+	await expect.poll(() => page.getByRole("heading", { level: 1 }).query()?.textContent).toBe("보관됨");
+	// INB-ADM-3.4
+	expect([card("시스템 그림").query(), page.getByText("고정됨").query()]).toEqual([null, null]);
+	answering.resolve();
 	// INB-ADM-3.3
 	await expect.poll(() => inbox.list.mock.lastCall?.[0]).toMatchObject({ status: "archived" });
 	// INB-ADM-3.3
@@ -94,10 +107,16 @@ it("INB-ADM-3 태그 · 검색 · 상태로 목록을 좁힌다", async () => {
 
 it("INB-ADM-4 관리자 언어가 영어면 상태와 보기 방식도 영어다", async () => {
 	openInbox(fakeInbox(notes("Note")), { language: "en" });
+	await button("Inbox").click();
 	// INB-ADM-4.1
-	await expect.poll(() => shown(radio("Inbox"))).toBe(true);
-	// INB-ADM-4.1
-	await expect.poll(() => shown(radio("Archived"))).toBe(true);
+	await expect
+		.poll(() =>
+			page
+				.getByRole("menuitem")
+				.elements()
+				.map((item) => item.textContent),
+		)
+		.toEqual(["Inbox", "Archived"]);
 	// INB-ADM-4.1
 	await expect.poll(() => shown(radio("List"))).toBe(true);
 	// INB-ADM-4.1
@@ -105,16 +124,35 @@ it("INB-ADM-4 관리자 언어가 영어면 상태와 보기 방식도 영어다
 });
 
 it("INB-ADM-40 카드는 링크를 제목과 도메인으로 보이고 본문에 남긴 주소는 다시 보이지 않는다", async () => {
-	const url = "https://typesafe.ai/jev";
-	const scrap = (title: string, text: string) =>
-		stored({ link_url: url, link_title: title, body: { blocks: captureParagraphs(text, url) } });
-	openInbox(fakeInbox([scrap("주소뿐", url), scrap("붙은 링크", `${url}\n읽고 정리하기`)]));
+	const url = "https://www.typesafe.ai/jev";
+	const scrap = (title: string, link_url: string, memo = "") =>
+		stored({
+			link_url,
+			link_title: title,
+			link_site_name: "타입 안전 연구소",
+			body: { blocks: captureParagraphs(`${link_url}\n${memo}`, link_url) },
+		});
+	openInbox(
+		fakeInbox([
+			scrap("주소뿐", url),
+			scrap("붙은 링크", url, "읽고 정리하기"),
+			scrap("긴 주소", `${url}/${"a".repeat(230)}`, "꼭 옮길 메모"),
+		]),
+	);
 	const lines = (name: string) =>
 		(page.getByRole("article").filter({ hasText: name }).query() as HTMLElement | null)?.innerText.split(/\n+/);
 	// INB-ADM-40.1
 	await expect.poll(() => lines("주소뿐")).toEqual(["주소뿐", "typesafe.ai"]);
 	// INB-ADM-40.2
 	expect(lines("붙은 링크")).toEqual(["읽고 정리하기", "붙은 링크", "typesafe.ai"]);
+	// INB-ADM-40.4
+	expect(lines("긴 주소")).toEqual(["꼭 옮길 메모", "긴 주소", "typesafe.ai"]);
+	const tools = page.getByRole("article").filter({ hasText: "주소뿐" }).getByRole("toolbar");
+	// INB-ADM-40.5
+	expect([...tools.element().querySelectorAll("a, button")].map((each) => each.getAttribute("aria-label"))).toEqual([
+		"원문",
+		"상단 고정",
+	]);
 
 	// 띠는 누름을 아래의 카드 링크로 흘려보내므로 글자가 있는 자리를 누른다.
 	await page.getByText("붙은 링크", { exact: true }).click({ force: true });

@@ -5,6 +5,7 @@ import inboxAdmin from "../index.ts";
 import {
 	button,
 	editorContext,
+	failure,
 	fakeInbox,
 	heldFailure,
 	listAnswered,
@@ -93,6 +94,59 @@ it("INB-ADM-23 자료 패널에서 본문에 넣고 연결을 풀며 인박스�
 		});
 	// INB-ADM-23.2
 	await expect.poll(() => invalidate.mock.calls).toContainEqual(["inbox"]);
+});
+
+it("INB-ADM-43 자료 패널에서 조각을 열면 이름은 머리에, 글은 본문에, 단추는 바닥에 고정된다", async () => {
+	const lines = Array.from({ length: 60 }, (_, index) => `문단 ${index + 1}`);
+	const long = stored({
+		title: "긴 조각",
+		link_url: "https://typesafe.ai/jev",
+		link_title: "JEV",
+		body: doc(...lines),
+		entries: [to("entry-1")],
+	});
+	const inbox = fakeInbox([long]);
+	inbox.get.mockRejectedValueOnce(failure("INTERNAL_ERROR"));
+	const { insertBodyBlocks } = openReferences(inbox, editorContext("entry-1"));
+	await page.getByRole("link", { name: "긴 조각" }).click();
+	const disabled = (name: string) => button(name).query()?.matches(":disabled");
+	// INB-ADM-43.1
+	await expect.poll(() => shown(page.getByText("조각을 불러오지 못했어요"))).toBe(true);
+	// INB-ADM-43.1
+	expect([disabled("본문에 넣기"), disabled("복사")]).toEqual([true, true]);
+
+	await button("다시 시도").click();
+	const source = page.getByRole("link", { name: /^원문/ });
+	// INB-ADM-43.2
+	await expect.poll(() => shown(source)).toBe(true);
+	// INB-ADM-43.2
+	expect(
+		page
+			.getByText("긴 조각")
+			.elements()
+			.map((element) => element.closest("h2") !== null),
+	).toEqual([true]);
+	// INB-ADM-43.2
+	expect(source.element().getBoundingClientRect().top).toBeGreaterThan(
+		page.getByText("문단 60").element().getBoundingClientRect().bottom,
+	);
+
+	source.element().scrollIntoView();
+	const panel = page.getByRole("region", { name: "긴 조각" }).element().getBoundingClientRect();
+	// INB-ADM-43.3
+	await expect.poll(() => source.element().getBoundingClientRect().bottom).toBeLessThan(panel.bottom);
+	const floor = ["본문에 넣기", "복사", "원본 열기", "연결 해제"].map((name) =>
+		button(name).element().getBoundingClientRect(),
+	);
+	// INB-ADM-43.3
+	expect(floor.every(({ top, bottom }) => top > panel.bottom - 64 && bottom < panel.bottom)).toBe(true);
+
+	await button("본문에 넣기").click();
+	// INB-ADM-43.4
+	await expect.poll(() => insertBodyBlocks.mock.calls[0]?.[0].length).toBe(61);
+	await button("연결 해제").click();
+	// INB-ADM-43.4
+	await expect.poll(() => shown(page.getByText("연결한 자료가 없어요"))).toBe(true);
 });
 
 it("INB-ADM-24 잇는 동안 다시 누를 수 없고 실패하면 알린다", async () => {

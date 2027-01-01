@@ -219,12 +219,13 @@
 <details>
 <summary><strong><code>INB-LST-1</code></strong> 목록 조회는 본문 대신 앞부분 200자 발췌문과 첫 첨부 이미지 ID만 담은 요약을 돌려준다</summary>
 
-- **전제**: 250자 텍스트와 외부 `src` 이미지 뒤에 중첩 블록 안 `attrs.mediaId` 이미지가 들어 있는 조각 하나가 있다
+- **전제**: 250자 텍스트와 외부 `src` 이미지 뒤에 중첩 블록 안 `attrs.mediaId` 이미지가 들어 있는 조각과, 200자가 넘는 `link.url` 문단 뒤에 메모 문단이 있는 조각이 있다
 - **행동**: 인자 없이 `inbox.list()`를 실행한다
 - **결과**:
   - `INB-LST-1.1` 반환 항목에 `body` 키가 없고 `has_body`가 `true`이다
-  - `INB-LST-1.2` `excerpt`가 본문 텍스트의 정확한 앞부분 200자이다
+  - `INB-LST-1.2` 첫 조각의 `excerpt`가 본문 텍스트의 정확한 앞부분 200자이다
   - `INB-LST-1.3` `preview_media_id`가 외부 이미지를 건너뛴 중첩 블록의 `attrs.mediaId`이다
+  - `INB-LST-1.4` 둘째 조각의 `excerpt`는 `link.url`을 뺀 메모이다
 
 </details>
 

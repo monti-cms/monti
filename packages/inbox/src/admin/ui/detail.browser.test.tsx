@@ -12,6 +12,7 @@ import {
 	dropFile,
 	failure,
 	fakeInbox,
+	goTo,
 	notes,
 	openInbox,
 	readHook,
@@ -140,7 +141,7 @@ it("INB-ADM-14 상세 창에서 조각을 보관하고 보관한 조각을 되�
 		.poll(() => inbox.update.mock.calls[0]?.[0])
 		.toEqual({ id: "fresh", status: "archived", expected_updated_at: at });
 
-	await page.getByRole("radio", { name: "보관됨" }).click();
+	await goTo("보관됨");
 	await card("옛 조각").click();
 	await button("복원").click();
 	// INB-ADM-14.2
