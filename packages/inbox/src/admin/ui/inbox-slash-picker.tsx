@@ -1,10 +1,19 @@
 import { type AdminPluginContext, isComposingKey } from "@monti-cms/admin";
 import type { Block } from "@monti-cms/core";
-import { Banner, CommandList, CommandListEmpty, CommandListGroup, CommandListItem, Icon, Input } from "@monti-cms/ui";
+import {
+	Banner,
+	Button,
+	CommandList,
+	CommandListEmpty,
+	CommandListGroup,
+	CommandListItem,
+	Icon,
+	Input,
+} from "@monti-cms/ui";
 import { Image, Link2, StickyNote } from "lucide-react";
 import { type KeyboardEvent, useEffect, useId, useMemo, useRef, useState } from "react";
 import { blocksForInsert } from "../model/insert.ts";
-import { type InboxListItem, inboxOf, updateItem } from "./client.ts";
+import { type InboxDetail, type InboxListItem, inboxOf, updateItem } from "./client.ts";
 import { useInboxUi } from "./inbox-context.tsx";
 import { nameOf } from "./item-text.ts";
 import { useInboxSearch, useLinkedItems } from "./queries.ts";
@@ -29,6 +38,8 @@ export function InboxSlashPicker({ context, insert, onClose }: InboxSlashPickerP
 	const [search, setSearch] = useState("");
 	const [index, setIndex] = useState(0);
 	const [error, setError] = useState<string>();
+	/** 본문 삽입은 끝났으나 글 연결만 실패한 조각. 재시도 시 본문을 다시 넣지 않고 연결만 다시 시도한다. */
+	const [pendingLink, setPendingLink] = useState<InboxDetail | null>(null);
 	const busyRef = useRef(false);
 
 	const linked = useLinkedItems(api, context);
@@ -62,37 +73,67 @@ export function InboxSlashPicker({ context, insert, onClose }: InboxSlashPickerP
 		inputRef.current?.focus();
 	}, []);
 
+	const linkOnly = async (detail: InboxDetail) => {
+		const { collection, entryId } = context;
+		if (!collection || !entryId || entryId === "new") {
+			setPendingLink(null);
+			onClose();
+			return;
+		}
+		const already = detail.entries.some((link) => link.collection === collection && link.entry_id === entryId);
+		if (already) {
+			setPendingLink(null);
+			onClose();
+			return;
+		}
+		try {
+			await updateItem(api, {
+				id: detail.id,
+				entries: [...detail.entries, { collection, entry_id: entryId }],
+				expected_updated_at: detail.updated_at,
+			});
+			void api.invalidate("inbox");
+			setPendingLink(null);
+			onClose();
+		} catch {
+			setPendingLink(detail);
+			setError(m.insertedLinkError);
+			inputRef.current?.focus();
+		}
+	};
+
 	const pick = async (item: InboxListItem) => {
 		if (busyRef.current) return;
 		busyRef.current = true;
 		setError(undefined);
 		try {
+			// 방금 본문에 넣은 조각의 연결만 실패한 상태라면 본문을 중복 삽입하지 않고 연결만 재시도한다.
+			if (pendingLink?.id === item.id) {
+				await linkOnly(pendingLink);
+				return;
+			}
 			const detail = await inboxOf(api).get({ id: item.id });
 			const blocks = blocksForInsert(detail);
 			if (blocks.length > 0 && !insert(blocks)) {
 				setError(m.actionError);
+				inputRef.current?.focus();
 				return;
 			}
-			const { collection, entryId } = context;
-			if (collection && entryId && entryId !== "new") {
-				const already = detail.entries.some((link) => link.collection === collection && link.entry_id === entryId);
-				if (!already) {
-					try {
-						await updateItem(api, {
-							id: detail.id,
-							entries: [...detail.entries, { collection, entry_id: entryId }],
-							expected_updated_at: detail.updated_at,
-						});
-						void api.invalidate("inbox");
-					} catch {
-						setError(m.linkError);
-						return;
-					}
-				}
-			}
-			onClose();
+			await linkOnly(detail);
 		} catch {
 			setError(m.detailError);
+			inputRef.current?.focus();
+		} finally {
+			busyRef.current = false;
+		}
+	};
+
+	const retryPendingLink = async () => {
+		if (!pendingLink || busyRef.current) return;
+		busyRef.current = true;
+		setError(undefined);
+		try {
+			await linkOnly(pendingLink);
 		} finally {
 			busyRef.current = false;
 		}
@@ -115,7 +156,6 @@ export function InboxSlashPicker({ context, insert, onClose }: InboxSlashPickerP
 			setIndex((was) => (was - 1 + flat.length) % flat.length);
 		} else if (event.key === "Enter") {
 			event.preventDefault();
-			if (found.query.isPlaceholderData) return;
 			const target = flat[index];
 			if (target) void pick(target);
 		}
@@ -140,7 +180,7 @@ export function InboxSlashPicker({ context, insert, onClose }: InboxSlashPickerP
 					onValueChange={(next) => {
 						setSearch(next);
 						setIndex(0);
-						setError(undefined);
+						if (!pendingLink) setError(undefined);
 					}}
 					onKeyDown={onKeyDown}
 				/>
@@ -148,7 +188,16 @@ export function InboxSlashPicker({ context, insert, onClose }: InboxSlashPickerP
 		>
 			{error ? (
 				<div className="p-1">
-					<Banner tone="error">{error}</Banner>
+					<Banner tone="error">
+						<span className="flex items-center justify-between gap-2">
+							<span>{error}</span>
+							{pendingLink ? (
+								<Button size="xs" onClick={() => void retryPendingLink()}>
+									{m.retry}
+								</Button>
+							) : null}
+						</span>
+					</Banner>
 				</div>
 			) : null}
 			{flat.length === 0 ? <CommandListEmpty>{searching ? m.loading : m.noResult}</CommandListEmpty> : null}

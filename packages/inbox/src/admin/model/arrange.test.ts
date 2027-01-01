@@ -49,13 +49,41 @@ it("INB-ADM-26 다중 선택 토글 · 조각 삽입 블록 변환 · 루트 폴
 						{ type: "footnoteRef", id: "fn1" },
 					],
 				},
+				{
+					id: "t1",
+					type: "table",
+					attrs: {
+						rows: [
+							[
+								[{ type: "text", text: "금액" }],
+								[
+									{ type: "text", text: "300원" },
+									{ type: "footnoteRef", id: "fn1" },
+								],
+							],
+						],
+					},
+				},
 				{ id: "fn1", type: "footnote", content: [{ type: "text", text: "설명" }] },
 			],
 		},
 	});
 	const refSpan = footnoteBlocks[0]?.content?.[1];
+	const tableCellRef = (footnoteBlocks[1]?.attrs?.rows as { type: string; id?: string }[][][])?.[0]?.[1]?.[1];
+	const fnId = footnoteBlocks[2]?.id;
 	// INB-ADM-26.1
-	expect(refSpan?.type === "footnoteRef" && refSpan.id === footnoteBlocks[1]?.id && refSpan.id !== "fn1").toBe(true);
+	expect([
+		refSpan?.type === "footnoteRef" && refSpan.id === fnId && refSpan.id !== "fn1",
+		tableCellRef?.type === "footnoteRef" && tableCellRef.id === fnId,
+	]).toEqual([true, true]);
+	// INB-ADM-26.1
+	expect(
+		copyTextOf({
+			title: "표 조각",
+			link: null,
+			body: { blocks: footnoteBlocks },
+		}),
+	).toBe("표 조각\n각주\n금액\t300원\n설명");
 	const unsafeBlocks = blocksForInsert({
 		title: "수상한 링크",
 		link: { url: "javascript:alert(1)", title: "위험", description: null, image: null, site_name: null },

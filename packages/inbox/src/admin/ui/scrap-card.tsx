@@ -75,7 +75,7 @@ function CardText(card: CardProps) {
 	);
 }
 
-/** 모은 것이 그대로 보이는 카드. 둥근 체크박스는 카드 바깥 좌상단 모서리에 걸쳐 왼쪽 여백이나 글자를 가리지 않는다. */
+/** 모은 것이 그대로 보이는 카드. 호버 · 선택 시 카드 안 좌상단(`start-2 top-2`)에 둥근 체크박스가 겹쳐 선다. */
 export function ScrapCard(card: CardProps) {
 	const { item, picks } = card;
 	const { m } = useInboxUi();
@@ -84,7 +84,7 @@ export function ScrapCard(card: CardProps) {
 	const source = safeUrl(item.link?.url);
 	const name = nameOf(item, m);
 	return (
-		<article className="group/card relative">
+		<article className="group/card">
 			<BlockBox surface="fill" pointable selected={picked} corner="block">
 				<span className="flex w-full min-w-0 flex-col">
 					{item.preview_media_id ? (
@@ -93,6 +93,22 @@ export function ScrapCard(card: CardProps) {
 						<img src={image} alt="" loading="lazy" draggable={false} className="block h-auto w-full" />
 					) : null}
 					<CardText {...card} />
+				</span>
+				<span
+					className={`absolute start-2 top-2 z-10 transition-opacity ${
+						picked || picks.picking
+							? "opacity-100"
+							: "opacity-0 focus-within:opacity-100 group-focus-within/card:opacity-100 group-hover/card:opacity-100"
+					}`}
+				>
+					<Checkbox
+						variant="badge"
+						checked={picked}
+						disabled={picks.locked}
+						aria-label={m.selectItem(name)}
+						onClick={(event) => event.stopPropagation()}
+						onCheckedChange={() => picks.toggle(item)}
+					/>
 				</span>
 				{source && !picks.picking ? (
 					<div className="opacity-0 transition-opacity focus-within:opacity-100 group-focus-within/card:opacity-100 group-hover/card:opacity-100">
@@ -104,22 +120,6 @@ export function ScrapCard(card: CardProps) {
 					</div>
 				) : null}
 			</BlockBox>
-			<span
-				className={`absolute -start-2 -top-2 z-20 transition-opacity ${
-					picked || picks.picking
-						? "opacity-100"
-						: "opacity-0 focus-within:opacity-100 group-focus-within/card:opacity-100 group-hover/card:opacity-100"
-				}`}
-			>
-				<Checkbox
-					variant="badge"
-					checked={picked}
-					disabled={picks.locked}
-					aria-label={m.selectItem(name)}
-					onClick={(event) => event.stopPropagation()}
-					onCheckedChange={() => picks.toggle(item)}
-				/>
-			</span>
 		</article>
 	);
 }

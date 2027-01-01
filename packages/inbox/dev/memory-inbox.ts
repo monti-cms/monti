@@ -185,6 +185,32 @@ function seed(state: Fixtures, scenario: Scenario): StoredItem[] {
 	return [...inboxRows, ...archivedRows];
 }
 
+/** 조각 본문의 모든 블록 ID와 각주 참조(`content` · 표 `attrs.rows`)를 새 ID로 치환한다. */
+function rekeyDemoBlocks(blocks: readonly Block[]): Block[] {
+	const map = new Map<string, string>();
+	const collect = (list: readonly Block[]) => {
+		for (const block of list) {
+			map.set(block.id, crypto.randomUUID());
+			if (block.children) collect(block.children);
+		}
+	};
+	const remap = (value: unknown): unknown => {
+		if (Array.isArray(value)) return value.map(remap);
+		const { type, id } = Object(value);
+		return type === "footnoteRef" ? { ...Object(value), id: map.get(id) ?? id } : value;
+	};
+	const apply = (list: readonly Block[]): Block[] =>
+		list.map((block) => ({
+			...block,
+			id: map.get(block.id) ?? block.id,
+			...(block.attrs && "rows" in block.attrs ? { attrs: { ...block.attrs, rows: remap(block.attrs.rows) } } : {}),
+			...(block.content ? { content: remap(block.content) as Block["content"] } : {}),
+			...(block.children ? { children: apply(block.children) } : {}),
+		}));
+	collect(blocks);
+	return apply(blocks);
+}
+
 /** 조각 하나를 글의 블록들로 옮긴다: 제목 · 링크 · 본문. */
 function blocksOf({ title, link_url, link_title, body }: StoredItem): Block[] {
 	const id = () => crypto.randomUUID();
@@ -203,7 +229,7 @@ function blocksOf({ title, link_url, link_title, body }: StoredItem): Block[] {
 					},
 				]
 			: []),
-		...(body?.blocks ?? []).map((block) => ({ ...block, id: id() })),
+		...(body?.blocks ? rekeyDemoBlocks(body.blocks) : []),
 	];
 }
 

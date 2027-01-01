@@ -17,14 +17,24 @@ function collectIds(blocks: readonly Block[], map: Map<string, string>): void {
 	}
 }
 
+/** 인라인 목록(`content`)과 표 셀 배열(`attrs.rows`) 안의 모든 `footnoteRef.id`를 새 ID로 바꾼다. */
+function remapFootnotes(value: unknown, map: ReadonlyMap<string, string>): unknown {
+	if (Array.isArray(value)) return value.map((inner) => remapFootnotes(inner, map));
+	const { type, id } = Object(value);
+	return type === "footnoteRef" ? { ...Object(value), id: map.get(id) ?? id } : value;
+}
+
 function applyIds(blocks: readonly Block[], map: ReadonlyMap<string, string>): Block[] {
 	return blocks.map((block) => {
-		const content = block.content?.map((span) =>
-			span.type === "footnoteRef" ? { ...span, id: map.get(span.id) ?? span.id } : span,
-		);
+		const attrs =
+			block.attrs && "rows" in block.attrs
+				? { ...block.attrs, rows: remapFootnotes(block.attrs.rows, map) }
+				: block.attrs;
+		const content = block.content ? (remapFootnotes(block.content, map) as Block["content"]) : undefined;
 		return {
 			...block,
 			id: map.get(block.id) ?? block.id,
+			...(attrs ? { attrs } : undefined),
 			...(content ? { content } : undefined),
 			...(block.children ? { children: applyIds(block.children, map) } : undefined),
 		};
@@ -39,7 +49,7 @@ function linkParagraph(link: InboxLink): Block {
 	};
 }
 
-/** 조각의 안전한 링크와 본문을 편집기 삽입용 블록 배열(새 고유 ID · 각주 참조 치환 포함)로 만든다. */
+/** 조각의 안전한 링크와 본문을 편집기 삽입용 블록 배열(새 고유 ID · 표 셀 포함 각주 참조 치환)로 만든다. */
 export function blocksForInsert({ title, link, body }: InsertableItem): Block[] {
 	const out: Block[] = [];
 	if (link && isSafeExternalUrl(link.url)) out.push(linkParagraph(link));
@@ -54,14 +64,36 @@ export function blocksForInsert({ title, link, body }: InsertableItem): Block[] 
 	return out;
 }
 
-function blockText(blocks: readonly Block[]): string[] {
-	return blocks.flatMap((block) => {
-		const inline = (block.content ?? []).map((span) => (span.type === "text" ? span.text : "\n")).join("");
-		return [...(inline ? [inline] : []), ...(block.children ? blockText(block.children) : [])];
+function inlineText(value: unknown): string {
+	if (!Array.isArray(value)) return "";
+	return value
+		.map((span) => {
+			if (!span || typeof span !== "object") return "";
+			if ("type" in span && span.type === "text" && "text" in span) return String(span.text);
+			if ("type" in span && span.type === "hardBreak") return "\n";
+			return "";
+		})
+		.join("");
+}
+
+function tableLines(rows: unknown): string[] {
+	if (!Array.isArray(rows)) return [];
+	return rows.flatMap((row) => {
+		if (!Array.isArray(row)) return [];
+		const line = row.map(inlineText).join("\t");
+		return line.trim() !== "" ? [line] : [];
 	});
 }
 
-/** 조각에서 클립보드에 복사할 읽기용 텍스트를 뽑는다. */
+function blockText(blocks: readonly Block[]): string[] {
+	return blocks.flatMap((block) => {
+		const inline = inlineText(block.content);
+		const table = block.type === "table" ? tableLines(block.attrs?.rows) : [];
+		return [...(inline ? [inline] : []), ...table, ...(block.children ? blockText(block.children) : [])];
+	});
+}
+
+/** 조각에서 클립보드에 복사할 읽기용 텍스트(표 셀 포함)를 뽑는다. */
 export function copyTextOf(item: {
 	title: string | null;
 	link: InboxLink | null;
