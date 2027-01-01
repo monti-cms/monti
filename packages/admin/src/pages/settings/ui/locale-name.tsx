@@ -1,6 +1,5 @@
 import { Badge, Icon } from "@monti-cms/ui";
 import { ChevronRight } from "lucide-react";
-import { Fragment } from "react";
 import { withOccurrenceKeys } from "../../../shared/lib/occurrence-keys.ts";
 import { usePref } from "../../../shared/settings/prefs.ts";
 import { localeDisplayName } from "../model/language-options.ts";
@@ -21,20 +20,20 @@ export function LocaleName({ code }: { code: string }) {
 export function TargetPath({ label }: { label: string }) {
 	const parts = withOccurrenceKeys(label.split(" › "));
 	if (parts.length <= 1) return label;
+	const [first, ...rest] = parts;
 	return (
-		<span className="inline-flex min-w-0 max-w-full flex-wrap items-center gap-x-1">
-			{parts.map(({ key, line }, index) => (
-				<Fragment key={key}>
-					{index > 0 ? (
-						<>
-							<span className="sr-only"> › </span>
-							<Icon icon={ChevronRight} size="sm" soft />
-						</>
-					) : null}
-					<span className={`wrap-anywhere min-w-0 ${index < parts.length - 1 ? "font-normal text-ink-soft" : ""}`}>
+		<span className="inline-flex min-w-0 max-w-full flex-wrap items-start gap-x-1">
+			<span className="wrap-anywhere min-w-0 font-normal text-ink-soft">{first?.line}</span>
+			{rest.map(({ key, line }, index) => (
+				<span key={key} className="inline-flex min-w-0 max-w-full items-start gap-x-1">
+					<span className="sr-only"> › </span>
+					<span className="inline-flex h-5 flex-none items-center">
+						<Icon icon={ChevronRight} size="sm" soft />
+					</span>
+					<span className={`wrap-anywhere min-w-0 ${index < rest.length - 1 ? "font-normal text-ink-soft" : ""}`}>
 						{line}
 					</span>
-				</Fragment>
+				</span>
 			))}
 		</span>
 	);
