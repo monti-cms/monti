@@ -1,7 +1,7 @@
 /// <reference types="vite/client" />
 import "@monti-cms/admin/styles.css";
 import "@monti-cms/blocks/styles.css";
-import { MontiAdmin, type MontiAdminProps } from "@monti-cms/admin";
+import { type HttpAdminClient, MontiAdmin, type MontiAdminProps } from "@monti-cms/admin";
 import * as site from "@monti-cms/blocks/admin";
 import type { Block, Doc } from "@monti-cms/core";
 import { createRoot } from "react-dom/client";
@@ -12,6 +12,8 @@ import { type Locator, page, userEvent } from "vitest/browser";
 
 const ID = "00000001-0000-4000-8000-000000000001";
 const NOW = "2026-12-31T00:00:00.000Z";
+const PUBLISHED_VERSION = "2026-12-30T00:00:00.000Z";
+type WireEntry = Awaited<ReturnType<HttpAdminClient["entries"]["get"]>>;
 
 /** 원문이 따로 있는 번역 글로 열 때의 원문 본문과, 원문 블록 `id`에 이어진 번역 블록 `id`. */
 export interface Translated {
@@ -53,7 +55,7 @@ function postServer(draft: readonly Block[], published?: readonly Block[], trans
 	const saved: Doc[] = [];
 	const publishes: unknown[] = [];
 	const locale = translated ? "en" : "ko";
-	const post = {
+	const post: WireEntry = {
 		id: ID,
 		collection: "posts",
 		locale,
@@ -61,18 +63,21 @@ function postServer(draft: readonly Block[], published?: readonly Block[], trans
 		folder_id: null,
 		slug: "first",
 		published_at: published ? NOW : null,
-		created_at: NOW,
+		published_updated_at: published ? PUBLISHED_VERSION : null,
+		created_at: published ? PUBLISHED_VERSION : NOW,
 		updated_at: NOW,
 		locales: { ko: "draft", [locale]: published ? "changed" : "draft" },
 		fields: { title: "첫 글" },
-		body: { blocks: [...draft] } as Doc,
+		body: { blocks: [...draft] },
 	};
-	const source = {
+	let publishedBody: Doc | undefined = published ? { blocks: [...published] } : undefined;
+	const source: WireEntry = {
 		...post,
 		locale: "ko",
 		slug: "source",
 		published_at: null,
-		body: { blocks: translated?.source ?? [] },
+		published_updated_at: null,
+		body: { blocks: [...(translated?.source ?? [])] },
 	};
 	const touch = () => {
 		post.updated_at = new Date(Date.parse(post.updated_at) + 1000).toISOString();
@@ -87,7 +92,8 @@ function postServer(draft: readonly Block[], published?: readonly Block[], trans
 		[`GET /translationStatus/${ID}`]: () => translated && statusOf(translated),
 		[`GET /entries/${ID}`]: (query) => {
 			if (translated && query.get("locale") !== "en") return source;
-			return query.get("draft") === "true" ? post : { ...post, body: { blocks: [...(published ?? draft)] } };
+			if (query.get("draft") === "true" || post.published_updated_at === null) return post;
+			return { ...post, updated_at: post.published_updated_at, body: publishedBody };
 		},
 		[`PATCH /entries/${ID}`]: (_query, { body }) => {
 			if (body) {
@@ -99,9 +105,11 @@ function postServer(draft: readonly Block[], published?: readonly Block[], trans
 		},
 		"POST /entries/publish": (_query, input) => {
 			publishes.push(input);
-			post.published_at = NOW;
+			post.published_at ??= NOW;
+			post.published_updated_at = post.updated_at;
+			publishedBody = post.body;
 			post.locales = { ...post.locales, [locale]: "published" };
-			return touch();
+			return { ...post };
 		},
 	};
 	const fetch: MontiAdminProps["fetch"] = async (input, init = {}) => {

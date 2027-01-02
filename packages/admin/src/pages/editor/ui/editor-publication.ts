@@ -1,9 +1,5 @@
 import { AdminClientError } from "../../../shared/api/client.ts";
-import {
-	matchesPublicationReview,
-	type PublicationReview,
-	publicationReview,
-} from "../../../shared/api/publication-review.ts";
+import { matchesPublicationReview, type PublicationReview } from "../../../shared/api/publication-review.ts";
 import { losesWork, publicationAcknowledged, slugRejected, staleConflict } from "../model/editor-session.ts";
 import type { PublishCheck, SessionCore } from "./editor-session-core.ts";
 
@@ -17,7 +13,7 @@ interface PublicationChecks {
 /** 글 발행·취소. 검토한 값을 먼저 보존하고 차례가 와도 다른 서버 버전으로 바꾸지 않는다. */
 export function sessionPublication(core: SessionCore, checks: PublicationChecks) {
 	const { client, collection, hasBody } = core;
-	const reviewPublication = () => publicationReview(core.state().entry);
+	const { reviewPublication } = core;
 	const canPublish = () => !checks.busy() && !checks.holdForUploads() && checks.fieldsReady();
 	let checking = false;
 
@@ -58,13 +54,14 @@ export function sessionPublication(core: SessionCore, checks: PublicationChecks)
 	async function publish(publishedAt?: string, check?: PublishCheck, review = reviewPublication()): Promise<void> {
 		if (!canPublish() || (check && !(await passes(check)))) return;
 		await core.enqueue("publish", async () => {
-			if (checks.holdForUploads() || !checks.fieldsReady() || (check && !check.atTurn())) return null;
+			if (!core.canEnsureSaved() || checks.holdForUploads() || !checks.fieldsReady() || (check && !check.atTurn()))
+				return null;
 			// 내 저장 응답만 작업본 버전을 앞으로 옮길 수 있다. 이미 검토한 공개본 값은 그대로 둔다.
 			let request = review;
-			if (core.reviewedDraft(review)) {
+			if (core.advanceReviewedDraft(review)) {
 				const ready = await core.ensureSaved();
 				if (!ready) return null;
-				request = { ...review, id: ready.id, locale: ready.locale, expected_updated_at: ready.updated_at };
+				request = core.advanceReviewedDraft(review) ?? review;
 			}
 			const at = publishedAt === undefined ? {} : { published_at: publishedAt };
 			try {
@@ -86,14 +83,15 @@ export function sessionPublication(core: SessionCore, checks: PublicationChecks)
 	async function unpublish(review = reviewPublication()): Promise<boolean> {
 		if (!checks.persisted()) return false;
 		const done = await core.enqueue("unpublish", async () => {
+			const request = core.advanceReviewedDraft(review) ?? review;
 			try {
-				const next = await client.entries.unpublish(review);
+				const next = await client.entries.unpublish(request);
 				core.applyServerEntry(next);
 				core.invalidate();
 				core.notify({ kind: "unpublished" });
 				return true;
 			} catch (error) {
-				return rejected("unpublish", error, review);
+				return rejected("unpublish", error, request);
 			}
 		});
 		return done === true;

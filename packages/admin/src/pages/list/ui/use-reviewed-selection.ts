@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import type { Entry } from "../../../data/types.ts";
 import { type MixedSelectionInput, useMixedSelection } from "../../../entities/folder/ui/use-mixed-selection.ts";
 import { type PublicationReview, publicationReview } from "../../../shared/api/publication-review.ts";
@@ -41,6 +41,13 @@ export function useReviewedSelection(input: MixedSelectionInput<Entry>, locale: 
 		setState(current);
 	}
 
+	const latest = useRef(current);
+	latest.current = current;
+	const deselect = (ids: readonly string[]) => {
+		setState((before) => ({ ...before, rows: new Map([...before.rows].filter(([id]) => !ids.includes(id))) }));
+		selection.deselect(ids);
+	};
+
 	const actions = useLatestActions({
 		toggle: (id: string, checked: boolean, shiftKey = false) => {
 			if (input.transitioning) return;
@@ -56,9 +63,13 @@ export function useReviewedSelection(input: MixedSelectionInput<Entry>, locale: 
 			setState(emptyReviews(input.scope));
 			selection.clear();
 		},
-		deselect: (ids: readonly string[]) => {
-			setState((before) => ({ ...before, rows: new Map([...before.rows].filter(([id]) => !ids.includes(id))) }));
-			selection.deselect(ids);
+		deselect,
+		/** 요청을 시작할 때 골랐던 행만 끝날 때 해제한다. 다시 고른 행이나 다른 조회 범위의 선택은 건드리지 않는다. */
+		captureDeselect: (id: string) => {
+			const row = current.rows.get(id);
+			return () => {
+				if (row && latest.current.scope === current.scope && latest.current.rows.get(id) === row) deselect([id]);
+			};
 		},
 	});
 	const reviews = [...current.rows.values()].filter(({ review }) => review.locale === locale);

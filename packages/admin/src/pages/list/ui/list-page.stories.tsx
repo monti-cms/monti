@@ -1363,6 +1363,8 @@ export const DoubleSubmitGuard: Story = {
 	},
 };
 
+let scopeUnpublish: { started: PromiseWithResolvers<void>; release: PromiseWithResolvers<void> };
+
 export const ResetOnScopeChange: Story = {
 	name: "ADM-LST-20 목록에서 보는 범위를 바꾸면 전에 골라 둔 글 선택이 남지 않는다",
 	render: () => {
@@ -1378,6 +1380,13 @@ export const ResetOnScopeChange: Story = {
 				makeEntry("p-guide", "안내 안 글", { folderId: "f-guide", locales: { ko: "published", en: "published" } }),
 			],
 		}));
+		scopeUnpublish = { started: Promise.withResolvers<void>(), release: Promise.withResolvers<void>() };
+		const unpublish = client.entries.unpublish;
+		spyOn(client.entries, "unpublish").mockImplementation(async (input) => {
+			scopeUnpublish.started.resolve();
+			await scopeUnpublish.release.promise;
+			return unpublish(input);
+		});
 		return <ListStoryHarness client={client} />;
 	},
 	play: async ({ canvas }) => {
@@ -1399,17 +1408,30 @@ export const ResetOnScopeChange: Story = {
 
 		await userEvent.click(canvas.getByRole("button", { name: "글" }));
 		await select("글 1");
-		await userEvent.click(canvas.getByRole("button", { name: /^언어: / }));
-		await userEvent.click(await within(document.body).findByRole("menuitemradio", { name: "English" }));
-		await waitFor(() => {
-			if (!canvas.getByRole("button", { name: /^언어: / }).textContent?.includes("English"))
-				throw new Error("아직 언어가 바뀌지 않았다");
-			canvas.getByRole("link", { name: "글 1" });
-		});
-		// ADM-LST-20.1
-		expect(leftSelection()).toEqual([0, null]);
+		const row = canvas.getByRole("link", { name: "글 1" }).closest("tr") as HTMLElement;
+		await userEvent.click(within(row).getByRole("button", { name: /더보기/ }));
+		await userEvent.click(await screen.findByRole("menuitem", { name: "발행 취소" }));
+		await userEvent.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: "발행 취소" }));
+		await scopeUnpublish.started.promise;
+		try {
+			await userEvent.click(canvas.getByRole("button", { name: /^언어: / }));
+			await userEvent.click(await within(document.body).findByRole("menuitemradio", { name: "English" }));
+			await waitFor(() => {
+				if (!canvas.getByRole("button", { name: /^언어: / }).textContent?.includes("English"))
+					throw new Error("아직 언어가 바뀌지 않았다");
+				canvas.getByRole("link", { name: "글 1" });
+			});
+			// ADM-LST-20.1
+			expect(leftSelection()).toEqual([0, null]);
 
-		await select("글 1");
+			await select("글 1");
+		} finally {
+			scopeUnpublish.release.resolve();
+		}
+		await canvas.findByText("발행을 취소했어요");
+		// 검색으로 선택 초기화를 검증하려면 새 언어에서 고른 글이 이전 응답 이후에도 남아 있어야 한다.
+		await canvas.findByRole("checkbox", { name: "글 1 고르기", checked: true });
+		await canvas.findByText("1개 선택");
 		await userEvent.type(canvas.getByPlaceholderText("검색"), "글{Enter}");
 		// 폴더 안의 글까지 3편이 맞는다.
 		await waitFor(() => {
@@ -2940,6 +2962,7 @@ export const GuardBulkPublication: Story = {
 				makeEntry("p-ok", "정상 초안", { locales: { ko: "draft", en: "draft" }, hoursAgo: 1 }),
 				makeEntry("p-stale", "검토한 초안", { locales: { ko: "draft", en: "draft" }, hoursAgo: 2 }),
 				makeEntry("p-fallback", "원문 대체 글", { locales: { ko: "draft" }, hoursAgo: 3 }),
+				makeEntry("p-own", "직접 발행할 글", { locales: { ko: "draft", en: "draft" }, hoursAgo: 4 }),
 			],
 			"en",
 		),
@@ -2947,9 +2970,14 @@ export const GuardBulkPublication: Story = {
 		await canvas.findByRole("link", { name: "원문 대체 글" });
 		const okReview = await readGuard("p-ok", "en");
 		const staleReview = await readGuard("p-stale", "en");
-		for (const title of ["정상 초안", "검토한 초안", "원문 대체 글"]) {
+		for (const title of ["정상 초안", "검토한 초안", "원문 대체 글", "직접 발행할 글"]) {
 			await userEvent.click(canvas.getByRole("checkbox", { name: `${title} 고르기` }));
 		}
+		const own = canvas.getByRole("link", { name: "직접 발행할 글" }).closest("tr") as HTMLElement;
+		await userEvent.click(within(own).getByRole("button", { name: /더보기/ }));
+		await userEvent.click(await screen.findByRole("menuitem", { name: "발행" }));
+		await within(own).findByText("발행됨");
+		mocked(guardClient.entries.publish).mockClear();
 		await remoteDraftChange("p-stale", "en");
 		await canvas.findByRole("link", { name: "최신 작업본" });
 		await userEvent.click(canvas.getByRole("button", { name: "발행" }));
@@ -2980,6 +3008,7 @@ export const GuardBulkUnpublication: Story = {
 		guardHarness([
 			makeEntry("p-ok", "정상 공개 글", { locales: { ko: "published" }, hoursAgo: 1 }),
 			makeEntry("p-stale", "바뀔 공개 글", { locales: { ko: "published" }, hoursAgo: 2 }),
+			makeEntry("p-own", "직접 취소할 글", { locales: { ko: "published" }, hoursAgo: 3 }),
 		]),
 	play: async ({ canvas, userEvent }) => {
 		await canvas.findByRole("link", { name: "정상 공개 글" });
@@ -2987,6 +3016,13 @@ export const GuardBulkUnpublication: Story = {
 		const staleReview = await readGuard("p-stale");
 		await userEvent.click(canvas.getByRole("checkbox", { name: "정상 공개 글 고르기" }));
 		await userEvent.click(canvas.getByRole("checkbox", { name: "바뀔 공개 글 고르기" }));
+		await userEvent.click(canvas.getByRole("checkbox", { name: "직접 취소할 글 고르기" }));
+		const own = canvas.getByRole("link", { name: "직접 취소할 글" }).closest("tr") as HTMLElement;
+		await userEvent.click(within(own).getByRole("button", { name: /더보기/ }));
+		await userEvent.click(await screen.findByRole("menuitem", { name: "발행 취소" }));
+		await userEvent.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: "발행 취소" }));
+		await within(own).findByText("초안");
+		mocked(guardClient.entries.unpublish).mockClear();
 		await userEvent.click(canvas.getByRole("button", { name: "발행 취소" }));
 		const dialog = await screen.findByRole("alertdialog");
 		await remoteRepublish("p-stale");

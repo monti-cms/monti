@@ -884,13 +884,20 @@ export const UnpublishEntry: Story = {
 				},
 			},
 		};
-		(globalThis as Record<string, unknown>).__edt15 = unpublishCalls;
+		(globalThis as Record<string, unknown>).__edt15 = {
+			calls: unpublishCalls,
+			review: async () => publicationReview(await base.entries.get({ id: PUBLISHED_ID, locale: "ko", draft: true })),
+		};
 		return <EditorHarness client={client} collection="posts" id={PUBLISHED_ID} autosaveDelayMs={60_000} />;
 	},
 	play: async ({ canvasElement }) => {
 		const canvas = within(canvasElement);
 		const body = within(document.body);
-		const unpublishCalls = (globalThis as Record<string, unknown>).__edt15 as Record<string, unknown>[];
+		const { calls: unpublishCalls, review } = (globalThis as Record<string, unknown>).__edt15 as {
+			calls: unknown[];
+			review: () => Promise<ReturnType<typeof publicationReview>>;
+		};
+		const reviewed = await review();
 		await userEvent.click(await canvas.findByRole("button", { name: "발행 및 글 작업" }));
 		await userEvent.click(await body.findByRole("menuitem", { name: "발행 취소" }));
 		const confirmBtn = await body.findByRole("button", { name: "발행 취소" });
@@ -898,9 +905,9 @@ export const UnpublishEntry: Story = {
 		await userEvent.click(confirmBtn);
 		await waitFor(() => {
 			// ADM-EDT-15.1
-			expect({ beforeConfirmCount, firstCall: unpublishCalls[0] }).toMatchObject({
+			expect({ beforeConfirmCount, firstCall: unpublishCalls[0] }).toEqual({
 				beforeConfirmCount: 0,
-				firstCall: { id: PUBLISHED_ID, locale: "ko" },
+				firstCall: reviewed,
 			});
 		});
 		await waitFor(() => {

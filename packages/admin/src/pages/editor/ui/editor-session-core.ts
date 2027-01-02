@@ -22,10 +22,14 @@ export interface SessionCore {
 	inLine: <T>(kind: TaskKind, run: () => Promise<T>) => Promise<T>;
 	/** 일 하나를 줄 끝에 세운다. 떠난 뒤 끝난 일의 결과와 실패는 부른 화면에 돌려주지 않는다(`null`). */
 	enqueue: <T>(kind: TaskKind, run: () => Promise<T>) => Promise<T | null>;
+	/** 충돌이나 버린 변경 없이 작업 앞의 저장을 진행할 수 있는가. */
+	canEnsureSaved: () => boolean;
 	/** 작업 앞의 저장. `null`이면 작업을 거기서 끝낸다(충돌 창이 열려 있거나, 저장이 거절 · 실패했다). */
 	ensureSaved: () => Promise<Entry | null>;
-	/** 같은 편집 세션에서 먼저 저장된 검토 작업본인지 확인한다. */
-	reviewedDraft: (review: PublicationReview) => boolean;
+	/** 검토한 작업본과 발행본을 기억한다. */
+	reviewPublication: () => PublicationReview;
+	/** 검토 이후 연속된 자기 저장의 마지막 작업본 시각만 반영한다. */
+	advanceReviewedDraft: (review: PublicationReview) => PublicationReview | null;
 	sendSave: (expected?: string) => Promise<Entry | null>;
 	clearTimer: () => void;
 	/** 보낼 것이 있으면 자동 저장을 다시 건다. 이미 보낸 초안이면 걸지 않는다. */

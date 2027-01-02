@@ -104,6 +104,7 @@ function ListPageBody({
 		...writes,
 		onClearSelection: selection.clear,
 		onDeselect: selection.deselect,
+		onCaptureDeselect: selection.captureDeselect,
 	});
 
 	useListScopeGuards(data, state);

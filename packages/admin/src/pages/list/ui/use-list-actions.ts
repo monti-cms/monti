@@ -30,6 +30,7 @@ export interface UseListActionsInput {
 	notice: ListNotice;
 	onClearSelection: () => void;
 	onDeselect: (ids: readonly string[]) => void;
+	onCaptureDeselect: (id: string) => () => void;
 }
 
 /** 목록에서 고른 폴더와 글. */
@@ -48,6 +49,7 @@ export function useListActions({
 	notice,
 	onClearSelection,
 	onDeselect,
+	onCaptureDeselect,
 }: UseListActionsInput) {
 	const client = useAdminClient();
 	const queryClient = useQueryClient();
@@ -128,13 +130,18 @@ export function useListActions({
 			action: (review: PublicationReview) => Promise<unknown>,
 			success: string,
 			stale: string,
-		) =>
-			single(
-				() => action(review).then(() => {}),
+		) => {
+			const deselect = onCaptureDeselect(review.id);
+			return single(
+				async () => {
+					await action(review);
+					deselect();
+				},
 				success,
 				(error) => publicationError(review, error, stale),
-			),
-		[publicationError, single],
+			);
+		},
+		[onCaptureDeselect, publicationError, single],
 	);
 
 	/** `withFolders`면 편 수가 아니라 개수로 알린다. `toDraft`면 되돌릴 때 발행 글이 초안으로 돌아감을 알린다. */
