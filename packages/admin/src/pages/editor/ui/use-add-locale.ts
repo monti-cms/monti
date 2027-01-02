@@ -43,7 +43,12 @@ async function addOrOpen(client: AdminClient, id: string, locale: string): Promi
  * 글에 번역 언어를 더한다. 더하는 동안 다시 누른 것은 받지 않는다. 본문이 있는 글을 새로 더하면 원문 골격을 깐다(`source`는 이미 읽어
  * 둔 원문 작업본). 골격을 깔지 못해도 번역은 이미 생겼으므로 알리고 빈 번역을 연다.
  */
-export function useAddLocale(id: string, pushToast: (toast: Omit<EditorToast, "id">) => void, source?: Entry) {
+export function useAddLocale(
+	id: string,
+	pushToast: (toast: Omit<EditorToast, "id">) => void,
+	hasBody: boolean,
+	source?: Entry,
+) {
 	const client = useAdminClient();
 	const queryClient = useQueryClient();
 	const m = useMessages();
@@ -63,15 +68,20 @@ export function useAddLocale(id: string, pushToast: (toast: Omit<EditorToast, "i
 			try {
 				const made = await addOrOpen(client, id, locale);
 				const { slugCleared } = made;
-				// 골격을 다 깐 뒤에 캐시에 넣는다. 캐시에 넣으면 편집 화면이 열리므로, 그 전에 넣으면 빈 본문 · 옛 `version`으로 열린다.
-				const { entry, failure } =
-					made.created && made.entry.body !== undefined
+				// 새 번역에서 비어 있는 body는 응답에 없으므로 컬렉션 스키마로 판단한다. 골격과 최신 버전을 얻은 뒤에 편집 화면을 연다.
+				const { entry, failure, omitted } =
+					made.created && hasBody
 						? await startFromSource({ client, queryClient, entry: made.entry, source, blocks })
-						: { entry: made.entry, failure: undefined };
+						: { entry: made.entry, failure: undefined, omitted: undefined };
 				queryClient.setQueryData(entryQueries.detail(client, id, locale).queryKey, entry);
-				if (failure !== undefined) pushToast({ message: errorMessage(m, failure), tone: "danger" });
+				const notices = [
+					...(failure !== undefined ? [errorMessage(m, failure)] : []),
+					...(slugCleared ? [m.editor.translation.slugCleared] : []),
+					...(omitted?.length ? [m.editor.translation.mediaOmitted(omitted)] : []),
+				];
+				if (notices.length > 0)
+					pushToast({ message: notices.join(" "), tone: failure !== undefined ? "danger" : "neutral" });
 				void queryClient.invalidateQueries({ queryKey: entryQueries.all });
-				if (slugCleared) pushToast({ message: m.editor.translation.slugCleared, tone: "neutral" });
 				if (mounted.current) added?.();
 			} catch (error) {
 				pushToast({ message: errorMessage(m, error), tone: "danger" });

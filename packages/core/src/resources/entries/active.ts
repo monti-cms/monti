@@ -63,19 +63,39 @@ async function foundOf(ctx: ReadContext, refs: References): Promise<Found> {
 	return found;
 }
 
+/** 저장을 거절한 참조 하나. 경로와 ID는 호출자가 보낸 것이며, 이미 허용한 참조는 넣지 않는다. */
+interface InactiveReference {
+	path: string;
+	kind: "media" | "entry";
+	id: string;
+	state: "missing" | "trashed";
+}
+
 /**
  * 없는 대상(다른 컬렉션의 글 포함)을 참조하면 거절하고, 휴지통에 있는 대상은 `kept`의 같은 경로에 이미 있던 `id`일 때만
  * 받는다. `kept`는 고치는 작업본이나 템플릿에 이미 저장되어 있던 참조다.
  */
 export async function rejectInactive(ctx: ReadContext, refs: References, kept: References = new Map()): Promise<void> {
 	const found = await foundOf(ctx, refs);
+	const references: InactiveReference[] = [];
 	for (const [path, { table, ids }] of refs) {
 		for (const id of ids) {
 			const trashed = found.get(table)?.get(id);
-			if (trashed === undefined) throw new MontiError("BAD_REQUEST", `"${path}" 경로가 없는 대상을 참조한다`);
-			if (trashed && kept.get(path)?.ids.has(id) !== true) {
-				throw new MontiError("BAD_REQUEST", `"${path}" 경로가 휴지통에 있는 대상을 참조한다`);
+			if (trashed === undefined || (trashed && kept.get(path)?.ids.has(id) !== true)) {
+				references.push({
+					path,
+					kind: table === "media" ? "media" : "entry",
+					id,
+					state: trashed === undefined ? "missing" : "trashed",
+				});
 			}
 		}
 	}
+	const first = references[0];
+	if (first === undefined) return;
+	const why = first.state === "missing" ? "없는" : "휴지통에 있는";
+	throw new MontiError("BAD_REQUEST", `"${first.path}" 경로가 ${why} 대상을 참조한다`, {
+		reason: "inactive_references",
+		references,
+	});
 }

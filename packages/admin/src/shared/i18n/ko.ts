@@ -334,6 +334,7 @@ export interface Messages {
 			startTitle: (locale: string) => string;
 			unknownLocale: string;
 			slugCleared: string;
+			mediaOmitted: (blocks: { position: string; type: "image" | "file" }[]) => string;
 			setSourceTitle: (locale: string) => string;
 			setSourceNote: string;
 			removeTitle: (locale: string) => string;
@@ -1134,6 +1135,8 @@ export const ko: Messages = {
 			startTitle: (locale) => `아직 ${locale} 번역이 없어요`,
 			unknownLocale: "사이트에서 쓰지 않는 언어예요",
 			slugCleared: "같은 주소를 쓰는 글이 있어 주소를 비워 두었어요",
+			mediaOmitted: (blocks) =>
+				`사용할 수 없는 원문 블록을 제외했어요: ${blocks.map(({ position, type }) => `${position}번 ${type === "image" ? "이미지" : "파일"}`).join(", ")}`,
 			setSourceTitle: (locale) => `${locale}를 원문 언어로 바꿀까요?`,
 			setSourceNote: "모든 언어의 원문 확인 기록이 초기화돼요.",
 			removeTitle: (locale) => `${locale} 번역을 지울까요?`,
