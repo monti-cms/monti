@@ -1,5 +1,6 @@
 import type { ComponentProps } from "react";
 import { type MontiEyesState, MontiMotion } from "../foundation.ts";
+import { useUiMessages } from "../lib/i18n.tsx";
 import { focusRing } from "../lib/utils.ts";
 
 export interface MontiLauncherProps
@@ -24,6 +25,7 @@ export function MontiLauncher({
 	onClick,
 	...rest
 }: MontiLauncherProps) {
+	const uiText = useUiMessages();
 	const count = badgeCount !== undefined && badgeCount > 0 ? badgeCount : undefined;
 	return (
 		<button
@@ -43,7 +45,7 @@ export function MontiLauncher({
 					className="inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-brand px-1 font-semibold text-on-brand text-type-caption tabular-nums leading-none"
 				>
 					{count > 99 ? "99+" : count}
-					<span className="sr-only">건 확인 대기</span>
+					<span className="sr-only">{uiText.awaitingReview}</span>
 				</span>
 			)}
 		</button>

@@ -1,6 +1,7 @@
 import type { LucideIcon } from "lucide-react";
 import { X } from "lucide-react";
 import type { ReactNode } from "react";
+import { useUiMessages } from "../lib/i18n.tsx";
 import { focusRing } from "../lib/utils.ts";
 import { Icon } from "./icon.tsx";
 
@@ -16,7 +17,10 @@ export interface ChipProps {
 }
 
 /** 값 하나를 담은 칩. 글은 기본으로 줄을 바꿔 감싸고, 폭을 제한한 칸(보내기 칸의 맥락 칩)은 `chip-label`을 말줄임한다. */
-export function Chip({ children, icon, onRemove, removeLabel = "지우기" }: ChipProps) {
+export function Chip(inputProps: ChipProps) {
+	const uiText = useUiMessages();
+	const { children, icon, onRemove, removeLabel = uiText.removeItem } = inputProps;
+
 	return (
 		<span
 			data-slot="chip"

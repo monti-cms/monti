@@ -2,6 +2,7 @@ import { Input as InputPrimitive } from "@base-ui/react/input";
 import { Check, Copy } from "lucide-react";
 import { type ComponentProps, type ReactNode, useEffect, useState } from "react";
 import { Button, Icon } from "../foundation.ts";
+import { useUiMessages } from "../lib/i18n.tsx";
 
 // shadcn/ui(base-nova) code-block을 Monti 토큰으로 옮겼다. 코드 · 도구 출력 · 로그 · 차이(diff)는 손으로 만든 <pre> 대신 이것을 쓴다.
 // 겉에서 className·style을 받지 않는다: 크기·종류·최대 높이는 prop으로 고른다.
@@ -115,7 +116,10 @@ export interface CodeBlockCopyButtonProps {
 }
 
 /** 복사 버튼. 누르면 2초 동안 체크 표시로 바뀌고, 화면 읽기 프로그램에 `복사했어요`를 알린다. */
-export function CodeBlockCopyButton({ value, label = "복사", copiedLabel = "복사했어요" }: CodeBlockCopyButtonProps) {
+export function CodeBlockCopyButton(inputProps: CodeBlockCopyButtonProps) {
+	const uiText = useUiMessages();
+	const { value, label = uiText.copy, copiedLabel = uiText.copied } = inputProps;
+
 	const [copied, setCopied] = useState(false);
 
 	useEffect(() => {

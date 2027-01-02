@@ -1,5 +1,6 @@
 import { type ReactNode, useEffect, useRef } from "react";
 import { Button, Skeleton } from "../foundation.ts";
+import { useUiMessages } from "../lib/i18n.tsx";
 
 export interface LoadMoreProps {
 	/** 글쇠로만 닿는 단추의 이름(`더 보기`). */
@@ -24,15 +25,10 @@ const PREFETCH = "0px 0px 640px 0px";
  * 목록 끝의 이어 불러오기. 끝에 닿기 전에 저절로 부르므로 쉴 때는 아무것도 보이지 않고, 글쇠로 들어왔을 때만 단추가 드러난다.
  * 남은 것이 없으면 쓰는 쪽이 세우지 않는다. 부르고 나서도 끝이 여전히 가까우면(묶음이 짧으면) `loading`이 풀릴 때 이어서 또 부른다.
  */
-export function LoadMore({
-	label,
-	retryLabel = "다시 시도",
-	loading = false,
-	paused = false,
-	error,
-	loaded,
-	onLoadMore,
-}: LoadMoreProps) {
+export function LoadMore(inputProps: LoadMoreProps) {
+	const uiText = useUiMessages();
+	const { label, retryLabel = uiText.retry, loading = false, paused = false, error, loaded, onLoadMore } = inputProps;
+
 	const anchor = useRef<HTMLDivElement>(null);
 	const load = useRef(onLoadMore);
 	load.current = onLoadMore;

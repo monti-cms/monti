@@ -2,6 +2,7 @@ import { type LucideIcon, PanelLeft } from "lucide-react";
 import { createContext, type ReactNode, useContext } from "react";
 import { Tooltip } from "../components/ui/tooltip.tsx";
 import { Button, Icon } from "../foundation.ts";
+import { useUiMessages } from "../lib/i18n.tsx";
 import { focusRing } from "../lib/utils.ts";
 
 // shadcn/ui(base-nova) sidebar의 짜임. 펼치면 로고 · 사이트 이름 · 접기 버튼이 머리에 서고, 접으면 아이콘만 남은 64px 줄이 된다.
@@ -26,15 +27,18 @@ export interface SidebarProps {
 }
 
 /** 관리 화면 왼쪽의 고정 패널(회색 틀 위): 머리(로고 · 사이트 이름 · 접기), 항목, 바닥 칸. */
-export function Sidebar({
-	brand,
-	siteName,
-	collapsed = false,
-	onToggle,
-	toggleLabel = "사이드바 접기",
-	children,
-	footer,
-}: SidebarProps) {
+export function Sidebar(inputProps: SidebarProps) {
+	const uiText = useUiMessages();
+	const {
+		brand,
+		siteName,
+		collapsed = false,
+		onToggle,
+		toggleLabel = uiText.collapseSidebar,
+		children,
+		footer,
+	} = inputProps;
+
 	const toggle = onToggle ? (
 		<Tooltip side={collapsed ? "right" : "top"} label={toggleLabel}>
 			<Button variant="quiet" size="md" iconOnly aria-label={toggleLabel} onClick={onToggle}>

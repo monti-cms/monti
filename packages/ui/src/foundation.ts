@@ -64,6 +64,7 @@ export {
 export { Tab, TabList, TabPanel, type TabProps, Tabs } from "./components/ui/tabs.tsx";
 export { Textarea, type TextareaProps } from "./components/ui/textarea.tsx";
 export { Tooltip, type TooltipProps, TooltipProvider } from "./components/ui/tooltip.tsx";
+export { UiLanguageProvider } from "./lib/i18n.tsx";
 export { ActionInput, type ActionInputProps } from "./primitives/action-input.tsx";
 export {
 	Badge,

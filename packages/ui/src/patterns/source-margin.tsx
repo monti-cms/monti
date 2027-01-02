@@ -1,6 +1,8 @@
 import { ArrowRightToLine, Ban, Check, Link2, type LucideIcon, RotateCcw, Unlink2 } from "lucide-react";
 import { type ReactNode, useState } from "react";
 import { Icon } from "../foundation.ts";
+import { ko } from "../lib/i18n/ko.ts";
+import { useUiMessages } from "../lib/i18n.tsx";
 import { cn } from "../lib/utils.ts";
 import { EditorButton } from "./editor-button.tsx";
 import { type OutdatedCardLabels, OutdatedTrigger } from "./source-margin-card.tsx";
@@ -29,22 +31,6 @@ export interface SourceMarginLabels extends OutdatedCardLabels {
 	/** 원문을 번역 블록에 그대로 넣는 단추의 이름. 기본 `원문 그대로 넣기`. */
 	copy: string;
 }
-
-const DEFAULT_LABELS: SourceMarginLabels = {
-	unseen: "미확인",
-	seen: "확인함",
-	outdated: "원문 바뀜",
-	excluded: "번역 안 함",
-	link: "연결",
-	unlink: "연결 끊기",
-	include: "제외 해제",
-	confirm: "확인",
-	linking: "연결 취소",
-	copy: "원문 그대로 넣기",
-	changed: "바뀜",
-	changedTitle: "원문이 바뀌었어요",
-	close: "닫기",
-};
 
 /**
  * 가리키거나 초점이 들어오면 보이는 것. 이 자리(`group/margin`)를 가리킬 때 드러나고, 짝인 글을 가리킬 때는 부르는 쪽이 `revealed`를 켠다.
@@ -100,7 +86,7 @@ export function sourceStateLabel(
 	excluded: boolean,
 	labels?: Partial<SourceMarginLabels>,
 ): string {
-	const text = { ...DEFAULT_LABELS, ...labels };
+	const text = { ...ko.sourceMargin, ...labels };
 	if (state === "seen") return excluded ? text.excluded : text.seen;
 	return state === "outdated" ? text.outdated : text.unseen;
 }
@@ -128,7 +114,7 @@ export function SourceMargin({
 	extra,
 	labels,
 }: SourceMarginProps) {
-	const text = { ...DEFAULT_LABELS, ...labels };
+	const text = { ...useUiMessages().sourceMargin, ...labels };
 	const seen = state === "seen";
 	const unseen = state === "unseen";
 	const [self, setSelf] = useState<HTMLDivElement | null>(null);

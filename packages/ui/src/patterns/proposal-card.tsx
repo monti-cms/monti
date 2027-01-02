@@ -1,6 +1,7 @@
 import { ArrowUpRight, Check, ChevronDown, X } from "lucide-react";
 import { type ReactNode, type RefObject, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { Button, Checkbox, Icon, MontiEyes } from "../foundation.ts";
+import { useUiMessages } from "../lib/i18n.tsx";
 import { firstClick, focusRing } from "../lib/utils.ts";
 
 // 글 하나를 고치자는 Monti의 제안. 채팅에 글마다 카드 하나(ProposalCard)가 선다.
@@ -9,9 +10,6 @@ import { firstClick, focusRing } from "../lib/utils.ts";
 
 /** 버튼 글. 둘 이상을 모두 고르면 `모두 수락`, 그 밖에는 `1개 수락`처럼 센다. */
 export type ProposalActionLabel = (count: number, all: boolean) => string;
-
-const rejectText: ProposalActionLabel = (count, all) => (all ? "모두 거절" : `${count}개 거절`);
-const acceptText: ProposalActionLabel = (count, all) => (all ? "모두 수락" : `${count}개 수락`);
 
 export interface ProposalItem {
 	id: string;
@@ -47,18 +45,21 @@ export interface ProposalCardProps {
  * 채팅 속 제안 카드. 줄마다 체크박스로 이번에 답할 것을 고르고, 버튼은 체크한 것에만 듣는다. 처음에는 모두 체크되어 있고,
  * 답하고 나면 남은 것이 다시 모두 체크된다. Monti의 눈과 버튼은 답할 것이 남아 있는 동안만 선다.
  */
-export function ProposalCard({
-	title,
-	onOpen,
-	items,
-	onReject,
-	onAccept,
-	rejectLabel = rejectText,
-	acceptLabel = acceptText,
-	expandLabel = "펼치기",
-	acceptedLabel = "수락함",
-	rejectedLabel = "거절함",
-}: ProposalCardProps) {
+export function ProposalCard(inputProps: ProposalCardProps) {
+	const uiText = useUiMessages();
+	const {
+		title,
+		onOpen,
+		items,
+		onReject,
+		onAccept,
+		rejectLabel = uiText.rejectCount,
+		acceptLabel = uiText.acceptCount,
+		expandLabel = uiText.expand,
+		acceptedLabel = uiText.accepted,
+		rejectedLabel = uiText.rejected,
+	} = inputProps;
+
 	const titleId = useId();
 	const [unchecked, setUnchecked] = useState<ReadonlySet<string>>(new Set());
 	const pending = items.filter(isPending);

@@ -13,6 +13,7 @@ import {
 } from "react";
 import { Button, Icon, Tooltip } from "../foundation.ts";
 import { closeOnEscape } from "../lib/escape-close.ts";
+import { useUiMessages } from "../lib/i18n.tsx";
 import { cn } from "../lib/utils.ts";
 import { ToggleButton } from "./controls.tsx";
 
@@ -145,7 +146,10 @@ export interface SplitPreviewBodyProps {
 }
 
 /** 내용 오른쪽에 284px 미리보기 판을 나란히 세운다. 아래로는 내려가지 않는다. */
-export function SplitPreviewBody({ title, closeLabel = "닫기", preview, children }: SplitPreviewBodyProps) {
+export function SplitPreviewBody(inputProps: SplitPreviewBodyProps) {
+	const uiText = useUiMessages();
+	const { title, closeLabel = uiText.close, preview, children } = inputProps;
+
 	const titleId = useId();
 	const { open, sidePanelOpen, setBody, onClose } = useSplitPreview("SplitPreviewBody");
 	return (

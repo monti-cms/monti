@@ -1,6 +1,7 @@
 import { ArrowUp } from "lucide-react";
 import { type FormEvent, type KeyboardEvent, type ReactNode, useState } from "react";
 import { Icon } from "../foundation.ts";
+import { useUiMessages } from "../lib/i18n.tsx";
 import { isComposingKey } from "../lib/keyboard.ts";
 import { useRaisedSurface } from "../lib/surface.tsx";
 
@@ -55,25 +56,28 @@ export interface ChatInputProps {
  * AI에게 보내는 칸. 글 칸은 내용만큼 자라고(넘치면 제 안에서 스크롤), Enter로 보내고 Shift+Enter로 줄을 바꾼다.
  * 한글처럼 조합 중인 글자의 Enter는 조합을 끝내는 것이라 보내지 않는다.
  */
-export function ChatInput({
-	value,
-	defaultValue = "",
-	onValueChange,
-	onSubmit,
-	streaming = false,
-	allowQueue = false,
-	onStop,
-	placeholder = "부탁하기",
-	label = "메시지",
-	attachments,
-	toolbar,
-	model,
-	context,
-	disabled = false,
-	submitDisabled = false,
-	submitLabel = "보내기",
-	stopLabel = "멈추기",
-}: ChatInputProps) {
+export function ChatInput(inputProps: ChatInputProps) {
+	const uiText = useUiMessages();
+	const {
+		value,
+		defaultValue = "",
+		onValueChange,
+		onSubmit,
+		streaming = false,
+		allowQueue = false,
+		onStop,
+		placeholder = uiText.ask,
+		label = uiText.message,
+		attachments,
+		toolbar,
+		model,
+		context,
+		disabled = false,
+		submitDisabled = false,
+		submitLabel = uiText.send,
+		stopLabel = uiText.stop,
+	} = inputProps;
+
 	const { face, inner } = useRaisedSurface();
 	const [own, setOwn] = useState(defaultValue);
 	const controlled = value !== undefined;

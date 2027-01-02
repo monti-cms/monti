@@ -1,11 +1,9 @@
 import type { ReactNode } from "react";
+import type { UiMessages } from "../lib/i18n/ko.ts";
+import { useUiMessages } from "../lib/i18n.tsx";
 
-const LABELS = { draft: "초안", changed: "바뀜", published: "발행됨" } as const;
-/** 상태 이름. 점만 그리는 자리(언어 메뉴)는 이 이름을 화면 읽기용으로 붙인다. */
-export const STATUS_LABELS = { ...LABELS, untranslated: "미번역" } as const;
-
-export type PublishStatus = keyof typeof LABELS;
-export type StatusDotValue = keyof typeof STATUS_LABELS;
+export type StatusDotValue = keyof UiMessages["status"];
+export type PublishStatus = Exclude<StatusDotValue, "untranslated">;
 
 export interface StatusDotProps {
 	status: StatusDotValue;
@@ -41,11 +39,12 @@ export function StatusGlyph({ status }: { status: StatusDotValue }) {
 	);
 }
 
-function StatusContent({ status, label = STATUS_LABELS[status], note }: StatusDotProps) {
+function StatusContent({ status, label, note }: StatusDotProps) {
+	const uiText = useUiMessages();
 	return (
 		<>
 			<StatusGlyph status={status} />
-			<span className="flex-none">{label}</span>
+			<span className="flex-none">{label === undefined ? uiText.status[status] : label}</span>
 			{note ? (
 				<>
 					<span aria-hidden="true" className="text-ink-soft">

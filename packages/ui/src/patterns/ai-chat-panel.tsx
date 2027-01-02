@@ -1,6 +1,7 @@
 import { History, Maximize2, Plus } from "lucide-react";
 import type { ReactNode } from "react";
 import { Button, Icon, MontiMotion, ScrollArea, ThinkingIndicator } from "../foundation.ts";
+import { useUiMessages } from "../lib/i18n.tsx";
 import { focusRing } from "../lib/utils.ts";
 import { ChatItem, ChatThread } from "./chat-thread.tsx";
 import { FloatingPanel } from "./floating-panel.tsx";
@@ -56,31 +57,34 @@ export interface AiChatPanelProps {
  * 대화 칸은 패널 본문을 다 채우고 제 안에서 스크롤한다. 빈 대화에서는 가만히 숨 쉬는 Monti와 인사가 가운데 서고,
  * 첫 질문 제안 줄들이 보내기 칸 바로 위에 선다.
  */
-export function AiChatPanel({
-	title = "새 대화",
-	onHistory,
-	historyLabel = "지난 대화",
-	historyOpen,
-	onNewChat,
-	newChatLabel = "새 대화",
-	onClose,
-	closeLabel,
-	onExpand,
-	expandLabel = "크게 보기",
-	empty = false,
-	emptyTitle = "안녕하세요",
-	emptyDescription = "무엇을 도와드릴까요?",
-	suggestions,
-	suggestionsLabel = "이렇게 물어보세요",
-	thinking = false,
-	thinkingLabel = "생각하는 중…",
-	footer,
-	anchorId,
-	view,
-	threadLabel,
-	latestLabel,
-	children,
-}: AiChatPanelProps) {
+export function AiChatPanel(inputProps: AiChatPanelProps) {
+	const uiText = useUiMessages();
+	const {
+		title = uiText.newChat,
+		onHistory,
+		historyLabel = uiText.history,
+		historyOpen,
+		onNewChat,
+		newChatLabel = uiText.newChat,
+		onClose,
+		closeLabel,
+		onExpand,
+		expandLabel = uiText.expandView,
+		empty = false,
+		emptyTitle = uiText.hello,
+		emptyDescription = uiText.howCanHelp,
+		suggestions,
+		suggestionsLabel = uiText.suggestions,
+		thinking = false,
+		thinkingLabel = uiText.thinkingEllipsis,
+		footer,
+		anchorId,
+		view,
+		threadLabel,
+		latestLabel,
+		children,
+	} = inputProps;
+
 	const actions =
 		onHistory || onNewChat || onExpand ? (
 			<>

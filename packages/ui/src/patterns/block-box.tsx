@@ -1,4 +1,5 @@
 import type { ComponentProps, ReactNode } from "react";
+import { useUiMessages } from "../lib/i18n.tsx";
 import { type DragSizeProps, useDragSize } from "../lib/use-drag-size.ts";
 import { focusRing } from "../lib/utils.ts";
 
@@ -93,7 +94,10 @@ const CORNER_PLACE: Record<BlockCorner, string> = {
  * 왼쪽 정렬은 `ne` · `se`, 오른쪽 정렬은 `nw` · `sw`, 가운데 정렬은 넷 다.
  * 글쇠는 아래쪽 손잡이만 받는다(←→ 16px씩, Home · End는 끝까지). 같은 일을 하는 위쪽까지 초점이 서면 한 이미지에서 두 번씩 멈춘다.
  */
-export function ResizeCorner({ corner, centered = false, label = "크기 조절", valueText, ...size }: ResizeCornerProps) {
+export function ResizeCorner(inputProps: ResizeCornerProps) {
+	const uiText = useUiMessages();
+	const { corner, centered = false, label = uiText.resize, valueText, ...size } = inputProps;
+
 	const { dragging, handlers } = useDragSize(size, (corner.endsWith("w") ? -1 : 1) * (centered ? 2 : 1));
 	const pointerOnly = corner.startsWith("n");
 	return (

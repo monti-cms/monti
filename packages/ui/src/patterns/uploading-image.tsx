@@ -1,6 +1,7 @@
 import { Image } from "lucide-react";
 import type { ReactNode } from "react";
 import { Icon } from "../foundation.ts";
+import { useUiMessages } from "../lib/i18n.tsx";
 
 export interface UploadingImageProps {
 	/** 붙여 넣거나 끌어 놓은 그림의 주소(`blob:`). 없으면 같은 자리에 빈 면이 선다. */
@@ -17,7 +18,10 @@ export interface UploadingImageProps {
  * 올리는 중인 본문 이미지. 흐린 미리보기 아래에 올린 만큼을 보인다. 미리보기가 원본 비율로 자리를 잡으므로, 다 올라가 진짜 이미지로
  * 바뀔 때 아래 글이 움직이지 않는다. 너비는 이미지와 똑같이 `BlockBox width`로 준다.
  */
-export function UploadingImage({ src, progress, label = "올리는 중", action }: UploadingImageProps) {
+export function UploadingImage(inputProps: UploadingImageProps) {
+	const uiText = useUiMessages();
+	const { src, progress, label = uiText.uploading, action } = inputProps;
+
 	const done = Math.round(Math.min(100, Math.max(0, progress)));
 	return (
 		<div

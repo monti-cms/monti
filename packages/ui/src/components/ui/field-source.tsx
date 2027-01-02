@@ -1,6 +1,7 @@
 import { Button as ButtonPrimitive } from "@base-ui/react/button";
 import { Popover as PopoverPrimitive } from "@base-ui/react/popover";
 import { type ReactNode, useLayoutEffect, useRef, useState } from "react";
+import { useUiMessages } from "../../lib/i18n.tsx";
 import { useOverlayHost } from "../../lib/overlay-host.tsx";
 import { POPUP_POSITIONER } from "../../lib/popup.ts";
 import { cn, focusRing } from "../../lib/utils.ts";
@@ -124,13 +125,15 @@ export function FieldSource({
 	disabled = false,
 	labels,
 }: FieldSourceProps) {
+	const uiText = useUiMessages();
+
 	const {
-		source = "원문",
-		confirm = "확인",
-		changed = "바뀜",
-		unseen = "미확인",
-		changedTitle = "원문이 바뀌었어요",
-		close = "닫기",
+		source = uiText.source,
+		confirm = uiText.confirm,
+		changed = uiText.changed,
+		unseen = uiText.unseen,
+		changedTitle = uiText.sourceChanged,
+		close = uiText.close,
 	} = labels ?? {};
 	const host = useOverlayHost();
 	const triggerRef = useRef<HTMLButtonElement>(null);

@@ -1,6 +1,7 @@
 import { GripVertical, Plus } from "lucide-react";
 import type { MouseEvent, PointerEvent, ReactElement } from "react";
 import { Icon } from "../foundation.ts";
+import { useUiMessages } from "../lib/i18n.tsx";
 import { EditorButton } from "./editor-button.tsx";
 
 const HANDLE =
@@ -22,14 +23,17 @@ export interface BlockHandleProps {
 }
 
 /** 블록 왼쪽 여백의 `+`와 손잡이 한 쌍. `Anchored place="block-left"`에 담아 블록 첫 줄에 맞춘다. */
-export function BlockHandle({
-	addLabel = "아래에 블록 추가",
-	gripLabel = "옮기기 · 메뉴",
-	onAdd,
-	onGripPointerDown,
-	gripTrigger,
-	active = false,
-}: BlockHandleProps) {
+export function BlockHandle(inputProps: BlockHandleProps) {
+	const uiText = useUiMessages();
+	const {
+		addLabel = uiText.addBlock,
+		gripLabel = uiText.moveBlock,
+		onAdd,
+		onGripPointerDown,
+		gripTrigger,
+		active = false,
+	} = inputProps;
+
 	const grip = (
 		<EditorButton
 			data-slot="block-handle-grip"

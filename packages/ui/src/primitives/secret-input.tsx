@@ -2,6 +2,7 @@ import { Eye, EyeOff } from "lucide-react";
 import { useState } from "react";
 import type { InputProps } from "../components/ui/input.tsx";
 import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupInput } from "../components/ui/input-group.tsx";
+import { useUiMessages } from "../lib/i18n.tsx";
 import { Icon } from "./icon.tsx";
 
 export type SecretInputProps = Omit<InputProps, "type" | "diff"> & {
@@ -17,13 +18,16 @@ export type SecretInputProps = Omit<InputProps, "type" | "diff"> & {
  * 비밀번호·API 키 칸. 값을 가리고, 칸 안 오른쪽의 보기 버튼으로 잠깐 드러낸다.
  * shadcn의 InputGroup이라 초점 고리는 바깥 칸 하나만 그린다.
  */
-export function SecretInput({
-	size = "md",
-	showLabel = "값 보기",
-	hideLabel = "값 숨기기",
-	onShownChange,
-	...props
-}: SecretInputProps) {
+export function SecretInput(inputProps: SecretInputProps) {
+	const uiText = useUiMessages();
+	const {
+		size = "md",
+		showLabel = uiText.showValue,
+		hideLabel = uiText.hideValue,
+		onShownChange,
+		...props
+	} = inputProps;
+
 	const [shown, setShown] = useState(false);
 	return (
 		<InputGroup size={size}>

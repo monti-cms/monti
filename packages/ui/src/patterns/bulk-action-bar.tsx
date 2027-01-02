@@ -1,6 +1,7 @@
 import { X } from "lucide-react";
 import type { ReactNode } from "react";
 import { Button, Icon } from "../foundation.ts";
+import { useUiMessages } from "../lib/i18n.tsx";
 
 export interface BulkActionBarProps {
 	/** 고른 항목 수. 0이면 막대를 숨긴다. */
@@ -20,14 +21,17 @@ export interface BulkActionBarProps {
  * 목록에서 고른 항목들에 한꺼번에 할 일을 모은 뒤집힌 떠 있는 막대(shadow-float). 모서리는 안쪽 버튼 + 여백 2.
  * 반대 테마의 한 조각(`data-monti-inverse`)이라 바탕 · 글자 · 안쪽 버튼 색이 모두 반대 테마의 값으로 선다.
  */
-export function BulkActionBar({
-	count,
-	children,
-	onClear,
-	clearLabel = "선택 해제",
-	label = "일괄 작업",
-	selectedLabel,
-}: BulkActionBarProps) {
+export function BulkActionBar(inputProps: BulkActionBarProps) {
+	const uiText = useUiMessages();
+	const {
+		count,
+		children,
+		onClear,
+		clearLabel = uiText.clearSelection,
+		label = uiText.bulkActions,
+		selectedLabel,
+	} = inputProps;
+
 	if (count <= 0) return null;
 	return (
 		<div
@@ -38,7 +42,7 @@ export function BulkActionBar({
 			className="inline-flex h-11 items-center gap-1 rounded-around-2 ps-4 pe-2 font-sans font-semibold text-type-control shadow-float"
 		>
 			<span className="inline-flex items-center gap-2 pe-1 tabular-nums">
-				{selectedLabel ?? `${count}개 선택`}
+				{selectedLabel ?? uiText.selectedCount(count)}
 				<Button variant="quiet" size="xs" iconOnly aria-label={clearLabel} onClick={onClear}>
 					<Icon icon={X} size="sm" />
 				</Button>

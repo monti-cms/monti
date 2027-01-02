@@ -3,6 +3,7 @@ import { ChevronDown, Search } from "lucide-react";
 import { type KeyboardEvent, useState } from "react";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuTrigger } from "../components/ui/dropdown-menu.tsx";
 import { Button, Icon, MenuRadioGroup, MenuRadioItem, MenuSeparator, Submenu } from "../foundation.ts";
+import { useUiMessages } from "../lib/i18n.tsx";
 
 // Monti 보내기 칸의 모델 고르기. 보내기 버튼 바로 왼쪽의 칩(`Sonnet 5.5 ⌄`)을 누르면 위로 열리고 칩 오른쪽 끝에 맞춘다.
 // 맨 위 찾기 칸, 기본값 줄, 회사마다 하위 메뉴 한 줄, 맨 아래 생각 깊이 막대. 찾기 칸에 글자를 치면 회사 구분 없이 맞는 모델만 늘어선다.
@@ -50,17 +51,20 @@ function keepTyping(event: KeyboardEvent) {
 	if (event.key !== "Escape" && event.key !== "ArrowDown" && event.key !== "ArrowUp") event.stopPropagation();
 }
 
-export function ModelMenu({
-	value,
-	onValueChange,
-	defaultModel,
-	providers,
-	thinking,
-	searchPlaceholder = "모델 찾기",
-	defaultLabel = "기본값",
-	thinkingLabel = "생각 깊이",
-	emptyLabel = "찾는 모델이 없어요",
-}: ModelMenuProps) {
+export function ModelMenu(inputProps: ModelMenuProps) {
+	const uiText = useUiMessages();
+	const {
+		value,
+		onValueChange,
+		defaultModel,
+		providers,
+		thinking,
+		searchPlaceholder = uiText.findModel,
+		defaultLabel = uiText.defaultValue,
+		thinkingLabel = uiText.thinkingDepth,
+		emptyLabel = uiText.noModels,
+	} = inputProps;
+
 	const [query, setQuery] = useState("");
 	const all = providers.flatMap((provider) => provider.models.map((model) => ({ ...model, provider: provider.name })));
 	const current = all.find((model) => model.id === value) ?? defaultModel;

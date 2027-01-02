@@ -1,5 +1,6 @@
 import { FileText } from "lucide-react";
 import type { ReactNode } from "react";
+import { useUiMessages } from "../lib/i18n.tsx";
 import { cn } from "../lib/utils.ts";
 import { Icon } from "./icon.tsx";
 
@@ -97,7 +98,10 @@ export interface SourceDiffTagsProps {
 }
 
 /** 태그 · 여러 참조의 비교. 한 칩 묶음에 남은 값(흐림), 지운 값(취소선), 더한 값(굵게)을 섞는다. */
-export function SourceDiffTags({ before, after, empty = "없음" }: SourceDiffTagsProps) {
+export function SourceDiffTags(inputProps: SourceDiffTagsProps) {
+	const uiText = useUiMessages();
+	const { before, after, empty = uiText.none } = inputProps;
+
 	return <ChipCloud slot="source-diff-tags" empty={empty} items={mergeChanges(before, after)} />;
 }
 
@@ -192,7 +196,10 @@ export interface SourceDiffMediaProps {
 }
 
 /** 미디어의 비교. 한 줄 묶음에 지운 것(흐린 그림 · 취소선 이름), 더한 것(굵은 이름), 남은 것(흐린 이름)을 섞는다. */
-export function SourceDiffMedia({ before, after, empty = "없음" }: SourceDiffMediaProps) {
+export function SourceDiffMedia(inputProps: SourceDiffMediaProps) {
+	const uiText = useUiMessages();
+	const { before, after, empty = uiText.none } = inputProps;
+
 	return <MediaStack slot="source-diff-media" empty={empty} items={mergeChanges(before, after)} />;
 }
 
@@ -203,7 +210,10 @@ export interface SourceTagsProps {
 }
 
 /** 확인하지 않은 칸의 원문 태그 · 참조 미리보기. 우물 위에 판과 같은 바탕(`popover`)의 칩으로 선다. */
-export function SourceTags({ items, empty = "없음" }: SourceTagsProps) {
+export function SourceTags(inputProps: SourceTagsProps) {
+	const uiText = useUiMessages();
+	const { items, empty = uiText.none } = inputProps;
+
 	return <ChipCloud slot="source-tags" empty={empty} items={items.map((item) => ({ item, tone: "plain" }))} />;
 }
 
@@ -214,6 +224,9 @@ export interface SourceMediaProps {
 }
 
 /** 확인하지 않은 칸의 원문 미디어 미리보기. 그림과 이름 줄로 선다. */
-export function SourceMedia({ items, empty = "없음" }: SourceMediaProps) {
+export function SourceMedia(inputProps: SourceMediaProps) {
+	const uiText = useUiMessages();
+	const { items, empty = uiText.none } = inputProps;
+
 	return <MediaStack slot="source-media-list" empty={empty} items={items.map((item) => ({ item, tone: "plain" }))} />;
 }
