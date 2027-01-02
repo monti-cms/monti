@@ -1,5 +1,5 @@
 import { Button, Chip, Icon, Popover, PopoverItem } from "@monti-cms/ui";
-import { ArrowDown, ArrowUp, Check, ChevronDown } from "lucide-react";
+import { ArrowDown, ArrowUp, ChevronDown } from "lucide-react";
 import { type RefObject, useEffect, useMemo, useRef, useState } from "react";
 import {
 	columnPercents,
@@ -96,15 +96,13 @@ export function SelectColumnFilter<T extends string>({
 					<PopoverItem
 						key={option.value}
 						selected={value === option.value}
+						indicator="check"
 						onClick={() => {
 							onSelect(option.value);
 							setOpen(false);
 						}}
 					>
 						<span className="flex-1">{option.label}</span>
-						<span className="inline-flex w-4 shrink-0 justify-end">
-							{value === option.value ? <Icon icon={Check} size="sm" /> : null}
-						</span>
 					</PopoverItem>
 				))}
 			</div>

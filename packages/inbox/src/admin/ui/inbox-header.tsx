@@ -1,5 +1,13 @@
-import { HeaderCrumbButton, Icon, Menu, MenuItem, PageHeader, SegmentedControl } from "@monti-cms/ui";
-import { Check, ChevronDown, LayoutGrid, List } from "lucide-react";
+import {
+	HeaderCrumbButton,
+	Icon,
+	Menu,
+	MenuRadioGroup,
+	MenuRadioItem,
+	PageHeader,
+	SegmentedControl,
+} from "@monti-cms/ui";
+import { ChevronDown, LayoutGrid, List } from "lucide-react";
 import type { InboxStatus } from "../../types.ts";
 import type { InboxViewMode } from "../model/view-mode.ts";
 import { DraftTrayButton } from "./draft-tray.tsx";
@@ -25,14 +33,13 @@ function StatusTitle({ status, onSelect }: { status: InboxStatus; onSelect: (sta
 				</HeaderCrumbButton>
 			}
 		>
-			{STATUSES.map((each) => (
-				<MenuItem key={each} onClick={() => onSelect(each)}>
-					<span className="flex-1">{labels[each]}</span>
-					<span className="inline-flex w-4 shrink-0 justify-end">
-						{each === status ? <Icon icon={Check} size="sm" /> : null}
-					</span>
-				</MenuItem>
-			))}
+			<MenuRadioGroup value={status} onValueChange={(each: InboxStatus) => onSelect(each)}>
+				{STATUSES.map((each) => (
+					<MenuRadioItem key={each} value={each}>
+						{labels[each]}
+					</MenuRadioItem>
+				))}
+			</MenuRadioGroup>
 		</Menu>
 	);
 }

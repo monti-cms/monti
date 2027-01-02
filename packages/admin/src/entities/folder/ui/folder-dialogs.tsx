@@ -1,6 +1,18 @@
-import { Branch, Button, Dialog, Field, Icon, Input, MenuItem, MenuSeparator, PopoverItem } from "@monti-cms/ui";
-import { Check, Folder as FolderIcon, FolderRoot } from "lucide-react";
-import { type FormEvent, type KeyboardEvent, useId, useState } from "react";
+import {
+	Branch,
+	Button,
+	Dialog,
+	Field,
+	Icon,
+	Input,
+	MenuItem,
+	MenuRadioGroup,
+	MenuRadioItem,
+	MenuSeparator,
+	PopoverItem,
+} from "@monti-cms/ui";
+import { Folder as FolderIcon, FolderRoot } from "lucide-react";
+import { type FormEvent, type KeyboardEvent, type ReactNode, useId, useState } from "react";
 import type { Folder } from "../../../data/types.ts";
 import { useMessages } from "../../../shared/i18n/i18n.tsx";
 import { isComposingKey } from "../../../shared/lib/keyboard.ts";
@@ -165,32 +177,39 @@ export interface FolderTreeMenuItemsProps {
 export function FolderTreeMenuItems({ folders, selectedFolderId, onSelect }: FolderTreeMenuItemsProps) {
 	const m = useMessages();
 	const orderedFolders = flattenFolderTree(folders);
+	const rootValue = "";
 	const showCheck = selectedFolderId !== undefined;
-	return (
-		<>
-			<MenuItem onClick={() => onSelect(null)}>
-				<span className="text-ink-soft">
-					<Icon icon={FolderRoot} size="sm" />
-				</span>
-				<span className="flex-1">{m.list.folderRoot}</span>
-				{showCheck ? (
-					<span className="inline-flex w-4 shrink-0 justify-end">
-						{selectedFolderId === null ? <Icon icon={Check} size="sm" /> : null}
-					</span>
-				) : null}
+	const item = (folderId: string | null, label: ReactNode) =>
+		showCheck ? (
+			<MenuRadioItem key={folderId ?? rootValue} value={folderId ?? rootValue}>
+				{label}
+			</MenuRadioItem>
+		) : (
+			<MenuItem key={folderId ?? rootValue} onClick={() => onSelect(folderId)}>
+				{label}
 			</MenuItem>
+		);
+	const items = (
+		<>
+			{item(
+				null,
+				<>
+					<span className="text-ink-soft">
+						<Icon icon={FolderRoot} size="sm" />
+					</span>
+					<span className="flex-1">{m.list.folderRoot}</span>
+				</>,
+			)}
 			{orderedFolders.length > 0 ? <MenuSeparator /> : null}
-			{orderedFolders.map((row) => (
-				<MenuItem key={row.folder.id} onClick={() => onSelect(row.folder.id)}>
-					<FolderTreeLabel row={row} fill={false} />
-					{showCheck ? (
-						<span className="inline-flex w-4 shrink-0 justify-end">
-							{row.folder.id === selectedFolderId ? <Icon icon={Check} size="sm" /> : null}
-						</span>
-					) : null}
-				</MenuItem>
-			))}
+			{orderedFolders.map((row) => item(row.folder.id, <FolderTreeLabel row={row} fill={false} />))}
 		</>
+	);
+	return showCheck ? (
+		<MenuRadioGroup value={selectedFolderId ?? rootValue} onValueChange={(value: string) => onSelect(value || null)}>
+			{items}
+		</MenuRadioGroup>
+	) : (
+		items
 	);
 }
 

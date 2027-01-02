@@ -1,11 +1,9 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { Check } from "lucide-react";
 import { useState } from "react";
 import { expect, fn, screen, waitFor } from "storybook/test";
-import { Icon } from "../../primitives/icon.tsx";
 import { emulateReducedMotion, prefersReducedMotion, withMotion } from "../../stories/reduced-motion.ts";
 import { Button } from "./button.tsx";
-import { Menu, MenuItem, MenuSeparator, Submenu } from "./dropdown-menu.tsx";
+import { Menu, MenuItem, MenuRadioGroup, MenuRadioItem, MenuSeparator, Submenu } from "./dropdown-menu.tsx";
 
 const meta = {
 	title: "Components/Overlays/DropdownMenu",
@@ -14,8 +12,10 @@ const meta = {
 		trigger: <Button>정렬</Button>,
 		children: (
 			<>
-				<MenuItem trail={<Icon icon={Check} size="sm" />}>가나다순</MenuItem>
-				<MenuItem>가나다 역순</MenuItem>
+				<MenuRadioGroup defaultValue="asc">
+					<MenuRadioItem value="asc">가나다순</MenuRadioItem>
+					<MenuRadioItem value="desc">가나다 역순</MenuRadioItem>
+				</MenuRadioGroup>
 				<MenuItem disabled>태그 찾기</MenuItem>
 				<MenuSeparator />
 				<MenuItem danger>휴지통으로</MenuItem>
@@ -31,7 +31,39 @@ export const Default: Story = {
 	name: "기본",
 	play: async ({ canvas, userEvent }) => {
 		await userEvent.click(canvas.getByRole("button", { name: "정렬" }));
-		await waitFor(() => expect(screen.getByRole("menuitem", { name: "가나다 역순" })).toBeVisible());
+		await waitFor(() =>
+			expect(screen.getByRole("menuitemradio", { name: "가나다 역순", checked: false })).toBeVisible(),
+		);
+	},
+};
+
+function SortChoices() {
+	const [value, setValue] = useState("asc");
+	return (
+		<Menu trigger={<Button>정렬 선택</Button>}>
+			<MenuRadioGroup value={value} onValueChange={setValue}>
+				<MenuRadioItem value="asc">가나다순</MenuRadioItem>
+				<MenuRadioItem value="desc">가나다 역순</MenuRadioItem>
+			</MenuRadioGroup>
+		</Menu>
+	);
+}
+
+export const RadioSelection: Story = {
+	name: "단일 선택: 키보드와 선택 상태",
+	render: () => <SortChoices />,
+	play: async ({ canvas, userEvent }) => {
+		const trigger = canvas.getByRole("button", { name: "정렬 선택" });
+		trigger.focus();
+		await userEvent.keyboard("{Enter}");
+		const first = await screen.findByRole("menuitemradio", { name: "가나다순", checked: true });
+		await waitFor(() => expect(first).toHaveFocus());
+		await userEvent.keyboard("{ArrowDown}{Enter}");
+		await waitFor(() => expect(screen.queryByRole("menu")).toBeNull());
+		await waitFor(() => expect(trigger).toHaveFocus());
+		await userEvent.keyboard("{Enter}");
+		await expect(await screen.findByRole("menuitemradio", { name: "가나다 역순", checked: true })).toBeVisible();
+		await expect(screen.getByRole("menuitemradio", { name: "가나다순", checked: false })).toBeVisible();
 	},
 };
 
@@ -41,7 +73,9 @@ export const WithSubmenu: Story = {
 		trigger: <Button>모델</Button>,
 		children: (
 			<>
-				<MenuItem trail={<Icon icon={Check} size="sm" />}>기본값</MenuItem>
+				<MenuRadioGroup defaultValue="default">
+					<MenuRadioItem value="default">기본값</MenuRadioItem>
+				</MenuRadioGroup>
 				<MenuSeparator />
 				<Submenu label="Anthropic">
 					<MenuItem>Sonnet 5.5</MenuItem>

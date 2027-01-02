@@ -1,7 +1,7 @@
 import type { MarkDefinition } from "@monti-cms/core";
 import { FloatingBarButton, Icon, Popover, PopoverItem } from "@monti-cms/ui";
 import { type Editor, useEditorState } from "@tiptap/react";
-import { Check, Ellipsis } from "lucide-react";
+import { Ellipsis } from "lucide-react";
 import { useState } from "react";
 import { useMessages } from "../../../shared/i18n/i18n.tsx";
 import { useCustomMark } from "./custom-mark.ts";
@@ -23,10 +23,9 @@ function MarkItem({ editor, definition, onEdit, onDone }: MarkItemProps) {
 		onDone();
 	};
 	return (
-		<PopoverItem selected={active} aria-pressed={active} onClick={onAction || form.canEdit ? onEdit : press}>
+		<PopoverItem selected={active} indicator="check" onClick={onAction || form.canEdit ? onEdit : press}>
 			<Icon icon={icon} />
 			<span className="min-w-0 flex-1 truncate">{label}</span>
-			{active ? <Icon icon={Check} size="sm" /> : null}
 		</PopoverItem>
 	);
 }

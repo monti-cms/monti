@@ -1,8 +1,8 @@
 // 블록 손잡이 스토리의 움직이는 예시. 부품 코드는 이 파일을 가져오지 않는다.
 
-import { Check, Copy, Repeat, Trash2 } from "lucide-react";
+import { Copy, Repeat, Trash2 } from "lucide-react";
 import { type PointerEvent, type ReactElement, useRef, useState } from "react";
-import { Icon, Menu, MenuItem, MenuSeparator, Submenu } from "../foundation.ts";
+import { Icon, Menu, MenuItem, MenuRadioGroup, MenuRadioItem, MenuSeparator, Submenu } from "../foundation.ts";
 import { type Anchor, Anchored } from "../patterns/anchored.tsx";
 import { BlockHandle, DropLine, HeldBlock } from "../patterns/block-handle.tsx";
 import { COMMANDS, newId, Paper, PROSE } from "./editor-demo.tsx";
@@ -92,17 +92,14 @@ function GripMenu({ grip, kind, onTurnInto, onCopy, onRemove }: GripMenuProps) {
 					</>
 				}
 			>
-				{COMMANDS.filter((command) => TEXT_KINDS.includes(command.label)).map(({ label, icon }) => (
-					<MenuItem
-						key={label}
-						aria-current={label === kind || undefined}
-						trail={label === kind ? <Icon icon={Check} /> : undefined}
-						onClick={() => onTurnInto(label)}
-					>
-						<Icon icon={icon} />
-						{label}
-					</MenuItem>
-				))}
+				<MenuRadioGroup value={kind} onValueChange={onTurnInto}>
+					{COMMANDS.filter((command) => TEXT_KINDS.includes(command.label)).map(({ label, icon }) => (
+						<MenuRadioItem key={label} value={label}>
+							<Icon icon={icon} />
+							{label}
+						</MenuRadioItem>
+					))}
+				</MenuRadioGroup>
 			</Submenu>
 			<MenuItem onClick={onCopy}>
 				<Icon icon={Copy} />

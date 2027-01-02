@@ -1,5 +1,5 @@
 import { Menu as MenuPrimitive } from "@base-ui/react/menu";
-import { ChevronRight } from "lucide-react";
+import { Check, ChevronRight } from "lucide-react";
 import {
 	type ComponentProps,
 	createContext,
@@ -102,7 +102,7 @@ export interface MenuItemProps extends Omit<ComponentProps<typeof MenuPrimitive.
 }
 
 /** 메뉴 한 줄의 모양. 하위 메뉴를 여는 줄과 하나만 고르는 줄(언어 메뉴)도 같은 모양이다. */
-export const MENU_ITEM =
+const MENU_ITEM =
 	"group/dropdown-menu-item relative flex h-8.5 cursor-pointer select-none items-center gap-2 rounded-control px-2.5 outline-hidden data-disabled:pointer-events-none state-layer data-[variant=destructive]:text-danger data-disabled:opacity-40 [&_svg:not([class*='size-'])]:size-4 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg]:text-ink-soft data-[variant=destructive]:[&_svg]:text-danger";
 
 export function MenuItem({ danger, trail, onAfterClose, onClick, children, ...props }: MenuItemProps) {
@@ -129,6 +129,63 @@ export function MenuItem({ danger, trail, onAfterClose, onClick, children, ...pr
 				</span>
 			) : null}
 		</MenuPrimitive.Item>
+	);
+}
+
+export type MenuRadioGroupProps = Omit<MenuPrimitive.RadioGroup.Props, "className" | "style">;
+
+/** 메뉴 안에서 하나를 고르는 항목 묶음. */
+export function MenuRadioGroup(props: MenuRadioGroupProps) {
+	return <MenuPrimitive.RadioGroup data-slot="dropdown-menu-radio-group" {...props} />;
+}
+
+export interface MenuRadioItemProps extends Omit<MenuPrimitive.RadioItem.Props, "className" | "style"> {
+	/** 끝에 흐리게 붙는 갈래 이름 등의 문구. */
+	trail?: ReactNode;
+}
+
+const MENU_INDICATOR = "flex w-4 shrink-0 items-center justify-end data-unchecked:invisible";
+
+/** 현재 선택을 보조기기에도 알리고, 체크 자리를 모든 항목의 오른쪽 끝에 둔다. */
+export function MenuRadioItem({ closeOnClick = true, trail, children, ...props }: MenuRadioItemProps) {
+	return (
+		<MenuPrimitive.RadioItem
+			data-slot="dropdown-menu-radio-item"
+			className={MENU_ITEM}
+			closeOnClick={closeOnClick}
+			{...props}
+		>
+			{menuLabel(children)}
+			<span className="ms-auto flex shrink-0 items-center gap-2">
+				{trail ? (
+					<span data-slot="dropdown-menu-shortcut" className="shrink-0 text-ink-soft text-type-caption">
+						{trail}
+					</span>
+				) : null}
+				<MenuPrimitive.RadioItemIndicator keepMounted className={MENU_INDICATOR}>
+					<Check className="size-3.5" strokeWidth={1.75} aria-hidden="true" />
+				</MenuPrimitive.RadioItemIndicator>
+			</span>
+		</MenuPrimitive.RadioItem>
+	);
+}
+
+export type MenuCheckboxItemProps = Omit<MenuPrimitive.CheckboxItem.Props, "className" | "style">;
+
+/** 한 항목을 켜거나 끄는 메뉴. 체크 상태와 표시는 같은 값에서 나온다. */
+export function MenuCheckboxItem({ closeOnClick = true, children, ...props }: MenuCheckboxItemProps) {
+	return (
+		<MenuPrimitive.CheckboxItem
+			data-slot="dropdown-menu-checkbox-item"
+			className={MENU_ITEM}
+			closeOnClick={closeOnClick}
+			{...props}
+		>
+			{menuLabel(children)}
+			<MenuPrimitive.CheckboxItemIndicator keepMounted className={`ms-auto ${MENU_INDICATOR}`}>
+				<Check className="size-3.5" strokeWidth={1.75} aria-hidden="true" />
+			</MenuPrimitive.CheckboxItemIndicator>
+		</MenuPrimitive.CheckboxItem>
 	);
 }
 

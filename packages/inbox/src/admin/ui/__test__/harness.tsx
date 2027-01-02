@@ -256,7 +256,7 @@ export const button = (name: string) => page.getByRole("button", { name, exact: 
 /** 머리의 제목 메뉴에서 `인박스`나 `보관됨`으로 옮긴다. */
 export async function goTo(place: "인박스" | "보관됨") {
 	await page.getByRole("heading", { level: 1 }).getByRole("button").click();
-	await page.getByRole("menuitem", { name: place, exact: true }).click();
+	await page.getByRole("menuitemradio", { name: place, exact: true }).click();
 }
 /** 조각의 상세 모달. */
 export const detail = () => page.getByRole("dialog");

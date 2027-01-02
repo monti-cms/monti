@@ -174,11 +174,7 @@ export function IconPicker({
 						className="-mx-3 flex h-64 min-h-0 flex-col gap-3 overflow-y-auto overscroll-contain p-3"
 					>
 						{query.trim() === "" ? (
-							<PopoverItem
-								selected={value === undefined}
-								aria-pressed={value === undefined}
-								onClick={() => pick(undefined)}
-							>
+							<PopoverItem selected={value === undefined} onClick={() => pick(undefined)}>
 								<Icon icon={fallback.icon} />
 								{fallback.label}
 							</PopoverItem>

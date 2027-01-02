@@ -175,7 +175,7 @@ export const BrowsePicker: Story = {
 		await userEvent.click(await dialog.findByText("배너"));
 		await dialog.findByText("hero-guide.pdf", { selector: "label" });
 		await userEvent.click(dialog.getByRole("button", { name: "종류" }));
-		await userEvent.click(await screen.findByRole("menuitem", { name: "이미지" }));
+		await userEvent.click(await screen.findByRole("menuitemradio", { name: "이미지" }));
 		await search("없는파일");
 		await waitFor(() => {
 			// ADM-BLK-3.3

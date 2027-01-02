@@ -1,5 +1,4 @@
-import { Checkbox, Divider, Icon, PopoverItem, PopoverRow, SearchInput, StatusDot } from "@monti-cms/ui";
-import { Check } from "lucide-react";
+import { Checkbox, Divider, PopoverItem, PopoverRow, SearchInput, StatusDot } from "@monti-cms/ui";
 import { type ReactNode, useState } from "react";
 import { usePublishCopy } from "../../../entities/schema/ui/publish-copy.tsx";
 import { useMessages } from "../../../shared/i18n/i18n.tsx";
@@ -107,11 +106,8 @@ export function FieldFilterOptions({
 					}
 					return (
 						<div key={opt.value} className="shrink-0">
-							<PopoverItem selected={selected} onClick={() => onToggle(opt.value)}>
+							<PopoverItem selected={selected} indicator="check" onClick={() => onToggle(opt.value)}>
 								{name}
-								<span className="inline-flex w-4 shrink-0 justify-end">
-									{selected ? <Icon icon={Check} size="sm" /> : null}
-								</span>
 							</PopoverItem>
 						</div>
 					);

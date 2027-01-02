@@ -1,21 +1,10 @@
-import { Icon, MenuItem, MenuSeparator, Submenu } from "@monti-cms/ui";
+import { Icon, MenuCheckboxItem, MenuItem, MenuRadioGroup, MenuRadioItem, MenuSeparator, Submenu } from "@monti-cms/ui";
 import { closeHistory } from "@tiptap/pm/history";
 import type { Transaction } from "@tiptap/pm/state";
 import type { Editor } from "@tiptap/react";
-import {
-	AlignCenter,
-	AlignLeft,
-	AlignRight,
-	ArrowDown,
-	ArrowUp,
-	Check,
-	Copy,
-	Heading,
-	Repeat2,
-	Trash2,
-} from "lucide-react";
+import { AlignCenter, AlignLeft, AlignRight, ArrowDown, ArrowUp, Copy, Heading, Repeat2, Trash2 } from "lucide-react";
 import { useMessages } from "../../../../shared/i18n/i18n.tsx";
-import { TEXT_ALIGNS, textAlignOf } from "../../model/text-align.ts";
+import { TEXT_ALIGNS, type TextAlign, textAlignOf } from "../../model/text-align.ts";
 import { TURN_KINDS } from "./block-kinds.ts";
 import {
 	canAlign,
@@ -25,6 +14,7 @@ import {
 	duplicateBlock,
 	kindOf,
 	moveBlock,
+	type TurnKind,
 	turnInto,
 } from "./block-transforms.ts";
 import { editBody } from "./body-host.tsx";
@@ -42,7 +32,6 @@ export function BlockMenuItems({ editor, pos }: { editor: Editor; pos: number })
 	// 정렬을 정하지 않은 글은 왼쪽에 붙어 보인다.
 	const aligned = textAlignOf(node.attrs.align) ?? "left";
 	const edit = (change: (tr: Transaction) => void) => () => editBody(editor, change);
-	const checked = <Icon icon={Check} />;
 	return (
 		<>
 			{canTurn(node) ? (
@@ -54,18 +43,17 @@ export function BlockMenuItems({ editor, pos }: { editor: Editor; pos: number })
 						</>
 					}
 				>
-					{TURN_KINDS.map(({ kind, icon }) => (
-						<MenuItem
-							key={kind}
-							role="menuitemradio"
-							aria-checked={kind === current}
-							trail={kind === current ? checked : undefined}
-							onClick={edit((tr) => turnInto(tr, pos, kind))}
-						>
-							<Icon icon={icon} />
-							{m.slash.items[kind]}
-						</MenuItem>
-					))}
+					<MenuRadioGroup
+						value={current}
+						onValueChange={(kind: TurnKind) => editBody(editor, (tr) => turnInto(tr, pos, kind))}
+					>
+						{TURN_KINDS.map(({ kind, icon }) => (
+							<MenuRadioItem key={kind} value={kind}>
+								<Icon icon={icon} />
+								{m.slash.items[kind]}
+							</MenuRadioItem>
+						))}
+					</MenuRadioGroup>
 				</Submenu>
 			) : null}
 			{canAlign(node) ? (
@@ -77,29 +65,31 @@ export function BlockMenuItems({ editor, pos }: { editor: Editor; pos: number })
 						</>
 					}
 				>
-					{TEXT_ALIGNS.map((align) => (
-						<MenuItem
-							key={align}
-							aria-current={align === aligned ? "true" : undefined}
-							trail={align === aligned ? checked : undefined}
-							onClick={edit((tr) => closeHistory(tr).setNodeAttribute(pos, "align", align))}
-						>
-							<Icon icon={ALIGN_ICONS[align]} />
-							{m.handle.aligns[align]}
-						</MenuItem>
-					))}
+					<MenuRadioGroup
+						value={aligned}
+						onValueChange={(align: TextAlign) =>
+							editBody(editor, (tr) => closeHistory(tr).setNodeAttribute(pos, "align", align))
+						}
+					>
+						{TEXT_ALIGNS.map((align) => (
+							<MenuRadioItem key={align} value={align}>
+								<Icon icon={ALIGN_ICONS[align]} />
+								{m.handle.aligns[align]}
+							</MenuRadioItem>
+						))}
+					</MenuRadioGroup>
 				</Submenu>
 			) : null}
 			{node.type.name === "table" ? (
-				<MenuItem
-					role="menuitemcheckbox"
-					aria-checked={header}
-					trail={header ? checked : undefined}
-					onClick={edit((tr) => closeHistory(tr).setNodeAttribute(pos, "header", header ? null : true))}
+				<MenuCheckboxItem
+					checked={header}
+					onCheckedChange={(checked) =>
+						editBody(editor, (tr) => closeHistory(tr).setNodeAttribute(pos, "header", checked ? true : null))
+					}
 				>
 					<Icon icon={Heading} />
 					{m.table.headerRow}
-				</MenuItem>
+				</MenuCheckboxItem>
 			) : null}
 			{canMove(doc, pos, -1) ? (
 				<MenuItem onClick={edit((tr) => moveBlock(tr, pos, -1))}>
