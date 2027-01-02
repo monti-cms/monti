@@ -13,6 +13,7 @@ import {
 import { conversationKey, deleteConversation, getConversation, saveMessages } from "../db/conversations";
 import { getSettings } from "../db/settings";
 import { storedModel } from "../providers/models";
+import { startedApprovalTools } from "./started-tools";
 import type { AiEngine, AiRunInput, ToolApprovalDecision } from "./types";
 
 type Part = UIMessage["parts"][number];
@@ -87,7 +88,7 @@ async function modelFor(engine: AiEngine, input: { keyId?: string; model?: strin
 
 /**
  * 대화를 실행해 `UIMessageChunk` 스트림을 돌려준다. `messages`만 넘기면 저장하지 않고 CMS 도구 없이 실행한다. `conversationId`를
- * 넘기면 대화를 잠그고 저장된 메시지에 새 메시지나 승인 결정을 더해 실행하며, 스트림이 끝나면(완료·오류·취소) 잠금을 푼다.
+ * 넘기면 대화를 잠그고 저장된 메시지에 새 메시지나 승인 결정을 더해 실행하며, 스트림과 시작한 승인 작업의 결과 저장이 끝나면 잠금을 푼다.
  */
 export async function run(engine: AiEngine, input: AiRunInput): Promise<ReadableStream<UIMessageChunk>> {
 	if ("messages" in input) return ephemeral(engine, input);
@@ -145,73 +146,112 @@ async function stored(
 	const controller = new AbortController();
 	const signal = input.signal === undefined ? controller.signal : AbortSignal.any([controller.signal, input.signal]);
 	const turn = { model, messages, conversationId: conversation.id, signal };
-	const { stream, waitSaved } = await streamed(engine, turn);
-	return guarded(stream, controller, waitSaved, () => release(key, token), input.signal);
+	const { stream, waitSaved, hasStarted } = await streamed(engine, turn);
+	return guarded(stream, controller, waitSaved, () => release(key, token), input.signal, hasStarted);
 }
 
 /** 도구와 승인 정책을 붙여 실행하고, 스트림이 끝나면 갱신된 메시지들을 저장한다. */
 async function streamed(engine: AiEngine, turn: Turn) {
-	const { tools, toolApproval } = engine.built;
+	const { toolApproval } = engine.built;
+	const approvals = startedApprovalTools(engine.built.tools, turn.messages, turn.signal, safeStreamError);
 	const result = streamText({
 		model: turn.model,
 		messages: await convertToModelMessages(turn.messages, { ignoreIncompleteToolCalls: true }),
-		tools,
+		tools: approvals.tools,
 		toolApproval,
 		stopWhen: stepCountIs(20),
 		toolCallConcurrency: 1,
 		abortSignal: turn.signal,
 		onError: ignoreError,
 	});
-	let saving = Promise.resolve();
-	async function onEnd(event: { messages: UIMessage[]; responseMessage: UIMessage }): Promise<void> {
-		saving = saveMessages(engine.db, turn.conversationId, [
-			{ message: event.responseMessage, position: event.messages.length - 1 },
-		]);
-		await saving;
-	}
+	const { onEnd, waitSaved } = turnPersistence(engine, turn, approvals.reconcile);
 	const stream = toUIMessageStream({
 		stream: result.fullStream,
-		tools,
+		tools: approvals.tools,
 		originalMessages: turn.messages,
 		generateMessageId: randomUUID,
 		onError: safeStreamError,
 		onEnd,
 	});
-	function waitSaved(): Promise<void> {
+	return { stream, waitSaved, hasStarted: approvals.hasStarted };
+}
+
+/** SDK 응답과 실제 시작한 승인 도구 결과를 한 곳에서 저장한다. 취소가 onEnd를 건너뛰어도 승인 결과는 남긴다. */
+function turnPersistence(engine: AiEngine, turn: Turn, reconcile: (messages: UIMessage[]) => Promise<UIMessage[]>) {
+	let saving: Promise<void> | undefined;
+	async function save(event?: { messages: UIMessage[]; responseMessage: UIMessage }): Promise<void> {
+		const messages = event?.messages ?? turn.messages;
+		const reconciled = await reconcile(messages);
+		const changes = reconciled.flatMap((message, position) =>
+			message === messages[position] && event?.responseMessage.id !== message.id ? [] : [{ message, position }],
+		);
+		if (changes.length > 0) await saveMessages(engine.db, turn.conversationId, changes);
+	}
+	function onEnd(event: { messages: UIMessage[]; responseMessage: UIMessage }) {
+		saving ??= save(event);
 		return saving;
 	}
-	return { stream, waitSaved };
+	function waitSaved() {
+		saving ??= save();
+		return saving;
+	}
+	return { onEnd, waitSaved };
 }
 
 /**
  * `stream`을 그대로 전달하되, 끝나면(완료·오류·외부 신호·소비자 취소) 저장까지 마친 뒤 잠금을 한 번만 푼다.
  */
+function streamLifetime(
+	reader: ReadableStreamDefaultReader<UIMessageChunk>,
+	controller: AbortController,
+	waitSaved: () => Promise<void>,
+	unlock: () => void,
+	external?: AbortSignal,
+) {
+	let finishing: Promise<void> | undefined;
+	let cancellation: Promise<void> | undefined;
+	async function finalize(): Promise<void> {
+		external?.removeEventListener("abort", onAbort);
+		await cancellation;
+		await waitSaved().catch(() => undefined);
+		unlock();
+	}
+	function finish(): Promise<void> {
+		finishing ??= finalize();
+		return finishing;
+	}
+	function stop(reason: unknown): Promise<void> {
+		controller.abort(reason);
+		cancellation ??= reader.cancel(reason).catch(() => undefined);
+		return finish();
+	}
+	function onAbort(): void {
+		void stop(external?.reason);
+	}
+	external?.addEventListener("abort", onAbort, { once: true });
+	if (external?.aborted) onAbort();
+	return { finish, stop };
+}
+
 function guarded(
 	stream: ReadableStream<UIMessageChunk>,
 	controller: AbortController,
 	waitSaved: () => Promise<void>,
 	unlock: () => void,
 	external?: AbortSignal,
+	hasStarted: () => boolean = () => false,
 ): ReadableStream<UIMessageChunk> {
 	const reader = stream.getReader();
-	const finish = async () => {
-		external?.removeEventListener("abort", onAbort);
-		await waitSaved().catch(() => undefined);
-		unlock();
-	};
-	function onAbort(): void {
-		controller.abort(external?.reason);
-		void reader
-			.cancel(external?.reason)
-			.catch(() => undefined)
-			.finally(finish);
-	}
-	external?.addEventListener("abort", onAbort, { once: true });
-	if (external?.aborted) onAbort();
+	const { finish, stop } = streamLifetime(reader, controller, waitSaved, unlock, external);
 	async function pull(out: ReadableStreamDefaultController<UIMessageChunk>): Promise<void> {
 		try {
 			const next = await reader.read();
 			if (!next.done) return out.enqueue(next.value);
+			if (controller.signal.aborted && hasStarted()) {
+				out.close();
+				void finish();
+				return;
+			}
 			await finish();
 			out.close();
 		} catch (error) {
@@ -220,12 +260,7 @@ function guarded(
 		}
 	}
 	async function cancel(reason: unknown): Promise<void> {
-		controller.abort(reason);
-		try {
-			await reader.cancel(reason);
-		} finally {
-			await finish();
-		}
+		await stop(reason);
 	}
 	return new ReadableStream<UIMessageChunk>({ pull, cancel });
 }

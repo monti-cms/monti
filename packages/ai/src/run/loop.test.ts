@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { inspect } from "node:util";
 import { defineEffect, defineRead, defineWrite, MontiError, type Plugin } from "@monti-cms/core";
 import type { UIMessage, UIMessageChunk } from "ai";
-import { sql } from "kysely";
+import { type QueryExecutorProvider, sql } from "kysely";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { z } from "zod";
 import { type AiTest, countRows, mailPlugin, readAll, startAiTest, toolParts } from "../__test__/ai";
@@ -27,6 +27,7 @@ const created: string[] = [];
 const sent: string[] = [];
 /** 쓰기 작업 `notes.publish`가 진입할 때 부르는 것. 테스트마다 바꿔 끼운다. */
 let onPublish: () => Promise<void> = async () => undefined;
+let onCreate: (title: string, db: QueryExecutorProvider) => Promise<void> = async () => undefined;
 
 /** 읽기·쓰기·외부 효과 작업을 가진 `notes` 리소스. */
 const notesPlugin: Plugin = {
@@ -41,8 +42,9 @@ const notesPlugin: Plugin = {
 			}),
 			create: defineWrite({
 				input: z.object({ title: z.string() }),
-				run: async ({ title }) => {
+				run: async ({ title }, { db }) => {
 					log.push(`시작 ${title}`);
+					await onCreate(title, db);
 					await new Promise((resolve) => setTimeout(resolve, 20));
 					log.push(`끝 ${title}`);
 					created.push(title);
@@ -74,6 +76,7 @@ beforeEach(async () => {
 	created.length = 0;
 	sent.length = 0;
 	onPublish = async () => undefined;
+	onCreate = async () => undefined;
 	t = await startAiTest([ai({ exclude: ["trash.delete"] }), notesPlugin, mailPlugin], {
 		locales: ["ko", "en"],
 		collections: { posts: { fields: {} }, schema_posts: { fields: { obsolete: { type: "text" } } } },
@@ -551,6 +554,186 @@ it("AI-RUN-13 실행 중인 대화는 동시에 실행하거나 삭제할 수 �
 		interrupted: await interruptedAtLeast(2),
 	}).toEqual({ afterEnd: null, afterError: null, afterAbort: null, afterCancel: null, interrupted: 2 });
 });
+
+/** 사본 결과를 저장하기 전에 실제 쓰기 트랜잭션이 종료했는지 별도 연결로 확인한다. */
+async function waitForStoppedNote(title: string, fails: boolean) {
+	if (fails) {
+		// 같은 키의 삽입은 첫 트랜잭션이 롤백하기 전까지 기다린다. 시험 삽입도 되돌린다.
+		const probe = await t.db.startTransaction().execute();
+		try {
+			await sql`insert into stopped_notes (title) values (${title})`.execute(probe);
+		} finally {
+			await probe.rollback().execute();
+		}
+	} else {
+		await vi.waitFor(async () => {
+			const { rows } = await sql<{
+				found: boolean;
+			}>`select exists (select 1 from stopped_notes where title = ${title}) as found`.execute(t.db);
+			if (!rows[0].found) throw new Error("아직 쓰기가 커밋되지 않았다");
+		});
+	}
+}
+
+/** 승인 후 중단된 실제 쓰기의 실행·결과 저장 경계를 각각 보류한다. */
+async function stoppedApproval(mode: "signal" | "cancel", fails: boolean) {
+	const first = `${mode}-${fails}-first`;
+	const second = `${mode}-${fails}-second`;
+	const entered = deferred<void>();
+	const released = deferred<void>();
+	const ended = deferred<void>();
+	onCreate = async (title, db) => {
+		await sql`insert into stopped_notes (title) values (${title})`.execute(db);
+		if (title !== first) return;
+		entered.resolve();
+		await released.promise;
+		ended.resolve();
+		if (fails) throw new MontiError("BAD_REQUEST", "메모 저장 실패");
+	};
+	const pending = await pendingConversation([
+		{ name: "notes_create", input: { title: first } },
+		{ name: "notes_create", input: { title: second } },
+	]);
+	const requests = t.fake.requests.length;
+	const controller = new AbortController();
+	const reader = (
+		await t.ai.run({
+			conversationId: pending.id,
+			approvals: pending.approvalIds.map((approvalId) => ({ approvalId, approved: true })),
+			signal: controller.signal,
+		})
+	).getReader();
+	let closed = false;
+	const reading = drain(reader).then(
+		() => {
+			closed = true;
+		},
+		() => {
+			closed = true;
+		},
+	);
+	await entered.promise;
+	let cancelled: Promise<void> | undefined;
+	if (mode === "signal") controller.abort();
+	else cancelled = reader.cancel().catch(() => undefined);
+	const stoppedBeforeEnd = await vi
+		.waitFor(() => {
+			if (!closed) throw new Error("아직 읽기가 종료되지 않았다");
+		})
+		.then(
+			() => true,
+			() => false,
+		);
+	const tryRun = () =>
+		codeOf(t.ai.run({ conversationId: pending.id, message: "아직 실행 중인가요" }).then((stream) => stream.cancel()));
+	const tryDelete = () => codeOf(t.ai.conversations.delete({ id: pending.id }));
+	// 잘못 잠금을 푼 구현의 삭제 시도가 이후 검증에 쓸 대화를 지우지 않도록 새 실행의 결과를 먼저 본다.
+	const runHeld = await tryRun();
+	const deleteHeld = runHeld === "CONFLICT" ? await tryDelete() : null;
+	let runSaving: string | null = null;
+	let deleteSaving: string | null = null;
+	if (runHeld === "CONFLICT" && deleteHeld === "CONFLICT") {
+		const lock = await t.db.startTransaction().execute();
+		try {
+			await lock
+				.selectFrom("ai.messages")
+				.select("id")
+				.where("id", "=", pending.messages.at(-1)?.id ?? "")
+				.forUpdate()
+				.execute();
+			released.resolve();
+			await ended.promise;
+			await waitForStoppedNote(first, fails);
+			runSaving = await tryRun();
+			deleteSaving = runSaving === "CONFLICT" ? await tryDelete() : null;
+		} finally {
+			await lock.rollback().execute();
+		}
+	} else {
+		released.resolve();
+		await ended.promise;
+	}
+	await cancelled;
+	await reading;
+	let resultBeforeNext: UIMessage["parts"][number] | undefined;
+	if (runSaving === "CONFLICT" && deleteSaving === "CONFLICT") {
+		await vi.waitFor(async () => {
+			const messages = (await t.ai.conversations.get({ id: pending.id })).messages;
+			resultBeforeNext = messages.at(-1)?.parts.find((part) => part.type === "tool-notes_create");
+			if (!resultBeforeNext || !("state" in resultBeforeNext) || resultBeforeNext.state === "approval-responded")
+				throw new Error("도구 결과가 아직 저장되지 않았다");
+		});
+	}
+	const persisted = (
+		await sql<{
+			title: string;
+		}>`select title from stopped_notes where title in (${first}, ${second}) order by title`.execute(t.db)
+	).rows;
+	const started = log.filter((line) => line === `시작 ${first}` || line === `시작 ${second}`);
+	const requestsAfterStop = t.fake.requests.length;
+	t.fake.reply(inOrder([streamReply(openaiText("새 답변"))]));
+	let next: string | null = null;
+	await vi.waitFor(async () => {
+		next = await codeOf(t.ai.run({ conversationId: pending.id, message: "다음 질문" }).then(readAll));
+		if (next === "CONFLICT") throw new Error("아직 대화 잠금이 풀리지 않았다");
+	});
+	const after = (await t.ai.conversations.get({ id: pending.id })).messages;
+	const previousParts = after.find((message) => message.id === pending.messages.at(-1)?.id)?.parts ?? [];
+	return {
+		stopped: { closed: stoppedBeforeEnd, extraRequests: requestsAfterStop - requests, started },
+		conflicts: [runHeld, deleteHeld, runSaving, deleteSaving],
+		outcome: { persisted, resultBeforeNext },
+		resumed: {
+			next,
+			first: previousParts.find((part) => part.type === "tool-notes_create"),
+			states: toolParts(after).map((part) => part.state),
+			started: log.filter((line) => line === `시작 ${first}` || line === `시작 ${second}`),
+			texts: textsOf(after.at(-1)),
+		},
+		first,
+		fails,
+	};
+}
+
+it("AI-RUN-24 실행이 시작된 승인 도구는 응답을 중단해도 실제 결과를 저장한 뒤 대화 잠금을 푼다", async () => {
+	await t.useDefault();
+	await sql`create table stopped_notes (title text primary key)`.execute(t.db);
+	const cases = [];
+	for (const mode of ["signal", "cancel"] as const) {
+		for (const fails of [false, true]) cases.push(await stoppedApproval(mode, fails));
+	}
+	// AI-RUN-24.1
+	expect(cases.map(({ stopped }) => stopped)).toEqual(
+		cases.map(({ first }) => ({
+			closed: true,
+			extraRequests: 0,
+			started: [`시작 ${first}`],
+		})),
+	);
+	// AI-RUN-24.2
+	expect(cases.map(({ conflicts }) => conflicts)).toEqual(cases.map(() => Array(4).fill("CONFLICT")));
+	// AI-RUN-24.3
+	expect(cases.map(({ outcome }) => outcome)).toEqual(
+		cases.map(({ first, fails }) => ({
+			persisted: fails ? [] : [{ title: first }],
+			resultBeforeNext: expect.objectContaining(
+				fails
+					? { state: "output-error", errorText: "메모 저장 실패" }
+					: { state: "output-available", output: { title: first } },
+			),
+		})),
+	);
+	// AI-RUN-24.4
+	expect(cases.map(({ resumed }) => resumed)).toEqual(
+		cases.map(({ outcome, first, fails }) => ({
+			next: null,
+			first: outcome.resultBeforeNext,
+			states: [fails ? "output-error" : "output-available", "output-error"],
+			started: [`시작 ${first}`],
+			texts: ["새 답변"],
+		})),
+	);
+}, 90000);
 
 it("AI-RUN-14 스트림 오류 시 MontiError 메시지만 전달하고 내부·공급자 오류와 키 원문은 가린다", async () => {
 	await t.useDefault();
