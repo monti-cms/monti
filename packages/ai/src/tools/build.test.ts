@@ -123,7 +123,7 @@ it("AI-TL-1 민감하지 않은 코어·플러그인 작업을 AI 도구로 만�
 		sensitive,
 		built: [...names, ...Object.keys(toolApproval)].filter((name) => sensitive.includes(name)),
 	}).toEqual({
-		sensitive: expect.arrayContaining(["notes_secret", "keys_create", "session_get"]),
+		sensitive: expect.arrayContaining(["notes_secret", "keys_create", "keys_services", "session_get"]),
 		built: [],
 	});
 	// AI-TL-1.3

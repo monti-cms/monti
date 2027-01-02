@@ -1,7 +1,15 @@
 import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { coreMigrations, type Database, type MontiConfig, migrate, specOf, startMonti } from "@monti-cms/core";
+import {
+	coreMigrations,
+	type Database,
+	type MontiConfig,
+	migrate,
+	type Plugin,
+	specOf,
+	startMonti,
+} from "@monti-cms/core";
 import type { Kysely } from "kysely";
 import { afterEach, beforeEach, expect, it } from "vitest";
 import { createTestDatabase, type TestDatabase, tableExists } from "../__test__/database";
@@ -86,10 +94,11 @@ function missingFrom(text: string, words: string[]): string[] {
 
 /** core 마이그레이션이 적용된 `db`에 core로 API 키 하나를 저장하고 그 `id`를 돌려준다. */
 async function storeKey(db: Kysely<Database>): Promise<string> {
+	const openai: Plugin = { name: "openai", keyServices: [{ service: "openai", check: async () => {} }] };
 	const monti = startMonti({
 		db,
 		schema: postsSchema,
-		config: siteConfig,
+		config: { ...siteConfig, plugins: [openai] },
 		configFile: path.join(cwd, "monti.config.ts"),
 		schemaFile: path.join(cwd, "monti.schema.ts"),
 		secret: masterSecret,
@@ -258,7 +267,7 @@ it("CLI-OPS-10 쓰기 작업에 `--dry-run`을 붙이면 개발 설정에서도 
 it("CLI-OPS-11 대화형 터미널에서 필수 민감 필드가 빠지면 숨김 입력으로 받아 실행한다", async () => {
 	const { url, db } = await database();
 	await migrateCore(db);
-	await writeProject(cwd);
+	await writeProject(cwd, { "monti.config.ts": keyServiceConfig });
 	const env = { DATABASE_URL: url, MONTI_SECRET: masterSecret };
 	const { io, prompts } = testIo(cwd, { env, isTTY: true, secret: "sk-test-9876" });
 

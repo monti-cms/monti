@@ -147,6 +147,7 @@ const coreOperations = [
 	"config.get",
 	"config.update",
 	"keys.list",
+	"keys.services",
 	"keys.create",
 	"keys.update",
 	"keys.delete",
@@ -309,6 +310,9 @@ it("START-14 엔진 조립만 호출하면 개발 설정이어도 DB 테이블�
 	expect(await tableExists(testDb.db, "posts")).toBe(false);
 });
 
+/** 키 서비스 `mail`을 등록하는 플러그인. */
+const mailServicePlugin: Plugin = { name: "mail", keyServices: [{ service: "mail", check: async () => {} }] };
+
 /** START-8.2: `sensitive: true`로 표시되어야 하는 코어 작업. */
 const SENSITIVE = [
 	"admin.create",
@@ -316,6 +320,7 @@ const SENSITIVE = [
 	"session.get",
 	"session.create",
 	"session.delete",
+	"keys.services",
 	"keys.create",
 	"keys.update",
 	"keys.check",
@@ -324,7 +329,7 @@ const SENSITIVE = [
 
 it("START-8 비밀값이 오가는 코어 작업은 이벤트 구독자에게 통지하지 않고 명세에 민감으로 표시된다", async () => {
 	await prepare([]);
-	const config = { name: "Monti Blog", storage: createMemoryStorage() };
+	const config = { name: "Monti Blog", storage: createMemoryStorage(), plugins: [mailServicePlugin] };
 	const monti = startMonti({ db, schema, config, schemaFile, configFile, secret: "test monti secret" });
 	const listener = vi.fn();
 	monti.onEvent(listener);
@@ -332,6 +337,7 @@ it("START-8 비밀값이 오가는 코어 작업은 이벤트 구독자에게 �
 
 	await monti.admin.create(account);
 	await monti.session.create(account);
+	await monti.keys.services({});
 	await monti.keys.create({ service: "mail", name: "Mail", secret: "mail-secret-1234" });
 	await monti.media.startUpload({ mime_type: "image/png", size: 10 });
 	const spec = monti.spec();
@@ -694,7 +700,7 @@ async function keyMonti(secret: string | null = "test monti secret") {
 	return startMonti({
 		db,
 		schema,
-		config: { name: "Monti Blog" },
+		config: { name: "Monti Blog", plugins: [mailServicePlugin] },
 		schemaFile,
 		configFile,
 		secret: secret ?? undefined,

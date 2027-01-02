@@ -64,7 +64,7 @@ function byName(a: { name: string }, b: { name: string }): number {
 }
 
 it("KEY-CRT-1 encrypts and stores a key and returns its last four characters", async () => {
-	const monti = montiOf([]);
+	const monti = montiOf([mailPlugin]);
 
 	const before = new Date();
 	const output = await monti.keys.create(mailKey);
@@ -86,7 +86,7 @@ it("KEY-CRT-1 encrypts and stores a key and returns its last four characters", a
 });
 
 it("KEY-CRT-2 rejects keys.create with CONFLICT for a name already taken", async () => {
-	const monti = montiOf([]);
+	const monti = montiOf([mailPlugin]);
 	await monti.keys.create(mailKey);
 
 	// KEY-CRT-2.1
@@ -96,7 +96,7 @@ it("KEY-CRT-2 rejects keys.create with CONFLICT for a name already taken", async
 });
 
 it("KEY-CRT-3 암호화 비밀값이 없으면 키를 저장할 수 없다", async () => {
-	const monti = montiOf([], null);
+	const monti = montiOf([mailPlugin], null);
 
 	// KEY-CRT-3.1
 	await expect(monti.keys.create(mailKey)).rejects.toMatchObject({ code: "BAD_REQUEST" });
@@ -105,7 +105,7 @@ it("KEY-CRT-3 암호화 비밀값이 없으면 키를 저장할 수 없다", asy
 });
 
 it("KEY-CRT-4 서비스·이름·비밀값 중 하나라도 빈 문자열이면 키를 저장할 수 없다", async () => {
-	const monti = montiOf([]);
+	const monti = montiOf([mailPlugin]);
 
 	const codes = [
 		await codeOf(monti.keys.create({ ...mailKey, service: "" })),
@@ -120,7 +120,7 @@ it("KEY-CRT-4 서비스·이름·비밀값 중 하나라도 빈 문자열이면 
 });
 
 it("KEY-LST-1 저장된 키들의 원문 비밀값을 제외한 목록을 돌려준다", async () => {
-	const monti = montiOf([]);
+	const monti = montiOf([mailPlugin]);
 	const mail = await monti.keys.create(mailKey);
 	const storage = await monti.keys.create(storageKey);
 
@@ -172,7 +172,7 @@ it("KEY-UPD-2 changes only the name and keeps the secret when keys.update gets n
 });
 
 it("KEY-UPD-3 rejects keys.update with CONFLICT for a name another key has", async () => {
-	const monti = montiOf([]);
+	const monti = montiOf([mailPlugin]);
 	await monti.keys.create(mailKey);
 	const second = await monti.keys.create(storageKey);
 
@@ -191,9 +191,9 @@ it("KEY-UPD-4 rejects keys.update with NOT_FOUND for an id that does not exist",
 });
 
 it("KEY-UPD-5 암호화 비밀값이 없으면 저장된 키의 비밀값을 바꿀 수 없다", async () => {
-	const stored = await montiOf([]).keys.create(mailKey);
+	const stored = await montiOf([mailPlugin]).keys.create(mailKey);
 	const before = await keyRows();
-	const monti = montiOf([], null);
+	const monti = montiOf([mailPlugin], null);
 
 	// KEY-UPD-5.1
 	await expect(
@@ -204,7 +204,7 @@ it("KEY-UPD-5 암호화 비밀값이 없으면 저장된 키의 비밀값을 바
 });
 
 it("KEY-UPD-6 이름이나 비밀값을 빈 문자열로 바꿀 수 없다", async () => {
-	const monti = montiOf([]);
+	const monti = montiOf([mailPlugin]);
 	const { id } = await monti.keys.create(mailKey);
 	const before = await keyRows();
 
@@ -220,7 +220,7 @@ it("KEY-UPD-6 이름이나 비밀값을 빈 문자열로 바꿀 수 없다", asy
 });
 
 it("KEY-DEL-1 deletes only the key of the given id", async () => {
-	const monti = montiOf([]);
+	const monti = montiOf([mailPlugin]);
 	const first = await monti.keys.create(mailKey);
 	const second = await monti.keys.create(storageKey);
 
@@ -294,7 +294,7 @@ it("KEY-CHK-6 암호화 비밀값이 없으면 저장된 키 ID로 연결을 확
 });
 
 it("KEY-CRT-5 같은 이름으로 키를 동시에 두 번 만들면 한 건만 성공하고 나머지는 거절된다", async () => {
-	const monti = montiOf([]);
+	const monti = montiOf([mailPlugin]);
 
 	// 첫 생성을 커밋 직전에 멈춰 두고 두 번째 생성을 시작한다.
 	const [first, second] = await overlap(

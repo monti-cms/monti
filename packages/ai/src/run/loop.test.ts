@@ -4,7 +4,7 @@ import { defineEffect, defineRead, defineWrite, MontiError, type Plugin } from "
 import type { UIMessage, UIMessageChunk } from "ai";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { z } from "zod";
-import { type AiTest, countRows, readAll, startAiTest, toolParts } from "../__test__/ai";
+import { type AiTest, countRows, mailPlugin, readAll, startAiTest, toolParts } from "../__test__/ai";
 import { codeOf } from "../__test__/database";
 import {
 	anthropicText,
@@ -71,7 +71,7 @@ beforeEach(async () => {
 	created.length = 0;
 	sent.length = 0;
 	onPublish = async () => undefined;
-	t = await startAiTest([ai({ exclude: ["trash.delete"] }), notesPlugin]);
+	t = await startAiTest([ai({ exclude: ["trash.delete"] }), notesPlugin, mailPlugin]);
 });
 
 afterEach(async () => {

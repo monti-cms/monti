@@ -60,6 +60,7 @@ export type {
 	ErrorCode,
 	FieldSchema,
 	KeyServiceDefinition,
+	KeyServiceInfo,
 	MontiClient,
 	MontiEvent,
 	MontiReadClient,
@@ -231,7 +232,7 @@ export async function migrateMonti(options: MigrateOptions): Promise<void> {
 
 /**
  * DB 없이 core 리소스와 `plugins`의 Operation을 모은 명세를 돌려준다. 같은 플러그인으로 시작한 `monti.spec()`과 같다.
- * 경로가 겹치는 플러그인 Operation은 `startMonti`처럼 `CONFLICT`로 거절한다.
+ * 경로가 겹치는 플러그인 Operation과 잘못된 키 서비스는 `startMonti`처럼 거절한다.
  */
 export function specOf(plugins: Plugin[] = []): OperationSpec[] {
 	return specsOf(withPlugins(coreParts(plugins, undefined).resources, plugins));
