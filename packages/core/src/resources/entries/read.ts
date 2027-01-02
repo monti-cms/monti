@@ -146,12 +146,12 @@ export async function entriesOf(ctx: ReadContext, name: string, rows: Row[]): Pr
 	return rows.map((row, index) => entryOf(name, row, data[index], copies));
 }
 
-/** JSON 투영은 날짜를 문자열로 돌려준다. 기존 DB 조회와 같은 Date로 읽는다. */
+/** JSON 투영이 담은 UTC 기준 밀리초를 기존 DB 조회와 같은 Date로 읽는다. */
 function readDate(value: unknown): Date {
-	return value instanceof Date ? value : new Date(String(value));
+	return new Date(value as number);
 }
 
-function nullableDate(value: string | null): Date | null {
+function nullableDate(value: number | null): Date | null {
 	return value === null ? null : readDate(value);
 }
 

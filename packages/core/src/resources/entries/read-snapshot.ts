@@ -1,5 +1,6 @@
 import { type RawBuilder, sql } from "kysely";
 import type { CollectionSchema } from "../../engine/types";
+import { dataColumns } from "../schema/columns";
 import { isMany, type Slot, slotsOf, targetOf } from "./slots";
 import type { Row } from "./tables";
 import type { Status } from "./types";
@@ -10,8 +11,8 @@ export interface ReadSnapshot {
 	row: Row;
 	source_locale: string;
 	folder_id: string | null;
-	published_at: string | null;
-	published_updated_at: string | null;
+	published_at: number | null;
+	published_updated_at: number | null;
 	rels: Row[];
 	copies: Row[];
 	active_targets: Record<string, string[]>;
@@ -57,6 +58,23 @@ function activeTargets(name: string, collection: CollectionSchema): RawBuilder<u
 	return sql`(select json_object_agg(target, ids) from (${sql.join(parts, sql` union all `)}) as active)`;
 }
 
+/** timestamptz를 DB 세션의 타임존과 무관한 밀리초로 투영한다. 소수 밀리초는 pg의 Date 읽기처럼 버린다. */
+function dateMillis(column: string) {
+	return sql<number>`floor(extract(epoch from ${sql.ref(column)}) * 1000)`;
+}
+
+/** 필요한 고정 열과 스키마가 정의한 열을 한 행으로 모은다. 날짜 열은 모두 같은 밀리초 표현으로 읽는다. */
+function rowProjection(collection: CollectionSchema) {
+	const columns = [
+		...["entry_id", "locale", "status", "slug"].map((name) => sql.ref(`d.${name}`)),
+		...["created_at", "updated_at"].map((name) => sql`${dateMillis(`d.${name}`)} as ${sql.id(name)}`),
+		...dataColumns(collection).map(({ name, type }) =>
+			type === "timestamp with time zone" ? sql`${dateMillis(`d.${name}`)} as ${sql.id(name)}` : sql.ref(`d.${name}`),
+		),
+	];
+	return sql`(select row_to_json(projected) from (select ${sql.join(columns)}) as projected)`;
+}
+
 /**
  * `copyJoin`이 고른 한 사본을 읽는 공통 투영. 작업본은 모든 언어의 상태를 읽고 발행본은 발행 상태만 읽는다.
  * 세부 값과 관계·발행 상태·참조 대상은 모두 같은 SQL 문에서 읽으며, 다른 컬렉션의 동적 열도 같은 모양으로 합칠 수 있다.
@@ -66,16 +84,16 @@ export function snapshotColumn(name: string, collection: CollectionSchema, statu
 		${matchingRels(name)})`;
 	const publishedOnly = status === "published" ? sql`and c.status = 'published'` : sql``;
 	const copies = sql`(select coalesce(json_agg(json_build_object(
-		'entry_id', c.entry_id, 'locale', c.locale, 'status', c.status, 'updated_at', c.updated_at
+		'entry_id', c.entry_id, 'locale', c.locale, 'status', c.status, 'updated_at', ${dateMillis("c.updated_at")}
 	)), '[]'::json) from ${sql.table(`${name}_data`)} as c where c.entry_id = e.id ${publishedOnly})`;
 	const active = status === "published" ? activeTargets(name, collection) : sql`'{}'::json`;
 	return sql<ReadSnapshot>`json_build_object(
 		'collection', ${name}::text,
-		'row', row_to_json(d),
+		'row', ${rowProjection(collection)},
 		'source_locale', e.source_locale,
 		'folder_id', e.folder_id,
-		'published_at', p.published_at,
-		'published_updated_at', p.updated_at,
+		'published_at', ${dateMillis("p.published_at")},
+		'published_updated_at', ${dateMillis("p.updated_at")},
 		'rels', ${rels},
 		'copies', ${copies},
 		'active_targets', ${active}
