@@ -123,7 +123,9 @@ async function readMetadata(response: IncomingMessage, xmlMode: boolean, signal:
 	try {
 		await pipeline(response, createDecoder(), collect, { signal });
 	} catch (error) {
-		if (error !== HEAD_DONE) throw error;
+		// Node 버전에 따라 pipeline은 조기 종료 사유 대신 AbortError를 돌려준다.
+		// 파서가 읽기를 그만두기로 했고 전체 제한 시간은 지나지 않은 경우만 성공이다.
+		if (!head.isDone() || signal.aborted) throw error;
 	}
 	return head.end();
 }
