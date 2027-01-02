@@ -750,6 +750,7 @@ export const en: Messages = {
 			secret: "Secret key",
 			secretPlaceholder: "Enter secret key",
 			secretEditPlaceholder: "Leave blank to keep current key",
+			secretForBaseUrl: "Enter the secret key to change the Base URL.",
 			showSecret: "Show value",
 			hideSecret: "Hide value",
 			submit: "Add",

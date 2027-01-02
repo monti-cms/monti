@@ -646,8 +646,12 @@ describe("설정 · 키 · 템플릿 · 로그인", () => {
 		const plain = await client.keys.create({ service: "openai", name: "새 키", secret: "sk-1" });
 		expect([key.base_url, plain.base_url]).toEqual([base_url, null]);
 		expect((await client.keys.update({ id: key.id, name: "이름만" })).base_url).toBe(base_url);
-		const moved = await client.keys.update({ id: key.id, name: "주소도", base_url: "https://llm.example.com" });
-		expect(moved.base_url).toBe("https://llm.example.com");
+		expect((await client.keys.update({ id: key.id, name: "같은 주소", base_url: `${base_url}/` })).last4).toBe("sk-1");
+		const other = "https://llm.example.com";
+		expect(await codeOf(client.keys.update({ id: key.id, name: "주소만", base_url: other }))).toBe("BAD_REQUEST");
+		expect(client.getSnapshot().keys.find(({ id }) => id === key.id)).toMatchObject({ name: "같은 주소", base_url });
+		const moved = await client.keys.update({ id: key.id, name: "주소도", secret: "sk-2", base_url: other });
+		expect(moved).toMatchObject({ base_url: other, last4: "sk-2" });
 		expect(await client.keys.check({ id: key.id })).toEqual({ ok: true });
 		expect(await client.keys.check({ service, secret: "sk-1", base_url })).toEqual({ ok: true });
 		expect(
@@ -656,13 +660,14 @@ describe("설정 · 키 · 템플릿 · 로그인", () => {
 					client.keys.create({ service, name: "주소 없음", secret: "sk-1" }),
 					client.keys.create({ service, name: "로컬", secret: "sk-1", base_url: "https://localhost/v1" }),
 					client.keys.create({ service: "openai", name: "공식", secret: "sk-1", base_url }),
-					client.keys.update({ id: key.id, name: "빈 주소", base_url: "" }),
-					client.keys.update({ id: plain.id, name: "공식", base_url }),
+					client.keys.update({ id: key.id, name: "빈 주소", secret: "sk-1", base_url: "" }),
+					client.keys.update({ id: plain.id, name: "공식", secret: "sk-1", base_url }),
 					client.keys.check({ service, secret: "sk-1" }),
 					client.keys.check({ id: plain.id, base_url }),
+					client.keys.check({ id: key.id, base_url }),
 				].map(codeOf),
 			),
-		).toEqual(Array.from({ length: 7 }, () => "BAD_REQUEST"));
+		).toEqual(Array.from({ length: 8 }, () => "BAD_REQUEST"));
 	});
 
 	it("템플릿을 만들고 컬렉션으로 거르고 고치고 지운다", async () => {

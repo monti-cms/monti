@@ -13,7 +13,7 @@ export type OpenKeyDialog =
 	| { kind: "edit"; item: ApiKey; service: KeyServiceInfo | undefined };
 
 type NewKey = { service: string; name: string; secret: string; base_url?: string };
-type KeyCheckInput = { service: string; secret: string; base_url?: string } | { id: string; base_url?: string };
+type KeyCheckInput = { service: string; secret: string; base_url?: string } | { id: string };
 
 export interface KeyFormOptions {
 	/** 열린 대화창. `null`이면 닫혀 있다. */
@@ -101,12 +101,23 @@ export function useKeyForm({ openState, pending, onCreate, onUpdate, onCheck }: 
 	const { controls, setTarget: focusWhenIdle } = useFocusWhenIdle(busy);
 	const info = state?.kind === "create" ? findService(state.services, draft.service) : state?.service;
 	const editing = state?.kind === "edit" ? state.item : null;
-	const input: KeyFormInput = { ...draft, baseUrl: info?.baseUrl === true ? draft.baseUrl : undefined };
+	const input: KeyFormInput = {
+		...draft,
+		baseUrl: info?.baseUrl === true ? draft.baseUrl : undefined,
+		storedBaseUrl: editing?.base_url,
+	};
 
-	/** 한 칸을 고치고 그 칸의 오류를 지운다. 연결 확인 결과는 확인한 값이 바뀌면 사라진다. */
+	/**
+	 * 한 칸을 고치고 그 칸의 오류를 지운다. 주소를 바꿔서 난 비밀 키 오류는 주소를 고쳐도 지운다. 연결 확인 결과는 확인한 값이 바뀌면
+	 * 사라진다.
+	 */
 	function change(field: keyof Draft, value: string): void {
 		setDraft((prev) => ({ ...prev, [field]: value }));
-		setErrors((prev) => ({ ...prev, [field === "service" ? "baseUrl" : field]: undefined }));
+		setErrors((prev) => ({
+			...prev,
+			...(field === "baseUrl" && prev.secret === "baseUrlChanged" ? { secret: undefined } : {}),
+			[field === "service" ? "baseUrl" : field]: undefined,
+		}));
 		if (field === "name") setDuplicateError(null);
 		else setFeedback(null);
 	}
@@ -123,9 +134,7 @@ export function useKeyForm({ openState, pending, onCreate, onUpdate, onCheck }: 
 		setFeedback(null);
 		setChecking(true);
 		try {
-			await onCheck(
-				stored ? { id: editing.id, ...address } : { service: draft.service, secret: secret ?? "", ...address },
-			);
+			await onCheck(stored ? { id: editing.id } : { service: draft.service, secret: secret ?? "", ...address });
 			setFeedback({ tone: "info", message: m.keys.checkOk });
 		} catch (error) {
 			setFeedback({ tone: "error", message: checkErrorMessage(m, error, stored) });

@@ -813,7 +813,7 @@ export const AdmTls38: Story = {
 };
 
 export const AdmTls39: Story = {
-	name: "ADM-TLS-39 API 주소가 있는 키를 수정할 때 고친 Base URL로 연결을 확인하고 저장한다",
+	name: "ADM-TLS-39 API 주소가 있는 키를 수정할 때 Base URL과 비밀 키를 함께 바꿔 연결을 확인하고 저장한다",
 	render: () => <RecordingHost items={[kimiKey()]} />,
 	play: async ({ canvas }) => {
 		const dialog = await openEditKeyDialog(canvas, "Kimi 작업용");
@@ -823,24 +823,23 @@ export const AdmTls39: Story = {
 			value: expect.objectContaining({ value: KIMI_URL }),
 			title: "API 키 수정openai-compatible",
 		});
-		await userEvent.clear(baseUrl);
-		await userEvent.type(baseUrl, "https://api.moonshot.cn/v1");
 		await userEvent.click(within(dialog).getByRole("button", { name: "연결 확인" }));
 		await within(dialog).findByText("연결을 확인했어요");
+		await userEvent.clear(baseUrl);
+		await userEvent.type(baseUrl, "https://api.moonshot.cn/v1");
 		await userEvent.type(within(dialog).getByLabelText("비밀 키"), "sk-new-7777");
 		await userEvent.click(within(dialog).getByRole("button", { name: "연결 확인" }));
 		await within(dialog).findByText("연결을 확인했어요");
 		// ADM-TLS-39.2
 		expect(baseUrlCalls.current.checks).toEqual([
-			{ id: "k-kimi", base_url: "https://api.moonshot.cn/v1" },
+			{ id: "k-kimi" },
 			{ service: "openai-compatible", secret: "sk-new-7777", base_url: "https://api.moonshot.cn/v1" },
 		]);
-		await userEvent.clear(within(dialog).getByLabelText("비밀 키"));
 		await userEvent.click(within(dialog).getByRole("button", { name: "저장" }));
 		await waitFor(() => {
 			// ADM-TLS-39.3
 			expect(baseUrlCalls.current.updates).toEqual([
-				{ id: "k-kimi", name: "Kimi 작업용", base_url: "https://api.moonshot.cn/v1" },
+				{ id: "k-kimi", name: "Kimi 작업용", secret: "sk-new-7777", base_url: "https://api.moonshot.cn/v1" },
 			]);
 		});
 		// ADM-TLS-39.4

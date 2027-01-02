@@ -693,6 +693,7 @@ export interface Messages {
 			secret: string;
 			secretPlaceholder: string;
 			secretEditPlaceholder: string;
+			secretForBaseUrl: string;
 			showSecret: string;
 			hideSecret: string;
 			submit: string;
@@ -1526,6 +1527,7 @@ export const ko: Messages = {
 			secret: "비밀 키",
 			secretPlaceholder: "비밀 키 입력",
 			secretEditPlaceholder: "바꿀 때만 입력",
+			secretForBaseUrl: "Base URL을 바꾸려면 비밀 키도 함께 입력해 주세요.",
 			showSecret: "값 보기",
 			hideSecret: "값 숨기기",
 			submit: "등록",

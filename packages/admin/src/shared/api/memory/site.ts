@@ -186,6 +186,9 @@ export function keyHandlers(services: readonly KeyServiceInfo[]): Handlers<"keys
 			}
 			const key = found(state.keys, input.id, "키");
 			const base_url = checkedBaseUrl(infoOf(key.service), input.base_url) ?? key.base_url;
+			if (input.secret === undefined && base_url !== key.base_url) {
+				throw new AdminClientError("BAD_REQUEST", "주소를 바꾸려면 새 비밀 키도 함께 입력해야 한다");
+			}
 			if (state.keys.some((item) => item.id !== input.id && item.name === input.name)) {
 				throw new AdminClientError("CONFLICT", `같은 이름의 키가 이미 있다: ${input.name}`);
 			}
@@ -197,13 +200,16 @@ export function keyHandlers(services: readonly KeyServiceInfo[]): Handlers<"keys
 			return { out: undefined, next: { ...state, keys: state.keys.filter((key) => key.id !== input.id) } };
 		},
 		check: (state, input) => {
+			if ("id" in input && "base_url" in input) {
+				throw new AdminClientError("BAD_REQUEST", "저장된 키는 저장된 주소로만 확인한다");
+			}
 			const key = "id" in input ? found(state.keys, input.id, "키") : { service: input.service, base_url: null };
 			const info = infoOf(key.service);
 			if (info === undefined) {
 				throw new AdminClientError("NOT_FOUND", `"${key.service}" 키를 확인하는 플러그인이 없다`);
 			}
 			const stored = info.baseUrl === true ? key.base_url : null;
-			requiredBaseUrl(info, input.base_url ?? stored ?? undefined);
+			requiredBaseUrl(info, "id" in input ? (stored ?? undefined) : input.base_url);
 			return { out: { ok: true } };
 		},
 	};

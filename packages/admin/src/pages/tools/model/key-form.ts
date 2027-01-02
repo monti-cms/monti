@@ -6,13 +6,16 @@ export interface KeyFormInput {
 	name: string;
 	/** 키마다 API 주소를 받는 서비스(`baseUrl: true`)의 주소 칸. 받지 않는 서비스면 생략한다. */
 	baseUrl?: string;
+	/** 수정하는 키에 저장된 주소. `baseUrl`이 이것과 다르면 비밀 키도 있어야 한다. */
+	storedBaseUrl?: string | null;
 	secret: string;
 }
 
 export interface KeyFormErrors {
 	name?: true;
 	baseUrl?: "required" | "invalid";
-	secret?: true;
+	/** `true`는 꼭 적어야 하는데 비었다는 뜻이고, `"baseUrlChanged"`는 주소를 바꿔서 적어야 한다는 뜻이다. */
+	secret?: true | "baseUrlChanged";
 }
 
 export type KeyFormResult =
@@ -32,26 +35,36 @@ function readBaseUrl(text: string | undefined): { errors: KeyFormErrors; data: {
 	return base_url === undefined ? { errors: { baseUrl: "invalid" }, data: {} } : { errors: {}, data: { base_url } };
 }
 
-/** API 키 등록·수정 폼 입력을 정리하고 검증한다. 수정 시 빈 비밀 키는 요청에서 생략한다. */
-export function validateKeyForm(mode: "create" | "edit", input: KeyFormInput): KeyFormResult {
-	const name = input.name.trim();
+/**
+ * 연결에 쓰는 주소와 비밀 키를 읽는다. 저장된 비밀값이 새 주소로 나가지 않도록(core도 거절한다), 저장된 키(`stored`)는 주소가 그대로일
+ * 때만 비밀 키를 비울 수 있고, 그때는 둘 다 요청에서 생략한다.
+ */
+function readConnection(
+	stored: boolean,
+	input: Omit<KeyFormInput, "name">,
+): { errors: KeyFormErrors; data: { base_url?: string; secret?: string } } {
 	const secret = input.secret.trim();
-	const baseUrl = readBaseUrl(input.baseUrl);
-	const errors: KeyFormErrors = { ...baseUrl.errors };
-	if (name.length === 0) errors.name = true;
-	if (mode === "create" && secret.length === 0) errors.secret = true;
-	if (Object.keys(errors).length > 0) return { ok: false, errors };
-	const data = { name, ...baseUrl.data };
-	if (mode === "create") return { ok: true, mode: "create", data: { ...data, secret } };
-	return { ok: true, mode: "edit", data: secret.length > 0 ? { ...data, secret } : data };
+	const { errors, data } = readBaseUrl(input.baseUrl);
+	if (secret.length > 0) return { errors, data: { ...data, secret } };
+	if (!stored) return { errors: { ...errors, secret: true }, data: {} };
+	const changed = data.base_url !== undefined && data.base_url !== input.storedBaseUrl;
+	return { errors: changed ? { secret: "baseUrlChanged" } : errors, data: {} };
 }
 
-/** 저장하기 전 연결 확인의 입력을 정리하고 검증한다. 저장된 키(`stored`)는 비밀 키를 비워 두면 저장된 비밀값으로 확인한다. */
-export function validateKeyCheck(stored: boolean, input: Omit<KeyFormInput, "name">): KeyCheckResult {
-	const secret = input.secret.trim();
-	const baseUrl = readBaseUrl(input.baseUrl);
-	const errors: KeyFormErrors = { ...baseUrl.errors };
-	if (!stored && secret.length === 0) errors.secret = true;
+/** API 키 등록·수정 폼 입력을 정리하고 검증한다. */
+export function validateKeyForm(mode: "create" | "edit", input: KeyFormInput): KeyFormResult {
+	const name = input.name.trim();
+	const connection = readConnection(mode === "edit", input);
+	const errors: KeyFormErrors = { ...connection.errors };
+	if (name.length === 0) errors.name = true;
 	if (Object.keys(errors).length > 0) return { ok: false, errors };
-	return { ok: true, data: secret.length > 0 ? { ...baseUrl.data, secret } : baseUrl.data };
+	const data = { name, ...connection.data };
+	if (mode === "create") return { ok: true, mode: "create", data: { ...data, secret: input.secret.trim() } };
+	return { ok: true, mode: "edit", data };
+}
+
+/** 저장하기 전 연결 확인의 입력을 정리하고 검증한다. `data`에 `secret`이 없으면 저장된 키(`stored`)를 그대로 확인한다. */
+export function validateKeyCheck(stored: boolean, input: Omit<KeyFormInput, "name">): KeyCheckResult {
+	const { errors, data } = readConnection(stored, input);
+	return Object.keys(errors).length > 0 ? { ok: false, errors } : { ok: true, data };
 }

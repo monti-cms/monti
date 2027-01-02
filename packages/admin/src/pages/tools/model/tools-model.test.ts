@@ -112,9 +112,9 @@ describe("도구 화면 순수 계산", () => {
 	it("API 주소를 받는 서비스는 주소를 정리해 보내고 비었거나 쓸 수 없는 주소는 거절한다", () => {
 		const input = { name: "Kimi", secret: "sk-1", baseUrl: " https://api.moonshot.ai/v1/ " };
 		const data = { name: "Kimi", base_url: "https://api.moonshot.ai/v1" };
-		expect([validateKeyForm("create", input), validateKeyForm("edit", { ...input, secret: " " })]).toStrictEqual([
+		expect([validateKeyForm("create", input), validateKeyForm("edit", input)]).toStrictEqual([
 			{ ok: true, mode: "create", data: { ...data, secret: "sk-1" } },
-			{ ok: true, mode: "edit", data },
+			{ ok: true, mode: "edit", data: { ...data, secret: "sk-1" } },
 		]);
 		expect(
 			["  ", "http://api.moonshot.ai", "https://127.0.0.1/v1"].map((baseUrl) => [
@@ -134,12 +134,31 @@ describe("도구 화면 순수 계산", () => {
 			validateKeyCheck(false, { secret: " " }),
 			validateKeyCheck(false, { secret: " sk-1 " }),
 			validateKeyCheck(true, { secret: " " }),
-			validateKeyCheck(true, { secret: " ", baseUrl: "https://api.moonshot.ai" }),
 		]).toStrictEqual([
 			{ ok: false, errors: { secret: true } },
 			{ ok: true, data: { secret: "sk-1" } },
 			{ ok: true, data: {} },
-			{ ok: true, data: { base_url: "https://api.moonshot.ai" } },
+		]);
+	});
+
+	it("저장된 키의 주소를 바꾸려면 비밀 키도 있어야 하고 주소가 그대로면 둘 다 보내지 않는다", () => {
+		const stored = { name: "Kimi", secret: " ", storedBaseUrl: "https://api.moonshot.ai/v1" };
+		const same = { ...stored, baseUrl: " https://api.moonshot.ai/v1/ " };
+		const moved = { ...stored, baseUrl: "https://api.moonshot.cn/v1" };
+		const base_url = moved.baseUrl;
+		expect([validateKeyCheck(true, same), validateKeyForm("edit", same)]).toStrictEqual([
+			{ ok: true, data: {} },
+			{ ok: true, mode: "edit", data: { name: "Kimi" } },
+		]);
+		// 저장된 주소가 없던 키에 주소를 처음 적는 것도 바꾸는 것이다.
+		for (const input of [moved, { ...moved, storedBaseUrl: null }]) {
+			const refused = { ok: false, errors: { secret: "baseUrlChanged" } };
+			expect([validateKeyCheck(true, input), validateKeyForm("edit", input)]).toStrictEqual([refused, refused]);
+		}
+		const typed = { ...moved, secret: " sk-2 " };
+		expect([validateKeyCheck(true, typed), validateKeyForm("edit", typed)]).toStrictEqual([
+			{ ok: true, data: { secret: "sk-2", base_url } },
+			{ ok: true, mode: "edit", data: { name: "Kimi", secret: "sk-2", base_url } },
 		]);
 	});
 

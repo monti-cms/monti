@@ -126,7 +126,10 @@ export function KeyDialog({ onClose, ...options }: KeyDialogProps) {
 					</Field>
 				) : null}
 
-				<Field label={m.keys.form.secret} error={errors.secret ? required : undefined}>
+				<Field
+					label={m.keys.form.secret}
+					error={errors.secret === "baseUrlChanged" ? m.keys.form.secretForBaseUrl : errors.secret && required}
+				>
 					<SecretInput
 						ref={controls.secret}
 						showLabel={m.keys.form.showSecret}
