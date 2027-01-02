@@ -295,7 +295,7 @@ export function importFrom(monti: Monti, source: TransferSource, options?: Impor
 
 ### 4.2 `data.import` (`defineWrite`)
 `defineWrite`이므로 직접 호출(`monti.data.import`), `monti.transaction`, `monti.dryRun`, CLI `--dry-run`, HTTP `?dryRun=true` 모두 동일한 단일 트랜잭션 경로로 실행된다. 입력 Zod 스키마는 `z.toJSONSchema({ io: "input" })`(`monti.spec()`, `specOf([transfer()])`)로 안전하게 변환되는 구성만 사용한다(`z.custom`, `z.date`, 단독 `z.transform` 금지).
-- **원자성 경계**: 단독 호출(`monti.data.import`, CLI, HTTP, `importFrom`)에서는 어떤 오류가 나든 단일 트랜잭션 전체가 롤백된다. 호출자가 직접 연 `monti.transaction` 안에서 `data.import`가 던진 JS `MontiError`를 `try/catch`로 삼킨 뒤 정상 반환하면 [core.md](core.md) 11절 규칙에 따라 바깥 트랜잭션이 커밋될 수 있으므로, 호출자는 실패한 `data.import` 오류를 전파해야 한다.
+- **원자성 경계**: 단독 호출(`monti.data.import`, CLI, HTTP, `importFrom`)에서는 어떤 오류가 나든 단일 트랜잭션 전체가 롤백된다. 호출자가 직접 연 `monti.transaction` 안에서 `data.import` 실행 중 발생한 오류를 `try/catch`로 잡고 정상 반환하더라도 [core.md](core.md) 3.4절 규칙에 따라 바깥 트랜잭션 전체가 실패하고 롤백된다.
 
 1. **번들 구조·깊이·무결성 사전 검증**:
    - 재귀 Zod 검증 전에 번들 객체의 최대 중첩 깊이(`64`단계)를 먼저 검사해 지나치게 깊은 JSON으로 인한 스택 오버플로(`RangeError`)를 `BAD_REQUEST`로 차단한다.

@@ -99,6 +99,8 @@ sequenceDiagram
 - 쓰기·외부 효과 실행 중 발생하는 PostgreSQL 고유 제약 위반(`23505`, 중복 `id` 등)은 엔진이 `CONFLICT`로 변환한다. DB 쓰기 오류는 트랜잭션 자체를 중단시키므로 콜백이 잡아도 해당 `transaction`·`dryRun`은 끝에서 그 오류로 실패한다.
 - 이것은 의도한 동작이다: `monti.transaction` 안에서는 고유 제약 위반의 `CONFLICT`를 포함해 어떤 DB 오류든 트랜잭션 전체를 실패시킨다. 호출자가 `CONFLICT`를 잡고 같은 트랜잭션에서 이어 갈 수 없다 (소유자 승인 2026-11-23).
 
+- **쓰기 실행 중 오류의 전체 롤백** (소유자 승인, 2027-01-02): 쓰기 Operation의 `run` 실행 중 오류가 나면 DB 오류인지와 무관하게 해당 트랜잭션 전체가 실패한다. `transaction`·`dryRun` 콜백이나 플러그인 쓰기가 `ctx.core`의 오류를 잡고 정상 값을 반환하더라도 첫 쓰기 오류를 던지고 DB 변경·스키마/설정 단계 변경·이벤트를 모두 버린다. 입력 검증 실패와 읽기 실패의 기존 계약은 변경하지 않는다. 세이브포인트를 두지 않는다.
+
 ### 3.5 주요 타입 계약
 
 ```ts
@@ -218,7 +220,7 @@ export interface MontiConfig {
 - **DB 타입 확장**: core는 플러그인 테이블 타입을 받는 제네릭을 두지 않는다. 플러그인 코드가 Kysely 0.29.8의 `ctx.db.$extendTables<PluginTables>()`(트랜잭션 콜백에서는 `trx.$extendTables<PluginTables>()`)로 자기 테이블 타입을 직접 더해 core 테이블과 함께 조회한다.
 - **DB 스키마 분리**: PostgreSQL `public` 스키마는 core의 고정 테이블과 사용자 컬렉션 테이블 전용이다. 플러그인은 자기 전용 PostgreSQL 스키마(예: `ai`)에 테이블을 둔다.
 - **코어 Operation 호출 (`ctx.core`)**: 플러그인 Operation은 `ctx.core`를 통해 코어의 기본 리소스 Operation만 단방향으로 호출한다(`ReadContext`는 읽기 전용, `WriteContext`는 같은 트랜잭션·단계·이벤트 큐를 공유하는 읽기+쓰기, `EffectContext`는 트랜잭션 밖 전체 코어 작업). `engine/`은 리소스를 import하지 않고 제네릭 `R`을 유지하며, 공개 출구 `index.ts`가 `ReadContext`·`WriteContext`·`EffectContext`·`defineRead`·`defineWrite`·`defineEffect`의 기본 `R`을 `CoreResources`로 고정한다. `ctx.core`는 플러그인을 합치기 전 코어 기본 트리만으로 조립하므로 플러그인 자신의 리소스나 기존 리소스에 덧붙인 작업이 세 컨텍스트 어디에도 노출되지 않아 자기 재귀·플러그인 간 순환 호출이 구조적으로 불가능하다.
-  - **트랜잭션·단계·작업 마감**: 직접 호출한 쓰기 Operation과 `monti.transaction`·`monti.dryRun` 안의 쓰기 Operation 모두 `ctx.core`가 바깥 쓰기와 같은 `trx`·`stage`(`schema.update`·`config.update` 포함)·이벤트 큐를 공유한다. 다만 미대기 작업 추적(`CallbackWork`)은 **각 쓰기 Operation 실행마다 독립 범위를 두어 그 Operation의 `run`이 반환되는 즉시 마감**하므로, 바깥 `transaction` 콜백이 다른 작업을 기다리는 동안 내부 미대기 `ctx.core` 호출이 몰래 끝나 통과하는 일을 막는다. 내부 DB 오류(`23505` 등)도 바깥에서 잡아도 전체 트랜잭션을 실패·롤백시킨다.
+  - **트랜잭션·단계·작업 마감**: 직접 호출한 쓰기 Operation과 `monti.transaction`·`monti.dryRun` 안의 쓰기 Operation 모두 `ctx.core`가 바깥 쓰기와 같은 `trx`·`stage`(`schema.update`·`config.update` 포함)·이벤트 큐를 공유한다. 다만 미대기 작업 추적(`CallbackWork`)은 **각 쓰기 Operation 실행마다 독립 범위를 두어 그 Operation의 `run`이 반환되는 즉시 마감**하므로, 바깥 `transaction` 콜백이 다른 작업을 기다리는 동안 내부 미대기 `ctx.core` 호출이 몰래 끝나 통과하는 일을 막는다. 내부 쓰기 실행 중 오류(DB 오류 포함)는 바깥에서 잡아도 전체 트랜잭션을 실패·롤백시킨다(3.4절).
   - **이벤트 사본 확정과 순서**: 이벤트는 완료 직후 복제 가능성을 검증한 **사본 자체를 큐에 보관**해, 바깥 Operation이 내부 반환값을 나중에 변이시켜도 큐에 쌓인 이벤트가 손상되거나 빠지지 않게 한다. 커밋 뒤에는 완료 순서대로 내부 `ctx.core` 쓰기 이벤트가 통지된 뒤 바깥 쓰기 이벤트가 통지되며, 롤백·`dryRun`이면 모두 버려진다. `monti.dryRun` 안에서 실행된 쓰기 Operation의 `ctx.core`에는 읽기·쓰기가 모두 열려 시험 실행 중 조회 뒤 쓰기를 수행하고 마지막에 함께 롤백한다.
 
 ## 6. 데이터베이스와 컬렉션 테이블 구조
@@ -535,7 +537,6 @@ packages/core/src/
 ## 11. 정하지 않은 것
 
 - **블록 속성 검사를 동기·JSON 값으로 제한할지**: `blocks.md`를 다룰 때 함께 정한다.
-- **콜백 안에서 리소스 코드가 던진 쓰기 오류를 잡았을 때 부분 변경 처리**: 세이브포인트 없이 모든 쓰기 오류를 트랜잭션 실패로 볼지 필요할 때 정한다.
 - **배포용 npm 빌드 도구**: `exports`는 현재 `./src/index.ts`를 가리키며 배포 단계에서 정한다.
 - **표 블록 칸 단위 번역 상태와 컨테이너 블록 자체 속성의 번역 대상 지정**: 블록 정의(`blocks.md`) 단계에서 정한다.
 - **`migrateMonti` 및 `planSchemaDiff`(CLI 마이그레이션) 경로에서의 고아 `templates`·`folders`·`media_uses` 정리**: 현재는 `schema.update` 트랜잭션 안에서만 정리한다. 스키마 파일을 직접 고치고 개발 서버를 재기동하거나 운영 마이그레이션을 실행할 때도 같은 정리를 넣을지는 추후 정한다.

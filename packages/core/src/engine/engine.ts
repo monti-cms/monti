@@ -52,7 +52,7 @@ interface Runner {
 	emit(event: MontiEvent): void;
 	/** Operation 호출 하나를 실행한다: 콜백 안에서는 콜백이 끝난 뒤 시작하면 거절하고, 끝날 때 남아 있었는지 센다. */
 	call<T>(work: () => Promise<T>): Promise<T>;
-	/** 트랜잭션을 중단시킨 DB 오류(고유 제약 위반은 `CONFLICT`로 바꾼 것)를 받는다: 콜백이 잡아도 호출 전체를 실패시킨다. */
+	/** 쓰기 실패를 기록한다(DB 고유 제약 위반은 `CONFLICT`로 바꾼 것): 콜백이 잡아도 호출 전체를 실패시킨다. */
 	abort?(error: unknown): void;
 }
 
@@ -278,7 +278,7 @@ function callbackWork(onLate?: (error: unknown) => void): CallbackWork {
 }
 
 /**
- * 콜백의 값, 또는 콜백의 쓰기가 낸 첫 DB 오류(고유 제약 위반은 `CONFLICT`). 콜백이 그 오류를 잡고 정상 반환해도, 잡은 뒤
+ * 콜백의 값, 또는 콜백의 쓰기가 낸 첫 오류(DB 고유 제약 위반은 `CONFLICT`). 콜백이 그 오류를 잡고 정상 반환해도, 잡은 뒤
  * 이어간 DB 호출이 중단된 트랜잭션 오류(`25P02`)로 실패해도 그 첫 오류로 실패한다. 콜백의 Promise가 끝나면 곧바로 콜백의
  * 작업을 마감하고(`settle`), 콜백이 정상 반환했으면 `trx`가 중단되지 않았는지도 확인한다. 기다리지 않은 작업은 호출한
  * 쪽이 커밋·롤백 직전에 확인한다.
@@ -461,9 +461,6 @@ function bind(operation: Operation, path: string, runner: Runner): (input: unkno
 	};
 }
 
-/** 복사할 수 없는 이벤트 값 때문에 쓰기 커밋을 중단시키는 오류 표시. */
-class NonCloneableEventError extends Error {}
-
 /**
  * 구독자마다 사본으로 보낼 이벤트를 복사해 돌려준다. 함수처럼 복사할 수 없는 값이 들어 있으면 오류를 던져(쓰기는 커밋
  * 전에), 이벤트가 조용히 빠지는 대신 작업을 만든 쪽이 바로 알게 한다. 돌려준 사본을 큐에 보관해 뒤이은 변이로부터 지킨다.
@@ -472,10 +469,9 @@ function cloneEvent(event: MontiEvent): MontiEvent {
 	try {
 		return structuredClone(event);
 	} catch (cause) {
-		throw new NonCloneableEventError(
-			`${event.operation}의 입력이나 결과에 복사할 수 없는 값(함수 등)이 있어 이벤트로 보낼 수 없다`,
-			{ cause },
-		);
+		throw new Error(`${event.operation}의 입력이나 결과에 복사할 수 없는 값(함수 등)이 있어 이벤트로 보낼 수 없다`, {
+			cause,
+		});
 	}
 }
 
@@ -512,16 +508,15 @@ function isDatabaseError(error: unknown): error is { code: string; constraint?: 
 }
 
 /**
- * PostgreSQL 오류는 트랜잭션을 중단시키므로 러너에 넘긴다. 고유 제약 위반(`23505`)은 어긴 제약의 이름에 맞는 메시지의
- * `CONFLICT`로 바꿔 넘기고 던진다. 그 밖의 오류는 그대로 던진다: 리소스가 직접 던진 `CONFLICT`를 포함해 아무것도 중단시키지 않는다.
+ * 쓰기 실행 중 오류는 DB 오류가 아니어도 러너에 넘겨 트랜잭션 전체를 실패시키고 던진다. DB 고유 제약 위반(`23505`)만
+ * 어긴 제약의 이름에 맞는 메시지의 `CONFLICT`로 바꾼다. 입력 검사·읽기는 이 경로에 들어오지 않는다. 외부 효과 러너는
+ * 트랜잭션이 없으므로 오류를 던지기만 한다.
  */
 function asAborted(error: unknown, runner: Runner): never {
-	if (error instanceof NonCloneableEventError) {
-		runner.abort?.(error);
-		throw error;
-	}
-	if (!isDatabaseError(error)) throw error;
-	const aborted = error.code === "23505" ? new MontiError("CONFLICT", uniqueConflictMessage(error.constraint)) : error;
+	const aborted =
+		isDatabaseError(error) && error.code === "23505"
+			? new MontiError("CONFLICT", uniqueConflictMessage(error.constraint))
+			: error;
 	runner.abort?.(aborted);
 	throw aborted;
 }
