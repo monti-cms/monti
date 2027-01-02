@@ -10,7 +10,7 @@ The name is short for Montaigne. In Italian, "monti" also means "mountains".
 
 Monti is being rebuilt. The previous packages were removed; the last commit with them is `9c69629f`. The core (`packages/core`) is rewritten
 first, from [`docs/refactor/core.md`](docs/refactor/core.md); the other packages follow, each from its own document in
-[`docs/refactor`](docs/refactor). Until the first release is out, the [releases page](https://github.com/monti-cms/monti/releases) is empty.
+[`docs/refactor`](docs/refactor). This README describes the current development workspace.
 
 - The design is in [`docs/refactor`](docs/refactor): `core.md` first, then one document for each package that follows.
 - The screens it is built against are the reference stories (`Screens/Reference`) in the design system's Storybook.
@@ -19,14 +19,15 @@ first, from [`docs/refactor/core.md`](docs/refactor/core.md); the other packages
 
 | Package | What it is |
 |---|---|
-| [`@monti-cms/core`](packages/core) | Operations (`defineOperation`), the engine that runs them (versions, undo snapshots, the activity log, deliveries, proposals) and the entry points they produce: the admin API, the agent tools and the CLI |
+| [`@monti-cms/core`](packages/core) | Operations (`defineRead`, `defineWrite`, `defineEffect`), their engine (transactions, dry runs and events), and the shared operation specification |
 | [`@monti-cms/http`](packages/http) | Framework-agnostic HTTP/REST entry point, session cookie handling, and `MontiError` status mapping |
-| [`@monti-cms/cli`](packages/cli) | Command-line interface (`init`, `doctor`, `migrate`, and operation runner) |
+| [`@monti-cms/cli`](packages/cli) | Command-line interface (operation runner, schema migrations, file cleanup and admin plugin preparation) |
 | [`@monti-cms/ui`](packages/ui) | The design system: tokens, the components the admin is built from, and the reference screens |
-| [`@monti-cms/admin`](packages/admin) | The admin screens and Next.js App Router integration (`@monti-cms/admin/next`: `AdminPage`, `adminRoute`, `draftMode` preview, cache revalidation, `withMonti`) |
+| [`@monti-cms/admin`](packages/admin) | The admin screens and Next.js App Router integration (`@monti-cms/admin/next`: `AdminPage`, `adminRoute`, `isDraftPreview`, cache revalidation; `withMonti` from `@monti-cms/admin/next/config`) |
 | [`@monti-cms/render`](packages/render) | Document traversal and HTML/React rendering |
 | [`@monti-cms/transfer`](packages/transfer) | Export and import bundles over public core operations |
 | [`@monti-cms/revisions`](packages/revisions) | Entry revision history, diff, and restore |
+| [`@monti-cms/inbox`](packages/inbox) | Personal scrapbooking and archiving |
 | [`@monti-cms/ai`](packages/ai) | The assistant: it runs a model over the site's operations and hands back proposals to review |
 | [`@monti-cms/storage-s3`](packages/storage-s3) | Media files in S3 and what speaks its API (Cloudflare R2, MinIO): files go straight from the browser to the bucket |
 | [`@monti-cms/seo`](packages/seo) | SEO: a field preset for the schema, `seoOf` and `pageMetadata` for the site's pages, and a live preview in the editor |
@@ -35,82 +36,53 @@ first, from [`docs/refactor/core.md`](docs/refactor/core.md); the other packages
 
 [`examples/blog`](examples/blog) is a complete Next.js blog with Monti mounted on it via `@monti-cms/admin/next`.
 
-## Installing a release
+## Getting started
 
-A release is one tarball for each package, on the [releases page](https://github.com/monti-cms/monti/releases), not on npm. A site names the
-tarballs by their address; the packages name each other the same way, so the ones a site does not list follow. npm is the
-package manager a release is proven with; pnpm and yarn are untried.
-Each release's notes give the exact lines. For a Next.js site (App Router, Next 16 or later):
+The packages in this development branch are private workspace packages. Start from source with Node.js 24, pnpm 10.14.0 and PostgreSQL:
 
 ```sh
-npm install \
-  https://github.com/monti-cms/monti/releases/download/v<version>/monti-cms-core-<version>.tgz \
-  https://github.com/monti-cms/monti/releases/download/v<version>/monti-cms-http-<version>.tgz \
-  https://github.com/monti-cms/monti/releases/download/v<version>/monti-cms-admin-<version>.tgz
-npx monti init        # writes the site's Monti files, adds what .env.local lacks, says what is left
-npx monti doctor      # checks the set-up: files, environment, database, storage
+git clone --branch dev https://github.com/monti-cms/monti.git
+cd monti
+pnpm install --frozen-lockfile
+cd examples/blog
 ```
 
-`monti init` asks four things (the admin's address, the site's language, how the admin signs in, where media files go); each has a flag,
-and `-y` takes the defaults. It writes only files the site lacks and never writes over one, so it can be run again. The Next.js integration lives in
-[`@monti-cms/admin/next`](packages/admin/src/next), and [`examples/blog`](examples/blog) is a whole site. The admin brings its own stylesheet, already
-built: the site needs no Tailwind for it.
+Follow [the example blog's setup](examples/blog/README.md#run-it) to configure the database, run the site and publish the first post. The
+example uses explicit `monti.config.ts`, `monti.schema.ts`, SQL migrations and Next.js routes; these are regular project files you can inspect
+and edit. The example's admin uses Tailwind CSS v4, configured in the example.
 
-The `monti` command reads the site's env files in the order Next does: what the environment already holds, then `.env.<mode>.local`,
-`.env.local`, `.env.<mode>`, `.env` (`<mode>` is `NODE_ENV`, or `development`). `--env-file <path>` names one more, read first.
+The [CLI](packages/cli/README.md) runs from the project directory. It reads the environment first, then `.env.local`, then `.env`. Use
+`pnpm exec monti --help` inside `examples/blog` to see available commands, and `pnpm exec monti spec` to inspect the operations.
 
 ## Development
 
-```sh
-pnpm install            # install
-pnpm lint               # lint (fix with pnpm lint:fix)
-pnpm check:design       # admin UI rules (docs/design/admin)
-pnpm check:review       # the admin UI is the one the design review read
-pnpm typecheck          # type check all packages
-pnpm build              # build all packages
-CMS_TEST_DATABASE_URL=postgres://localhost/monti_test pnpm test   # the core tests, on a Postgres test database
-pnpm --filter @monti-cms/ui storybook                             # the design system and the reference screens
-```
-
-### Releasing
+From the repository root:
 
 ```sh
-node scripts/version.mjs 0.2.0     # every package gets the same version
-git commit -am "chore(release): 0.2.0" && git tag v0.2.0 && git push --follow-tags
+pnpm install --frozen-lockfile
+pnpm lint                # lint (fix with pnpm lint:fix)
+pnpm typecheck           # type check the workspace packages
+pnpm --filter @monti-cms/admin exec playwright install --only-shell chromium
+TEST_DATABASE_URL=postgres://localhost/postgres pnpm test
+pnpm --filter @monti-cms/ui storybook
 ```
 
-The tag starts the release workflow: it checks the version, builds, and lets the release out only through three gates. They run on every
-push too, and by hand:
+Use a separate PostgreSQL test server and adjust `TEST_DATABASE_URL` to its actual address. The role must be able to create and drop the
+temporary test databases. The CI workflow also installs Chromium system dependencies on Linux. UI browser tests use `pnpm test:stories`. To build the live blog, follow
+the example's instructions, including its database migrations.
 
-```sh
-pnpm build
-pnpm check:packages                # publint and arethetypeswrong on every packed tarball
-DATABASE_URL=postgres://localhost/postgres pnpm try:release --shot admin.png
-                                   # a new Next app outside this repo installs the tarballs with npm, builds, starts,
-                                   # and a browser opens its admin (it makes a database of its own and drops it)
-node scripts/pack-release.mjs out --base <address>   # the bundle itself: one tarball for each package
-```
-
-On commit, the code check (lint-staged) and the commit message check (commitlint) run automatically. Write commit messages in English as
-`type(scope): subject` (for example `feat(core): add thing`); the scopes are in `commitlint.config.mjs`.
+On commit, the code check (lint-staged), dependency rules and the commit message check (commitlint) run automatically. Write commit messages
+in English as `type(scope): subject` (for example `feat(core): add thing`); the scopes are in `commitlint.config.mjs`.
 
 ## Media storage
 
-The media library keeps its files in a storage that a plugin brings. A site with none still runs: the library says how to connect one, and nothing can be uploaded.
+Set a `StorageAdapter` on `storage` in the site's `monti.config.ts`. The [example blog](examples/blog/lib/files/storage.ts) provides its own
+local-folder adapter, with [a media route](examples/blog/app/media/%5Bkey%5D/route.ts) to serve and accept files. These are example files, not
+a built-in core storage adapter.
 
-```ts
-import { createMonti, definePlugin, localFolderStorage } from "@monti-cms/core";
-
-const monti = createMonti({
-	// ...the rest of the site
-	plugins: [definePlugin({ name: "media", storage: localFolderStorage({ dir: "./media" }) })],
-});
-```
-
-`localFolderStorage` is for a development server, or a host with a disk: it keeps files in a folder, served by the admin API. A host that keeps
-no disk, or takes only small requests, uses [`@monti-cms/storage-s3`](packages/storage-s3) (`npx monti init --storage s3` writes it): files go
-straight from the browser to the bucket, and the server checks what arrived before any item names it. Any other place takes a plugin that
-implements `Storage`.
+For S3 or compatible object storage (Cloudflare R2, MinIO), see [`@monti-cms/storage-s3`](packages/storage-s3): its `s3Storage()` adapter
+lets files go straight from the browser to the bucket. Configure it explicitly in the site's config. Without `storage`, the site can run but
+cannot upload media.
 
 ## License
 

@@ -10,7 +10,7 @@
 
 Monti는 다시 만들고 있습니다. 이전 패키지는 지웠고, 그것이 있는 마지막 커밋은 `9c69629f`입니다. core(`packages/core`)를 먼저
 [`docs/refactor/core.md`](docs/refactor/core.md)대로 새로 쓰고, 나머지 패키지는 [`docs/refactor`](docs/refactor)의 각자 문서로 이어서 만듭니다.
-첫 릴리스가 나오기 전까지 [릴리스 페이지](https://github.com/monti-cms/monti/releases)는 비어 있습니다.
+이 README는 현재 개발 워크스페이스를 설명합니다.
 
 - 설계는 [`docs/refactor`](docs/refactor)에 있습니다. `core.md`가 먼저이고, 이어지는 패키지마다 문서 하나입니다.
 - 기준이 되는 화면은 디자인 시스템 Storybook의 기준 화면(`Screens/Reference`)입니다.
@@ -19,14 +19,15 @@ Monti는 다시 만들고 있습니다. 이전 패키지는 지웠고, 그것이
 
 | 패키지 | 무엇인가 |
 |---|---|
-| [`@monti-cms/core`](packages/core) | 기능(`defineOperation`), 기능을 돌리는 엔진(버전, 되돌리기 스냅숏, 활동 기록, 전송, 제안), 기능에서 나오는 입구들(관리자 API, 에이전트 도구, CLI) |
+| [`@monti-cms/core`](packages/core) | 작업(`defineRead`, `defineWrite`, `defineEffect`), 작업을 돌리는 엔진(트랜잭션, 시험 실행, 이벤트), 공통 작업 명세 |
 | [`@monti-cms/http`](packages/http) | 프레임워크 무관 HTTP·REST 입구, 세션 쿠키 처리, `MontiError` HTTP 상태 변환 |
-| [`@monti-cms/cli`](packages/cli) | 명령줄 도구(`init`, `doctor`, `migrate` 및 Operation 실행기) |
+| [`@monti-cms/cli`](packages/cli) | 명령줄 도구(작업 실행, 스키마 마이그레이션, 파일 정리, 관리자 플러그인 연결 준비) |
 | [`@monti-cms/ui`](packages/ui) | 디자인 시스템. 토큰, 관리자 화면을 만드는 부품, 기준 화면 |
-| [`@monti-cms/admin`](packages/admin) | 관리자 화면과 Next.js App Router 연결(`@monti-cms/admin/next`: `AdminPage`, `adminRoute`, `draftMode` 미리보기, 캐시 갱신, `withMonti`) |
+| [`@monti-cms/admin`](packages/admin) | 관리자 화면과 Next.js App Router 연결(`@monti-cms/admin/next`: `AdminPage`, `adminRoute`, `isDraftPreview`, 캐시 갱신. `withMonti`는 `@monti-cms/admin/next/config`) |
 | [`@monti-cms/render`](packages/render) | 문서 순회 및 HTML·React 렌더러 |
 | [`@monti-cms/transfer`](packages/transfer) | 공개 코어 Operation 기반 내보내기·가져오기 묶음 |
 | [`@monti-cms/revisions`](packages/revisions) | 글 리비전 이력, 비교, 복원 |
+| [`@monti-cms/inbox`](packages/inbox) | 개인 자료 수집과 보관 |
 | [`@monti-cms/ai`](packages/ai) | 어시스턴트. 사이트의 기능 위에서 모델을 돌리고, 검토할 제안을 돌려준다 |
 | [`@monti-cms/storage-s3`](packages/storage-s3) | S3와 그 API를 말하는 저장소(Cloudflare R2, MinIO)에 미디어 파일을 둡니다. 파일은 브라우저에서 버킷으로 곧장 올라갑니다 |
 | [`@monti-cms/seo`](packages/seo) | SEO. 스키마에 펼치는 필드 프리셋, 사이트 페이지의 `seoOf`와 `pageMetadata`, 편집기의 실시간 미리보기 |
@@ -35,80 +36,53 @@ Monti는 다시 만들고 있습니다. 이전 패키지는 지웠고, 그것이
 
 [`examples/blog`](examples/blog)는 `@monti-cms/admin/next`로 Monti를 붙인 전체 Next.js 블로그 예제다.
 
-## 릴리스 설치하기
+## 시작하기
 
-릴리스는 패키지마다 압축 파일 하나이고, npm이 아니라 [릴리스 페이지](https://github.com/monti-cms/monti/releases)에 있습니다. 사이트는 그 파일을
-주소로 적습니다. 패키지끼리도 같은 주소로 서로를 가리키므로, 사이트가 적지 않은 패키지는 따라옵니다. 릴리스를 증명한
-패키지 매니저는 npm입니다. pnpm과 yarn으로는 아직 해 보지 않았습니다.
-정확한 줄은 릴리스마다 그 글에 있습니다. Next.js 사이트(App Router, Next 16 이상)라면:
+이 개발 브랜치의 패키지는 비공개 워크스페이스 패키지입니다. Node.js 24, pnpm 10.14.0, PostgreSQL을 갖추고 소스부터 시작합니다.
 
 ```sh
-npm install \
-  https://github.com/monti-cms/monti/releases/download/v<버전>/monti-cms-core-<버전>.tgz \
-  https://github.com/monti-cms/monti/releases/download/v<버전>/monti-cms-http-<버전>.tgz \
-  https://github.com/monti-cms/monti/releases/download/v<버전>/monti-cms-admin-<버전>.tgz
-npx monti init        # 사이트의 Monti 파일을 쓰고, .env.local에 없는 값을 더하고, 남은 일을 말한다
-npx monti doctor      # 설정 점검: 파일, 환경 값, 데이터베이스, 저장소
+git clone --branch dev https://github.com/monti-cms/monti.git
+cd monti
+pnpm install --frozen-lockfile
+cd examples/blog
 ```
 
-`monti init`은 넷을 묻습니다(관리자 주소, 사이트의 언어, 관리자가 로그인하는 법, 미디어 파일을 둘 곳). 저마다 명령줄 값이 있고,
-`-y`는 기본값을 씁니다. 사이트에 없는 파일만 쓰고 있는 파일은 덮어쓰지 않으므로 다시 돌려도 됩니다. Next.js 연결은
-[`@monti-cms/admin/next`](packages/admin/src/next)에 있고, [`examples/blog`](examples/blog)는 사이트 하나 전체입니다. 관리자 화면은 이미 만들어진 제
-스타일시트를 가져옵니다. 그것 때문에 사이트에 Tailwind가 있어야 하지 않습니다.
+[예제 블로그 실행 안내](examples/blog/README.ko.md#띄우기)에 따라 DB를 설정하고 사이트를 띄워 첫 글을 발행합니다. 예제의
+`monti.config.ts`, `monti.schema.ts`, SQL 마이그레이션과 Next.js 경로는 직접 확인하고 수정할 수 있는 프로젝트 파일입니다.
+예제의 관리자 화면은 예제에 설정된 Tailwind CSS v4를 사용합니다.
 
-`monti` 명령은 사이트의 환경 파일을 Next가 읽는 순서로 읽습니다. 환경에 이미 있는 값, 그다음 `.env.<mode>.local`, `.env.local`,
-`.env.<mode>`, `.env`입니다(`<mode>`는 `NODE_ENV`, 없으면 `development`). `--env-file <경로>`는 하나를 더 가리키고, 가장 먼저 읽습니다.
+[CLI](packages/cli/README.ko.md)는 프로젝트 폴더에서 실행합니다. 이미 설정된 환경 변수, `.env.local`, `.env` 순서로 읽습니다.
+`examples/blog` 안에서 `pnpm exec monti --help`로 명령 목록을, `pnpm exec monti spec`으로 작업 명세를 확인할 수 있습니다.
 
 ## 개발
 
-```sh
-pnpm install            # 설치
-pnpm lint               # 린트 (pnpm lint:fix로 고침)
-pnpm check:design       # 관리자 화면 규칙 (docs/design/admin)
-pnpm check:review       # 관리자 화면이 디자인 검토가 읽은 그대로인지
-pnpm typecheck          # 모든 패키지 타입 검사
-pnpm build              # 모든 패키지 빌드
-CMS_TEST_DATABASE_URL=postgres://localhost/monti_test pnpm test   # core 테스트, Postgres 테스트 데이터베이스에서
-pnpm --filter @monti-cms/ui storybook                             # 디자인 시스템과 기준 화면
-```
-
-### 릴리스 내기
+저장소 루트에서 실행합니다.
 
 ```sh
-node scripts/version.mjs 0.2.0     # 모든 패키지가 같은 버전이 된다
-git commit -am "chore(release): 0.2.0" && git tag v0.2.0 && git push --follow-tags
+pnpm install --frozen-lockfile
+pnpm lint                # 린트 (pnpm lint:fix로 고침)
+pnpm typecheck           # 워크스페이스 패키지 타입 검사
+pnpm --filter @monti-cms/admin exec playwright install --only-shell chromium
+TEST_DATABASE_URL=postgres://localhost/postgres pnpm test
+pnpm --filter @monti-cms/ui storybook
 ```
 
-태그가 릴리스 작업을 시작합니다. 버전을 확인하고, 빌드하고, 세 관문을 지나야만 릴리스가 나갑니다. 관문은 push마다도 돌고, 손으로도 돌립니다.
+테스트 전용 PostgreSQL 서버를 쓰고 실제 주소를 `TEST_DATABASE_URL`에 적습니다. 접속 계정은 임시 테스트 DB를 만들고 지울
+권한이 있어야 합니다. Linux의 Chromium 시스템 의존성 설치도 CI 워크플로를 참고합니다. UI 브라우저 테스트는 `pnpm test:stories`로 실행합니다. 운영 블로그는
+예제 안내대로 DB 마이그레이션을 적용한 후 빌드합니다.
 
-```sh
-pnpm build
-pnpm check:packages                # 압축 파일마다 publint와 arethetypeswrong
-DATABASE_URL=postgres://localhost/postgres pnpm try:release --shot admin.png
-                                   # 저장소 밖의 새 Next 앱이 압축 파일을 npm으로 설치해 빌드되고 뜨고,
-                                   # 브라우저가 그 관리자 화면을 연다(제 데이터베이스를 만들고 끝나면 지운다)
-node scripts/pack-release.mjs out --base <주소>   # 묶음 자체: 패키지마다 압축 파일 하나
-```
-
-커밋하면 코드 검사(lint-staged)와 커밋 메시지 검사(commitlint)가 저절로 돕니다. 커밋 메시지는 영어로 `type(scope): subject`처럼 씁니다
-(예: `feat(core): add thing`). scope 목록은 `commitlint.config.mjs`에 있습니다.
+커밋하면 코드 검사(lint-staged), 의존 규칙 검사, 커밋 메시지 검사(commitlint)가 저절로 실행됩니다. 커밋 메시지는 영어로
+`type(scope): subject`처럼 씁니다(예: `feat(core): add thing`). scope 목록은 `commitlint.config.mjs`에 있습니다.
 
 ## 미디어 저장소
 
-미디어 라이브러리는 플러그인이 가져오는 저장소에 파일을 둡니다. 저장소가 없는 사이트도 돌아갑니다. 라이브러리가 연결하는 법을 알려 주고, 올리기만 안 됩니다.
+사이트의 `monti.config.ts`에서 `storage`에 `StorageAdapter`를 지정합니다. [예제 블로그](examples/blog/lib/files/storage.ts)는 자체
+폴더 저장소와 파일을 받고 내주는 [미디어 경로](examples/blog/app/media/%5Bkey%5D/route.ts)를 제공합니다. 이는 예제 코드이며
+core가 제공하는 기본 저장소는 아닙니다.
 
-```ts
-import { createMonti, definePlugin, localFolderStorage } from "@monti-cms/core";
-
-const monti = createMonti({
-	// ...사이트의 나머지
-	plugins: [definePlugin({ name: "media", storage: localFolderStorage({ dir: "./media" }) })],
-});
-```
-
-`localFolderStorage`는 개발 서버나 디스크가 있는 호스트용입니다. 파일을 폴더에 두고 관리자 API로 내줍니다. 디스크가 남지 않거나 작은 요청만 받는
-호스트는 [`@monti-cms/storage-s3`](packages/storage-s3)를 씁니다(`npx monti init --storage s3`가 써 줍니다). 파일은 브라우저에서 버킷으로 곧장
-올라가고, 서버는 도착한 파일을 확인한 뒤에야 항목이 그 파일을 가리키게 합니다. 다른 곳에 두려면 `Storage`를 구현한 플러그인을 씁니다.
+S3와 호환 저장소(Cloudflare R2, MinIO)는 [`@monti-cms/storage-s3`](packages/storage-s3)의 `s3Storage()`를 사용합니다. 파일은
+브라우저에서 버킷으로 곧장 올라갑니다. 사이트의 설정에 직접 연결합니다. `storage`를 설정하지 않아도 사이트는 돌지만
+미디어를 올릴 수는 없습니다.
 
 ## 라이선스
 
