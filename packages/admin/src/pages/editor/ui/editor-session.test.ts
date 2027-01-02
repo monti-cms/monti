@@ -3,7 +3,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Collection, Entry } from "../../../data/types.ts";
 import { entryQueries } from "../../../entities/entry/api/queries.ts";
 import { type AdminClient, AdminClientError } from "../../../shared/api/client.ts";
+import { createHttpAdminClient } from "../../../shared/api/http-client.ts";
 import { publicationReview } from "../../../shared/api/publication-review.ts";
+import { isDirty, saveStatus } from "../model/editor-session.ts";
 import { createEditorSession, type EditorSession } from "./editor-session.ts";
 
 const AT = Date.UTC(2026, 11, 10, 9, 0);
@@ -115,6 +117,7 @@ const kindsOf = (handlers: ReturnType<typeof scene>["handlers"]) =>
 	handlers.notice.mock.calls.map(([notice]) => notice.kind);
 
 const conflict = () => new AdminClientError("CONFLICT", "충돌");
+const uncertain = () => new AdminClientError("INTERNAL_ERROR", "응답 불명");
 
 beforeEach(() => {
 	vi.useFakeTimers();
@@ -1091,4 +1094,598 @@ it("회귀: 발행·취소 정상 완료 뒤 아직 진행 중인 이전 query �
 			queryClient.clear();
 		}
 	}
+});
+
+describe("응답을 확인하지 못한 기존 글 저장", () => {
+	async function failed(first = scene(), error: unknown = uncertain()) {
+		retitle(first.session, "중간값");
+		await vi.advanceTimersByTimeAsync(100);
+		await first.answer("update", { error });
+		return first;
+	}
+
+	it("ADM-EDT-72 기존 글 자동 저장 복구는 서버가 다시 응답할 때까지 간격을 두고 확인하되 명시적 거절·세션 수명을 지킨다", async () => {
+		const offline = await failed();
+		const beforeChecks: number[] = [];
+		const afterChecks: number[] = [];
+		for (const delay of [1000, 2000, 4000, 8000, 15000, 30000, 30000, 30000]) {
+			await vi.advanceTimersByTimeAsync(delay - 1);
+			retitle(offline.session, `오프라인 입력 ${delay}`);
+			beforeChecks.push(offline.sent("get").length);
+			await vi.advanceTimersByTimeAsync(1);
+			afterChecks.push(offline.sent("get").length);
+			await offline.answer("get", { error: uncertain() });
+		}
+		// 확인은 성공했지만 복구 쓰기 응답이 다시 불명이어도 이미 도달한 최대 간격을 유지한다.
+		await vi.advanceTimersByTimeAsync(30_000);
+		await offline.answer("get", { value: entry("가") });
+		await offline.answer("update", { error: uncertain() });
+		await vi.advanceTimersByTimeAsync(29_999);
+		const retryBefore = offline.sent("get").length;
+		await vi.advanceTimersByTimeAsync(1);
+		const retryAfter = offline.sent("get").length;
+		await offline.answer("get", { error: uncertain() });
+		offline.session.detach();
+		const afterOutages = [];
+		for (const duration of [5_000, 12_000, 30_000, 120_000]) {
+			const start = Date.now() + 100;
+			const r = httpScene((method) => {
+				if (Date.now() < start + duration) return new Response("<offline>", { status: 502 });
+				return Response.json(method === "GET" ? entry("가") : entry("마지막 입력", AT + 1));
+			});
+			retitle(r.session, "처음 입력");
+			await vi.advanceTimersByTimeAsync(100);
+			retitle(r.session, "마지막 입력");
+			for (const delay of [1000, 2000, 4000, 8000, 15000, 30000, 30000, 30000]) {
+				await vi.advanceTimersByTimeAsync(delay);
+				if (saveStatus(r.session.getState()) === "saved") break;
+			}
+			afterOutages.push({ at: Date.now() - start, patches: r.patches, status: saveStatus(r.session.getState()) });
+			r.session.detach();
+		}
+		// ADM-EDT-72.1
+		expect({ beforeChecks, afterChecks, retryBefore, retryAfter, afterOutages }).toEqual({
+			beforeChecks: [0, 1, 2, 3, 4, 5, 6, 7],
+			afterChecks: [1, 2, 3, 4, 5, 6, 7, 8],
+			retryBefore: 9,
+			retryAfter: 10,
+			afterOutages: [7000, 15000, 30000, 120000].map((at) => ({
+				at,
+				patches: [
+					["처음 입력", versionAt(AT)],
+					["마지막 입력", versionAt(AT)],
+				],
+				status: "saved",
+			})),
+		});
+		// ADM-EDT-72.2
+		expect(offline.sent("update")).toHaveLength(2);
+
+		const refused = await failed(scene(), new AdminClientError("BAD_REQUEST", "거절"));
+		await vi.advanceTimersByTimeAsync(120_000);
+		const rejectedRecovery = await failed();
+		await vi.advanceTimersByTimeAsync(1000);
+		await rejectedRecovery.answer("get", { value: entry("가") });
+		await rejectedRecovery.answer("update", { error: new AdminClientError("BAD_REQUEST", "거절") });
+		await vi.advanceTimersByTimeAsync(120_000);
+		// ADM-EDT-72.3
+		expect({
+			initial: refused.ops(),
+			recovery: rejectedRecovery.ops(),
+			unknown: rejectedRecovery.session.getState().unconfirmed?.version,
+			status: saveStatus(rejectedRecovery.session.getState()),
+		}).toEqual({
+			initial: ["update"],
+			recovery: ["update", "get", "update"],
+			unknown: versionAt(AT),
+			status: "unsaved",
+		});
+
+		const partial = { id: "e-1", collection: "posts", locale: "ko", version: versionAt(AT + 1) };
+		const uncertainResponses = [
+			() => Response.json({ error: { code: "INTERNAL_ERROR", message: "응답 불명" } }, { status: 500 }),
+			() => new Response("<gateway error>", { status: 502 }),
+			() => new Response("<malformed success>", { status: 200 }),
+			() => Response.json(partial),
+		];
+		const recovered = [];
+		for (const first of uncertainResponses) {
+			for (const changed of [false, true]) {
+				const r = httpScene((method, ordinal) => {
+					if (ordinal === 1) return first();
+					if (method === "GET") return Response.json(changed ? entry("마지막 입력", AT + 1) : entry("가"));
+					return Response.json(entry("마지막 입력", AT + 1));
+				});
+				retitle(r.session, "중간값");
+				await vi.advanceTimersByTimeAsync(100);
+				retitle(r.session, "마지막 입력");
+				await vi.advanceTimersByTimeAsync(1000);
+				await vi.advanceTimersByTimeAsync(120_000);
+				recovered.push({
+					methods: [...r.methods],
+					lastPatch: r.patches.at(-1),
+					acknowledged: r.saved.mock.calls.length,
+					status: saveStatus(r.session.getState()),
+					conflict: r.session.getState().conflict?.latestEntry.version ?? null,
+					local: r.session.getState().draft.fields.title,
+				});
+				r.session.detach();
+			}
+		}
+		// ADM-EDT-72.4
+		expect(recovered).toEqual(
+			uncertainResponses.flatMap(() => [
+				{
+					methods: ["PATCH", "GET", "PATCH"],
+					lastPatch: ["마지막 입력", versionAt(AT)],
+					acknowledged: 1,
+					status: "saved",
+					conflict: null,
+					local: "마지막 입력",
+				},
+				{
+					methods: ["PATCH", "GET"],
+					lastPatch: ["중간값", versionAt(AT)],
+					acknowledged: 0,
+					status: "unsaved",
+					conflict: versionAt(AT + 1),
+					local: "마지막 입력",
+				},
+			]),
+		);
+
+		const stopped = [];
+		for (const stop of [
+			(s: EditorSession) => s.pauseAutosave(),
+			(s: EditorSession) => s.discard(),
+			(s: EditorSession) => s.detach(),
+		]) {
+			const r = await failed();
+			await vi.advanceTimersByTimeAsync(1000);
+			stop(r.session);
+			await r.answer("get", { value: entry("가") });
+			await vi.advanceTimersByTimeAsync(120_000);
+			stopped.push(r.ops());
+			r.session.detach();
+		}
+		const resumed = await failed();
+		await vi.advanceTimersByTimeAsync(1000);
+		resumed.session.pauseAutosave();
+		resumed.session.resumeAutosave();
+		await resumed.answer("get", { value: entry("가") });
+		const resumedOps = [...resumed.ops()];
+		await vi.advanceTimersByTimeAsync(2000);
+		await resumed.answer("get", { value: entry("가") });
+		await resumed.answer("update", { value: entry("중간값", AT + 1) });
+		await vi.advanceTimersByTimeAsync(120_000);
+		// ADM-EDT-72.5
+		expect({ stopped, resumedOps, final: resumed.ops() }).toEqual({
+			stopped: Array.from({ length: 3 }, () => ["update", "get"]),
+			resumedOps: ["update", "get"],
+			final: ["update", "get", "get", "update"],
+		});
+		resumed.session.detach();
+		const fresh = scene(entry("", AT, { id: "new" }));
+		retitle(fresh.session, "새 글");
+		await vi.advanceTimersByTimeAsync(100);
+		await fresh.answer("create", { error: uncertain() });
+		await vi.advanceTimersByTimeAsync(120_000);
+		// ADM-EDT-72.6
+		expect(fresh.ops()).toEqual(["create"]);
+
+		const connection = new EventTarget();
+		vi.stubGlobal("addEventListener", connection.addEventListener.bind(connection));
+		vi.stubGlobal("removeEventListener", connection.removeEventListener.bind(connection));
+		try {
+			const online = await failed();
+			await vi.advanceTimersByTimeAsync(300);
+			connection.dispatchEvent(new Event("online"));
+			connection.dispatchEvent(new Event("online"));
+			await settle();
+			const immediate = [...online.ops()];
+			connection.dispatchEvent(new Event("online"));
+			await online.answer("get", { value: entry("가") });
+			connection.dispatchEvent(new Event("online"));
+			await online.answer("update", { value: entry("중간값", AT + 1) });
+			await vi.advanceTimersByTimeAsync(120_000);
+			online.session.detach();
+			connection.dispatchEvent(new Event("online"));
+			await settle();
+			// ADM-EDT-72.7
+			expect({ immediate, after: online.ops() }).toEqual({
+				immediate: ["update", "get"],
+				after: ["update", "get", "update"],
+			});
+		} finally {
+			vi.unstubAllGlobals();
+		}
+
+		const manualResults = [];
+		for (const paused of [false, true]) {
+			const r = scene();
+			if (paused) r.session.pauseAutosave();
+			retitle(r.session, "직접 저장");
+			const manual = r.session.save();
+			await r.answer("update", { error: uncertain() });
+			await manual;
+			await vi.advanceTimersByTimeAsync(120_000);
+			const before = [...r.ops()];
+			retitle(r.session, "다음 입력");
+			await vi.advanceTimersByTimeAsync(1000);
+			if (!paused) {
+				await r.answer("get", { value: entry("가") });
+				await r.answer("update", { value: entry("다음 입력", AT + 1) });
+			}
+			manualResults.push({ before, after: r.ops(), writes: updatesOf(r.sent) });
+			r.session.detach();
+		}
+		// ADM-EDT-72.8
+		expect(manualResults).toEqual([
+			{
+				before: ["update"],
+				after: ["update", "get", "update"],
+				writes: [
+					["직접 저장", versionAt(AT)],
+					["다음 입력", versionAt(AT)],
+				],
+			},
+			{ before: ["update"], after: ["update"], writes: [["직접 저장", versionAt(AT)]] },
+		]);
+	});
+
+	it("ADM-EDT-73 재확인하는 동안 다른 편집이 끼어들어도 원래 저장 기준을 바꾸지 않는다", async () => {
+		const r = await failed();
+		await vi.advanceTimersByTimeAsync(1000);
+		const latest = entry("중간값", AT + 1);
+		const key = entryQueries.detail(r.client, latest.id, latest.locale).queryKey;
+		r.queryClient.setQueryData(key, latest);
+		r.session.receive(latest, key);
+		await r.answer("get", { value: entry("가") });
+		// ADM-EDT-73.1
+		expect(updatesOf(r.sent)).toEqual([
+			["중간값", versionAt(AT)],
+			["중간값", versionAt(AT)],
+		]);
+		await r.answer("update", { error: conflict() });
+		await r.answer("get", { value: latest });
+		await vi.advanceTimersByTimeAsync(20_000);
+		// ADM-EDT-73.2
+		expect({ writes: r.sent("update").length, saved: saveStatus(r.session.getState()) }).toEqual({
+			writes: 2,
+			saved: "unsaved",
+		});
+		// ADM-EDT-73.3
+		expect(r.session.getState().conflict?.latestEntry).toEqual(latest);
+	});
+
+	it("ADM-EDT-74 응답을 잃은 저장이 진행 중일 때 같은 버전을 읽어도 완료로 판단하지 않는다", async () => {
+		async function undone() {
+			const r = scene();
+			retitle(r.session, "중간값");
+			await vi.advanceTimersByTimeAsync(100);
+			retitle(r.session, "가");
+			await r.answer("update", { error: uncertain() });
+			await vi.advanceTimersByTimeAsync(1000);
+			await r.answer("get", { value: entry("가") });
+			return r;
+		}
+		const first = await undone();
+		// ADM-EDT-74.1
+		expect(first.ops()).toEqual(["update", "get"]);
+		// ADM-EDT-74.2
+		expect({
+			status: saveStatus(first.session.getState()),
+			needsSave: isDirty(first.session.getState()),
+			leave: first.session.losesWork(),
+		}).toEqual({ status: "unsaved", needsSave: true, leave: true });
+		const explicit = first.session.save();
+		await first.answer("get", { value: entry("가") });
+		// ADM-EDT-74.3
+		expect(updatesOf(first.sent)).toEqual([
+			["중간값", versionAt(AT)],
+			["가", versionAt(AT)],
+		]);
+		await first.answer("update", { value: entry("가", AT + 1) });
+		await explicit;
+		// ADM-EDT-74.4
+		expect({ status: saveStatus(first.session.getState()), token: first.session.getState().entry.version }).toEqual({
+			status: "saved",
+			token: versionAt(AT + 1),
+		});
+		const second = await undone();
+		void second.session.save();
+		await second.answer("get", { value: entry("가") });
+		await second.answer("update", { error: conflict() });
+		await second.answer("get", { value: entry("중간값", AT + 1) });
+		// ADM-EDT-74.5
+		expect({
+			latest: second.session.getState().conflict?.latestEntry.fields.title,
+			writes: second.sent("update").length,
+		}).toEqual({ latest: "중간값", writes: 2 });
+	});
+
+	it("회귀: 복구 확인 중 추가로 친 값으로 저장하고 같은 세션의 다음 발행을 막지 않는다", async () => {
+		const r = await failed();
+		await vi.advanceTimersByTimeAsync(1000);
+		retitle(r.session, "마지막 입력");
+		await r.answer("get", { value: entry("가") });
+		await r.answer("update", { value: entry("마지막 입력", AT + 1) });
+		const done = r.session.publish();
+		await r.answer("publish", { value: entry("마지막 입력", AT + 1, { locales: { ko: "published" } }) });
+		await r.answer("get", { value: entry("마지막 입력", AT + 1, { locales: { ko: "published" } }) });
+		await done;
+		expect({ updates: updatesOf(r.sent), publish: r.sent("publish")[0]?.input.expected_version }).toEqual({
+			updates: [
+				["중간값", versionAt(AT)],
+				["마지막 입력", versionAt(AT)],
+			],
+			publish: versionAt(AT + 1),
+		});
+	});
+
+	it("회귀: 응답 불명 뒤 기존 비교에서 다시 쓴 응답도 잃으면 그때의 사본을 완료로 선택하지 않는다", async () => {
+		const r = await failed();
+		await vi.advanceTimersByTimeAsync(1000);
+		const newer = entry("다른 곳", AT + 1);
+		await r.answer("get", { value: newer });
+		void r.session.keepMine();
+		await r.answer("update", { error: uncertain() });
+		r.session.loadLatest();
+		expect({
+			dirty: isDirty(r.session.getState()),
+			base: r.session.getState().unconfirmed?.version,
+			draft: r.session.getState().draft.fields.title,
+		}).toEqual({ dirty: true, base: newer.version, draft: "중간값" });
+	});
+	it("회귀: 복구 쓰기가 진행 중일 때 추가로 친 내용도 성공 응답 뒤 정상 자동 저장으로 이어 간다", async () => {
+		const r = await failed();
+		await vi.advanceTimersByTimeAsync(1000);
+		await r.answer("get", { value: entry("가") });
+		retitle(r.session, "복구 쓰기 뒤 입력");
+		await r.answer("update", { value: entry("중간값", AT + 1) });
+		await vi.advanceTimersByTimeAsync(100);
+		await r.answer("update", { value: entry("복구 쓰기 뒤 입력", AT + 2) });
+		expect(updatesOf(r.sent)).toEqual([
+			["중간값", versionAt(AT)],
+			["중간값", versionAt(AT)],
+			["복구 쓰기 뒤 입력", versionAt(AT + 1)],
+		]);
+	});
+	function httpScene(
+		respond: (method: string | undefined, ordinal: number) => Response,
+		start = entry("가"),
+		hasBody = false,
+	) {
+		const methods: (string | undefined)[] = [];
+		const patches: unknown[][] = [];
+		const client = createHttpAdminClient({
+			fetch: async (_url, init) => {
+				methods.push(init?.method);
+				if (init?.method === "PATCH" && typeof init.body === "string") {
+					const input = JSON.parse(init.body);
+					patches.push([input.fields.title, input.expected_version]);
+				}
+				return respond(init?.method, methods.length);
+			},
+		});
+		const notices = vi.fn();
+		const saved = vi.fn();
+		const queryClient = new QueryClient();
+		const session = createEditorSession({
+			client,
+			queryClient,
+			collectionKey: "posts",
+			collection: { ...COLLECTION, body: hasBody },
+			hasBody,
+			entry: start,
+			autosaveDelayMs: 100,
+			handlers: { current: { created: vi.fn(), openSettings: vi.fn(), notice: notices, captureOwnSave: () => saved } },
+		});
+		session.attach();
+		return { methods, patches, session, notices, saved, queryClient, client };
+	}
+
+	it("회귀: 저장 성공 JSON이 일부만 왔거나 본문이 누락되면 확인된 저장으로 보지 않는다", async () => {
+		const partial = { id: "e-1", locale: "ko", collection: "posts", version: versionAt(AT + 1) };
+		const cases = [
+			{ value: partial, start: entry("가"), hasBody: false },
+			{ value: { ...entry("나", AT + 1), fields: null }, start: entry("가"), hasBody: false },
+			{ value: entry("나", AT + 1), start: entry("가", AT, { body: { blocks: [] } }), hasBody: true },
+			{
+				value: { ...entry("나", AT + 1), body: { blocks: [null] } },
+				start: entry("가", AT, { body: { blocks: [] } }),
+				hasBody: true,
+			},
+		];
+		const results = [];
+		for (const { value, start, hasBody } of cases) {
+			const r = httpScene(() => Response.json(value), start, hasBody);
+			retitle(r.session, "나");
+			await vi.advanceTimersByTimeAsync(100);
+			await vi.advanceTimersByTimeAsync(20_000);
+			const state = r.session.getState();
+			results.push({
+				methods: r.methods,
+				status: saveStatus(state),
+				retained: state.draft.fields.title,
+				version: state.entry.version,
+				leave: r.session.losesWork(),
+				ownAcks: r.saved.mock.calls.length,
+				token: state.unconfirmed?.version,
+			});
+			r.session.detach();
+		}
+		expect(results).toEqual(
+			cases.map(() => ({
+				methods: ["PATCH", "GET", "GET", "GET", "GET"],
+				status: "unsaved",
+				retained: "나",
+				version: versionAt(AT),
+				leave: true,
+				ownAcks: 0,
+				token: versionAt(AT),
+			})),
+		);
+	});
+
+	it("회귀: 복구 GET의 일부 JSON은 예전 버전·새 버전 어느 쪽도 재쓰기나 비교의 근거가 되지 않는다", async () => {
+		const partial = (at: number) => ({ id: "e-1", collection: "posts", locale: "ko", version: versionAt(at) });
+		const r = httpScene((_method, ordinal) => {
+			if (ordinal === 1) throw new TypeError("fetch failed");
+			if (ordinal === 2) return Response.json(partial(AT));
+			if (ordinal === 3) return Response.json(partial(AT + 1));
+			return Response.json(entry("다른 곳", AT + 1));
+		});
+		retitle(r.session, "나");
+		await vi.advanceTimersByTimeAsync(100);
+		await vi.advanceTimersByTimeAsync(1000);
+		await vi.advanceTimersByTimeAsync(2000);
+		const before = {
+			methods: [...r.methods],
+			conflict: r.session.getState().conflict,
+			status: saveStatus(r.session.getState()),
+			token: r.session.getState().unconfirmed?.version,
+		};
+		await vi.advanceTimersByTimeAsync(4000);
+		expect({
+			before,
+			methods: r.methods,
+			latest: r.session.getState().conflict?.latestEntry.fields.title,
+			acknowledgments: r.saved.mock.calls.length,
+		}).toEqual({
+			before: { methods: ["PATCH", "GET", "GET"], conflict: null, status: "unsaved", token: versionAt(AT) },
+			methods: ["PATCH", "GET", "GET", "GET"],
+			latest: "다른 곳",
+			acknowledgments: 0,
+		});
+	});
+
+	it("회귀: 미확인 저장 중 일반 조회가 일부 JSON을 돌려줘도 충돌에 넣지 않고 유효한 확인으로 이어 간다", async () => {
+		const results = [];
+		for (const changed of [false, true]) {
+			const r = httpScene((method, ordinal) => {
+				if (ordinal === 1) return new Response("<gateway error>", { status: 502 });
+				if (ordinal === 2)
+					return Response.json({ id: "e-1", collection: "posts", locale: "ko", version: versionAt(AT + 1) });
+				if (method === "GET") return Response.json(changed ? entry("다른 곳", AT + 1) : entry("가"));
+				return Response.json(entry("나", AT + 1));
+			});
+			retitle(r.session, "나");
+			await vi.advanceTimersByTimeAsync(100);
+			const detail = entryQueries.detail(r.client, "e-1", "ko");
+			const partial = await r.queryClient.fetchQuery(detail);
+			r.session.receive(partial, detail.queryKey);
+			const before = {
+				status: saveStatus(r.session.getState()),
+				conflict: r.session.getState().conflict,
+				methods: [...r.methods],
+			};
+			await vi.advanceTimersByTimeAsync(1000);
+			results.push({
+				before,
+				methods: r.methods,
+				status: saveStatus(r.session.getState()),
+				conflict: r.session.getState().conflict?.latestEntry.fields.title ?? null,
+				local: r.session.getState().draft.fields.title,
+			});
+			r.session.detach();
+			r.queryClient.clear();
+		}
+		expect(results).toEqual([
+			{
+				before: { status: "unsaved", conflict: null, methods: ["PATCH", "GET"] },
+				methods: ["PATCH", "GET", "GET", "PATCH"],
+				status: "saved",
+				conflict: null,
+				local: "나",
+			},
+			{
+				before: { status: "unsaved", conflict: null, methods: ["PATCH", "GET"] },
+				methods: ["PATCH", "GET", "GET"],
+				status: "unsaved",
+				conflict: "다른 곳",
+				local: "나",
+			},
+		]);
+	});
+
+	it("회귀: 복구 쓰기가 충돌한 뒤 일부 최신본 응답이면 비교에 넣지 않고 미확인 입력을 지킨다", async () => {
+		const r = httpScene((_method, ordinal) => {
+			if (ordinal === 1) throw new TypeError("fetch failed");
+			if (ordinal === 2) return Response.json(entry("가"));
+			if (ordinal === 3) return Response.json({ error: { code: "CONFLICT", message: "다른 저장" } }, { status: 409 });
+			return Response.json({ id: "e-1", locale: "ko", collection: "posts", version: versionAt(AT + 1) });
+		});
+		retitle(r.session, "나");
+		await vi.advanceTimersByTimeAsync(100);
+		await vi.advanceTimersByTimeAsync(1000);
+		await vi.advanceTimersByTimeAsync(20_000);
+		const state = r.session.getState();
+		expect({
+			methods: r.methods,
+			status: saveStatus(state),
+			draft: state.draft.fields.title,
+			conflict: state.conflict,
+			unconfirmed: state.unconfirmed?.version,
+		}).toEqual({
+			methods: ["PATCH", "GET", "PATCH", "GET"],
+			status: "unsaved",
+			draft: "나",
+			conflict: null,
+			unconfirmed: versionAt(AT),
+		});
+	});
+	it("회귀: 복구 조회에서 검토했던 본문이 빠지면 쓰지 않고 본문이 원래 없던 글은 정상 확인한다", async () => {
+		const body = { blocks: [{ id: "p-1", type: "paragraph", content: [{ type: "text" as const, text: "본문" }] }] };
+		const known = httpScene(
+			(_method, ordinal) => {
+				if (ordinal === 1) throw new TypeError("fetch failed");
+				if (ordinal === 2) return Response.json(entry("가"));
+				if (ordinal === 3) return Response.json(entry("가", AT + 1));
+				if (ordinal === 4) return Response.json(entry("가", AT, { body }));
+				return Response.json(entry("나", AT + 1, { body }));
+			},
+			entry("가", AT, { body }),
+			true,
+		);
+		retitle(known.session, "나");
+		await vi.advanceTimersByTimeAsync(100);
+		await vi.advanceTimersByTimeAsync(1000);
+		await vi.advanceTimersByTimeAsync(2000);
+		const before = {
+			methods: [...known.methods],
+			status: saveStatus(known.session.getState()),
+			conflict: known.session.getState().conflict,
+		};
+		await vi.advanceTimersByTimeAsync(4000);
+		const absent = httpScene(
+			(_method, ordinal) => {
+				if (ordinal === 1) throw new TypeError("fetch failed");
+				if (ordinal === 2) return Response.json(entry("가"));
+				return Response.json(entry("나", AT + 1, { body: { blocks: [] } }));
+			},
+			entry("가"),
+			true,
+		);
+		retitle(absent.session, "나");
+		await vi.advanceTimersByTimeAsync(100);
+		await vi.advanceTimersByTimeAsync(1000);
+		expect({
+			before,
+			known: {
+				methods: known.methods,
+				status: saveStatus(known.session.getState()),
+				body: known.session.getState().entry.body,
+			},
+			absent: {
+				methods: absent.methods,
+				status: saveStatus(absent.session.getState()),
+				body: absent.session.getState().entry.body,
+			},
+		}).toEqual({
+			before: { methods: ["PATCH", "GET", "GET"], status: "unsaved", conflict: null },
+			known: { methods: ["PATCH", "GET", "GET", "GET", "PATCH"], status: "saved", body },
+			absent: { methods: ["PATCH", "GET", "PATCH"], status: "saved", body: { blocks: [] } },
+		});
+	});
 });

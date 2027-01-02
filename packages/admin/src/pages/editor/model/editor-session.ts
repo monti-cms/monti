@@ -49,6 +49,19 @@ export interface SessionNotice {
 	keys?: readonly string[];
 }
 
+/** 자동 확인의 진행 단계. 직접 저장의 응답 불명은 다음 편집부터, 명시적 거절은 직접 확인만 받는다. */
+export type SaveRecovery = { kind: "active"; step: number } | { kind: "on-edit" } | { kind: "stopped" };
+
+/** 서버가 쓰기를 받았는지 모르는 동안 그 쓰기의 검토 기준을 그대로 기억한다. */
+export interface UnconfirmedSave {
+	id: string;
+	locale: string;
+	version: string;
+	/** 검토한 작업본에 실제 본문이 있었는지. 본문 컬렉션의 서버 사본도 본문이 없을 수 있다. */
+	bodyKnown: boolean;
+	recovery: SaveRecovery;
+}
+
 export interface SessionState {
 	/** 서버가 마지막으로 돌려준 글. 새 글은 id가 `"new"`다. 발행 상태와 `expected_version`이 여기서 나온다. */
 	entry: Entry;
@@ -57,6 +70,8 @@ export interface SessionState {
 	draft: EditorDraft;
 	/** 마지막으로 보낸 초안. 지금 초안이 이것과 같은 객체면 자동 저장은 다시 보내지 않는다(실패 뒤 무한 재시도 막기). */
 	attempted: EditorDraft | null;
+	/** 응답을 잃은 기존 글 쓰기. 조회에서 같은 버전을 받아도 쓰기가 끝난 것은 아니다. */
+	unconfirmed: UnconfirmedSave | null;
 	/** 줄에 선 일. 맨 앞이 진행 중이다. */
 	tasks: readonly TaskKind[];
 	/** 저장 요청이 나가 있다(발행 안의 저장 포함). `저장 중` 표시가 이것을 본다. */
@@ -77,6 +92,7 @@ export function openSession(entry: Entry, hasBody: boolean): SessionState {
 		saved,
 		draft: structuredClone(saved),
 		attempted: null,
+		unconfirmed: null,
 		tasks: [],
 		sending: false,
 		uploads: new Set(),
@@ -88,7 +104,12 @@ export function openSession(entry: Entry, hasBody: boolean): SessionState {
 }
 
 export const isNewEntry = (s: SessionState) => s.entry.id === NEW_ENTRY;
-export const isDirty = (s: SessionState) => isDraftDirty(s.saved, s.draft);
+export const hasDraftChanges = (s: SessionState) => isDraftDirty(s.saved, s.draft);
+/** 보낸 값이 아직 확인되지 않았으면 값을 되돌렸더라도 저장 · 이탈 보호가 필요하다. */
+export const isDirty = (s: SessionState) =>
+	s.unconfirmed !== null ||
+	hasDraftChanges(s) ||
+	(!isNewEntry(s) && s.sending && s.attempted !== null && isDraftDirty(s.saved, s.attempted));
 /** 줄에 저장이 아닌 일이 있다. 그동안 다른 작업을 받지 않는다. */
 export const isBusy = (s: SessionState) => s.tasks.some((kind) => kind !== "save");
 /** 지금 나가면 잃는 것이 있다: 저장하지 않은 글이나 올리는 중인 파일. */
@@ -101,18 +122,29 @@ export function saveStatus(s: SessionState): "saving" | "unsaved" | "saved" {
 
 /** 초안을 고친다. 고치면 주소 중복과 빠진 칸 표시는 지운다. */
 export function edited(s: SessionState, update: (draft: EditorDraft) => EditorDraft): SessionState {
-	return { ...s, draft: update(s.draft), slugTaken: false, missing: [] };
+	const draft = update(s.draft);
+	const pending = s.unconfirmed;
+	const unconfirmed =
+		pending?.recovery.kind === "on-edit" && isDraftDirty(s.draft, draft)
+			? { ...pending, recovery: { kind: "active" as const, step: 0 } }
+			: pending;
+	return { ...s, draft, unconfirmed, slugTaken: false, missing: [] };
 }
 
-export type SaveReason = "auto" | "button" | "action";
+export type SaveReason = "auto" | "recovery" | "button" | "action";
 
 /**
  * 저장할지: 보낼 것이 없으면 `clean`, 보내면 안 되면 `blocked`(충돌 창이 열려 있다).
  * 자동 저장은 실패한 같은 초안을 다시 보내지 않고, `저장` 단추와 작업 앞의 저장은 새 글이거나 고쳤으면 보낸다.
  */
-export function saveStep(s: SessionState, reason: SaveReason): "clean" | "send" | "blocked" {
-	if (reason !== "button" && s.conflict !== null) return "blocked";
-	if (reason === "auto") return isDirty(s) && s.draft !== s.attempted ? "send" : "clean";
+export function saveStep(s: SessionState, reason: SaveReason): "clean" | "send" | "blocked" | "recover" {
+	if (s.unconfirmed !== null) {
+		if (s.conflict !== null || reason === "auto" || (reason === "recovery" && s.unconfirmed.recovery.kind !== "active"))
+			return "blocked";
+		return "recover";
+	}
+	if (reason === "recovery" || (reason !== "button" && s.conflict !== null)) return "blocked";
+	if (reason === "auto") return hasDraftChanges(s) && s.draft !== s.attempted ? "send" : "clean";
 	return isNewEntry(s) || isDirty(s) ? "send" : "clean";
 }
 
@@ -153,7 +185,7 @@ export const sendEnded = (s: SessionState): SessionState => ({ ...s, sending: fa
 
 /** 저장 응답을 받았다. 서버가 받아들인 초안은 보낸 초안이다. */
 export function afterSave(s: SessionState, sent: EditorDraft, entry: Entry): SessionState {
-	return { ...s, entry, saved: sent, slugTaken: false };
+	return { ...s, entry, saved: sent, unconfirmed: null, slugTaken: false };
 }
 
 /** `CONFLICT` 뒤 다시 읽은 작업본의 `version`이 보낸 값과 같으면 주소 중복, 다르면 동시 수정이다. */
@@ -164,6 +196,7 @@ export function conflictKind(expected: string, latest: Entry): "slug" | "stale" 
 export function staleConflict(s: SessionState, latest: Entry, collection: Collection, hasBody: boolean): SessionState {
 	return {
 		...s,
+		unconfirmed: s.unconfirmed && { ...s.unconfirmed, recovery: { kind: "stopped" } },
 		conflict: { latestEntry: latest, diff: diffConflict(s.draft, draftFromEntry(latest, hasBody), collection) },
 	};
 }
@@ -179,6 +212,8 @@ export function replaced(s: SessionState, entry: Entry, hasBody: boolean): Sessi
 		saved,
 		draft: structuredClone(saved),
 		attempted: null,
+		unconfirmed:
+			s.unconfirmed && compareEntryVersions(entry.version, s.unconfirmed.version) <= 0 ? s.unconfirmed : null,
 		conflict: null,
 		slugTaken: false,
 		missing: [],
@@ -217,6 +252,12 @@ export function entryChanged(s: SessionState, entry: Entry, collection: Collecti
 	)
 		return s;
 	if (canonicalEqual(entry, known)) return s;
+	if (s.unconfirmed) {
+		const reviewed = compareEntryVersions(entry.version, s.unconfirmed.version);
+		if (reviewed > 0) return staleConflict(s, entry, collection, hasBody);
+		// 같은 버전은 실패한 요청이 아직 실행 중일 수 있다. 저장 기준을 새 값으로 대체하지 않는다.
+		if (reviewed < 0 || entry.version !== s.entry.version) return s;
+	}
 	if (s.conflict) return staleConflict(s, entry, collection, hasBody);
 	if (!isDraftDirty(draftFromEntry(s.entry, hasBody), draftFromEntry(entry, hasBody))) return { ...s, entry };
 	return losesWork(s) ? staleConflict(s, entry, collection, hasBody) : replaced(s, entry, hasBody);
