@@ -51,11 +51,13 @@ function ImageCorners({
 	percent,
 	column,
 	onResize,
+	onCancel,
 }: {
 	align: ImageAlign;
 	percent: number;
 	column: number;
 	onResize: (percent: number, done: boolean) => void;
+	onCancel: () => void;
 }) {
 	const m = useMessages().editor.image;
 	const min = Math.min(MIN_WIDTH, column);
@@ -69,6 +71,7 @@ function ImageCorners({
 			min={min}
 			max={column}
 			valueText={`${percent}%`}
+			onCancel={onCancel}
 			onChange={(width, done) => onResize(Math.min(100, Math.max(1, Math.round((width / column) * 100))), done)}
 		/>
 	));
@@ -141,6 +144,7 @@ export function ImageView({ editor, node, getPos, selected }: ReactNodeViewProps
 							align={align}
 							percent={percent}
 							column={column}
+							onCancel={() => setDragged(null)}
 							onResize={(next, done) => {
 								setDragged(done ? null : next);
 								if (done) block.set({ widthPercent: next });
