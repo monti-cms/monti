@@ -783,14 +783,14 @@ it("SCH-UPD-21 스키마 파일에 쓸 수 없으면 DB 테이블과 현재 스�
 	await rm(schemaFile);
 	await mkdir(schemaFile);
 
-	const update = monti.schema.update(original);
-
-	// SCH-UPD-21.1
-	await expect(update).rejects.toThrow();
-	// SCH-UPD-21.2
-	expect(await monti.schema.get({})).toEqual(empty);
-	// SCH-UPD-21.3
-	expect(await tableExists(testDb.db, "posts")).toBe(false);
+	for (const update of [() => monti.schema.update(original), () => monti.dryRun((tx) => tx.schema.update(original))]) {
+		// SCH-UPD-21.1
+		await expect(update()).rejects.toThrow();
+		// SCH-UPD-21.2
+		expect(await monti.schema.get({})).toEqual(empty);
+		// SCH-UPD-21.3
+		expect(await tableExists(testDb.db, "posts")).toBe(false);
+	}
 });
 
 it("SCH-UPD-22 언어 목록만 넘겨 스키마를 수정하면 기존 컬렉션과 테이블은 그대로 유지된다", async () => {
