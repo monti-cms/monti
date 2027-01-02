@@ -652,7 +652,7 @@ it("START-25 서비스 식별자가 빈 키 서비스를 등록한 플러그인�
 	const rejected = { start: "BAD_REQUEST", migrate: "BAD_REQUEST" };
 	// START-25.1
 	expect(results).toEqual([rejected, rejected]);
-	// START-25.1
+	// START-25.2
 	expect(await tableExists(testDb.db, "migrations")).toBe(false);
 });
 
@@ -668,7 +668,7 @@ it("START-26 같은 키 서비스를 둘 이상 등록한 플러그인으로는 
 	expect([conflictCode(() => start(same)), await codeOf(prepare(same))]).toEqual(["CONFLICT", "CONFLICT"]);
 	// START-26.2
 	expect([conflictCode(() => start(across)), await codeOf(prepare(across))]).toEqual(["CONFLICT", "CONFLICT"]);
-	// START-26.2
+	// START-26.3
 	expect(await tableExists(testDb.db, "migrations")).toBe(false);
 });
 
