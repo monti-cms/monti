@@ -60,11 +60,5 @@ export function FloatingBarButton({ pressed, tone, trigger, label, children, ...
 
 /** 막대 안 버튼 묶음 사이의 세로 선. */
 export function FloatingBarSeparator() {
-	return (
-		<span
-			data-slot="floating-bar-separator"
-			aria-hidden="true"
-			className="mx-1 h-4 w-px flex-none bg-line dark:bg-line-soft"
-		/>
-	);
+	return <span data-slot="floating-bar-separator" aria-hidden="true" className="mx-1 h-4 w-px flex-none bg-line" />;
 }

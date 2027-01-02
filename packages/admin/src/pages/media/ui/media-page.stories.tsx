@@ -2249,9 +2249,9 @@ export const MutationRefetchFailure: Story = {
 	play: async ({ canvas }) => {
 		const { failure, recovery } = await mediaMutationRefresh.observe(canvas);
 		// ADM-MED-46.1
-		expect(failure).toEqual({ writes: 1, changed: true, old: true, kept: true, feedback: true, stale: true });
+		expect(failure).toEqual(mediaMutationRefresh.expectedFailure);
 		// ADM-MED-46.2
-		expect(recovery).toEqual({ writes: 1, changed: true, old: false, kept: true, stale: false, retryOnly: true });
+		expect(recovery).toEqual(mediaMutationRefresh.expectedRecovery);
 	},
 };
 

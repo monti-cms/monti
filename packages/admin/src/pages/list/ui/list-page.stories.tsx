@@ -3158,9 +3158,9 @@ export const MutationRefetchFailure: Story = {
 	play: async ({ canvas }) => {
 		const { failure, recovery } = await listMutationRefresh.observe(canvas);
 		// ADM-LST-53.1
-		expect(failure).toEqual({ writes: 1, changed: true, old: true, kept: true, feedback: true, stale: true });
+		expect(failure).toEqual(listMutationRefresh.expectedFailure);
 		// ADM-LST-53.2
-		expect(recovery).toEqual({ writes: 1, changed: true, old: false, kept: true, stale: false, retryOnly: true });
+		expect(recovery).toEqual(listMutationRefresh.expectedRecovery);
 	},
 };
 
