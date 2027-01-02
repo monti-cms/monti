@@ -218,14 +218,15 @@ export function startMonti(options: StartOptions): Monti & ServerMethods {
 
 /**
  * DB를 준비한다: 스키마를 검사하고, core 마이그레이션과 각 플러그인의 마이그레이션을 `config.plugins` 순서로 실행한다.
- * 개발 서버(`config.dev: true`)이면 스키마의 컬렉션 테이블을 DB에 맞춘다. 스키마와 플러그인 이름이 올바르다고 확인되기
- * 전에는 DB를 건드리지 않는다.
+ * 개발 서버(`config.dev: true`)이면 스키마의 컬렉션 테이블을 DB에 맞춘다. 스키마, 플러그인 이름, 키 서비스가 올바르다고
+ * 확인되기 전에는 DB를 건드리지 않는다.
  */
 export async function migrateMonti(options: MigrateOptions): Promise<void> {
 	const { db } = options;
 	const plugins = options.config.plugins ?? [];
 	const checked = validSchema(options.schema);
 	checkPluginNames(plugins);
+	keyServicesOf(plugins);
 	await migrateAll(db, plugins);
 	if (options.config.dev === true) await db.transaction().execute((tx) => syncSchemaTables(tx, checked));
 }
