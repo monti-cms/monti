@@ -131,3 +131,15 @@ it("AI-PRV-4 키 연결 확인 요청이 3xx 리다이렉트를 받으면 따라
 	// AI-PRV-4.2
 	expect(fake.hits.filter((hit) => hit === "/elsewhere")).toEqual([]);
 });
+
+it("AI-PRV-5 내장 공급자 4종의 키 서비스에 화면에 보여 줄 공급자 이름이 들어 있다", () => {
+	const labels = createAiKeyServices().map(({ service, label }) => [service, label]);
+
+	// AI-PRV-5.1
+	expect(labels).toEqual([
+		["openai", "OpenAI"],
+		["anthropic", "Anthropic"],
+		["google", "Google"],
+		["openrouter", "OpenRouter"],
+	]);
+});

@@ -640,6 +640,31 @@ it("START-24 언어 목록이 비어 있거나 잘못된 언어 코드가 들어
 	expect(await tableExists(testDb.db, "migrations")).toBe(false);
 });
 
+it("START-25 서비스 식별자가 빈 키 서비스를 등록한 플러그인으로는 시작할 수 없다", () => {
+	const check = async () => {};
+	const codes = ["", "  "].map((service) => {
+		const plugin: Plugin = { name: "mail", keyServices: [{ service, check }] };
+		return conflictCode(() => start([plugin]));
+	});
+
+	// START-25.1
+	expect(codes).toEqual(["BAD_REQUEST", "BAD_REQUEST"]);
+});
+
+it("START-26 같은 키 서비스를 둘 이상 등록한 플러그인으로는 시작할 수 없다", () => {
+	const mail = { service: "mail", check: async () => {} };
+	const same: Plugin[] = [{ name: "mail", keyServices: [mail, mail] }];
+	const across: Plugin[] = [
+		{ name: "mail", keyServices: [mail] },
+		{ name: "newsletter", keyServices: [mail] },
+	];
+
+	// START-26.1
+	expect(conflictCode(() => start(same))).toBe("CONFLICT");
+	// START-26.2
+	expect(conflictCode(() => start(across))).toBe("CONFLICT");
+});
+
 /** `fn`이 던진 `MontiError`의 `code`, 던지지 않으면 `null`. */
 function conflictCode(fn: () => unknown): string | null {
 	try {

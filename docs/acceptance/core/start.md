@@ -93,10 +93,10 @@
 <summary><strong><code>START-8</code></strong> 비밀값이 오가는 코어 작업은 이벤트 구독자에게 통지하지 않고 명세에 민감으로 표시된다</summary>
 
 - **전제**: 마이그레이션이 적용된 DB에서 `storage`와 암호화 비밀값(`secret`)을 설정해 `startMonti`로 시작했고 `onEvent` 구독자가 등록되어 있다
-- **행동**: `admin.create`, `session.create`, `keys.create`, `media.startUpload`를 실행하고 `monti.spec()`을 조회한다
+- **행동**: `admin.create`, `session.create`, `keys.services`, `keys.create`, `media.startUpload`를 실행하고 `monti.spec()`을 조회한다
 - **결과**:
   - `START-8.1` `onEvent` 구독자가 한 번도 호출되지 않는다
-  - `START-8.2` `monti.spec()`에서 `admin.create`·`admin.update`·`session.get`·`session.create`·`session.delete`·`keys.create`·`keys.update`·`keys.check`·`media.startUpload`만 `sensitive: true`이고, `media.startUpload`의 `kind`는 `"effect"`이다
+  - `START-8.2` `monti.spec()`에서 `admin.create`·`admin.update`·`session.get`·`session.create`·`session.delete`·`keys.services`·`keys.create`·`keys.update`·`keys.check`·`media.startUpload`만 `sensitive: true`이고, `media.startUpload`의 `kind`는 `"effect"`이다
 
 </details>
 
@@ -242,5 +242,26 @@
 - **결과**:
   - `START-24.1` `startMonti`와 `migrateMonti` 호출 모두 `BAD_REQUEST` 오류를 던진다
   - `START-24.2` DB에 `migrations` 테이블이 만들어지지 않는다
+
+</details>
+
+<details>
+<summary><strong><code>START-25</code></strong> 서비스 식별자가 빈 키 서비스를 등록한 플러그인으로는 시작할 수 없다</summary>
+
+- **전제**: `service`가 빈 문자열이거나 공백뿐인 `keyServices`를 가진 플러그인이 있다
+- **행동**: 그 플러그인으로 `startMonti`를 실행한다
+- **결과**:
+  - `START-25.1` `BAD_REQUEST` 오류를 던진다
+
+</details>
+
+<details>
+<summary><strong><code>START-26</code></strong> 같은 키 서비스를 둘 이상 등록한 플러그인으로는 시작할 수 없다</summary>
+
+- **전제**: `service`가 같은 `keyServices` 둘이 한 플러그인 안에, 또는 서로 다른 두 플러그인에 있다
+- **행동**: 그 플러그인들로 `startMonti`를 실행한다
+- **결과**:
+  - `START-26.1` 한 플러그인 안에서 겹치면 `CONFLICT` 오류를 던진다
+  - `START-26.2` 서로 다른 플러그인 사이에서 겹쳐도 `CONFLICT` 오류를 던진다
 
 </details>

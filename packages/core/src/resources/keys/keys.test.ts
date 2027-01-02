@@ -119,6 +119,15 @@ it("KEY-CRT-4 서비스·이름·비밀값 중 하나라도 빈 문자열이면 
 	expect(await keyRows()).toEqual([]);
 });
 
+it("KEY-CRT-6 플러그인이 등록하지 않은 서비스의 키는 저장할 수 없다", async () => {
+	const monti = montiOf([mailPlugin]);
+
+	// KEY-CRT-6.1
+	await expect(monti.keys.create({ ...mailKey, service: "telegram" })).rejects.toMatchObject({ code: "BAD_REQUEST" });
+	// KEY-CRT-6.2
+	expect(await keyRows()).toEqual([]);
+});
+
 it("KEY-LST-1 저장된 키들의 원문 비밀값을 제외한 목록을 돌려준다", async () => {
 	const monti = montiOf([mailPlugin]);
 	const mail = await monti.keys.create(mailKey);
@@ -133,6 +142,22 @@ it("KEY-LST-1 저장된 키들의 원문 비밀값을 제외한 목록을 돌려
 	]);
 	// KEY-LST-1.2
 	expect(output.filter((item) => "secret" in item)).toEqual([]);
+});
+
+it("KEY-LST-2 서비스를 등록한 플러그인을 빼도 저장된 키를 보고 이름을 바꾸고 지울 수 있다", async () => {
+	const { id } = await montiOf([mailPlugin]).keys.create(mailKey);
+	const monti = montiOf([]);
+
+	const listed = await monti.keys.list({});
+	const renamed = await monti.keys.update({ id, name: "Old mail" });
+	await monti.keys.delete({ id });
+
+	// KEY-LST-2.1
+	expect(listed.map((key) => [key.id, key.service])).toEqual([[id, "mail"]]);
+	// KEY-LST-2.2
+	expect(renamed.name).toBe("Old mail");
+	// KEY-LST-2.3
+	expect(await keyRows()).toEqual([]);
 });
 
 it("KEY-UPD-1 changes both the name and the secret when keys.update gets a new secret", async () => {
@@ -331,4 +356,49 @@ it("KEY-CHK-7 저장할 때와 다른 암호화 비밀값으로는 저장된 키
 	expect(passing).not.toHaveBeenCalled();
 	// KEY-CHK-7.3
 	expect([mailKey.secret, firstSecret, secondSecret].filter((secret) => shown.includes(secret))).toEqual([]);
+});
+
+it("KEY-SRV-1 플러그인들이 등록한 키 서비스의 이름과 설명, 등록한 플러그인을 등록 순서대로 돌려준다", async () => {
+	const aiPlugin: Plugin = {
+		name: "ai-plugin",
+		keyServices: [{ service: "openai", label: "OpenAI", description: "글쓰기에 쓴다", check: passing }],
+	};
+	const monti = montiOf([aiPlugin, servicelessPlugin, mailPlugin]);
+
+	const output = await monti.keys.services({});
+
+	// KEY-SRV-1.1
+	expect(output).toEqual([
+		{ service: "openai", label: "OpenAI", description: "글쓰기에 쓴다", plugin: "ai-plugin" },
+		{ service: "storage", label: "storage", plugin: "mail-plugin" },
+		{ service: "mail", label: "mail", plugin: "mail-plugin" },
+	]);
+	// KEY-SRV-1.2
+	expect(output.filter((item) => "check" in item)).toEqual([]);
+});
+
+it("KEY-SRV-2 표시 이름과 설명이 공백뿐이면 서비스 식별자를 이름으로 쓰고 설명은 넣지 않는다", async () => {
+	const blank: Plugin = {
+		name: "blank-plugin",
+		keyServices: [{ service: "mail", label: "  ", description: " ", check: passing }],
+	};
+
+	const output = await montiOf([blank]).keys.services({});
+
+	// KEY-SRV-2.1
+	expect(output).toStrictEqual([{ service: "mail", label: "mail", plugin: "blank-plugin" }]);
+});
+
+it("KEY-SRV-3 돌려받은 서비스 목록을 고쳐도 등록된 서비스는 바뀌지 않는다", async () => {
+	const monti = montiOf([mailPlugin]);
+	const before = await monti.keys.services({});
+	const received = await monti.keys.services({});
+
+	for (const item of received) item.service = "changed";
+	received.pop();
+
+	// KEY-SRV-3.1
+	expect(await monti.keys.services({})).toEqual(before);
+	// KEY-SRV-3.2
+	expect(await monti.keys.check({ service: "mail", secret: "typed-secret" })).toEqual({ ok: true });
 });

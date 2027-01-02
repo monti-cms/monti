@@ -144,7 +144,7 @@
 <details>
 <summary><strong><code>CLI-OPS-11</code></strong> 대화형 터미널에서 필수 민감 필드가 빠지면 숨김 입력으로 받아 실행한다</summary>
 
-- **전제**: 유효한 프로젝트, `DATABASE_URL`·`MONTI_SECRET`이 설정된 환경, `isTTY: true`이고 `promptSecret`이 `"sk-test-9876"`을 돌려주는 `io`가 있다
+- **전제**: `openai` 키 서비스를 등록한 플러그인이 있는 프로젝트, `DATABASE_URL`·`MONTI_SECRET`이 설정된 환경, `isTTY: true`이고 `promptSecret`이 `"sk-test-9876"`을 돌려주는 `io`가 있다
 - **행동**: `secret`을 생략해 `runCli(["keys", "create", "--service", "openai", "--name", "main"], io)`를 실행한다
 - **결과**:
   - `CLI-OPS-11.1` `promptSecret`이 `"secret"`으로 1회 호출된다

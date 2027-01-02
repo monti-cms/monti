@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { useState } from "react";
 import { configure, expect, fireEvent, screen, userEvent, waitFor, within } from "storybook/test";
-import type { CoreApiKey as ApiKey } from "../../../data/types.ts";
+import type { CoreApiKey as ApiKey, KeyServiceInfo } from "../../../data/types.ts";
 import { type AdminPlugin, defineAdminPlugin } from "../../../entities/plugin/plugin.ts";
 import { createPendingGate } from "../../../fixtures/story-helpers.ts";
 import { AdminClientError } from "../../../shared/api/client.ts";
@@ -553,5 +553,135 @@ export const AdmTls21: Story = {
 			// ADM-TLS-21.2
 			expect(readCount()).toBeGreaterThan(before);
 		});
+	},
+};
+
+export const AdmTls33: Story = {
+	name: "ADM-TLS-33 한 서비스에 API 키를 여러 개 등록할 수 있다",
+	render: () => {
+		const [client] = useState(() => createKeysClient([makeKey("k-1", "openai", "기존 키", "1111", 2)]));
+		return <ToolsKeysHost client={client} />;
+	},
+	play: async ({ canvas }) => {
+		await canvas.findByText("기존 키");
+		const google = canvas.getByRole("group", { name: "Google" });
+		// ADM-TLS-33.1
+		expect(google.textContent).toBe("Googlegoogle· 등록된 키 없음키 등록");
+		const dialog = await openCreateKeyDialog(canvas, "OpenAI 키 추가");
+		await userEvent.type(within(dialog).getByLabelText("이름"), "둘째 키");
+		await userEvent.type(within(dialog).getByLabelText("비밀 키"), "sk-second-2222");
+		await userEvent.click(within(dialog).getByRole("button", { name: "등록" }));
+		await canvas.findByText("둘째 키");
+		// ADM-TLS-33.2
+		expect(
+			serviceOf(canvas, "OpenAI")
+				.getAllByRole("listitem")
+				.map((row) => row.textContent),
+		).toEqual([expect.stringContaining("둘째 키"), expect.stringContaining("기존 키")]);
+		// ADM-TLS-33.3
+		expect(canvas.getByRole("button", { name: "OpenAI 키 추가" })).toBeVisible();
+	},
+};
+
+const MAIL_SERVICES: readonly KeyServiceInfo[] = [
+	{ service: "openai", label: "OpenAI", plugin: "@monti-cms/ai" },
+	{ service: "resend", label: "Resend", description: "뉴스레터를 보낼 때 쓴다.", plugin: "newsletter" },
+	{ service: "google", label: "Google", plugin: "@monti-cms/ai" },
+];
+
+const aiPlugin = defineAdminPlugin({
+	name: "ai",
+	settingsTabs: [{ id: "model", label: "AI", Component: () => null }],
+});
+
+export const AdmTls34: Story = {
+	name: "ADM-TLS-34 API 키가 필요한 서비스를 요구한 플러그인마다 묶어 보여 준다",
+	render: () => {
+		const [client] = useState(() => createKeysClient([], { keyServices: MAIL_SERVICES }));
+		return <ToolsKeysHost client={client} plugins={[aiPlugin]} />;
+	},
+	play: async ({ canvas }) => {
+		await canvas.findByRole("group", { name: "Resend" });
+		// ADM-TLS-34.1
+		expect(canvas.getAllByRole("heading", { level: 2 }).map((heading) => heading.textContent)).toEqual([
+			"AI@monti-cms/ai",
+			"newsletter",
+		]);
+		// ADM-TLS-34.2
+		expect(canvas.getAllByRole("group").map((group) => group.getAttribute("aria-label"))).toEqual([
+			"OpenAI",
+			"Google",
+			"Resend",
+		]);
+		// ADM-TLS-34.3
+		expect(serviceOf(canvas, "Resend").getByText("뉴스레터를 보낼 때 쓴다.")).toBeVisible();
+	},
+};
+
+export const AdmTls35: Story = {
+	name: "ADM-TLS-35 요구하는 플러그인이 없는 저장된 키는 맨 아래에 따로 모여 수정과 삭제만 할 수 있다",
+	render: () => {
+		const [client] = useState(() =>
+			createKeysClient([
+				makeKey("k-orphan", "resend", "예전 메일 키", "0000", 888),
+				makeKey("k-1", "openai", "작업용 OpenAI", "a1F9", 1),
+			]),
+		);
+		return <ToolsKeysHost client={client} />;
+	},
+	play: async ({ canvas }) => {
+		const heading = await canvas.findByRole("heading", { name: /연결되지 않은 키/ });
+		const section = heading.closest("section") as HTMLElement;
+		// ADM-TLS-35.1
+		expect(
+			within(section)
+				.getAllByRole("listitem")
+				.map((row) => row.textContent),
+		).toEqual(["예전 메일 키resend••••000011. 13"]);
+		await userEvent.click(canvas.getByRole("button", { name: "예전 메일 키 더 보기" }));
+		await screen.findByRole("menu");
+		// ADM-TLS-35.2
+		expect(screen.getAllByRole("menuitem").map((item) => item.textContent)).toEqual(["수정", "삭제"]);
+		await userEvent.click(screen.getByRole("menuitem", { name: "수정" }));
+		const dialog = await screen.findByRole("dialog");
+		// ADM-TLS-35.3
+		expect(within(dialog).queryByRole("button", { name: "연결 확인" })).toBeNull();
+	},
+};
+
+export const AdmTls36: Story = {
+	name: "ADM-TLS-36 API 키가 필요한 서비스를 불러오지 못하면 오류 안내를 보여 주고 다시 시도로 키와 함께 복구한다",
+	render: () => {
+		const [state] = useState(() => {
+			let attempts = 0;
+			let listCalls = 0;
+			const client = createKeysClient([makeKey("k-ok", "openai", "복구된 키", "9999", 1)], {
+				failOn: {
+					"keys.services": () => {
+						attempts += 1;
+						return attempts === 1 ? "INTERNAL_ERROR" : undefined;
+					},
+				},
+			});
+			const origList = client.keys.list;
+			client.keys.list = async (input) => {
+				listCalls += 1;
+				return origList(input);
+			};
+			return { client, getListCalls: () => listCalls };
+		});
+		(window as unknown as { __tls36ListCalls?: () => number }).__tls36ListCalls = state.getListCalls;
+		return <ToolsKeysHost client={state.client} />;
+	},
+	play: async ({ canvas }) => {
+		// ADM-TLS-36.1
+		expect(await canvas.findByText("API 키 목록을 불러오지 못했어요")).toBeVisible();
+		const readCount = () => (window as unknown as { __tls36ListCalls?: () => number }).__tls36ListCalls?.() ?? 0;
+		const before = readCount();
+		await userEvent.click(canvas.getByRole("button", { name: "다시 시도" }));
+		// ADM-TLS-36.2
+		expect(await serviceOf(canvas, "OpenAI").findByText("복구된 키")).toBeVisible();
+		// ADM-TLS-36.3
+		expect(readCount()).toBeGreaterThan(before);
 	},
 };

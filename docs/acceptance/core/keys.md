@@ -4,8 +4,9 @@
 
 | 액션 | 하는 일 | 주요 거절 |
 |---|---|---|
-| `keys.create` | 외부 서비스 키를 암호화 저장하고 원문 없이 `id`, `service`, `name`, `last4`, `created_at` 반환 | 암호화 `secret` 미설정·빈 문자열 `BAD_REQUEST`, 이름 중복(동시 생성 포함) `CONFLICT` |
-| `keys.list` | 원문 `secret`을 제외한 키 목록을 돌려준다 | 없음 |
+| `keys.services` | 플러그인이 등록한 키 서비스의 `service`, `label`, `description`, `plugin`을 등록 순서대로 돌려준다(확인 함수는 내놓지 않는다) | 없음 |
+| `keys.create` | 등록된 키 서비스의 키를 암호화 저장하고 원문 없이 `id`, `service`, `name`, `last4`, `created_at` 반환 | 등록되지 않은 서비스·암호화 `secret` 미설정·빈 문자열 `BAD_REQUEST`, 이름 중복(동시 생성 포함) `CONFLICT` |
+| `keys.list` | 원문 `secret`을 제외한 키 목록을 돌려준다(등록한 플러그인이 없어진 서비스의 키도 들어 있다) | 없음 |
 | `keys.update` | 키 `name`과 선택 `secret` 갱신 | 빈 문자열·`secret` 변경 시 암호화 `secret` 미설정 `BAD_REQUEST`, 미존재 `NOT_FOUND`, 이름 중복 `CONFLICT` |
 | `keys.delete` | 지정한 키 삭제 | 미존재 `NOT_FOUND` |
 | `keys.check` | 입력 `{ service, secret }` 또는 저장된 `{ id }`로 플러그인 `keyServices` 연결 확인 | 확인 실패·복호화 `secret` 미설정·복호화 실패 `BAD_REQUEST`, 미등록 서비스·없는 ID `NOT_FOUND` |
@@ -20,8 +21,8 @@
 <details>
 <summary><strong><code>KEY-CRT-1</code></strong> 키를 암호화해 저장하고 끝 4자리를 돌려준다</summary>
 
-- **전제**: `api_keys`가 비어 있다
-- **행동**: `service`, `name`, `secret`으로 `keys.create`를 실행한다
+- **전제**: 키 서비스를 등록한 플러그인이 있고 `api_keys`가 비어 있다
+- **행동**: 등록된 `service`와 `name`, `secret`으로 `keys.create`를 실행한다
 - **결과**:
   - `KEY-CRT-1.1` 반환값에 `id`, `service`, `name`이 들어 있다
   - `KEY-CRT-1.2` 반환값의 `last4`가 `secret`의 끝 4자리이다
@@ -48,8 +49,8 @@
 <details>
 <summary><strong><code>KEY-CRT-3</code></strong> 암호화 비밀값이 없으면 키를 저장할 수 없다</summary>
 
-- **전제**: 암호화 비밀값(`secret`)이 설정되지 않은 엔진이고 `api_keys`가 비어 있다
-- **행동**: `service`, `name`, `secret`으로 `keys.create`를 실행한다
+- **전제**: 키 서비스를 등록한 플러그인이 있지만 암호화 비밀값(`secret`)이 설정되지 않은 엔진이고 `api_keys`가 비어 있다
+- **행동**: 등록된 `service`와 `name`, `secret`으로 `keys.create`를 실행한다
 - **결과**:
   - `KEY-CRT-3.1` `BAD_REQUEST` 오류를 던진다
   - `KEY-CRT-3.2` `api_keys`가 비어 있다
@@ -78,6 +79,17 @@
 
 </details>
 
+<details>
+<summary><strong><code>KEY-CRT-6</code></strong> 플러그인이 등록하지 않은 서비스의 키는 저장할 수 없다</summary>
+
+- **전제**: 다른 키 서비스를 등록한 플러그인이 있고 `api_keys`가 비어 있다
+- **행동**: 등록되지 않은 `service`로 `keys.create`를 실행한다
+- **결과**:
+  - `KEY-CRT-6.1` `BAD_REQUEST` 오류를 던진다
+  - `KEY-CRT-6.2` `api_keys`가 비어 있다
+
+</details>
+
 ## 2. 목록 (`list`)
 
 <details>
@@ -88,6 +100,18 @@
 - **결과**:
   - `KEY-LST-1.1` 두 키의 `id`, `service`, `name`, `last4` 목록을 돌려준다
   - `KEY-LST-1.2` 반환된 각 항목에 `secret`은 들어 있지 않다
+
+</details>
+
+<details>
+<summary><strong><code>KEY-LST-2</code></strong> 서비스를 등록한 플러그인을 빼도 저장된 키를 보고 이름을 바꾸고 지울 수 있다</summary>
+
+- **전제**: 플러그인이 등록한 서비스의 키를 하나 저장한 뒤, 그 플러그인 없이 엔진을 다시 만들었다
+- **행동**: `keys.list`, 새 `name`으로 `keys.update`, `keys.delete`를 차례로 실행한다
+- **결과**:
+  - `KEY-LST-2.1` `keys.list`에 그 키가 들어 있다
+  - `KEY-LST-2.2` `keys.update` 반환값의 `name`이 새 `name`이다
+  - `KEY-LST-2.3` `api_keys`가 비어 있다
 
 </details>
 
@@ -319,5 +343,43 @@
 - **결과**:
   - `KEY-USE-4.1` `BAD_REQUEST` 오류를 던진다
   - `KEY-USE-4.2` `use`가 호출되지 않는다
+
+</details>
+
+## 7. 키 서비스 목록 (`services`)
+
+### 핵심 요구사항
+
+<details>
+<summary><strong><code>KEY-SRV-1</code></strong> 플러그인들이 등록한 키 서비스의 이름과 설명, 등록한 플러그인을 등록 순서대로 돌려준다</summary>
+
+- **전제**: `label`과 `description`이 있는 키 서비스를 등록한 플러그인과, 둘 다 없는 키 서비스 둘을 등록한 플러그인이 차례로 등록되어 있다
+- **행동**: `keys.services`를 실행한다
+- **결과**:
+  - `KEY-SRV-1.1` 세 서비스를 등록 순서대로 돌려주며, 각 항목에 `service`, `label`(없으면 `service`), 있는 경우 `description`, 등록한 플러그인의 `name`인 `plugin`이 들어 있다
+  - `KEY-SRV-1.2` 어느 항목에도 연결 확인 함수(`check`)가 들어 있지 않다
+
+</details>
+
+### 경계 · 방어 검증
+
+<details>
+<summary><strong><code>KEY-SRV-2</code></strong> 표시 이름과 설명이 공백뿐이면 서비스 식별자를 이름으로 쓰고 설명은 넣지 않는다</summary>
+
+- **전제**: `label`과 `description`이 공백 문자뿐인 키 서비스를 등록한 플러그인이 있다
+- **행동**: `keys.services`를 실행한다
+- **결과**:
+  - `KEY-SRV-2.1` `label`이 `service`와 같고 `description`이 없는 항목을 돌려준다
+
+</details>
+
+<details>
+<summary><strong><code>KEY-SRV-3</code></strong> 돌려받은 서비스 목록을 고쳐도 등록된 서비스는 바뀌지 않는다</summary>
+
+- **전제**: 키 서비스를 등록한 플러그인이 있고 `keys.services`를 한 번 실행했다
+- **행동**: 돌려받은 배열에서 항목을 빼고 남은 항목의 `service`를 바꾼 뒤 `keys.services`를 다시 실행한다
+- **결과**:
+  - `KEY-SRV-3.1` 두 번째 반환값이 고치기 전과 같다
+  - `KEY-SRV-3.2` 원래 `service`로 실행한 `keys.check`가 `{ ok: true }`를 돌려준다
 
 </details>
