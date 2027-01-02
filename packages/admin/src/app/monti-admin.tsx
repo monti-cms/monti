@@ -181,7 +181,7 @@ function createSession(
 		const send = latest.current.transport ?? putFile;
 		return send(ticket, file, onProgress, signal);
 	};
-	return { client: createHttpAdminClient(options), queryClient: createAdminQueryClient(), transport };
+	return { client: createHttpAdminClient(options), queryClient: createAdminQueryClient("http"), transport };
 }
 
 interface AdminSessionProps extends MontiAdminProps {

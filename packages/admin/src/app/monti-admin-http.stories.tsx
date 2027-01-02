@@ -19,9 +19,11 @@ import {
 	renameOnlyPost,
 	type StoryServer,
 } from "../fixtures/story-http-server.ts";
+import { AdminClientError } from "../shared/api/client.ts";
 import { createMemoryClient } from "../shared/api/memory-client.ts";
 import type { UploadTransport } from "../shared/api/upload-transport.ts";
 import { MontiAdmin, type MontiAdminProps } from "./monti-admin.tsx";
+import { MontiAdminDemo } from "./monti-admin-demo.tsx";
 
 // 공개 `<MontiAdmin />`의 HTTP 서버 연결과 브라우저 경로 스토리 (`ADM-APP-47`~`56`, `59`, `60`, `62`, `63`). 서버는 `fetch`로 넘긴 가짜다.
 
@@ -962,5 +964,118 @@ export const RegressionSwitchesBasePathAtOnce: Story = {
 			addresses.push(address());
 		}
 		expect(addresses).toEqual(["/cms/c/posts", "/admin/c/posts"]);
+	},
+};
+
+const INITIAL_LIST_ERROR = "목록을 불러오지 못했어요";
+/** 목록 화면의 첫 묶음만 센다. 사이드바의 컬렉션별 건수 조회는 다른 쿼리다. */
+const isFirstPostBatch = ({ query }: { query: URLSearchParams }) =>
+	query.get("collection") === "posts" && query.get("limit") === "50" && query.get("offset") === "0";
+const listReads = (server: StoryServer) => server.sent(LIST).filter(isFirstPostBatch).length;
+let demoReadCalls = 0;
+const retryDemoPlugin = defineAdminPlugin({
+	name: "read-retry",
+	pages: [
+		{
+			id: "check",
+			label: "조회 확인",
+			icon: Puzzle,
+			Component: function RetryDemoRead() {
+				const query = useQuery({
+					queryKey: ["demo-retry"],
+					queryFn: async () => {
+						demoReadCalls++;
+						throw new AdminClientError("INTERNAL_ERROR", "데모 조회 실패");
+					},
+				});
+				return (
+					<PageShell header={<PageHeader title="조회 확인" />}>
+						<output>{query.isError ? "데모 조회 실패" : "읽는 중"}</output>
+					</PageShell>
+				);
+			},
+		},
+	],
+});
+
+let retryOnce: StoryServer;
+let retryAlways: StoryServer;
+let showRetryScene: (mode: "once" | "always" | "demo") => void;
+
+/** 공개 진입점 두 연결과 메모리 데모를 각각 새로 연다. */
+function RetryReadHost() {
+	const [scene, setScene] = useState<"once" | "always" | "demo">("once");
+	showRetryScene = setScene;
+	switch (scene) {
+		case "once":
+			return <MontiAdmin key="once" baseUrl="/retry-once/api" fetch={retryOnce.fetch} />;
+		case "always":
+			return <MontiAdmin key="always" baseUrl="/retry-always/api" fetch={retryAlways.fetch} />;
+		case "demo":
+			return <MontiAdminDemo plugins={[retryDemoPlugin]} />;
+	}
+}
+
+export const RecoversTransientReadFailure: Story = {
+	name: "ADM-APP-81 운영 화면의 읽기 일시 실패는 자동 복구하고 계속 실패하면 기존 안내를 보인다",
+	beforeEach: openAt("/admin/c/posts"),
+	render: () => {
+		retryOnce = createSinglePostServer("/retry-once/api", "자동 복구 글");
+		retryAlways = createSinglePostServer("/retry-always/api", "계속 실패하는 글");
+		demoReadCalls = 0;
+		retryOnce.on(LIST, (request) =>
+			isFirstPostBatch(request) && listReads(retryOnce) === 1 ? errorJson("INTERNAL_ERROR", "잠깐 실패") : undefined,
+		);
+		retryAlways.on(LIST, (request) =>
+			isFirstPostBatch(request) ? errorJson("INTERNAL_ERROR", "계속 실패") : undefined,
+		);
+		return <RetryReadHost />;
+	},
+	play: async ({ canvasElement }) => {
+		let errorShown = canvasElement.textContent?.includes(INITIAL_LIST_ERROR) ?? false;
+		const observer = new MutationObserver(() => {
+			errorShown ||= canvasElement.textContent?.includes(INITIAL_LIST_ERROR) ?? false;
+		});
+		observer.observe(canvasElement, { childList: true, subtree: true, characterData: true });
+		try {
+			await waitUntil(
+				() => postLink("자동 복구 글") !== null || screen.queryByText(INITIAL_LIST_ERROR) !== null,
+				"목록의 첫 결과 대기",
+			);
+		} finally {
+			observer.disconnect();
+		}
+		const recovered = postLink("자동 복구 글");
+		errorShown ||= screen.queryByText(INITIAL_LIST_ERROR) !== null;
+		// ADM-APP-81.1
+		expect({
+			reads: listReads(retryOnce),
+			errorShown,
+			visible: recovered !== null && recovered.getBoundingClientRect().width > 0,
+		}).toEqual({ reads: 2, errorShown: false, visible: true });
+
+		showRetryScene("always");
+		const failure = await screen.findByText(INITIAL_LIST_ERROR);
+		const button = await screen.findByRole("button", { name: "다시 시도" });
+		await settle();
+		// ADM-APP-81.2
+		expect({
+			reads: listReads(retryAlways),
+			notice: failure.getBoundingClientRect().width > 0,
+			retry: button.getBoundingClientRect().width > 0,
+		}).toEqual({ reads: 2, notice: true, retry: true });
+
+		flushSync(() => {
+			goTo("/admin#/p/read-retry/check");
+			showRetryScene("demo");
+		});
+		const demoError = await screen.findByText("데모 조회 실패");
+		// 운영 캐시의 첫 재시도 시간이 지나도 데모는 다시 읽지 않는다.
+		await new Promise((resolve) => setTimeout(resolve, 1100));
+		// ADM-APP-81.3
+		expect({ reads: demoReadCalls, visible: demoError.getBoundingClientRect().width > 0 }).toEqual({
+			reads: 1,
+			visible: true,
+		});
 	},
 };
