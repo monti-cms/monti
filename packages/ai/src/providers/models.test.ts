@@ -1,14 +1,13 @@
 import { Socket } from "node:net";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { setTimeout as delay } from "node:timers/promises";
 import { coreMigrations, type Database, migrate, startMonti } from "@monti-cms/core";
 import { generateText } from "ai";
 import type { Kysely } from "kysely";
-import { afterEach, beforeEach, expect, it, onTestFinished, vi } from "vitest";
+import { afterEach, beforeEach, expect, it, onTestFinished } from "vitest";
 import { keyServicesPlugin } from "../__test__/ai";
 import { codeOf, createTestDatabase, type TestDatabase } from "../__test__/database";
-import { deferred, exposes, type FakeLlm, modelListBody, secretOf, sentOf, startFakeLlm } from "../__test__/fake-llm";
+import { exposes, type FakeLlm, modelListBody, secretOf, sentOf, startFakeLlm } from "../__test__/fake-llm";
 import { openTlsWeb } from "../__test__/tls-web";
 import { createAiKeyServices } from "./adapters";
 import { listModels, storedModel } from "./models";
@@ -214,81 +213,46 @@ it("AI-MDL-7 OpenAI 호환 키는 저장된 API 주소에서 모델 목록을 �
 });
 
 it("AI-PRV-13 공급자가 응답을 끝내지 않으면 연결 확인과 모델 목록 조회를 제한 시간 뒤에 그만둔다", async () => {
-	const arrived = deferred<void>();
-	const reading = deferred<void>();
 	const closed: Promise<boolean>[] = [];
 	const web = await openTlsWeb("llm.example.com", (request, response) => {
 		closed.push(new Promise((done) => response.on("close", () => done(response.writableEnded))));
-		if (secretOf(request.headers) === "sk-partial")
-			response.writeHead(200, { "x-test-partial": "yes" }).write('{"data":[');
-		if (closed.length === 4) arrived.resolve();
+		if (secretOf(request.headers) === "sk-partial") response.writeHead(200).write('{"data":[');
 	});
 	onTestFinished(web.close);
 	web.trust();
 	const base_url = "https://llm.example.com/v1";
-	const services = createAiKeyServices(undefined, web.network, 200);
+	// 제품 제한 시간은 그대로 두고, 테스트의 실제 DNS/TLS 연결이 준비될 여유를 둔다.
+	const timeoutMs = 1500;
+	const services = createAiKeyServices(undefined, web.network, timeoutMs);
 	const compatible = services.find(({ service }) => service === "openai-compatible");
 	const keys: { secret: string; keyId: string }[] = [];
 	for (const secret of ["sk-silent", "sk-partial"]) {
 		const { id: keyId } = await monti.keys.create({ service: "openai-compatible", name: secret, secret, base_url });
 		keys.push({ secret, keyId });
 	}
-	// 공급자의 제한 시간만 제어한다. 실제 DB 조회·DNS/TLS·응답 읽기는 그대로 실행한다.
-	const nativeTimeout = AbortSignal.timeout.bind(AbortSignal);
-	const clocks: AbortController[] = [];
-	const timeout = vi.spyOn(AbortSignal, "timeout").mockImplementation((milliseconds) => {
-		if (milliseconds !== 200) return nativeTimeout(milliseconds);
-		const clock = new AbortController();
-		clocks.push(clock);
-		return clock.signal;
-	});
-	const nativeJson = Response.prototype.json;
-	let partialReads = 0;
-	const json = vi.spyOn(Response.prototype, "json").mockImplementation(function (this: Response) {
-		const result = nativeJson.call(this);
-		if (this.headers.get("x-test-partial") === "yes" && ++partialReads === 2) reading.resolve();
-		return result;
-	});
-	const settled = Promise.allSettled(
+	const elapsed: number[] = [];
+	async function timed(run: () => Promise<unknown> | undefined): Promise<unknown> {
+		const start = performance.now();
+		try {
+			return await run();
+		} finally {
+			elapsed.push(performance.now() - start);
+		}
+	}
+	const results = await Promise.allSettled(
 		keys.flatMap(({ secret, keyId }) => [
-			compatible?.check(secret, { baseUrl: base_url }),
-			listModels({ db, monti, keyId, network: web.network, timeoutMs: 200 }),
+			timed(() => compatible?.check(secret, { baseUrl: base_url })),
+			timed(() => listModels({ db, monti, keyId, network: web.network, timeoutMs })),
 		]),
 	);
-	const guard = new AbortController();
-	const stalled = delay(3500, undefined, { signal: guard.signal }).then(() => {
-		throw new Error("네 요청의 준비 또는 연결 종료를 확인하지 못했습니다");
-	});
-	let results: Awaited<typeof settled>;
-	let connections: boolean[];
-	try {
-		try {
-			await Promise.race([
-				Promise.all([arrived.promise, reading.promise]),
-				settled.then(() => {
-					throw new Error("네 요청이 준비되기 전에 실행이 끝났습니다");
-				}),
-				stalled,
-			]);
-		} finally {
-			timeout.mockRestore();
-			json.mockRestore();
-			for (const clock of clocks) clock.abort(new DOMException("제한 시간 만료", "TimeoutError"));
-		}
-		results = await Promise.race([settled, stalled]);
-		connections = await Promise.race([Promise.all(closed), stalled]);
-	} finally {
-		guard.abort();
-	}
 
 	// AI-PRV-13.1
-	expect({
-		clocks: clocks.length,
-		errors: results.map((result) => result.status === "rejected" && String(result.reason)),
-	}).toEqual({
-		clocks: 4,
-		errors: Array.from({ length: 4 }, () => expect.stringContaining("제한 시간 안에 답하지 않았습니다")),
-	});
+	expect(results.map((result) => result.status === "rejected" && String(result.reason))).toEqual(
+		Array.from({ length: 4 }, () => expect.stringContaining("제한 시간 안에 답하지 않았습니다")),
+	);
+	// 타이머의 눈금 차이는 허용하고, 네 호출이 모두 지정한 제한 시간까지 실제로 기다렸는지 확인한다.
+	// AI-PRV-13.1
+	expect(elapsed.map((ms) => ms >= timeoutMs - 50)).toEqual([true, true, true, true]);
 	// AI-PRV-13.2
-	expect(connections).toEqual([false, false, false, false]);
+	expect(await Promise.all(closed)).toEqual([false, false, false, false]);
 });
