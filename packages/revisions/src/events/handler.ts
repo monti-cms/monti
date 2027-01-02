@@ -1,4 +1,5 @@
 import type { Monti, MontiEvent } from "@monti-cms/core";
+import { lockCollectionStorage } from "@monti-cms/core/collection-storage";
 import { lockEntryLocale } from "../db/locks";
 import {
 	deleteCollectionRevisions,
@@ -48,25 +49,19 @@ async function cleanupRemovedLocale(monti: Monti, removed: RemovedLocaleRef): Pr
 	});
 }
 
-/** 단일 컬렉션의 삭제·고아 이력을 짧은 트랜잭션으로 정리한다. 컬렉션 테이블 누락(`42P01`)만 무시한다. */
-async function sweepCollection(monti: Monti, collection: string, active: ReadonlySet<string>): Promise<void> {
-	if (!active.has(collection)) {
-		await monti.transaction(async (_tx, trx) => deleteCollectionRevisions(trx, collection));
-		return;
-	}
-	try {
-		await monti.transaction(async (_tx, trx) => deleteOrphanRevisions(trx, collection));
-	} catch (error) {
-		if (!isUndefinedTableError(error)) throw error;
-	}
+/** 실제 등록과 물리 저장 구조를 같은 공유 잠금 아래 확인하고 확인된 제거 이력만 정리한다. */
+async function sweepCollection(monti: Monti, collection: string): Promise<void> {
+	await monti.transaction(async (_tx, trx) => {
+		const storage = await lockCollectionStorage(trx, collection);
+		if (storage.state === "removed") await deleteCollectionRevisions(trx, collection);
+		else if (storage.state === "present") await deleteOrphanRevisions(trx, storage.scope, collection);
+	});
 }
 
 /** `trash.delete`·`schema.update` 뒤 사라진 컬렉션·글의 이력을 정리하는 단일 멱등 정리 루틴. */
 async function sweepOrphans(monti: Monti): Promise<void> {
-	const schema = await monti.schema.get();
-	const active = new Set(Object.keys(schema.collections));
 	const collections = await monti.transaction(async (_tx, trx) => storedCollections(trx));
-	for (const collection of collections) await sweepCollection(monti, collection, active);
+	for (const collection of collections) await sweepCollection(monti, collection);
 }
 
 /** 이벤트 종류에 따라 기록 또는 정리를 실행한다. */

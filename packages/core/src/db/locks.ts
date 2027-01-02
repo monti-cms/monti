@@ -11,6 +11,11 @@ export async function lockSchemaChanges(db: QueryExecutorProvider): Promise<void
 	await sql.raw(schemaChangeLockSql).execute(db);
 }
 
+/** 독립 트랜잭션의 이력 정리는 다른 행을 잠그기 전에 적용 정의의 공유 잠금을 잡는다. */
+export async function lockSchemaDefinitionShared(db: QueryExecutorProvider): Promise<void> {
+	await sql.raw(`select pg_advisory_xact_lock_shared(${schemaLockKeySql})`).execute(db);
+}
+
 /** 전체 컬렉션의 정의 고정과 이미 고정한 단계의 배타 잠금 전환은 기다리지 않는다. */
 export async function tryLockSchemaDefinition(
 	db: QueryExecutorProvider,

@@ -11,7 +11,8 @@
 		"./entry-version": "./src/entry-version.ts",
 		"./schema-semantic": "./src/resources/schema/semantic.ts",
 		"./rules": "./src/rules.ts",
-		"./migrate-project": "./src/migrate-project.ts"
+		"./migrate-project": "./src/migrate-project.ts",
+		"./collection-storage": "./src/db/collection-storage.ts"
 	},
 	"scripts": {
 		"lint:deps": "depcruise --config .dependency-cruiser.cjs src",

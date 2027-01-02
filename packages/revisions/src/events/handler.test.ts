@@ -4,13 +4,17 @@ import path from "node:path";
 import {
 	type Database,
 	type Doc,
+	type Monti,
 	MontiError,
 	type MontiEvent,
 	migrateMonti,
 	type Plugin,
+	planSchemaDiff,
 	type Schema,
+	snapshotOf,
 	startMonti,
 } from "@monti-cms/core";
+import { migrateProject } from "@monti-cms/core/migrate-project";
 import { type Kysely, sql } from "kysely";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import {
@@ -725,3 +729,285 @@ it("REV-CLN-7 기본 DB 스키마가 public이 아니어도 영구 삭제한 글
 		await appDb.destroy();
 	}
 });
+
+const cleanupOldSchema: Schema = {
+	locales: ["ko"],
+	collections: { posts: { fields: { title: { type: "text" } } } },
+};
+const cleanupNewSchema: Schema = {
+	...cleanupOldSchema,
+	collections: { ...cleanupOldSchema.collections, notes: { fields: { title: { type: "text" } } } },
+};
+const cleanupRetiredSchema: Schema = {
+	...cleanupOldSchema,
+	collections: { ...cleanupOldSchema.collections, retired: { fields: { title: { type: "text" } } } },
+};
+
+/** 서로 다른 두 연결·엔진을 쓰며 app에서는 public의 동명 테이블이 실제 컬렉션으로 판정되지 않게 확인한다. */
+async function cleanupSite(scope = "public") {
+	const fixture = await createTestDatabase();
+	if (scope === "app") {
+		await sql`create schema app`.execute(fixture.db);
+		await sql`create table public.retired (id uuid)`.execute(fixture.db);
+	}
+	const connect = () => connectDb({ ...testServer(fixture.name), options: `-c search_path=${scope},public` });
+	const oldDb = connect(),
+		newDb = connect();
+	const work = await mkdtemp(path.join(tmpdir(), "monti-cleanup-"));
+	const schemaFile = path.join(work, "monti.schema.ts"),
+		configFile = path.join(work, "monti.config.ts");
+	await writeFile(configFile, `export default { name: "이력 정리", dev: true };\n`);
+	async function close() {
+		await Promise.all([oldDb.destroy(), newDb.destroy()]);
+		await fixture.drop();
+		await rm(work, { recursive: true, force: true });
+	}
+	return { fixture, oldDb, newDb, schemaFile, configFile, close };
+}
+
+type CleanupSite = Awaited<ReturnType<typeof cleanupSite>>;
+
+async function publishedCleanupEntry(monti: Monti, collection: string, slug: string) {
+	const entry = await monti.entries.create({ collection, locale: "ko", slug, fields: { title: slug } });
+	await monti.entries.publish(await reviewedPublication(monti, entry.id, "ko"));
+	return entry;
+}
+
+function cleanupConfig(plugin = revisions(), dev = true) {
+	return { name: "이력 정리", dev, plugins: [plugin] };
+}
+
+function cleanupEngine(
+	site: CleanupSite,
+	db: Kysely<Database>,
+	schema: Schema,
+	config: ReturnType<typeof cleanupConfig>,
+) {
+	return startMonti({ db, schema, config, schemaFile: site.schemaFile, configFile: site.configFile });
+}
+
+/** 기존 프로젝트의 실제 생성 SQL을 코어와 같은 운영 마이그레이션 실행기로 적용한다. */
+async function addCleanupCollection(site: CleanupSite, pause?: () => Promise<void>) {
+	const statements = planSchemaDiff(snapshotOf(cleanupOldSchema), cleanupNewSchema);
+	const step = {
+		name: "add-notes",
+		async up(trx: import("@monti-cms/core").MigrationDb) {
+			for (const statement of statements) await sql.raw(statement).execute(trx);
+			await pause?.();
+		},
+	};
+	return migrateProject({
+		db: site.newDb,
+		schema: cleanupNewSchema,
+		config: cleanupConfig(revisions(), false),
+		projectSteps: [step],
+	});
+}
+
+function delayedSchemaCleanup(plugin: Plugin, hold: () => Promise<void>): Plugin {
+	async function onEvent(event: MontiEvent, ctx: Parameters<NonNullable<Plugin["onEvent"]>>[1]) {
+		if (event.operation === "schema.update") await hold();
+		await plugin.onEvent?.(event, ctx);
+	}
+	return { ...plugin, onEvent };
+}
+
+it("REV-CLN-8 구버전 실행기와 지연된 정리도 실제 남아 있는 컬렉션 이력을 유지한다", async () => {
+	const results = [];
+	for (const scope of ["public", "app"]) {
+		for (const delayed of [false, true]) {
+			const site = await cleanupSite(scope),
+				hold = gate();
+			const errors: unknown[] = [];
+			const plugin = revisions({ onError: (error) => errors.push(error) });
+			const config = cleanupConfig(delayed ? delayedSchemaCleanup(plugin, hold.pass) : plugin);
+			const initial = delayed ? cleanupRetiredSchema : cleanupOldSchema;
+			const old = cleanupEngine(site, site.oldDb, initial, config);
+			try {
+				await writeFile(site.schemaFile, `export default ${JSON.stringify(initial)};\n`);
+				await migrateMonti({ db: site.oldDb, schema: initial, config });
+				const removed = await publishedCleanupEntry(old, delayed ? "retired" : "posts", "removed");
+				await publishedCleanupEntry(old, "posts", "kept");
+				await old.flushEvents();
+				if (delayed) {
+					await old.schema.update(cleanupOldSchema);
+					await Promise.race([
+						hold.reached,
+						old.flushEvents().then(() => {
+							throw new Error("지연할 이벤트가 없었다");
+						}),
+					]);
+				} else await old.trash.move({ id: removed.id });
+				await addCleanupCollection(site);
+				const fresh = cleanupEngine(site, site.newDb, cleanupNewSchema, cleanupConfig(revisions(), false));
+				const added = await publishedCleanupEntry(fresh, "notes", "added");
+				await fresh.flushEvents();
+				const before = await allRevisions(site.newDb);
+				if (delayed) hold.open();
+				else await old.trash.delete({ id: removed.id });
+				await old.flushEvents();
+				results.push({
+					delayed,
+					beforeCount: before.length,
+					addedCount: before.filter((row) => row.entry_id === added.id).length,
+					expected: before.filter((row) => row.entry_id !== removed.id),
+					actual: await allRevisions(site.newDb),
+					errors,
+				});
+			} finally {
+				hold.open();
+				await old.flushEvents();
+				await site.close();
+			}
+		}
+	}
+	const direct = results.filter(({ delayed }) => !delayed),
+		deferred = results.filter(({ delayed }) => delayed);
+	// REV-CLN-8.1
+	expect(
+		direct.map(({ beforeCount, addedCount, actual, errors }) => [beforeCount, addedCount, actual, errors]),
+	).toEqual(direct.map(({ expected }) => [3, 1, expected, []]));
+	// REV-CLN-8.2
+	expect(
+		deferred.map(({ beforeCount, addedCount, actual, errors }) => [beforeCount, addedCount, actual, errors]),
+	).toEqual(deferred.map(({ expected }) => [3, 1, expected, []]));
+}, 90000);
+
+/** 먼저 실행한 단계의 서버 잠금 대기를 실제 DB에서 확인한다. 이전 구현이면 대기하지 않는다. */
+async function observesLockWait(site: CleanupSite): Promise<boolean> {
+	return waitForLockWaits(site.fixture.db, 1).then(
+		() => true,
+		() => false,
+	);
+}
+
+/** 시작과 동시에 실패를 수집하여 잠금 확인을 기다리는 동안 거절이 처리되지 않는 일이 없다. */
+function settledCleanupMigration(site: CleanupSite, pause?: () => Promise<void>) {
+	return Promise.allSettled([addCleanupCollection(site, pause)]);
+}
+
+async function requireCleanupMigration(run: ReturnType<typeof settledCleanupMigration>) {
+	const [result] = await run;
+	if (result.status === "rejected") throw result.reason;
+	if (result.value.length !== 1 || result.value[0] !== "add-notes") throw new Error("운영 SQL이 적용되지 않았다");
+}
+
+async function crossingCleanup(migrationFirst: boolean) {
+	const site = await cleanupSite(),
+		hold = gate(),
+		errors: unknown[] = [];
+	const config = cleanupConfig(revisions({ onError: (error) => errors.push(error) }));
+	const old = cleanupEngine(site, site.oldDb, cleanupOldSchema, config);
+	let inFlight: ReturnType<typeof settledCleanupMigration> | undefined,
+		sweep = old;
+	try {
+		await migrateMonti({ db: site.oldDb, schema: cleanupOldSchema, config });
+		const removed = await publishedCleanupEntry(old, "posts", "removed");
+		const kept = await publishedCleanupEntry(old, "posts", "kept");
+		await old.flushEvents();
+		await old.trash.move({ id: removed.id });
+		const before = (await allRevisions(site.oldDb)).filter((row) => row.entry_id === kept.id);
+		let waited: boolean;
+		if (migrationFirst) {
+			inFlight = settledCleanupMigration(site, hold.pass);
+			await Promise.race([
+				hold.reached,
+				requireCleanupMigration(inFlight).then(() => {
+					throw new Error("스키마 적용 문에 도달하지 않았다");
+				}),
+			]);
+			await old.trash.delete({ id: removed.id });
+			waited = await observesLockWait(site);
+			hold.open();
+			await requireCleanupMigration(inFlight);
+		} else {
+			const db = holdingAfter(site.oldDb, /delete from revisions\.revisions r/i, hold.pass);
+			sweep = cleanupEngine(site, db, cleanupOldSchema, config);
+			await sweep.trash.delete({ id: removed.id });
+			await Promise.race([
+				hold.reached,
+				sweep.flushEvents().then(() => {
+					throw new Error("정리 문에 도달하지 않았다");
+				}),
+			]);
+			inFlight = settledCleanupMigration(site);
+			waited = await observesLockWait(site);
+			hold.open();
+			await requireCleanupMigration(inFlight);
+		}
+		const fresh = cleanupEngine(site, site.newDb, cleanupNewSchema, cleanupConfig(revisions(), false));
+		const added = await publishedCleanupEntry(fresh, "notes", "added");
+		await fresh.flushEvents();
+		await sweep.flushEvents();
+		const actual = await allRevisions(site.newDb),
+			addedRows = actual.filter((row) => row.entry_id === added.id);
+		return {
+			waited,
+			keptCount: before.length,
+			actual,
+			expected: [...before, ...addedRows].sort((a, b) => a.entry_id.localeCompare(b.entry_id)),
+			addedCount: addedRows.length,
+			errors,
+		};
+	} finally {
+		hold.open();
+		await inFlight;
+		await sweep.flushEvents();
+		await site.close();
+	}
+}
+
+async function uncertainCleanup(
+	mode: "legacy" | "missing-registry" | "mismatch" | "missing-epoch" | "missing-semantic",
+) {
+	const site = await cleanupSite();
+	const config = cleanupConfig();
+	try {
+		await migrateMonti({ db: site.newDb, schema: cleanupNewSchema, config });
+		const fresh = cleanupEngine(site, site.newDb, cleanupNewSchema, config);
+		const target = await publishedCleanupEntry(fresh, "posts", "removed");
+		const note = await publishedCleanupEntry(fresh, "notes", "retained");
+		await fresh.flushEvents();
+		const before = (await allRevisions(site.newDb)).filter((row) => row.entry_id === note.id);
+		// 불완전한 저장 상태를 직접 만든다. 다른 컬렉션에는 영구 삭제 이벤트를 실제로 발생시킨다.
+		if (mode === "legacy")
+			await sql`delete from __monti_collection_versions where collection='notes'`.execute(site.newDb);
+		else if (mode === "missing-registry") await sql`drop table __monti_collection_versions cascade`.execute(site.newDb);
+		else if (mode === "mismatch") await sql`drop table notes_data cascade`.execute(site.newDb);
+		else {
+			await sql`delete from __monti_collection_versions where collection='notes'`.execute(site.newDb);
+			await sql`drop table notes_rels, notes_data, notes cascade`.execute(site.newDb);
+			await sql`alter table __monti_collection_versions drop column ${sql.id(mode === "missing-epoch" ? "epoch" : "semantic")}`.execute(
+				site.newDb,
+			);
+		}
+		const old = cleanupEngine(site, site.oldDb, cleanupOldSchema, cleanupConfig());
+		await old.trash.move({ id: target.id });
+		await old.trash.delete({ id: target.id });
+		await old.flushEvents();
+		return { before, after: (await allRevisions(site.newDb)).filter((row) => row.entry_id === note.id) };
+	} finally {
+		await site.close();
+	}
+}
+
+it("REV-CLN-9 이력 정리와 스키마 적용 경합에서 확인되지 않은 컬렉션을 지워진 것으로 판단하지 않는다", async () => {
+	const crossing = [await crossingCleanup(false), await crossingCleanup(true)];
+	// REV-CLN-9.1
+	expect(
+		crossing.map(({ waited, keptCount, actual, addedCount, errors }) => [
+			waited,
+			keptCount,
+			actual,
+			addedCount,
+			errors,
+		]),
+	).toEqual(crossing.map(({ expected }) => [true, 1, expected, 1, []]));
+	const uncertain = [];
+	for (const mode of ["legacy", "missing-registry", "mismatch", "missing-epoch", "missing-semantic"] as const)
+		uncertain.push(await uncertainCleanup(mode));
+	// REV-CLN-9.2
+	expect(uncertain.map(({ before, after }) => [before.length, after])).toEqual(
+		uncertain.map(({ before }) => [1, before]),
+	);
+}, 90000);
