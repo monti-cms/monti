@@ -89,32 +89,36 @@ const updateInput = z.object({
 	base_url: z.string().optional(),
 });
 
-/** 저장된 키의 서비스. */
-async function serviceOf(db: ReadContext["db"], id: string): Promise<string> {
-	const row = await db.selectFrom("api_keys").select("service").where("id", "=", id).executeTakeFirst();
+/** 수정할 키의 서비스와 저장된 주소. 행을 잠그고 읽어, 겹친 수정은 이 수정이 커밋된 뒤의 주소와 견준다. */
+async function lockedKey(db: WriteContext["db"], id: string): Promise<{ service: string; base_url: string | null }> {
+	const columns = ["service", "base_url"] as const;
+	const row = await db.selectFrom("api_keys").select(columns).where("id", "=", id).forUpdate().executeTakeFirst();
 	if (row === undefined) throw new MontiError("NOT_FOUND", "이 `id`의 키가 없습니다");
-	return row.service;
+	return row;
 }
 
-/** `keys.update`: 이름을 바꾸고, 비밀값이 주어지면 암호화한 비밀값과 `last4`를, `base_url`이 주어지면 주소를 바꾼다. */
+/**
+ * `keys.update`: 이름을 바꾸고, 비밀값이 주어지면 암호화한 비밀값과 `last4`를, `base_url`이 주어지면 주소를 바꾼다. 저장된 비밀값이
+ * 새 주소로 나가지 않도록, 주소를 저장된 것과 다르게 바꾸려면 비밀값도 새로 받아야 한다.
+ */
 function updateWith(services: RegisteredKeyService[], masterSecret: string | undefined) {
 	return async function updateKey(input: z.infer<typeof updateInput>, ctx: WriteContext): Promise<StoredKey> {
-		const base_url =
-			input.base_url === undefined
-				? undefined
-				: checkedBaseUrl(registeredService(services, await serviceOf(ctx.db, input.id)), input.base_url);
-		const secret =
+		const stored = await lockedKey(ctx.db, input.id);
+		const base_url = checkedBaseUrl(registeredService(services, stored.service), input.base_url);
+		if (input.secret === undefined && base_url !== undefined && base_url !== stored.base_url) {
+			throw new MontiError("BAD_REQUEST", "주소를 바꾸려면 새 비밀 키도 함께 입력해야 합니다");
+		}
+		// 주소는 새 비밀값과 함께만 쓴다.
+		const replaced =
 			input.secret === undefined
 				? {}
-				: { secret: encryptSecret(masterSecret, input.secret), last4: input.secret.slice(-4) };
-		const updated = await ctx.db
+				: { secret: encryptSecret(masterSecret, input.secret), last4: input.secret.slice(-4), base_url };
+		return ctx.db
 			.updateTable("api_keys")
-			.set({ name: input.name, base_url, ...secret })
+			.set({ name: input.name, ...replaced })
 			.where("id", "=", input.id)
 			.returning(SHOWN)
-			.executeTakeFirst();
-		if (updated === undefined) throw new MontiError("NOT_FOUND", "이 `id`의 키가 없습니다");
-		return updated;
+			.executeTakeFirstOrThrow();
 	};
 }
 
@@ -138,12 +142,12 @@ function servicesWith(services: RegisteredKeyService[]) {
 
 const checkInput = z.union([
 	z.object({ service: z.string(), secret: z.string(), base_url: z.string().optional() }),
-	z.object({ id: z.string(), base_url: z.string().optional() }),
+	z.strictObject({ id: z.string() }),
 ]);
 
 /**
  * `keys.check`: 플러그인의 키 서비스로 새로 입력한 비밀값이나 저장된 키의 비밀값을 확인한다. 주소를 받는 서비스면 확인 함수에 주소도
- * 넘기며, 저장된 키를 확인할 때 `base_url`을 주면 저장된 주소 대신 쓴다.
+ * 넘긴다. 저장된 비밀값은 저장된 주소로만 보내므로, `id`와 `base_url`을 함께 주면 거절한다.
  */
 function checkWith(services: RegisteredKeyService[], masterSecret: string | undefined) {
 	return async function checkKey(input: z.infer<typeof checkInput>, ctx: ReadContext): Promise<{ ok: true }> {
@@ -152,7 +156,7 @@ function checkWith(services: RegisteredKeyService[], masterSecret: string | unde
 		const registered = registeredService(services, service);
 		if (registered === undefined) throw new MontiError("NOT_FOUND", `"${service}" 키를 확인하는 플러그인이 없습니다`);
 		const stored = takesBaseUrl(registered) ? key.baseUrl : null;
-		const baseUrl = requiredBaseUrl(registered, input.base_url ?? stored ?? undefined);
+		const baseUrl = requiredBaseUrl(registered, "id" in input ? (stored ?? undefined) : input.base_url);
 		try {
 			await (baseUrl === undefined ? registered.check(secret) : registered.check(secret, { baseUrl }));
 		} catch {
