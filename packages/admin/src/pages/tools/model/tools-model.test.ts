@@ -1,13 +1,8 @@
 import { describe, expect, it } from "vitest";
 import type { ApiKey, KeyServiceInfo, Schema, Template } from "../../../data/types.ts";
-import { groupKeys, pluginLabel } from "./key-groups.ts";
-import {
-	bodyCollectionsOf,
-	filterAndSortTemplates,
-	maskKeyLast4,
-	toggleToolsSort,
-	validateKeyForm,
-} from "./tools-model.ts";
+import { validateKeyCheck, validateKeyForm } from "./key-form.ts";
+import { groupKeys, keyProvider, pluginLabel } from "./key-groups.ts";
+import { bodyCollectionsOf, filterAndSortTemplates, maskKeyLast4, toggleToolsSort } from "./tools-model.ts";
 
 const SERVICES: readonly KeyServiceInfo[] = [
 	{ service: "openai", label: "OpenAI", plugin: "@monti-cms/ai" },
@@ -15,12 +10,22 @@ const SERVICES: readonly KeyServiceInfo[] = [
 	{ service: "google", label: "Google", plugin: "@monti-cms/ai" },
 ];
 
-const KEYS: readonly ApiKey[] = [
-	{ id: "k1", service: "openai", name: "옛 키", last4: "1111", created_at: "2026-12-01T00:00:00.000Z" },
-	{ id: "k2", service: "telegram", name: "옛 봇", last4: "2222", created_at: "2026-12-02T00:00:00.000Z" },
-	{ id: "k3", service: "openai", name: "새 키", last4: "3333", created_at: "2026-12-03T00:00:00.000Z" },
-	{ id: "k4", service: "slack", name: "새 봇", last4: "4444", created_at: "2026-12-04T00:00:00.000Z" },
-];
+const COMPATIBLE: KeyServiceInfo = {
+	service: "openai-compatible",
+	label: "OpenAI 호환",
+	plugin: "@monti-cms/ai",
+	baseUrl: true,
+};
+
+const KEYS: readonly ApiKey[] = (
+	[
+		{ id: "k1", service: "openai", name: "옛 키", last4: "1111", created_at: "2026-12-01T00:00:00.000Z" },
+		{ id: "k2", service: "telegram", name: "옛 봇", last4: "2222", created_at: "2026-12-02T00:00:00.000Z" },
+		{ id: "k3", service: "openai", name: "새 키", last4: "3333", created_at: "2026-12-03T00:00:00.000Z" },
+		{ id: "k4", service: "slack", name: "새 봇", last4: "4444", created_at: "2026-12-04T00:00:00.000Z" },
+		{ id: "k5", service: "google", name: "중간 키", last4: "5555", created_at: "2026-12-02T12:00:00.000Z" },
+	] as const
+).map((key) => ({ ...key, base_url: null }));
 
 const SCHEMA: Schema = {
 	locales: ["ko"],
@@ -59,22 +64,17 @@ const TEMPLATES: readonly Template[] = [
 ];
 
 describe("도구 화면 순수 계산", () => {
-	it("ADM-TLS-27 저장된 API 키를 플러그인과 서비스별로 묶고 최근 등록순으로 정렬한다", () => {
+	it("ADM-TLS-27 저장된 API 키를 플러그인별로 묶고 서비스와 관계없이 최근 등록순으로 정렬한다", () => {
 		const groups = groupKeys(SERVICES, KEYS);
-		const shown = groups.plugins.map(({ plugin, services }) => [
+		const shown = groups.plugins.map(({ plugin, services, keys }) => [
 			plugin,
-			services.map(({ info, keys }) => [info.service, keys.map((key) => key.id)]),
+			services.map((info) => info.service),
+			keys.map((key) => key.id),
 		]);
 		// ADM-TLS-27.1
 		expect(shown).toEqual([
-			[
-				"@monti-cms/ai",
-				[
-					["openai", ["k3", "k1"]],
-					["google", []],
-				],
-			],
-			["newsletter", [["resend", []]]],
+			["@monti-cms/ai", ["openai", "google"], ["k3", "k5", "k1"]],
+			["newsletter", ["resend"], []],
 		]);
 		// ADM-TLS-27.2
 		expect(groups.orphans.map((key) => key.id)).toEqual(["k4", "k2"]);
@@ -92,6 +92,54 @@ describe("도구 화면 순수 계산", () => {
 			"뉴스레터",
 			"@monti-cms/mail",
 			"@other/ai",
+		]);
+	});
+
+	it("키의 공급자는 API 주소의 호스트, 서비스 이름, 식별자 차례로 정하고 이름이 겹치는 서비스에는 식별자를 붙인다", () => {
+		const twins = ["mail-a", "mail-b"].map((service) => ({ service, label: "메일", plugin: "newsletter" }));
+		const services = [...SERVICES, COMPATIBLE, ...twins];
+		const shown = (service: string, base_url: string | null = null) =>
+			keyProvider({ ...KEYS[0], service, base_url }, services);
+		expect([
+			shown("openai-compatible", "https://api.moonshot.ai/v1"),
+			shown("openai-compatible", "https://llm.example.com:8443"),
+			shown("openai"),
+			shown("mail-b"),
+			shown("slack"),
+		]).toEqual(["api.moonshot.ai", "llm.example.com:8443", "OpenAI", "메일 (mail-b)", "slack"]);
+	});
+
+	it("API 주소를 받는 서비스는 주소를 정리해 보내고 비었거나 쓸 수 없는 주소는 거절한다", () => {
+		const input = { name: "Kimi", secret: "sk-1", baseUrl: " https://api.moonshot.ai/v1/ " };
+		const data = { name: "Kimi", base_url: "https://api.moonshot.ai/v1" };
+		expect([validateKeyForm("create", input), validateKeyForm("edit", { ...input, secret: " " })]).toStrictEqual([
+			{ ok: true, mode: "create", data: { ...data, secret: "sk-1" } },
+			{ ok: true, mode: "edit", data },
+		]);
+		expect(
+			["  ", "http://api.moonshot.ai", "https://127.0.0.1/v1"].map((baseUrl) => [
+				validateKeyForm("edit", { ...input, baseUrl }),
+				validateKeyCheck(true, { ...input, baseUrl }),
+			]),
+		).toEqual(
+			(["required", "invalid", "invalid"] as const).map((baseUrl) => [
+				{ ok: false, errors: { baseUrl } },
+				{ ok: false, errors: { baseUrl } },
+			]),
+		);
+	});
+
+	it("저장 전 연결 확인은 새 키면 비밀 키를 요구하고 저장된 키면 생략할 수 있다", () => {
+		expect([
+			validateKeyCheck(false, { secret: " " }),
+			validateKeyCheck(false, { secret: " sk-1 " }),
+			validateKeyCheck(true, { secret: " " }),
+			validateKeyCheck(true, { secret: " ", baseUrl: "https://api.moonshot.ai" }),
+		]).toStrictEqual([
+			{ ok: false, errors: { secret: true } },
+			{ ok: true, data: { secret: "sk-1" } },
+			{ ok: true, data: {} },
+			{ ok: true, data: { base_url: "https://api.moonshot.ai" } },
 		]);
 	});
 

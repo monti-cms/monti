@@ -655,12 +655,14 @@ export interface Messages {
 	keys: {
 		count: (count: number) => string;
 		register: string;
-		/** 표시 이름이 같은 서비스가 또 있을 때, 식별자까지 붙여 부르는 이름. */
-		serviceName: (label: string, service: string) => string;
-		registerFor: (service: string) => string;
+		/** `name`은 서비스가 하나인 플러그인이면 서비스, 여럿이면 플러그인의 이름이다. */
+		registerFor: (name: string) => string;
 		add: string;
-		addFor: (service: string) => string;
+		addFor: (name: string) => string;
+		/** 서비스가 하나인 플러그인의 `Resend · 등록된 키 없음`. */
 		noKeys: string;
+		/** 서비스가 여럿인 플러그인에 키가 없을 때의 한 줄. */
+		noPluginKeys: string;
 		editTitle: string;
 		close: string;
 		service: string;
@@ -682,8 +684,12 @@ export interface Messages {
 		duplicateError: string;
 		loadErrorTitle: string;
 		form: {
+			provider: string;
 			name: string;
 			namePlaceholder: string;
+			baseUrl: string;
+			baseUrlPlaceholder: string;
+			baseUrlInvalid: string;
 			secret: string;
 			secretPlaceholder: string;
 			secretEditPlaceholder: string;
@@ -1485,11 +1491,11 @@ export const ko: Messages = {
 	keys: {
 		count: (count) => `키 ${count.toLocaleString("ko")}개`,
 		register: "키 등록",
-		serviceName: (label, service) => `${label} (${service})`,
-		registerFor: (service) => `${service} 키 등록`,
+		registerFor: (name) => `${name} 키 등록`,
 		add: "키 추가",
-		addFor: (service) => `${service} 키 추가`,
+		addFor: (name) => `${name} 키 추가`,
 		noKeys: "등록된 키 없음",
+		noPluginKeys: "등록된 키가 없어요",
 		editTitle: "API 키 수정",
 		close: "닫기",
 		service: "서비스",
@@ -1511,8 +1517,12 @@ export const ko: Messages = {
 		duplicateError: "같은 이름의 키가 이미 있어요.",
 		loadErrorTitle: "API 키 목록을 불러오지 못했어요",
 		form: {
+			provider: "공급자",
 			name: "이름",
 			namePlaceholder: "예: 번역용",
+			baseUrl: "Base URL",
+			baseUrlPlaceholder: "https://api.moonshot.ai/v1",
+			baseUrlInvalid: "https://로 시작하는 공개 주소를 적어 주세요.",
 			secret: "비밀 키",
 			secretPlaceholder: "비밀 키 입력",
 			secretEditPlaceholder: "바꿀 때만 입력",

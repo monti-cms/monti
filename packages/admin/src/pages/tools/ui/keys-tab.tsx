@@ -7,9 +7,9 @@ import { AdminClientError } from "../../../shared/api/client.ts";
 import { useAdminClient } from "../../../shared/api/provider.tsx";
 import { errorMessage, useMessages } from "../../../shared/i18n/i18n.tsx";
 import { useWriteLock } from "../../../shared/lib/use-write-lock.ts";
-import { groupKeys, pluginLabel } from "../model/key-groups.ts";
+import { findService, groupKeys, pluginLabel } from "../model/key-groups.ts";
 import { KeyDeleteDialog } from "./key-delete-dialog.tsx";
-import { KeyDialog, type KeyDialogState } from "./key-dialog.tsx";
+import { KeyDialog, type KeyDialogProps } from "./key-dialog.tsx";
 import { KeySections } from "./key-sections.tsx";
 
 export interface KeysTabProps {
@@ -24,7 +24,7 @@ export function KeysTab({ pluginTabs, onNotify }: KeysTabProps) {
 	const queryClient = useQueryClient();
 	const m = useMessages();
 	const lock = useWriteLock();
-	const [dialog, setDialog] = useState<KeyDialogState>(null);
+	const [dialog, setDialog] = useState<KeyDialogProps["openState"]>(null);
 	const [deleteTarget, setDeleteTarget] = useState<ApiKey | null>(null);
 
 	const keysQuery = useQuery(keyQueries.list(client));
@@ -36,7 +36,7 @@ export function KeysTab({ pluginTabs, onNotify }: KeysTabProps) {
 
 	const invalidateKeys = () => queryClient.invalidateQueries({ queryKey: keyQueries.all });
 
-	const handleCreate = async (input: { service: string; name: string; secret: string }) => {
+	const handleCreate: KeyDialogProps["onCreate"] = async (input) => {
 		await lock.run(async () => {
 			await client.keys.create(input);
 			await invalidateKeys();
@@ -45,7 +45,7 @@ export function KeysTab({ pluginTabs, onNotify }: KeysTabProps) {
 		});
 	};
 
-	const handleUpdate = async (input: { id: string; name: string; secret?: string }) => {
+	const handleUpdate: KeyDialogProps["onUpdate"] = async (input) => {
 		await lock.run(async () => {
 			await client.keys.update(input);
 			await invalidateKeys();
@@ -129,10 +129,10 @@ export function KeysTab({ pluginTabs, onNotify }: KeysTabProps) {
 				pending={lock.pending}
 				actions={{
 					onCheck: handleCheckStored,
-					onEdit: (item) => setDialog({ kind: "edit", item, checkable: !groups.orphans.includes(item) }),
+					onEdit: (item) => setDialog({ kind: "edit", item, service: findService(servicesQuery.data, item.service) }),
 					onDelete: (item) => setDeleteTarget(item),
 				}}
-				onCreate={(service) => setDialog({ kind: "create", service })}
+				onCreate={(title, services) => setDialog({ kind: "create", title, services })}
 			/>
 		);
 	};
@@ -141,7 +141,7 @@ export function KeysTab({ pluginTabs, onNotify }: KeysTabProps) {
 		<>
 			{renderBody()}
 			<KeyDialog
-				state={dialog}
+				openState={dialog}
 				pending={lock.pending}
 				onClose={() => setDialog(null)}
 				onCreate={handleCreate}

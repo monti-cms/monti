@@ -1,4 +1,4 @@
-import { Button, ContextMenu, Icon, Menu, MenuItem, MenuSeparator } from "@monti-cms/ui";
+import { Button, ContextMenu, Divider, Icon, Menu, MenuItem, MenuSeparator } from "@monti-cms/ui";
 import { Ellipsis, KeyRound } from "lucide-react";
 import type { ApiKey } from "../../../data/types.ts";
 import { useMessages } from "../../../shared/i18n/i18n.tsx";
@@ -12,8 +12,12 @@ export interface KeyActions {
 
 export interface KeyRowProps {
 	item: ApiKey;
-	/** 키의 서비스를 등록한 플러그인이 없다. 이름 옆에 서비스를 적고 `연결 확인`을 뺀다. */
+	/** 이름 곁에 흐리게 적는 공급자 이름이나 API 주소의 호스트. */
+	provider: string;
+	/** 키의 서비스를 등록한 플러그인이 없다. `연결 확인`을 뺀다. */
 	orphan?: boolean;
+	/** 목록의 첫 줄. 나머지 줄은 위에 가는 선이 선다. */
+	first: boolean;
 	pending: boolean;
 	actions: KeyActions;
 }
@@ -26,7 +30,7 @@ export function CodeName({ children }: { children: string }) {
 }
 
 /** 줄 우클릭과 `…` 메뉴가 함께 쓰는 항목. */
-function KeyMenuItems({ item, orphan, pending, actions }: KeyRowProps) {
+function KeyMenuItems({ item, orphan, pending, actions }: Omit<KeyRowProps, "provider" | "first">) {
 	const m = useMessages().keys;
 	return (
 		<>
@@ -46,37 +50,40 @@ function KeyMenuItems({ item, orphan, pending, actions }: KeyRowProps) {
 	);
 }
 
-/** 저장된 키 한 줄: 이름, 가린 끝 네 자리, 등록일, `…` 메뉴. */
+/** 저장된 키 한 줄: 이름과 공급자, 가린 끝 네 자리, 등록일, `…` 메뉴. */
 export function KeyRow(props: KeyRowProps) {
-	const { item, orphan } = props;
+	const { item, provider, first } = props;
 	const m = useMessages();
 	return (
 		<ContextMenu
 			trigger={
-				<li data-slot="api-key-row" className="flex min-h-8 items-center gap-3">
-					<span className="flex min-w-0 flex-1 items-center gap-2">
-						<Icon icon={KeyRound} size="sm" soft />
-						<span className="inline-flex min-w-0 flex-wrap items-baseline gap-x-2">
-							<span className="min-w-0 truncate text-ink text-type-control">{item.name}</span>
-							{orphan ? <CodeName>{item.service}</CodeName> : null}
+				<li data-slot="api-key-row" className="flex flex-col">
+					{first ? null : <Divider />}
+					<div className={`flex items-center gap-3 ${first ? "pb-2.5" : "py-2.5"}`}>
+						<span className="flex min-w-0 flex-1 items-center gap-2">
+							<Icon icon={KeyRound} size="sm" soft />
+							<span className="inline-flex min-w-0 flex-wrap items-baseline gap-x-2">
+								<span className="min-w-0 truncate text-ink text-type-control">{item.name}</span>
+								<CodeName>{provider}</CodeName>
+							</span>
 						</span>
-					</span>
-					<span className="shrink-0 font-mono text-ink-soft text-type-caption tabular-nums">
-						{maskKeyLast4(item.last4)}
-					</span>
-					<span className="w-14 shrink-0 text-end text-ink-soft text-type-caption tabular-nums">
-						{m.format.date(item.created_at)}
-					</span>
-					<Menu
-						align="end"
-						trigger={
-							<Button variant="quiet" size="xs" iconOnly aria-label={m.keys.more(item.name)}>
-								<Icon icon={Ellipsis} size="sm" />
-							</Button>
-						}
-					>
-						<KeyMenuItems {...props} />
-					</Menu>
+						<span className="shrink-0 font-mono text-ink-soft text-type-caption tabular-nums">
+							{maskKeyLast4(item.last4)}
+						</span>
+						<span className="w-14 shrink-0 text-end text-ink-soft text-type-caption tabular-nums">
+							{m.format.date(item.created_at)}
+						</span>
+						<Menu
+							align="end"
+							trigger={
+								<Button variant="quiet" size="xs" iconOnly aria-label={m.keys.more(item.name)}>
+									<Icon icon={Ellipsis} size="sm" />
+								</Button>
+							}
+						>
+							<KeyMenuItems {...props} />
+						</Menu>
+					</div>
 				</li>
 			}
 		>

@@ -15,7 +15,7 @@ configure({ asyncUtilTimeout: 5000 });
 const BASE_TIME = Date.UTC(2026, 11, 20, 9, 0);
 
 function makeKey(id: string, service: string, name: string, last4: string, hoursAgo: number): ApiKey {
-	return { id, service, name, last4, created_at: new Date(BASE_TIME - hoursAgo * 3_600_000) };
+	return { id, service, name, last4, base_url: null, created_at: new Date(BASE_TIME - hoursAgo * 3_600_000) };
 }
 
 function createKeysClient(items: readonly ApiKey[], options: MemoryClientOptions = {}): MemoryClient {
@@ -72,14 +72,34 @@ async function openCreateKeyDialog(canvas: ReturnType<typeof within>, button: st
 	return screen.findByRole("dialog");
 }
 
-/** 서비스 하나의 묶음. */
-function serviceOf(canvas: ReturnType<typeof within>, label: string) {
-	return within(canvas.getByRole("group", { name: label }));
+/** `role`의 창이 사라질 때까지 기다린다. */
+function waitUntilGone(role: "dialog" | "listbox") {
+	return waitFor(() => {
+		if (screen.queryByRole(role) !== null) throw new Error(`${role}이 아직 열려 있다`);
+	});
 }
+
+/** 등록 대화창의 `공급자`에서 `label`을 고른다. */
+async function pickProvider(dialog: HTMLElement, label: string) {
+	await userEvent.click(within(dialog).getByRole("combobox", { name: "공급자" }));
+	await userEvent.click(await screen.findByRole("option", { name: label }));
+	await waitUntilGone("listbox");
+}
+
+/** 제목이 `title`로 시작하는 구역. */
+function sectionOf(canvas: ReturnType<typeof within>, title: string) {
+	const heading = canvas.getByRole("heading", { level: 2, name: (name: string) => name.startsWith(title) });
+	return within(heading.closest("section") as HTMLElement);
+}
+
+const aiPlugin = defineAdminPlugin({
+	name: "ai",
+	settingsTabs: [{ id: "model", label: "AI", Component: () => null }],
+});
 
 function ToolsKeysHost({
 	client,
-	plugins = [],
+	plugins = [aiPlugin],
 	initialTab = { kind: "builtin", tab: "keys" },
 	language,
 }: {
@@ -108,7 +128,7 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 export const AdmTls1: Story = {
-	name: "ADM-TLS-1 기본 도구 화면에서 저장된 API 키를 서비스별로 묶어 마스킹해 보여 주고 등록된 도구 탭을 표시한다",
+	name: "ADM-TLS-1 기본 도구 화면에서 저장된 API 키를 플러그인별로 묶어 마스킹해 보여 주고 등록된 도구 탭을 표시한다",
 	render: () => {
 		const [client] = useState(() =>
 			createKeysClient([
@@ -117,7 +137,7 @@ export const AdmTls1: Story = {
 				makeKey("k-new", "anthropic", "번역 전용", "8k2M", 1),
 			]),
 		);
-		return <ToolsKeysHost client={client} plugins={[dataPlugin]} />;
+		return <ToolsKeysHost client={client} plugins={[aiPlugin, dataPlugin]} />;
 	},
 	play: async ({ canvas }) => {
 		await canvas.findByText("Claude 기본");
@@ -126,9 +146,13 @@ export const AdmTls1: Story = {
 		expect(tabs.map((tab) => tab.textContent?.trim())).toEqual(["API 키", "템플릿", "데이터"]);
 		// ADM-TLS-1.2
 		expect(tabs[0]).toHaveAttribute("aria-selected", "true");
-		const rows = serviceOf(canvas, "Anthropic").getAllByRole("listitem");
+		const rows = sectionOf(canvas, "AI").getAllByRole("listitem");
 		// ADM-TLS-1.3
-		expect(rows.map((row) => row.textContent)).toEqual(["번역 전용••••8k2M12. 20", "Claude 기본••••Zq0712. 18"]);
+		expect(rows.map((row) => row.textContent)).toEqual([
+			"번역 전용Anthropic••••8k2M12. 20",
+			"작업용 OpenAIOpenAI••••a1F912. 20",
+			"Claude 기본Anthropic••••Zq0712. 18",
+		]);
 		// ADM-TLS-1.4
 		expect(canvas.getByText("키 3개")).toBeVisible();
 		// ADM-TLS-1.4
@@ -137,7 +161,7 @@ export const AdmTls1: Story = {
 };
 
 export const AdmTls2: Story = {
-	name: "ADM-TLS-2 서비스의 키 등록 버튼으로 이름과 비밀 키만 입력해 API 키를 등록한다",
+	name: "ADM-TLS-2 플러그인의 키 추가 버튼으로 공급자를 고르고 이름과 비밀 키를 입력해 API 키를 등록한다",
 	render: () => {
 		const [state] = useState(() => {
 			const calls: unknown[] = [];
@@ -154,7 +178,8 @@ export const AdmTls2: Story = {
 	},
 	play: async ({ canvas }) => {
 		await canvas.findByText("기존 키");
-		const dialog = await openCreateKeyDialog(canvas, "Google 키 등록");
+		const dialog = await openCreateKeyDialog(canvas, "AI 키 추가");
+		await pickProvider(dialog, "Google");
 		await userEvent.type(within(dialog).getByLabelText("이름"), "번역용 Gemini");
 		await userEvent.type(within(dialog).getByLabelText("비밀 키"), "gk-test-9876");
 		await userEvent.click(within(dialog).getByRole("button", { name: "등록" }));
@@ -169,9 +194,9 @@ export const AdmTls2: Story = {
 			expect(screen.queryByRole("dialog")).toBeNull();
 		});
 		// ADM-TLS-2.3
-		expect(await serviceOf(canvas, "Google").findByText("번역용 Gemini")).toBeVisible();
+		expect(await sectionOf(canvas, "AI").findByText("번역용 Gemini")).toBeVisible();
 		// ADM-TLS-2.3
-		expect(serviceOf(canvas, "Google").getByText("••••9876")).toBeVisible();
+		expect(sectionOf(canvas, "AI").getAllByRole("listitem")[0]).toHaveTextContent(/^번역용 GeminiGoogle••••9876/);
 		// ADM-TLS-2.4
 		expect(canvas.getByText("키를 등록했어요")).toBeVisible();
 	},
@@ -202,7 +227,7 @@ export const AdmTls3: Story = {
 		return <ToolsKeysHost client={state.client} />;
 	},
 	play: async ({ canvas }) => {
-		const dialog = await openCreateKeyDialog(canvas, "OpenAI 키 등록");
+		const dialog = await openCreateKeyDialog(canvas, "AI 키 등록");
 		await userEvent.type(within(dialog).getByLabelText("비밀 키"), " sk-check-1234 ");
 		await userEvent.click(within(dialog).getByRole("button", { name: "연결 확인" }));
 		await waitFor(() => {
@@ -417,7 +442,7 @@ export const AdmTls16: Story = {
 		return <ToolsKeysHost client={state.client} />;
 	},
 	play: async ({ canvas }) => {
-		const dialog = await openCreateKeyDialog(canvas, "OpenAI 키 등록");
+		const dialog = await openCreateKeyDialog(canvas, "AI 키 등록");
 		await userEvent.click(within(dialog).getByRole("button", { name: "등록" }));
 		// ADM-TLS-16.1
 		expect((window as unknown as { __tls16Calls?: unknown[] }).__tls16Calls).toHaveLength(0);
@@ -440,7 +465,7 @@ export const AdmTls17: Story = {
 	},
 	play: async ({ canvas }) => {
 		await canvas.findByText("작업용 OpenAI");
-		const dialog = await openCreateKeyDialog(canvas, "OpenAI 키 추가");
+		const dialog = await openCreateKeyDialog(canvas, "AI 키 추가");
 		await userEvent.type(within(dialog).getByLabelText("이름"), "작업용 OpenAI");
 		await userEvent.type(within(dialog).getByLabelText("비밀 키"), "sk-secret-do-not-leak");
 		await userEvent.click(within(dialog).getByRole("button", { name: "등록" }));
@@ -471,7 +496,7 @@ export const AdmTls18: Story = {
 		return <ToolsKeysHost client={state.client} />;
 	},
 	play: async ({ canvas }) => {
-		const dialog = await openCreateKeyDialog(canvas, "OpenAI 키 등록");
+		const dialog = await openCreateKeyDialog(canvas, "AI 키 등록");
 		await userEvent.type(within(dialog).getByLabelText("이름"), "중복방지 키");
 		await userEvent.type(within(dialog).getByLabelText("비밀 키"), "sk-lock-1234");
 		const submit = within(dialog).getByRole("button", { name: "등록" });
@@ -501,7 +526,7 @@ export const AdmTls19: Story = {
 		return <ToolsKeysHost client={client} />;
 	},
 	play: async ({ canvas }) => {
-		const dialog = await openCreateKeyDialog(canvas, "OpenAI 키 등록");
+		const dialog = await openCreateKeyDialog(canvas, "AI 키 등록");
 		await userEvent.type(within(dialog).getByLabelText("비밀 키"), "sk-bad-secret-9999");
 		await userEvent.click(within(dialog).getByRole("button", { name: "연결 확인" }));
 		// ADM-TLS-19.1
@@ -567,22 +592,21 @@ export const AdmTls33: Story = {
 	},
 	play: async ({ canvas }) => {
 		await canvas.findByText("기존 키");
-		const google = canvas.getByRole("group", { name: "Google" });
 		// ADM-TLS-33.1
-		expect(google.textContent).toBe("Googlegoogle· 등록된 키 없음키 등록");
-		const dialog = await openCreateKeyDialog(canvas, "OpenAI 키 추가");
+		expect(canvas.queryByText("Google")).toBeNull();
+		const dialog = await openCreateKeyDialog(canvas, "AI 키 추가");
 		await userEvent.type(within(dialog).getByLabelText("이름"), "둘째 키");
 		await userEvent.type(within(dialog).getByLabelText("비밀 키"), "sk-second-2222");
 		await userEvent.click(within(dialog).getByRole("button", { name: "등록" }));
 		await canvas.findByText("둘째 키");
 		// ADM-TLS-33.2
 		expect(
-			serviceOf(canvas, "OpenAI")
+			sectionOf(canvas, "AI")
 				.getAllByRole("listitem")
 				.map((row) => row.textContent),
-		).toEqual([expect.stringContaining("둘째 키"), expect.stringContaining("기존 키")]);
+		).toEqual([expect.stringContaining("둘째 키OpenAI"), expect.stringContaining("기존 키OpenAI")]);
 		// ADM-TLS-33.3
-		expect(canvas.getByRole("button", { name: "OpenAI 키 추가" })).toBeVisible();
+		expect(canvas.getByRole("button", { name: "AI 키 추가" })).toBeVisible();
 	},
 };
 
@@ -592,11 +616,6 @@ const MAIL_SERVICES: readonly KeyServiceInfo[] = [
 	{ service: "google", label: "Google", plugin: "@monti-cms/ai" },
 ];
 
-const aiPlugin = defineAdminPlugin({
-	name: "ai",
-	settingsTabs: [{ id: "model", label: "AI", Component: () => null }],
-});
-
 export const AdmTls34: Story = {
 	name: "ADM-TLS-34 API 키가 필요한 서비스를 요구한 플러그인마다 묶어 보여 준다",
 	render: () => {
@@ -604,20 +623,24 @@ export const AdmTls34: Story = {
 		return <ToolsKeysHost client={client} plugins={[aiPlugin]} />;
 	},
 	play: async ({ canvas }) => {
-		await canvas.findByRole("group", { name: "Resend" });
+		await canvas.findByRole("button", { name: "Resend 키 등록" });
 		// ADM-TLS-34.1
 		expect(canvas.getAllByRole("heading", { level: 2 }).map((heading) => heading.textContent)).toEqual([
 			"AI@monti-cms/ai",
 			"newsletter",
 		]);
+		const ai = await openCreateKeyDialog(canvas, "AI 키 등록");
+		await userEvent.click(within(ai).getByRole("combobox", { name: "공급자" }));
+		await screen.findByRole("listbox");
+		const providers = screen.getAllByRole("option").map((option) => option.textContent);
 		// ADM-TLS-34.2
-		expect(canvas.getAllByRole("group").map((group) => group.getAttribute("aria-label"))).toEqual([
-			"OpenAI",
-			"Google",
-			"Resend",
-		]);
+		expect(providers).toEqual(["OpenAI", "Google"]);
+		await userEvent.keyboard("{Escape}");
+		await userEvent.click(within(ai).getByRole("button", { name: "취소" }));
+		await waitUntilGone("dialog");
+		const mail = await openCreateKeyDialog(canvas, "Resend 키 등록");
 		// ADM-TLS-34.3
-		expect(serviceOf(canvas, "Resend").getByText("뉴스레터를 보낼 때 쓴다.")).toBeVisible();
+		await waitFor(() => expect(within(mail).getByText("뉴스레터를 보낼 때 쓴다.")).toBeVisible());
 	},
 };
 
@@ -683,7 +706,7 @@ export const AdmTls36: Story = {
 		const before = readCount();
 		await userEvent.click(canvas.getByRole("button", { name: "다시 시도" }));
 		// ADM-TLS-36.2
-		expect(await serviceOf(canvas, "OpenAI").findByText("복구된 키")).toBeVisible();
+		expect(await sectionOf(canvas, "AI").findByText("복구된 키")).toBeVisible();
 		// ADM-TLS-36.3
 		expect(readCount()).toBeGreaterThan(before);
 	},
@@ -727,7 +750,7 @@ const twinCreates: { calls: unknown[] } = { calls: [] };
 const enterCreates: { calls: unknown[] } = { calls: [] };
 
 export const RegressionTwinServices: Story = {
-	name: "회귀: 이름이 같고 끝만 다른 두 서비스를 버튼과 대화창에서 끝까지 구분할 수 있다",
+	name: "회귀: 이름이 같고 끝만 다른 두 서비스를 목록과 대화창에서 끝까지 구분할 수 있다",
 	render: () => {
 		const [client] = useState(() => {
 			const created = createKeysClient([makeKey("k-prod", PRODUCTION, "운영 키", "1111", 1)], {
@@ -740,16 +763,15 @@ export const RegressionTwinServices: Story = {
 	},
 	play: async ({ canvas }) => {
 		await canvas.findByText("운영 키");
-		await waitFor(() => expect(isWhole(canvas.getByText(PRODUCTION))).toBe(true));
-		await waitFor(() => expect(isWhole(canvas.getByText(STAGING))).toBe(true));
-		expect(canvas.getByRole("button", { name: `Editorial AI (${PRODUCTION}) 키 추가` })).toHaveTextContent(/^키 추가$/);
+		await waitFor(() => expect(isWhole(canvas.getByText(`Editorial AI (${PRODUCTION})`))).toBe(true));
 
 		const editing = await openEditKeyDialog(canvas, "운영 키");
 		await waitFor(() => expect(isWhole(within(editing).getByText(PRODUCTION))).toBe(true));
 		await userEvent.click(within(editing).getByRole("button", { name: "취소" }));
 		await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
 
-		const creating = await openCreateKeyDialog(canvas, `Editorial AI (${STAGING}) 키 등록`);
+		const creating = await openCreateKeyDialog(canvas, "editorial 키 추가");
+		await pickProvider(creating, `Editorial AI (${STAGING})`);
 		await waitFor(() => expect(isWhole(within(creating).getByText(STAGING))).toBe(true));
 		await userEvent.type(within(creating).getByLabelText("이름"), "시험 키");
 		await userEvent.type(within(creating).getByLabelText("비밀 키"), "sk-staging-2222");
@@ -781,7 +803,7 @@ export const RegressionDialogFocus: Story = {
 		return <ToolsKeysHost client={client} />;
 	},
 	play: async ({ canvas }) => {
-		const dialog = within(await openCreateKeyDialog(canvas, "OpenAI 키 등록"));
+		const dialog = within(await openCreateKeyDialog(canvas, "AI 키 등록"));
 		const name = dialog.getByLabelText("이름");
 		const secret = dialog.getByLabelText("비밀 키");
 		const check = dialog.getByRole("button", { name: "연결 확인" });
@@ -823,7 +845,7 @@ export const RegressionEnterSubmits: Story = {
 		return <ToolsKeysHost client={client} />;
 	},
 	play: async ({ canvas }) => {
-		const dialog = within(await openCreateKeyDialog(canvas, "OpenAI 키 등록"));
+		const dialog = within(await openCreateKeyDialog(canvas, "AI 키 등록"));
 		await userEvent.type(dialog.getByLabelText("비밀 키"), "sk-enter-1234");
 		const name = dialog.getByLabelText("이름");
 		await userEvent.type(name, "번역용");
@@ -837,13 +859,14 @@ export const RegressionEnterSubmits: Story = {
 };
 
 export const RegressionEnglishDialog: Story = {
-	name: "회귀: 영어 화면에서는 키 대화창의 닫기와 값 보기 버튼 이름도 영어다",
+	name: "회귀: 영어 화면에서는 키 대화창의 공급자 칸과 닫기 · 값 보기 버튼 이름도 영어다",
 	render: () => {
 		const [client] = useState(() => createKeysClient([]));
 		return <ToolsKeysHost client={client} language="en" />;
 	},
 	play: async ({ canvas }) => {
-		const dialog = within(await openCreateKeyDialog(canvas, "Add OpenAI key"));
+		const dialog = within(await openCreateKeyDialog(canvas, "Add AI key"));
+		await waitFor(() => expect(dialog.getByRole("combobox", { name: "Provider" })).toBeVisible());
 		const toggle = dialog.getByRole("button", { name: "Show value" });
 		await userEvent.click(toggle);
 		expect(toggle).toHaveAccessibleName("Hide value");

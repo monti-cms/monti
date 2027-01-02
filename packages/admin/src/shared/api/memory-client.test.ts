@@ -638,6 +638,33 @@ describe("설정 · 키 · 템플릿 · 로그인", () => {
 		expect(await client.keys.check({ service: "mail", secret: "sk-1234" })).toEqual({ ok: true });
 	});
 
+	it("API 주소를 받는 서비스의 키만 공개 https 주소를 정리해 저장하고 고치며, 나머지는 core처럼 거절한다", async () => {
+		const client = createMemoryClient();
+		const service = "openai-compatible";
+		const base_url = "https://api.moonshot.ai/v1";
+		const key = await client.keys.create({ service, name: "새 호환 키", secret: "sk-1", base_url: ` ${base_url}/ ` });
+		const plain = await client.keys.create({ service: "openai", name: "새 키", secret: "sk-1" });
+		expect([key.base_url, plain.base_url]).toEqual([base_url, null]);
+		expect((await client.keys.update({ id: key.id, name: "이름만" })).base_url).toBe(base_url);
+		const moved = await client.keys.update({ id: key.id, name: "주소도", base_url: "https://llm.example.com" });
+		expect(moved.base_url).toBe("https://llm.example.com");
+		expect(await client.keys.check({ id: key.id })).toEqual({ ok: true });
+		expect(await client.keys.check({ service, secret: "sk-1", base_url })).toEqual({ ok: true });
+		expect(
+			await Promise.all(
+				[
+					client.keys.create({ service, name: "주소 없음", secret: "sk-1" }),
+					client.keys.create({ service, name: "로컬", secret: "sk-1", base_url: "https://localhost/v1" }),
+					client.keys.create({ service: "openai", name: "공식", secret: "sk-1", base_url }),
+					client.keys.update({ id: key.id, name: "빈 주소", base_url: "" }),
+					client.keys.update({ id: plain.id, name: "공식", base_url }),
+					client.keys.check({ service, secret: "sk-1" }),
+					client.keys.check({ id: plain.id, base_url }),
+				].map(codeOf),
+			),
+		).toEqual(Array.from({ length: 7 }, () => "BAD_REQUEST"));
+	});
+
 	it("템플릿을 만들고 컬렉션으로 거르고 고치고 지운다", async () => {
 		const client = createMemoryClient();
 		const content = { blocks: [] };
