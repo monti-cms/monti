@@ -5,7 +5,7 @@ import { usePluginApi } from "../../../entities/plugin/api/plugin-api.ts";
 import { notifyEditorSessionEnd, notifyEntryCreated } from "../../../entities/plugin/model/entry-created.ts";
 import { usePlugins } from "../../../entities/plugin/ui/plugins-provider.tsx";
 import { usePublishCopy } from "../../../entities/schema/ui/publish-copy.tsx";
-import type { PublicationReview } from "../../../shared/api/publication-review.ts";
+import type { CaptureOwnSave, PublicationReview } from "../../../shared/api/publication-review.ts";
 import { errorMessage, useMessages } from "../../../shared/i18n/i18n.tsx";
 import type { EditorDraft } from "../model/editor-model.ts";
 import { isBusy, isNewEntry } from "../model/editor-session.ts";
@@ -32,6 +32,7 @@ export interface UseEditorControllerInput {
 	reservePreviewTab?: () => Window | null;
 	/** 라우터가 이동하기 전에 이 편집기에 나가도 되는지 묻게 등록하는 곳. */
 	leaveGuard?: LeaveGuard;
+	captureOwnSave?: CaptureOwnSave;
 	/** 새 글이 첫 저장으로 글이 되었다. 주소가 그 글로 바뀌어도 같은 세션을 잇게 한다. */
 	adopt: (entry: Entry) => void;
 	pushToast: (toast: Omit<EditorToast, "id">) => void;
@@ -51,6 +52,7 @@ export function useEditorController({
 	onPreview,
 	reservePreviewTab,
 	leaveGuard,
+	captureOwnSave,
 	adopt,
 	pushToast,
 }: UseEditorControllerInput) {
@@ -83,6 +85,7 @@ export function useEditorController({
 		detailQueryKey: data.detailQueryKey,
 		autosaveDelayMs,
 		handlers: {
+			captureOwnSave,
 			created: (entry) => {
 				adopt(entry);
 				onOpenEntry({ id: entry.id, locale: entry.locale, replace: true });

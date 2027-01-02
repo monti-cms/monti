@@ -4,6 +4,7 @@ import type { Entry } from "../../../data/types.ts";
 import { NEW_ENTRY } from "../../../entities/entry/model/entry.ts";
 import { MediaWorkspace } from "../../../entities/media/ui/media-workspace.tsx";
 import { PublishCopyScope, usePublishCopy } from "../../../entities/schema/ui/publish-copy.tsx";
+import type { CaptureOwnSave } from "../../../shared/api/publication-review.ts";
 import { useMessages } from "../../../shared/i18n/i18n.tsx";
 import { isDirty, saveStatus } from "../model/editor-session.ts";
 import { EditorDialogs, EditorToastView } from "./editor-states.tsx";
@@ -31,6 +32,7 @@ export interface EntrySideEditorProps {
 	onOpenEntry: (next: { id: string; locale?: string; replace?: boolean }) => void;
 	/** 라우터가 이동하기 전에 이 편집기에 나가도 되는지 묻게 등록하는 곳. */
 	leaveGuard?: LeaveGuard;
+	captureOwnSave?: CaptureOwnSave;
 }
 
 /** `body: false` 컬렉션(`tags` 등)을 목록 화면 오른쪽 상세 패널(`FloatingPanel`)에서 바로 편집한다. */
@@ -67,6 +69,7 @@ function SideEditor({
 	onClose,
 	onOpenEntry,
 	leaveGuard,
+	captureOwnSave,
 	adopt,
 	pushToast,
 }: SideEditorProps) {
@@ -83,6 +86,7 @@ function SideEditor({
 		onOpenEntry,
 		onOpenSettings: () => undefined,
 		leaveGuard,
+		captureOwnSave,
 		adopt,
 		pushToast,
 	});
