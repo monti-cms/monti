@@ -181,19 +181,23 @@ it("CLI-BOOT-9 `DATABASE_URL`이 없으면 DB 연결을 거절한다", async () 
 
 it("CLI-BOOT-10 실행 중 오류가 나도 오류를 그대로 전달하고 DB 연결을 닫는다", async () => {
 	const { url } = await database();
-	const failure = new Error("콜백이 실패한다");
-	const used: Kysely<Database>[] = [];
-
-	const running = withMonti({ project: project(), env: { DATABASE_URL: url } }, async ({ db }) => {
-		used.push(db);
-		throw failure;
-	});
-
-	// CLI-BOOT-10.1
-	await expect(running).rejects.toBe(failure);
-	// 콜백이 한 번도 쿼리하지 않아 Kysely가 연결을 열지 않았으므로, 닫힌 것은 `withDb`가 직접 닫은 pg 풀이다.
-	// CLI-BOOT-10.2
-	await expect(sql`select 1`.execute(used[0])).rejects.toThrow("Cannot use a pool after calling end on the pool");
+	const failures = [
+		new Error("콜백이 실패한다"),
+		Object.assign(new Error("외부 서비스 연결 실패"), { code: "ECONNREFUSED" }),
+		Object.assign(new Error("콜백 SQL 오류"), { code: "3D000" }),
+	];
+	for (const failure of failures) {
+		const used: Kysely<Database>[] = [];
+		const running = withMonti({ project: project(), env: { DATABASE_URL: url } }, async ({ db }) => {
+			used.push(db);
+			throw failure;
+		});
+		// CLI-BOOT-10.1
+		await expect(running).rejects.toBe(failure);
+		// 콜백이 쿼리하지 않았어도 실제 연결 풀은 닫힌다.
+		// CLI-BOOT-10.2
+		await expect(sql`select 1`.execute(used[0])).rejects.toThrow("Cannot use a pool after calling end on the pool");
+	}
 });
 
 it("CLI-BOOT-11 콜백이 끝난 뒤에도 진행 중인 이벤트 구독자의 DB 작업이 끝날 때까지 연결을 유지한다", async () => {

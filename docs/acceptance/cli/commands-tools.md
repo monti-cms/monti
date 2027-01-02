@@ -10,7 +10,7 @@
 | `monti prepare` | DB 연결 없이 `monti.config.ts`의 플러그인에서 `./admin`·`./admin.css`를 판별해 `.monti/admin-plugins.ts`·`.monti/admin.css`를 생성하고 결과 JSON을 출력한다 | 프로젝트 밖 `--out`·설정 파일 누락 시 `1`, `--dry-run`·값 없는 `--out`·남는 인자 시 `2` |
 | `bin.mjs` | 실제 프로세스 진입점에서 `.env.local`·`.env` 값을 `process.env`에 채우고 단일 `jiti` 로더와 표준 입력(`--input -`) 파이프를 연결해 명령을 실행한다 | 오류 시 `process.exitCode` 반영 |
 
-> **공통 계약**: 어떤 명령이든 오류 출력(`stderr`)에는 `DATABASE_URL`의 연결 비밀번호와 `MONTI_SECRET` 원문이 나오지 않는다(`CLI-TLS-17`).
+> **공통 계약**: 어떤 명령이든 오류 출력(`stderr`)에는 `DATABASE_URL`의 연결 비밀번호와 `MONTI_SECRET` 원문이 나오지 않는다(`CLI-TLS-17`). DB에 연결하는 명령은 최초 연결에서 DB가 없거나 연결이 거절되면 안전한 확인 안내와 `1`로 끝난다(`CLI-TLS-21`).
 
 ---
 
@@ -154,6 +154,18 @@
   - `CLI-TLS-20.1` 세 실행 모두 종료 코드 `0`이고 `stdout` JSON은 실제 적용한 SQL 파일 이름 배열이다.
   - `CLI-TLS-20.2` 버전 기록이 없는 선언 컬렉션이 있는 경우에만 `stderr`에 그 컬렉션 이름과 운영 SQL 마이그레이션 확인 안내가 있다. 스냅샷 없는 기존 테이블에 초기 SQL을 자동 생성·적용하라는 안내는 하지 않는다.
   - `CLI-TLS-20.3` 모든 선언 컬렉션이 기록됐거나 선언 컬렉션이 없는 경우 그 경고는 없다.
+
+</details>
+
+<details>
+<summary><strong><code>CLI-TLS-21</code></strong> DB에 연결하지 못하면 명령 실행 전에 무엇을 확인할지 알려 준다</summary>
+
+- **전제**: 운영 설정 및 저장소 어댑터를 갖춘 프로젝트의 `DATABASE_URL`에 아직 없는 DB 또는 연결을 거절하는 PostgreSQL 주소가 들어 있다. 접속 비밀번호와 `MONTI_SECRET`도 설정되어 있다.
+- **행동**: 각 경우에 DB 연결이 필요한 `monti migrate up`, `monti migrate status`, `monti entries list`, `monti clean-files`를 독립 실행한다.
+- **결과**:
+  - `CLI-TLS-21.1` 종료 코드는 `1`이며 `stdout`은 비어 있다.
+  - `CLI-TLS-21.2` `stderr`는 DB 생성 또는 PostgreSQL 서버 확인과 `DATABASE_URL` 확인 안내를 한 줄로 출력한다.
+  - `CLI-TLS-21.3` 안내에 접속 비밀번호·`MONTI_SECRET`·스택 추적·임의의 DB 이름을 끼워 넣은 실행 명령을 포함하지 않는다.
 
 </details>
 

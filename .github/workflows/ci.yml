@@ -208,6 +208,11 @@ jobs:
           node-version: 24
           cache: pnpm
       - run: pnpm install --frozen-lockfile
+      # 예제 파일만 바뀌어도 개발 서버의 실제 DB 연결 실패 안내를 검증한다.
+      - name: check example startup diagnostics
+        env:
+          TEST_DATABASE_URL: postgres://postgres:postgres@127.0.0.1:5432/postgres
+        run: pnpm --filter @monti-cms/cli exec vitest run src/commands/example-startup.test.ts
       # 운영 사이트와 같은 마이그레이션을 거쳐 실제 Next.js 빌드를 실행한다.
       - name: build example blog
         env:
