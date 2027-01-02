@@ -180,6 +180,7 @@ export const en: Messages = {
 		searchPlaceholder: "Search",
 		searchClose: "Close search",
 		loadErrorTitle: "Failed to load entries",
+		refreshErrorTitle: "Couldn't refresh the list. Showing the previous list.",
 		retry: "Retry",
 		loading: "Loading…",
 		booleanYes: "Yes",
