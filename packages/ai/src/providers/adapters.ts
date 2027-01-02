@@ -6,6 +6,7 @@ import { createOpenRouter } from "@openrouter/ai-sdk-provider";
 import type { LanguageModel } from "ai";
 import { AI_PROVIDERS } from "../db/settings";
 import { safeBaseUrl } from "./guard";
+import { modelsOf } from "./model-list";
 import { createPublicFetch, type Network } from "./public-fetch";
 import type { AiProviderId, CreateModelOptions, ProviderRequestOptions } from "./types";
 
@@ -37,6 +38,9 @@ const CHECK_PATHS: Record<AiProviderId, string> = {
 	openrouter: "/key",
 	"openai-compatible": "/models",
 };
+
+/** 키 연결 확인과 모델 목록 조회의 기본 제한 시간. 오래 이어지는 답변(`createModel`)에는 걸지 않는다. */
+const REQUEST_TIMEOUT_MS = 15_000;
 
 /** 모든 공급자 요청에서 리다이렉트를 차단하는 `fetch` 래퍼. `send`를 주지 않으면 호출 시점의 전역 `fetch`를 쓴다. */
 function noRedirectFetch(send?: typeof fetch): typeof fetch {
@@ -93,8 +97,8 @@ function authHeaders(service: AiProviderId, secret: string): Record<string, stri
 
 /**
  * `service` 공급자 API의 `path`에 `secret`으로 `GET` 요청을 보내 JSON 본문을 돌려준다. 리다이렉트는 따라가지 않고 거절한다(인증
- * 헤더가 다른 곳으로 가지 않게). 요청이 실패하거나 `2xx`가 아니면 오류를 던지며, 오류에는 키도 응답 본문도 담지 않는다.
- * `signal`이 취소되면 그 취소 사유를 그대로 던진다.
+ * 헤더가 다른 곳으로 가지 않게). 요청이 실패하거나, `2xx`가 아니거나, 제한 시간(`timeoutMs`) 안에 본문을 다 받지 못하면 오류를
+ * 던지며, 오류에는 키도 응답 본문도 담지 않는다. `signal`이 취소되면 그 취소 사유를 그대로 던진다.
  */
 export async function requestProvider(
 	service: AiProviderId,
@@ -103,30 +107,36 @@ export async function requestProvider(
 	options: ProviderRequestOptions = {},
 ): Promise<unknown> {
 	const { baseURL, fetch: send } = endpointOf(service, options);
-	const init = { headers: authHeaders(service, secret), signal: options.signal };
-	const response = await send(`${baseURL}${path}`, init).catch(() => {
-		if (options.signal?.aborted) throw options.signal.reason;
-		throw new Error(`"${service}" 공급자 API에 연결하지 못했습니다`);
-	});
+	const timeout = AbortSignal.timeout(options.timeoutMs ?? REQUEST_TIMEOUT_MS);
+	const signal = options.signal === undefined ? timeout : AbortSignal.any([options.signal, timeout]);
+	function fail(reason: string): never {
+		options.signal?.throwIfAborted();
+		throw new Error(`"${service}" 공급자 API${timeout.aborted ? "가 제한 시간 안에 답하지 않았습니다" : reason}`);
+	}
+	const init = { headers: authHeaders(service, secret), signal };
+	const response = await send(`${baseURL}${path}`, init).catch(() => fail("에 연결하지 못했습니다"));
 	if (!response.ok) {
 		await response.body?.cancel().catch(() => undefined);
 		throw new Error(`"${service}" 공급자 API가 ${response.status} 오류로 응답했습니다`);
 	}
-	return response.json().catch(() => {
-		if (options.signal?.aborted) throw options.signal.reason;
-		throw new Error(`"${service}" 공급자 API 응답을 해석하지 못했습니다`);
-	});
+	return response.json().catch(() => fail(" 응답을 해석하지 못했습니다"));
 }
 
 /**
  * 내장 AI 공급자 5종의 키 서비스. `check`는 공급자의 확인 경로에 비밀값으로 요청해, 키가 맞으면 끝나고 아니면 오류를 던진다.
- * `openai-compatible`만 키마다 API 주소를 받는다.
+ * `openai-compatible`만 키마다 API 주소를 받고, 오류를 `200`으로 답하는 서버가 있어 응답이 모델 목록인지도 본다. `timeoutMs`는 확인
+ * 한 번의 제한 시간이다.
  */
-export function createAiKeyServices(send?: typeof fetch, network?: Network): KeyServiceDefinition[] {
+export function createAiKeyServices(
+	send?: typeof fetch,
+	network?: Network,
+	timeoutMs?: number,
+): KeyServiceDefinition[] {
 	return AI_PROVIDERS.map((service) => {
 		async function check(secret: string, context?: KeyCheckContext): Promise<void> {
-			const options = { fetch: send, network, baseUrl: context?.baseUrl };
-			await requestProvider(service, secret, CHECK_PATHS[service], options);
+			const options = { fetch: send, network, baseUrl: context?.baseUrl, timeoutMs };
+			const body = await requestProvider(service, secret, CHECK_PATHS[service], options);
+			if (service === "openai-compatible") modelsOf(service, body);
 		}
 		const baseUrl = service === "openai-compatible" ? { baseUrl: true } : {};
 		return { service, label: LABELS[service], ...baseUrl, check };

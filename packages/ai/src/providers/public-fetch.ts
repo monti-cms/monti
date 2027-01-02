@@ -47,7 +47,8 @@ function ignoreLateError(): void {}
 /** 검증된 `addresses`로 연 TLS 연결. 원래 호스트의 이름으로 SNI를 보내고 인증서를 검증한다. */
 async function openSocket(url: URL, addresses: string[], network: Network, signal: AbortSignal): Promise<Socket> {
 	const host = hostOf(url);
-	const tcp = network.connect(addresses, Number(url.port) || 443).on("error", ignoreLateError);
+	const port = url.port === "" ? 443 : Number(url.port);
+	const tcp = network.connect(addresses, port).on("error", ignoreLateError);
 	try {
 		await once(tcp, "connect", { signal });
 		// SNI에는 IP를 담을 수 없다(RFC 6066): 호스트가 IP면 비우고, 인증서는 `host`로 확인한다.

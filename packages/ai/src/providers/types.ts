@@ -25,6 +25,8 @@ interface TransportOptions {
 export interface ProviderRequestOptions extends TransportOptions {
 	baseUrl?: string | null;
 	signal?: AbortSignal;
+	/** 요청을 시작해 응답 본문을 다 받기까지의 제한 시간. 주지 않으면 15초다. */
+	timeoutMs?: number;
 }
 
 /** `createModel`의 입력: 공급자, 키 원문, 모델 ID. `openai-compatible`이면 `baseUrl`이 있어야 하고, 다른 공급자는 쓰지 않는다. */

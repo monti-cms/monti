@@ -1,5 +1,8 @@
 import { BlockList, isIP } from "node:net";
 
+/** core가 저장하는 `base_url`의 최대 글자 수. */
+const MAX_URL_LENGTH = 2048;
+
 /** 공개 인터넷의 서버가 쓰지 않는 IPv4 대역(IANA 특수 목적 주소): 사설망·루프백·링크 로컬·CGNAT·문서용·멀티캐스트·예약. */
 const RESERVED_IPV4: readonly [network: string, prefix: number][] = [
 	["0.0.0.0", 8],
@@ -57,15 +60,16 @@ export function hostOf(url: URL): string {
 
 /**
  * `baseUrl`을 요청 경로를 붙일 모양(끝의 `/` 없음)으로 돌려준다. 자격 증명·쿼리·해시가 없는 `https:` 주소가 아니거나, 호스트가 공개
- * IP가 아닌 IP면 `undefined`다. 이름이 가리키는 IP는 요청할 때 `publicAddressesOf`로 확인한다.
+ * IP가 아닌 IP거나, 포트가 `0`이거나, 주소가 너무 길면 `undefined`다. 이름이 가리키는 IP는 요청할 때 `publicAddressesOf`로 확인한다.
  */
 export function safeBaseUrl(baseUrl: string): string | undefined {
-	if (/[\s?#]/.test(baseUrl) || !URL.canParse(baseUrl)) return undefined;
+	if (baseUrl.length > MAX_URL_LENGTH || /[\s?#]/.test(baseUrl) || !URL.canParse(baseUrl)) return undefined;
 	const url = new URL(baseUrl);
 	if (url.protocol !== "https:" || url.username + url.password !== "") return undefined;
 	const host = hostOf(url);
 	if (isIP(host) !== 0 && !isPublicIp(host)) return undefined;
-	return url.href.replace(/\/+$/, "");
+	const normalized = url.href.replace(/\/+$/, "");
+	return url.port === "0" || normalized.length > MAX_URL_LENGTH ? undefined : normalized;
 }
 
 /**

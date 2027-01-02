@@ -90,6 +90,8 @@ const UNUSABLE_URLS = {
 	"자격 증명": "https://user@llm.example.com/v1",
 	쿼리: "https://llm.example.com/v1?a=1",
 	해시: "https://llm.example.com/v1#a",
+	"포트 0": "https://llm.example.com:0/v1",
+	"정리하면 2,048자를 넘는 한글 경로": `https://llm.example.com/${"가".repeat(260)}`,
 	"사설 IPv4": "https://10.0.0.1/v1",
 	"메타데이터 IP": "https://169.254.169.254/v1",
 	"IPv4를 품은 IPv6": "https://[::ffff:127.0.0.1]/v1",
@@ -142,7 +144,7 @@ it("AI-PRV-9 검증한 IP로만 연결하고 원래 호스트 이름으로 인�
 	const hosts: (string | undefined)[] = [];
 	const listener: RequestListener = (request, response) => {
 		hosts.push(request.headers.host);
-		response.setHeader("content-type", "application/json").end("{}");
+		response.setHeader("content-type", "application/json").end('{"data":[]}');
 	};
 	web = await openTlsWeb("llm.example.com", listener);
 	const answers = [[PUBLIC_IP], ["127.0.0.1"]];
@@ -178,18 +180,22 @@ it("AI-PRV-10 OpenAI 호환 API가 리다이렉트나 오류로 답하면 키와
 		paths.push(request.url ?? "");
 		const secret = secretOf(request.headers);
 		if (secret === "sk-redirected") response.writeHead(302, { location: "/elsewhere" }).end();
+		else if (secret === "sk-ok-status") response.end(JSON.stringify({ error: { message: `내부 본문: ${secret}` } }));
 		else response.writeHead(401).end(`내부 본문: ${secret}`);
 	});
 	web.trust();
 	const redirected = await checkError("sk-redirected", BASE_URL, web.network);
 	const refused = await checkError("sk-must-not-leak", BASE_URL, web.network);
+	const errorBody = await checkError("sk-ok-status", BASE_URL, web.network);
 
 	// AI-PRV-10.1
-	expect([redirected, refused].map((error) => error instanceof Error)).toEqual([true, true]);
+	expect([redirected, refused, errorBody].map((error) => error instanceof Error)).toEqual([true, true, true]);
 	// AI-PRV-10.2
-	expect(paths).toEqual(["/v1/models", "/v1/models"]);
+	expect(paths).toEqual(["/v1/models", "/v1/models", "/v1/models"]);
 	// AI-PRV-10.3
 	expect(["sk-must-not-leak", "내부 본문"].map((text) => exposes(refused, text))).toEqual([false, false]);
+	// AI-PRV-10.3
+	expect(["sk-ok-status", "내부 본문"].map((text) => exposes(errorBody, text))).toEqual([false, false]);
 });
 
 it("AI-PRV-11 OpenAI 호환 API의 답변을 도착하는 대로 받고 취소하면 연결을 끊는다", async () => {

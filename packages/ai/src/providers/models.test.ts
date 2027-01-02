@@ -160,17 +160,20 @@ it("AI-MDL-4 모델 목록 조회 요청이 3xx 리다이렉트를 받으면 따
 
 it("AI-MDL-5 공급자가 오류 응답을 돌려주면 모델 목록 조회가 실패하고 오류에 키 원문이 노출되지 않는다", async () => {
 	const keyId = await createKey("openai", "sk-stored-must-not-leak");
-	fake.reply((request) => ({ status: 500, body: { error: `받은 키: ${secretOf(request.headers)}` } }));
-
-	const error = await list(keyId).then(
-		() => null,
-		(thrown: unknown) => thrown,
-	);
+	const errors: unknown[] = [];
+	for (const status of [500, 200]) {
+		fake.reply((request) => ({ status, body: { error: `받은 키: ${secretOf(request.headers)}` } }));
+		const error = await list(keyId).then(
+			() => null,
+			(thrown: unknown) => thrown,
+		);
+		errors.push(error);
+	}
 
 	// AI-MDL-5.1
-	expect(error).toBeInstanceOf(Error);
+	expect(errors.map((error) => error instanceof Error)).toEqual([true, true]);
 	// AI-MDL-5.2
-	expect(exposes(error, "sk-stored-must-not-leak")).toBe(false);
+	expect(errors.map((error) => exposes(error, "sk-stored-must-not-leak"))).toEqual([false, false]);
 });
 
 it("AI-MDL-6 signal이 취소되면 모델 목록 조회 요청을 중단한다", async () => {
