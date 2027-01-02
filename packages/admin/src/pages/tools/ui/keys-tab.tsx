@@ -90,7 +90,7 @@ export function KeysTab({ pluginTabs, onNotify }: KeysTabProps) {
 	};
 
 	const renderBody = () => {
-		if (keysQuery.isError || servicesQuery.isError) {
+		if (keysQuery.isLoadingError || servicesQuery.isLoadingError) {
 			return (
 				<div className="py-6">
 					<Banner tone="error">

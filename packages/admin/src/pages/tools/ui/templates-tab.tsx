@@ -102,7 +102,7 @@ export function TemplatesTab({
 				</output>
 			);
 		}
-		if (templatesQuery.isError) {
+		if (templatesQuery.isLoadingError) {
 			return (
 				<div className="py-6">
 					<Banner tone="error">

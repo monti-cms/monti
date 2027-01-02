@@ -356,6 +356,17 @@
 </details>
 
 <details>
+<summary><strong><code>ADM-TLS-45</code></strong> <code>[story]</code> 백그라운드 API 키 재조회에 실패해도 기존 목록을 유지한다</summary>
+
+- **전제**: `keys.list` · `keys.services`의 정상 응답으로 API 키 목록이 표시되어 있다
+- **행동**: 화면을 다시 조회하면서 `keys.list`, `keys.services`를 각각 단독으로 실패시킨 뒤 다음 재조회에서 변경된 정상 응답을 받는다
+- **결과**:
+  - `ADM-TLS-45.1` 각 재조회 실패 후에도 기존 키 목록과 서비스 구역이 표시되며 초기 조회 오류 화면으로 덮이지 않는다
+  - `ADM-TLS-45.2` 다음 재조회가 성공하면 변경된 정상 키 목록이 표시된다
+
+</details>
+
+<details>
 <summary><strong><code>ADM-TLS-44</code></strong> <code>[story]</code> 저장된 키의 공급자를 바꾸면 새 비밀 키를 받아 연결을 확인하고 저장한다</summary>
 
 - **전제**: `openai` 키(`작업용 OpenAI`)의 수정 대화창이 열려 있고 `비밀 키`에 값을 적어 두었다
@@ -454,6 +465,17 @@
 - **결과**:
   - `ADM-TLS-23.1` 처음에 조회 오류 안내와 `다시 시도` 버튼이 표시된다
   - `ADM-TLS-23.2` `다시 시도` 클릭 후 템플릿 목록이 정상 표시된다
+
+</details>
+
+<details>
+<summary><strong><code>ADM-TLS-46</code></strong> <code>[story]</code> 백그라운드 템플릿 재조회에 실패해도 기존 목록을 유지한다</summary>
+
+- **전제**: `templates.list` · `schema.get`의 정상 응답으로 템플릿 목록이 표시되어 있다
+- **행동**: 화면을 다시 조회하면서 `templates.list`, `schema.get`를 각각 단독으로 실패시킨 뒤 다음 재조회에서 변경된 정상 응답을 받는다
+- **결과**:
+  - `ADM-TLS-46.1` 각 재조회 실패 후에도 기존 템플릿 목록과 컬렉션 이름이 표시되며 초기 조회 오류 화면으로 덮이지 않는다
+  - `ADM-TLS-46.2` 다음 재조회가 성공하면 변경된 정상 템플릿 목록이 표시된다
 
 </details>
 
