@@ -4,7 +4,7 @@
 
 | 액션 | 하는 일 | 주요 거절 |
 |---|---|---|
-| `folders.create` | `scope`(컬렉션 키 또는 `"media"`)에 폴더 생성(`parent_id` 선택, `created_at` 반환) | 없는 `scope`·빈 `name`·잘못된 부모 `BAD_REQUEST`, 같은 위치 이름 중복(동시 생성 포함) `CONFLICT` |
+| `folders.create` | `scope`(컬렉션 키 또는 `"media"`)에 폴더 생성(`parent_id` 선택, `created_at` 반환) | 없는 `scope`·빈 `name`·잘못된 부모 `BAD_REQUEST`, 같은 위치 이름 중복(동시 생성 포함)·삭제된 컬렉션에 대한 이전 요청 `CONFLICT` |
 | `folders.list` | 지정한 `scope`의 활성 폴더 목록을 돌려준다 | 없음 |
 | `folders.update` | 폴더 `name`·`parent_id`(`null`=루트) 변경(변경 항목 없으면 그대로 반환) | 빈 `name`·순환 이동(동시 이동 포함)·다른 범위 부모 `BAD_REQUEST`, 휴지통·미존재 `NOT_FOUND`, 이름 중복 `CONFLICT` |
 
@@ -116,6 +116,29 @@
 - **결과**:
   - `FLD-CRT-9.1` `folders` 테이블에서 버릴 부모 폴더에 `trashed_at`이 설정된다
   - `FLD-CRT-9.2` `folders` 테이블에 버릴 부모 폴더를 `parent_id`로 두고 `trashed_at`이 `null`인 행이 없다
+
+</details>
+
+<details>
+<summary><strong><code>FLD-CRT-10</code></strong> 삭제된 컬렉션을 오래된 화면에서 선택해도 새 폴더가 생기지 않는다</summary>
+
+- **전제**: 같은 DB를 사용하는 두 엔진이 있고 한쪽 실제 적용 정의에서 컬렉션을 제거한다.
+- **행동**: 이전 엔진에서 제거된 `scope`로 `folders.create`를 실행하고, 그대로 존재하는 컬렉션과 `"media"`로도 생성한다.
+- **결과**:
+  - `FLD-CRT-10.1` 제거된 컬렉션의 생성은 `CONFLICT`로 거절된다.
+  - `FLD-CRT-10.2` 제거된 컬렉션의 `folders` 행은 원래 그대로이다.
+  - `FLD-CRT-10.3` 남은 컬렉션과 `"media"` 범위에는 폴더가 정상적으로 만들어진다.
+
+</details>
+
+<details>
+<summary><strong><code>FLD-CRT-11</code></strong> 컬렉션 삭제와 폴더 생성이 겹쳐도 삭제된 컬렉션에 새 폴더를 만들지 않는다</summary>
+
+- **전제**: 같은 DB를 사용하는 두 엔진이 있고 컬렉션이 존재한다.
+- **행동**: 그 컬렉션의 `folders.create`와 컬렉션 제거(`schema.update` 또는 운영 마이그레이션)를 각각 먼저 시작하여 실제 DB 작업이 겹치게 실행한다.
+- **결과**:
+  - `FLD-CRT-11.1` 생성이 먼저 진행되면 컬렉션 제거 작업은 생성 트랜잭션이 커밋된 뒤 적용되고 생성은 성공한다.
+  - `FLD-CRT-11.2` 컬렉션 제거가 먼저 진행되는 동안 이전 엔진의 생성은 `CONFLICT`로 거절되고 해당 컬렉션에 새 `folders` 행이 남지 않는다.
 
 </details>
 

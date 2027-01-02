@@ -5,6 +5,7 @@ import type { WriteContext } from "../../engine/types";
 import { tablesOf } from "../entries/tables";
 import { lockStorageKey, queueLooseFilesNow } from "../media/queries";
 import { requireMediaUsesReady } from "../media/use-guard";
+import { guardWholeSchemaWrite } from "../schema/guard";
 import type { deleteInput } from "./input";
 import { anyOf, findTargets, listedTargets, type TrashRef, type TrashTarget } from "./items";
 import { entryTable, type Tree, treesOf } from "./tree";
@@ -116,6 +117,7 @@ async function lockedTargets(ctx: WriteContext, input: DeleteInput): Promise<Tra
 
 /** 휴지통 항목을 함께 들어간 것과 함께 영구 삭제한다. */
 export async function deleteItems(input: DeleteInput, ctx: WriteContext): Promise<TrashRef | TrashRef[]> {
+	await guardWholeSchemaWrite(ctx);
 	const targets = await lockedTargets(ctx, input);
 	const trees = await treesOf(ctx, targets);
 	const media = trees.flatMap((tree) => tree.media);

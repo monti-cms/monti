@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { coreMigrations, type Database, migrate } from "@monti-cms/core";
-import type { Kysely } from "kysely";
+import { type Kysely, sql } from "kysely";
 import { expect, it } from "vitest";
 import { createTestDatabase, recordedMigrations, searchPath } from "../../__test__/database";
 import type { AiDatabase } from "../types";
@@ -26,11 +26,11 @@ it("AI-SCH-6 기존 기본 AI 모델의 연결 대상을 보존하는 마이그�
 	const preserved = [];
 	const bindings = [];
 	const migrations = [];
-	for (const scenario of cases) {
-		const fixture = await createTestDatabase();
-		const db = fixture.db as Kysely<Database & AiDatabase>;
-		try {
-			await migrate(fixture.db, "@monti-cms/core", coreMigrations);
+	const fixture = await createTestDatabase();
+	const db = fixture.db as Kysely<Database & AiDatabase>;
+	try {
+		await migrate(fixture.db, "@monti-cms/core", coreMigrations);
+		for (const scenario of cases) {
 			await migrate(fixture.db, "@monti-cms/ai", [initial]);
 			await db
 				.insertInto("api_keys")
@@ -56,6 +56,9 @@ it("AI-SCH-6 기존 기본 AI 모델의 연결 대상을 보존하는 마이그�
 			const messages = () => db.selectFrom("ai.messages").selectAll().execute();
 			const previous = await Promise.all([settings(), conversation(), messages()]);
 			const path = await searchPath(fixture.db);
+			const before = (await recordedMigrations(fixture.db))
+				.filter(([source]) => source === "@monti-cms/ai")
+				.map(([, name]) => name);
 			await migrate(fixture.db, "@monti-cms/ai", [initial, modelTarget]);
 			await migrate(fixture.db, "@monti-cms/ai", [initial, modelTarget]);
 			preserved.push({ before: previous, after: await Promise.all([settings(), conversation(), messages()]) });
@@ -65,19 +68,24 @@ it("AI-SCH-6 기존 기본 AI 모델의 연결 대상을 보존하는 마이그�
 				.executeTakeFirstOrThrow();
 			bindings.push([row.model_service, row.model_base_url]);
 			migrations.push({
+				before,
 				samePath: (await searchPath(fixture.db)) === path,
 				recorded: (await recordedMigrations(fixture.db)).filter(
 					([source, name]) => source === "@monti-cms/ai" && name === "0002-model-target",
 				).length,
 			});
-		} finally {
-			await fixture.drop();
+			// 같은 빈 AI 스키마에서 다음 경우의 실제 마이그레이션을 다시 실행한다. Core는 그대로 둔다.
+			await db.schema.dropSchema("ai").cascade().execute();
+			await sql`delete from migrations where source = ${"@monti-cms/ai"}`.execute(db);
+			await db.deleteFrom("api_keys").where("id", "=", "old-key").execute();
 		}
+	} finally {
+		await fixture.drop();
 	}
 	// AI-SCH-6.1
 	expect(preserved.map(({ after }) => after)).toEqual(preserved.map(({ before }) => before));
 	// AI-SCH-6.2
 	expect(bindings).toEqual(cases.map(({ binding }) => binding));
 	// AI-SCH-6.3
-	expect(migrations).toEqual(cases.map(() => ({ samePath: true, recorded: 1 })));
+	expect(migrations).toEqual(cases.map(() => ({ before: ["0001-initial"], samePath: true, recorded: 1 })));
 });

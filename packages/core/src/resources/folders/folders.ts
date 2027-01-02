@@ -5,6 +5,7 @@ import { MontiError } from "../../engine/errors";
 import { defineRead, defineWrite } from "../../engine/operation";
 import type { ReadContext, WriteContext } from "../../engine/types";
 import { uuidInput } from "../_shared/input";
+import { guardRegisteredCollection } from "../schema/guard";
 
 /** What the folder actions return of a folder. */
 interface Folder {
@@ -40,8 +41,11 @@ const createInput = z.object({
  * 이름이 겹치면 DB 고유 색인이 `CONFLICT`로 막는다.
  */
 async function createFolder(input: z.infer<typeof createInput>, ctx: WriteContext): Promise<Folder> {
-	if (input.scope !== "media" && !Object.hasOwn(ctx.schema.collections, input.scope)) {
-		throw new MontiError("BAD_REQUEST", `"${input.scope}" 범위의 컬렉션이나 미디어가 없다`);
+	if (input.scope !== "media") {
+		if (!Object.hasOwn(ctx.schema.collections, input.scope)) {
+			throw new MontiError("BAD_REQUEST", `"${input.scope}" 범위의 컬렉션이나 미디어가 없다`);
+		}
+		await guardRegisteredCollection(ctx, input.scope);
 	}
 	await lockFolderScope(ctx.db, input.scope);
 	const folder = {
