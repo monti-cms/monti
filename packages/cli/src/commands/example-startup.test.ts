@@ -2,12 +2,11 @@ import { spawn } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { cp, mkdtemp, rm, symlink } from "node:fs/promises";
 import { createRequire } from "node:module";
-import { createServer } from "node:net";
+import { createServer, type Socket } from "node:net";
 import { userInfo } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { sql } from "kysely";
-import pg from "pg";
 import { expect, it } from "vitest";
 import { createTestDatabase } from "../__test__/database";
 
@@ -86,18 +85,54 @@ async function closedPort(): Promise<number> {
 	return address.port;
 }
 
-/** 비밀번호 인증이 설정된 실제 PostgreSQL인지 확인한다. trust 서버의 잘못된 비밀번호는 실패 사례가 아니다. */
-async function requirePasswordRejection(url: URL): Promise<void> {
-	const client = new pg.Client({ connectionString: url.href });
+/** 테스트 DB의 인증 설정과 무관하게 실제 PostgreSQL 연결에 비밀번호 인증 오류를 돌려준다. */
+async function withPasswordRejection<T>(url: URL, run: (url: string) => Promise<T>): Promise<T> {
+	const sockets = new Set<Socket>();
+	// PostgreSQL v3 AuthenticationCleartextPassword와 ErrorResponse 메시지.
+	const challenge = Buffer.from([0x52, 0, 0, 0, 8, 0, 0, 0, 3]);
+	const fields = Buffer.from("SFATAL\0VFATAL\0C28P01\0Mpassword authentication failed\0\0");
+	const rejection = Buffer.alloc(5 + fields.length);
+	rejection[0] = 0x45;
+	rejection.writeInt32BE(4 + fields.length, 1);
+	fields.copy(rejection, 5);
+	const server = createServer((socket) => {
+		sockets.add(socket);
+		socket.once("close", () => sockets.delete(socket));
+		socket.on("error", () => socket.destroy());
+		let buffered = Buffer.alloc(0);
+		let startup = true;
+		socket.on("data", (part) => {
+			buffered = Buffer.concat([buffered, part]);
+			const offset = startup ? 0 : 1;
+			if (buffered.length < offset + 4) return;
+			const length = buffered.readInt32BE(offset);
+			if (length < (startup ? 8 : 5) || length > 10_000) return socket.destroy();
+			if (buffered.length < offset + length) return;
+			if (startup && buffered.readInt32BE(4) === 196608) {
+				startup = false;
+				buffered = buffered.subarray(length);
+				socket.write(challenge);
+			} else if (!startup && buffered[0] === 0x70) {
+				buffered.fill(0);
+				buffered = Buffer.alloc(0);
+				socket.end(rejection);
+			} else {
+				socket.destroy();
+			}
+		});
+	});
+	await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
 	try {
-		await client.connect();
-	} catch (error) {
-		if ((error as { code?: string }).code === "28P01") return;
-		throw new Error("CLI-EX-1에는 비밀번호 인증을 사용하는 로컬 테스트 PostgreSQL이 필요하다");
+		const address = server.address();
+		if (address === null || typeof address === "string") throw new Error("인증 테스트 포트를 열지 못했다");
+		url.hostname = "127.0.0.1";
+		url.port = String(address.port);
+		url.searchParams.set("sslmode", "disable");
+		return await run(url.href);
 	} finally {
-		await client.end();
+		for (const socket of sockets) socket.destroy();
+		await new Promise<void>((resolve) => server.close(() => resolve()));
 	}
-	throw new Error("CLI-EX-1에는 비밀번호 인증을 사용하는 로컬 테스트 PostgreSQL이 필요하다");
 }
 
 it("CLI-EX-1 개발 DB를 준비하지 못하면 실행 방법을 알려 주고 시작하지 않는다", async () => {
@@ -145,12 +180,13 @@ it("CLI-EX-1 개발 DB를 준비하지 못하면 실행 방법을 알려 주고 
 		const denied = address(deniedRole);
 		const wrong = address();
 		wrong.password = wrongPassword;
-		await requirePasswordRejection(wrong);
 		const secret = "test-monti-secret-not-for-display";
 		const results = [];
-		for (const url of [known.href, unsafe.href, unknown.href, refused.href, denied.href, wrong.href, ""]) {
+		for (const url of [known.href, unsafe.href, unknown.href, refused.href, denied.href]) {
 			results.push(await failedDev(dir, url, secret));
 		}
+		results.push(await withPasswordRejection(wrong, (url) => failedDev(dir, url, secret)));
+		results.push(await failedDev(dir, "", secret));
 		const diagnostics = results.map(({ stderr }) => stderr.split("\n").filter((line) => line.startsWith("Monti: ")));
 		const host = known.hostname === "[::1]" ? "::1" : known.hostname;
 		// CLI-EX-1.1
