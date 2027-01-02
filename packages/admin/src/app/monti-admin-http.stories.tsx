@@ -968,6 +968,8 @@ export const RegressionSwitchesBasePathAtOnce: Story = {
 };
 
 const INITIAL_LIST_ERROR = "목록을 불러오지 못했어요";
+const INITIAL_EDITOR_ERROR = "글을 불러오지 못했어요";
+const MISSING_EDITOR = "글을 찾을 수 없어요";
 /** 목록 화면의 첫 묶음만 센다. 사이드바의 컬렉션별 건수 조회는 다른 쿼리다. */
 const isFirstPostBatch = ({ query }: { query: URLSearchParams }) =>
 	query.get("collection") === "posts" && query.get("limit") === "50" && query.get("offset") === "0";
@@ -1000,11 +1002,41 @@ const retryDemoPlugin = defineAdminPlugin({
 
 let retryOnce: StoryServer;
 let retryAlways: StoryServer;
-let showRetryScene: (mode: "once" | "always" | "demo") => void;
+type EditorRetryMode = "editor-once" | "editor-always" | "editor-missing";
+type RetryMode = "once" | "always" | "demo" | EditorRetryMode;
+let showRetryScene: (mode: RetryMode) => void;
+let editorRetry: Record<EditorRetryMode, { server: StoryServer; id: string }>;
 
-/** 공개 진입점 두 연결과 메모리 데모를 각각 새로 연다. */
+function createEditorRetryServer(mode: EditorRetryMode) {
+	const server = createSinglePostServer(`/${mode}/api`, "복구한 작업본");
+	const id = server.client.getSnapshot().entries.find(({ collection }) => collection === "posts")?.id;
+	if (!id) throw new Error("편집할 글이 없다");
+	server.on(/^GET \/entries\//, (request) => {
+		if (request.path !== `/entries/${id}` || request.query.get("draft") !== "true") return undefined;
+		if (mode === "editor-missing") return errorJson("NOT_FOUND", "글이 없다");
+		if (mode === "editor-always" || editorReads({ server, id }) === 1)
+			return errorJson("INTERNAL_ERROR", "작업본 읽기 실패");
+		return undefined;
+	});
+	return { server, id };
+}
+
+function editorReads({ server, id }: { server: StoryServer; id: string }) {
+	return server
+		.sent(/^GET \/entries\//)
+		.filter(({ path, query }) => path === `/entries/${id}` && query.get("draft") === "true").length;
+}
+
+function openRetryEditor(mode: EditorRetryMode) {
+	flushSync(() => {
+		goTo(`/admin/c/posts/${editorRetry[mode].id}`);
+		showRetryScene(mode);
+	});
+}
+
+/** 공개 진입점의 연결과 메모리 데모를 각각 새로 연다. */
 function RetryReadHost() {
-	const [scene, setScene] = useState<"once" | "always" | "demo">("once");
+	const [scene, setScene] = useState<RetryMode>("once");
 	showRetryScene = setScene;
 	switch (scene) {
 		case "once":
@@ -1013,6 +1045,8 @@ function RetryReadHost() {
 			return <MontiAdmin key="always" baseUrl="/retry-always/api" fetch={retryAlways.fetch} />;
 		case "demo":
 			return <MontiAdminDemo plugins={[retryDemoPlugin]} />;
+		default:
+			return <MontiAdmin key={scene} baseUrl={`/${scene}/api`} fetch={editorRetry[scene].server.fetch} />;
 	}
 }
 
@@ -1023,6 +1057,11 @@ export const RecoversTransientReadFailure: Story = {
 		retryOnce = createSinglePostServer("/retry-once/api", "자동 복구 글");
 		retryAlways = createSinglePostServer("/retry-always/api", "계속 실패하는 글");
 		demoReadCalls = 0;
+		editorRetry = {
+			"editor-once": createEditorRetryServer("editor-once"),
+			"editor-always": createEditorRetryServer("editor-always"),
+			"editor-missing": createEditorRetryServer("editor-missing"),
+		};
 		retryOnce.on(LIST, (request) =>
 			isFirstPostBatch(request) && listReads(retryOnce) === 1 ? errorJson("INTERNAL_ERROR", "잠깐 실패") : undefined,
 		);
@@ -1077,5 +1116,56 @@ export const RecoversTransientReadFailure: Story = {
 			reads: 1,
 			visible: true,
 		});
+
+		openRetryEditor("editor-once");
+		let editorErrorShown = false;
+		const editorObserver = new MutationObserver(() => {
+			editorErrorShown ||= canvasElement.textContent?.includes(INITIAL_EDITOR_ERROR) ?? false;
+		});
+		editorObserver.observe(canvasElement, { childList: true, subtree: true, characterData: true });
+		try {
+			await waitUntil(
+				() =>
+					screen.queryByRole("textbox", { name: "제목" }) !== null || screen.queryByText(INITIAL_EDITOR_ERROR) !== null,
+				"작업본의 첫 결과 대기",
+			);
+		} finally {
+			editorObserver.disconnect();
+		}
+		const title = screen.queryByRole("textbox", { name: "제목" });
+		editorErrorShown ||= screen.queryByText(INITIAL_EDITOR_ERROR) !== null;
+		// ADM-APP-81.4
+		expect({
+			reads: editorReads(editorRetry["editor-once"]),
+			errorShown: editorErrorShown,
+			title: title instanceof HTMLTextAreaElement ? title.value : undefined,
+			editable:
+				title instanceof HTMLTextAreaElement &&
+				!title.disabled &&
+				!title.readOnly &&
+				title.getBoundingClientRect().width > 0,
+			writes: editorRetry["editor-once"].server.sent(PATCH).length,
+		}).toEqual({ reads: 2, errorShown: false, title: "복구한 작업본", editable: true, writes: 0 });
+
+		openRetryEditor("editor-always");
+		const editorFailure = await screen.findByText(INITIAL_EDITOR_ERROR);
+		const editorRetryButton = await screen.findByRole("button", { name: "다시 시도" });
+		// ADM-APP-81.4
+		expect({
+			reads: editorReads(editorRetry["editor-always"]),
+			notice: editorFailure.getBoundingClientRect().width > 0,
+			retry: editorRetryButton.getBoundingClientRect().width > 0,
+			writes: editorRetry["editor-always"].server.sent(PATCH).length,
+		}).toEqual({ reads: 2, notice: true, retry: true, writes: 0 });
+
+		openRetryEditor("editor-missing");
+		const missing = await screen.findByText(MISSING_EDITOR);
+		await new Promise((resolve) => setTimeout(resolve, 1100));
+		// ADM-APP-81.5
+		expect({
+			reads: editorReads(editorRetry["editor-missing"]),
+			notice: missing.getBoundingClientRect().width > 0,
+			writes: editorRetry["editor-missing"].server.sent(PATCH).length,
+		}).toEqual({ reads: 1, notice: true, writes: 0 });
 	},
 };

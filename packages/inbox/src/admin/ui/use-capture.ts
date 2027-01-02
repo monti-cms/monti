@@ -34,6 +34,7 @@ export function useLinkPreview(rawUrl: string | null) {
 		queryKey: ["inbox-link", url],
 		queryFn: ({ signal }) => inboxOf(api).fetchLink({ url }, { signal }),
 		enabled: settled,
+		// 외부 페이지를 호출하는 효과 작업은 읽기 자동 재시도의 대상이 아니다.
 		retry: false,
 		staleTime: Number.POSITIVE_INFINITY,
 	});

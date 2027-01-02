@@ -18,7 +18,6 @@ function LinkedEntry({ collection, entry_id, onOpen }: EntryRef & { onOpen: (pat
 			const title = [fields.title, fields.name].find((value) => typeof value === "string" && value.trim() !== "");
 			return typeof title === "string" ? title : slug || m.untitled;
 		},
-		retry: false,
 	});
 	const path = `/c/${encodeURIComponent(collection)}/${encodeURIComponent(entry_id)}`;
 	return (

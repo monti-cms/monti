@@ -51,7 +51,6 @@ export function MediaDetailUsesSection({
 	const entryQueriesResult = useQueries({
 		queries: entryUses.map((use) => ({
 			...entryQueries.detail(client, use.source_id),
-			retry: false,
 		})),
 	});
 
