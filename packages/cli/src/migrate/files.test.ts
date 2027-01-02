@@ -116,23 +116,31 @@ it("CLI-MGF-6 허용되지 않은 식별자나 고정 열이 섞인 `_snapshot.j
 		},
 	};
 	const original = snapshotOf(schema);
-	const genericMessage = "이전 _snapshot.json에 허용되지 않은 식별자가 있다. 스냅샷을 확인한다";
+	const collectionError = (name: string) =>
+		`이전 _snapshot.json의 컬렉션 식별자 ${name}는 허용되지 않는다. 이전 _snapshot.json 확인이 필요하다`;
+	const columnError = (table: string, name: string) =>
+		`이전 _snapshot.json의 ${table} 사용자 열 목록의 열 식별자 ${name}는 허용되지 않는다. 이전 _snapshot.json 확인이 필요하다`;
 	const fixedMessage = (table: string, name: string) =>
-		`이전 _snapshot.json의 ${table} 사용자 열 목록에 고정·예약 열 ${name}이 있다. 스냅샷을 확인한다`;
+		`이전 _snapshot.json의 ${table} 사용자 열 목록에 고정·예약 열 "${name}"이 있다. 이전 _snapshot.json 확인이 필요하다`;
 	const fixedCase = (collection: string, role: "data" | "rels", name: string, table: string) => {
 		const snapshot = structuredClone(original);
 		snapshot.collections[collection][role].push({ name, type: "text" });
 		return { snapshot, message: fixedMessage(table, name) };
 	};
+	const unsafe = 'bad"\n\r\u001b\u0085\u007f\u2028\u2029\u202e\u2069';
+	const escaped = String.raw`"bad\"\n\r\u001b\u0085\u007f\u2028\u2029\u202e\u2069"`;
 	const snapshots = [
-		{ snapshot: { collections: { 'po"sts': original.collections.posts } }, message: genericMessage },
 		{
-			snapshot: { collections: { 'PRIVATE_KEY"\n': original.collections.posts } },
-			message: genericMessage,
+			snapshot: { collections: { 'po"sts': original.collections.posts } },
+			message: collectionError(String.raw`"po\"sts"`),
 		},
 		{
-			snapshot: { collections: { posts: { data: [{ name: 'PRIVATE_COLUMN"\n', type: "text" }], rels: [] } } },
-			message: genericMessage,
+			snapshot: { collections: { [unsafe]: original.collections.posts } },
+			message: collectionError(escaped),
+		},
+		{
+			snapshot: { collections: { posts: { data: [{ name: unsafe, type: "text" }], rels: [] } } },
+			message: columnError('"posts_data"', escaped),
 		},
 		...[
 			"entry_id",
@@ -145,15 +153,18 @@ it("CLI-MGF-6 허용되지 않은 식별자나 고정 열이 섞인 `_snapshot.j
 			"translation_seen",
 			"__monti_revision",
 			"__monti_published_from_revision",
-		].map((name) => fixedCase("posts", "data", name, "posts_data")),
+		].map((name) => fixedCase("posts", "data", name, '"posts_data"')),
 		...["entry_id", "locale", "status", "path", "position", "__monti_revision", "__monti_published_from_revision"].map(
-			(name) => fixedCase("notes", "rels", name, "notes_rels"),
+			(name) => fixedCase("notes", "rels", name, '"notes_rels"'),
 		),
-		fixedCase("한글", "data", "translation_seen", "_data"),
-		fixedCase("line\n", "rels", "position", "_rels"),
+		fixedCase("한글", "data", "translation_seen", '"한글_data"'),
+		fixedCase("line\n", "rels", "position", String.raw`"line\n_rels"`),
 		{
-			snapshot: { collections: { PRIVATE_FAKE_KEY: { data: [{ name: "locale", type: "text" }], rels: [] } } },
-			message: fixedMessage("_data", "locale"),
+			snapshot: {
+				collections: { old_posts: { data: [{ name: "locale", type: "text" }], rels: [] } },
+				value: "PRIVATE_VALUE_ONLY",
+			},
+			message: fixedMessage('"old_posts_data"', "locale"),
 		},
 	];
 	const cases = snapshots.flatMap((item) => [false, true].map((dryRun) => ({ ...item, dryRun })));
