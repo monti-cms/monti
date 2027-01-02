@@ -273,6 +273,54 @@
 </details>
 
 <details>
+<summary><strong><code>AI-RUN-15</code></strong> 저장형 AI 엔진은 기존 글을 직접 수정하는 도구 대신 승인형 폴더 이동 도구를 노출한다</summary>
+
+- **전제**: `ai()`를 등록해 시작한 실제 `monti`에 기본 키·모델과 저장형 대화가 있고 로컬 LLM 대역이 모델 요청을 기록한다
+- **행동**: 새 메시지로 `ai.run`을 실행하고 모델에 전달된 도구 목록을 조회한다
+- **결과**:
+  - `AI-RUN-15.1` 모델 도구 목록에 `entries_update`가 없다
+  - `AI-RUN-15.2` `entries_move`의 필수 입력은 `ids`, `folder_id`뿐이며 두 키만 노출된다
+  - `AI-RUN-15.3` `entries_move`의 설명에 `folder_id: null`이 루트 이동이라는 뜻이 포함된다
+
+</details>
+
+<details>
+<summary><strong><code>AI-RUN-16</code></strong> 글 수정 작업이나 글 리소스 전체를 제외하면 분리한 폴더 이동 도구도 모델에 노출하지 않는다</summary>
+
+- **전제**: `ai({ exclude: ["entries.update"] })` 또는 `ai({ exclude: ["entries.*"] })`를 각각 등록한 실제 `monti`를 시작하고 로컬 LLM 대역이 모델 요청을 기록한다
+- **행동**: 각 저장형 대화에서 새 메시지로 `ai.run`을 실행한다
+- **결과**:
+  - `AI-RUN-16.1` `entries.update`를 제외한 모델 도구 목록에는 `entries_update`와 `entries_move`가 없고 `entries_get`은 남아 있다
+  - `AI-RUN-16.2` `entries.*`를 제외한 모델 도구 목록에는 `entries_`로 시작하는 도구가 하나도 없다
+
+</details>
+
+<details>
+<summary><strong><code>AI-RUN-19</code></strong> 승인한 글 이동은 지정한 글의 폴더만 변경한다</summary>
+
+- **전제**: 실제 Core에 제목·필드·본문과 작업본·발행본이 있는 활성 글 두 개와 같은 컬렉션의 활성 폴더가 있고, `entries_move` 호출이 `approval-requested`인 저장형 대화에서 승인 전 실제 글들의 상태를 기록했다
+- **행동**: `{ ids, folder_id }`로 지정 폴더 이동과 이후 `{ ids, folder_id: null }`로 루트 이동을 요청하고 각각 저장된 `approvalId`를 승인한다
+- **결과**:
+  - `AI-RUN-19.1` 각 승인 시 Core `entries.update`에 해당 승인 요청의 `ids`, `folder_id`가 그대로 전달된다
+  - `AI-RUN-19.2` 두 도구 파트 모두 `output-available` 상태로 완료된다
+  - `AI-RUN-19.3` 지정 폴더 이동 후 두 글의 `folder_id`가 그 폴더이며 루트 이동 후 둘 다 `null`이다
+  - `AI-RUN-19.4` 각 이동 전후 두 글의 슬러그·필드·본문과 작업본·발행본 조회 값(폴더 제외)은 그대로이다
+
+</details>
+
+<details>
+<summary><strong><code>AI-RUN-20</code></strong> 폴더 이동 도구는 Core의 이동 입력 명세를 사용하고 잘못된 입력이나 이동 불가 대상을 전체 거절한다</summary>
+
+- **전제**: 실제 Core에 활성 글 두 개와 동일 컬렉션의 활성 폴더가 있다. `startAi`가 사용하는 `entries_move` 도구의 JSON Schema와 각 글의 기존 상태를 기록한다
+- **행동**: 폴더 이동 도구의 스키마를 Core `entries.update`의 다건 이동 분기와 대조한다. 모델이 이동 입력에 `id`·`fields`·`slug`·`body` 등 직접 수정 키를 섞은 호출, 필수 키가 누락된 호출, `ids`에 실제 활성 글과 존재하지 않는 글 ID를 함께 넣은 호출을 반환하게 하고 각각 승인한다
+- **결과**:
+  - `AI-RUN-20.1` `entries_move`의 입력 스키마는 Core `entries.update`가 제공하는 `ids`, `folder_id`의 strict 객체 분기와 같다
+  - `AI-RUN-20.2` 직접 수정 키를 섞거나 필수 이동 입력을 빠뜨린 각 호출은 `tool-output-error`로 끝나며 실제 글의 위치·슬러그·필드·본문은 그대로이다
+  - `AI-RUN-20.3` 존재하지 않는 ID를 포함한 호출은 `tool-output-error`로 끝나며 함께 요청한 활성 글의 위치도 그대로이다
+
+</details>
+
+<details>
 <summary><strong><code>AI-RUN-21</code></strong> 발행이나 취소를 승인하기 전에 글이 바뀌면 이전 승인 요청으로 실행할 수 없다</summary>
 
 - **전제**: 실제 Core 글의 작업본·발행본 조회 값을 입력에 담은 `entries_publish` 또는 `entries_unpublish` 도구 호출이 대화에 `approval-requested` 상태로 저장되어 있다. 승인 전에 다른 편집기가 발행본만 변경하거나 작업본을 수정했다.

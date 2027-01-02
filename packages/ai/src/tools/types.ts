@@ -2,6 +2,8 @@ import type { ToolSet } from "ai";
 
 /** `buildTools`가 받는 선택 사항. */
 export interface BuildToolsOptions {
+	/** AI 엔진에서는 글 내용 수정 도구를 직접 노출하지 않고 폴더 이동만 허용한다. */
+	entryUpdate?: "move-only";
 	/** 도구에서 뺄 `<resource>.<action>` 또는 `<resource>.*` 목록. 명세에 없는 작업이나 리소스를 적으면 `BAD_REQUEST`다. */
 	exclude?: readonly string[];
 }

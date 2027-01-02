@@ -57,7 +57,14 @@ test("AI-ADM-47 메시지 목록에서 아직 답하지 않은 도구 승인 요
 
 test("AI-ADM-48 도구 이름으로 표시 제목과 위험 작업 여부를 계산한다", () => {
 	const danger = ["trash_move", "trash_delete", "entries_unpublish", "revisions_delete"];
-	const safe = ["entries_list", "data_export", "entries_publish", "folders_create", "revisions_restore"];
+	const safe = [
+		"entries_list",
+		"data_export",
+		"entries_move",
+		"entries_publish",
+		"folders_create",
+		"revisions_restore",
+	];
 	const dangers = (names: string[]) =>
 		names.flatMap((name) => [describeToolCall(name, "ko").danger, describeToolCall(name, "en").danger]);
 	// AI-ADM-48.1
@@ -70,13 +77,18 @@ test("AI-ADM-48 도구 이름으로 표시 제목과 위험 작업 여부를 계
 		// AI-ADM-48.3
 		expect(describeToolCall(name, "en").title).toMatch(/^[A-Z][a-z ]+$/);
 	}
+	// AI-ADM-48.4
+	expect([describeToolCall("entries_move", "ko"), describeToolCall("entries_move", "en")]).toMatchObject([
+		{ title: "글 이동", question: "글을 이동할까요?" },
+		{ title: "Move the entries", question: "Move the entries?" },
+	]);
 });
 
 test("AI-ADM-49 승인 완료된 쓰기 도구 이름으로 무효화할 CMS 캐시 범위를 계산한다", () => {
-	const own = ["entries_update", "folders_create", "custom_sync"].map(invalidationScopesForTool);
+	const own = ["entries_update", "entries_move", "folders_create", "custom_sync"].map(invalidationScopesForTool);
 	const everywhere = ["trash", "entries", "folders", "media"];
 	// AI-ADM-49.1
-	expect(own).toEqual([["entries"], ["folders"], ["custom"]]);
+	expect(own).toEqual([["entries"], ["entries"], ["folders"], ["custom"]]);
 	// AI-ADM-49.2
 	expect(invalidationScopesForTool("entries_publish")).toEqual(["entries", "revisions"]);
 	// AI-ADM-49.3
