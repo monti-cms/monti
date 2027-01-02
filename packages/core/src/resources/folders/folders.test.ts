@@ -34,6 +34,7 @@ function montiOf() {
 beforeEach(async () => {
 	testDb = await createTestDatabase();
 	await migrate(testDb.db, "@monti-cms/core", coreMigrations);
+	await syncSchemaTables(testDb.db, SCHEMA);
 	db = testDb.db as Kysely<Database>;
 });
 
@@ -325,7 +326,6 @@ it("FLD-CRT-8 루트에 같은 이름의 폴더를 동시에 두 번 만들면 �
 });
 
 it("FLD-CRT-9 폴더를 휴지통에 보내는 동안 그 아래에 새 폴더를 만들어도 휴지통 폴더 아래에 활성 폴더가 남지 않는다", async () => {
-	await syncSchemaTables(db, SCHEMA);
 	const discarded = await seedFolder({ name: "Discarded" });
 	const monti = montiOf();
 
@@ -375,7 +375,6 @@ it("FLD-UPD-13 두 폴더를 서로의 하위 폴더로 동시에 옮겨도 순�
 });
 
 it("FLD-UPD-14 폴더를 휴지통에 넣는 동안 그 폴더 아래로 다른 폴더를 옮겨도 휴지통 폴더 아래에 활성 폴더가 남지 않는다", async () => {
-	await syncSchemaTables(db, SCHEMA);
 	const [discarded, moving] = [await seedFolder({ name: "Discarded" }), await seedFolder({ name: "Moving" })];
 	const monti = montiOf();
 
