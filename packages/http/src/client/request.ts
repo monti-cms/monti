@@ -1,5 +1,5 @@
 import { badRequest } from "./error";
-import type { BuiltRequest, RequestTarget } from "./types";
+import type { BuiltRequest, CoreIdGetResource, RequestTarget } from "./types";
 
 /** 쿼리 점 표기에서 금지하는 프로토타입 오염 키. */
 const FORBIDDEN_KEYS = new Set(["__proto__", "constructor", "prototype"]);
@@ -9,6 +9,15 @@ const INVALID_IDS = new Set(["", ".", ".."]);
 
 /** `get`·`update`·`delete`처럼 `:id` 경로 분기를 지원하는 표준 동사. */
 const ID_ACTIONS = new Set(["get", "update", "delete"]);
+
+/** 브라우저에는 코어 작업 명세의 런타임 값이 없다. 코어 식별자 조회 타입과 이 이름들이 어긋나지 않게 검사한다. */
+const ID_REQUIRED_GET_RESOURCES = {
+	entries: true,
+	media: true,
+	templates: true,
+	trash: true,
+	translationStatus: true,
+} satisfies Record<CoreIdGetResource, true>;
 
 /** `baseUrl`을 검증하고 끝 슬래시를 뗀다. `?`·`#`가 들어 있으면 생성 시 바로 거절한다. */
 export function normalizeBaseUrl(baseUrl = "/api"): string {
@@ -22,8 +31,8 @@ export function normalizeBaseUrl(baseUrl = "/api"): string {
 export function buildRequest(baseUrl: string, target: RequestTarget, input: unknown): BuiltRequest {
 	const method = methodOf(target.action);
 	const { id, rest } = splitInput(target.action, input);
-	if (target.resource === "entries" && target.action === "get" && id === undefined) {
-		throw badRequest("entries.get에는 문자열 id가 필요하다");
+	if (target.action === "get" && id === undefined && Object.hasOwn(ID_REQUIRED_GET_RESOURCES, target.resource)) {
+		throw badRequest(`${target.resource}.get에는 문자열 id가 필요하다`);
 	}
 	const path = pathOf(baseUrl, target, id);
 	if (method === "GET") return getRequest(path, rest, target.dryRun);

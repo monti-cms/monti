@@ -2,6 +2,7 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import {
+	defineRead,
 	defineWrite,
 	type Monti,
 	type MontiConfig,
@@ -38,6 +39,7 @@ const toolsPlugin: Plugin = {
 	name: "tools-plugin",
 	operations: {
 		tools: {
+			get: defineRead({ input: z.object({}), run: async () => ({ singleton: true }) }),
 			ping: defineWrite({
 				input: z.object({ note: z.string() }),
 				run: async (input) => ({ pong: input.note }),
@@ -48,6 +50,7 @@ const toolsPlugin: Plugin = {
 
 interface ToolsClient {
 	tools: {
+		get: () => Promise<{ singleton: boolean }>;
 		ping: (input: { note: string }) => Promise<{ pong: string }>;
 	};
 }
@@ -80,17 +83,19 @@ function memoryFetch(handler: HttpHandler): HttpFetch {
 interface SetupOptions {
 	admin?: boolean;
 	plugins?: Plugin[];
+	schema?: Schema;
+	storage?: MontiConfig["storage"];
 }
 
 /** 실제 PostgreSQL DB + `startMonti` + `createHttpHandler` + 메모리 쿠키 `createHttpClient`를 조립한다. */
-async function setup({ admin = true, plugins = [] }: SetupOptions = {}) {
+async function setup({ admin = true, plugins = [], schema: installedSchema = schema, storage }: SetupOptions = {}) {
 	const { db, drop } = await createTestDatabase();
 	const dir = await mkdtemp(path.join(tmpdir(), "monti-http-client-"));
 	cleanups.push(drop, () => rm(dir, { recursive: true, force: true }));
-	const config: MontiConfig = { name: "클라이언트 테스트", dev: true, plugins };
-	await migrateMonti({ db, schema, config });
+	const config: MontiConfig = { name: "클라이언트 테스트", dev: true, plugins, storage };
+	await migrateMonti({ db, schema: installedSchema, config });
 	const files = { schemaFile: path.join(dir, "monti.schema.ts"), configFile: path.join(dir, "monti.config.ts") };
-	const monti = startMonti({ db, schema, config, ...files });
+	const monti = startMonti({ db, schema: installedSchema, config, ...files });
 	const handler = createHttpHandler(monti);
 	const fetch = vi.fn(memoryFetch(handler));
 	const client = createHttpClient<Monti & ToolsClient>({ fetch });
@@ -258,18 +263,41 @@ it("HTTP-CLI-36 HTTP 클라이언트도 조회했던 공개본의 버전이 바�
 	expect(await publicationRows(db, entry.id)).toEqual(before);
 });
 
-it("HTTP-CLI-37 entries.get을 문자열 id 없이 호출하면 글 목록 대신 요청 전에 거절한다", async () => {
-	const { monti, client, fetch } = await setup();
+it("HTTP-CLI-37 식별자가 필요한 코어 get은 문자열 id 없이 호출하면 요청 전에 거절한다", async () => {
+	const { monti, client, fetch } = await setup({
+		plugins: [toolsPlugin],
+		schema: { ...schema, locales: ["ko", "en"] },
+		storage: {
+			ticket: async (key) => ({ url: `https://upload.invalid/${key}`, headers: {} }),
+			stat: async () => ({ mime: "image/png", size: 4 }),
+			url: (key) => `https://media.invalid/${key}`,
+			remove: async () => {},
+		},
+	});
 	const first = await monti.entries.create({ collection: "posts", locale: "ko", slug: "one" });
 	const second = await monti.entries.create({ collection: "posts", locale: "ko", slug: "two" });
 	await monti.entries.publish(publicationInput(first));
 	await monti.entries.publish(publicationInput(second));
-	fetch.mockClear();
+	await monti.entries.addLocale({ id: first.id, locale: "en", slug: "one-en" });
+	const trashed = await monti.entries.create({ collection: "posts", locale: "ko", slug: "trash" });
+	await monti.trash.move({ id: trashed.id });
+	const template = await monti.templates.create({ collection: "posts", name: "템플릿", content: { blocks: [] } });
+	const upload = await monti.media.startUpload({ mime_type: "image/png", size: 4 });
+	const storedMedia = await monti.media.create({ key: upload.key, filename: "fixture.png" });
 
-	const invalidArgs = [[], [{}], [{ collection: "posts", locale: "ko", slug: "one" }], [{ id: 1 }], [{ id: null }]];
-	const invalid = await Promise.allSettled(
-		invalidArgs.map((args) => Reflect.apply(client.entries.get, undefined, args)),
-	);
+	fetch.mockClear();
+	const invalidArgs = [[], [{}], [{ id: 1 }], [{ id: null }]];
+	const gets = [
+		client.entries.get,
+		client.media.get,
+		client.templates.get,
+		client.trash.get,
+		client.translationStatus.get,
+	];
+	const invalid = await Promise.allSettled([
+		...gets.flatMap((get) => invalidArgs.map((args) => Reflect.apply(get, undefined, args))),
+		Reflect.apply(client.entries.get, undefined, [{ collection: "posts", locale: "ko", slug: "one" }]),
+	]);
 	// HTTP-CLI-37.1
 	expect(
 		invalid.map((result) =>
@@ -277,25 +305,44 @@ it("HTTP-CLI-37 entries.get을 문자열 id 없이 호출하면 글 목록 대�
 				? { status: result.reason.status, code: result.reason.code }
 				: result,
 		),
-	).toEqual(invalidArgs.map(() => ({ status: 400, code: "BAD_REQUEST" })));
+	).toEqual(Array.from({ length: gets.length * invalidArgs.length + 1 }, () => ({ status: 400, code: "BAD_REQUEST" })));
 	// HTTP-CLI-37.2
 	expect(fetch).not.toHaveBeenCalled();
 
 	const entry = await client.entries.get({ id: first.id, locale: "ko" });
-	const list = await client.entries.list({ collection: "posts", locale: "ko" });
-	const singleton = await client.schema.get();
+	const entryList = await client.entries.list({ collection: "posts", locale: "ko" });
+	const media = await client.media.get({ id: storedMedia.id });
+	const mediaList = await client.media.list();
+	const templateRead = await client.templates.get({ id: template.id });
+	const templateList = await client.templates.list({ collection: "posts" });
+	const trash = await client.trash.get({ id: trashed.id });
+	const trashList = await client.trash.list();
+	const translation = await client.translationStatus.get({ id: first.id, locale: "en" });
+	const translationList = await client.translationStatus.list({ id: first.id, locale: "en" });
+	const singletonSchema = await client.schema.get();
+	const singletonConfig = await client.config.get();
+	const singletonSession = await client.session.get();
+	const singletonPlugin = await client.tools.get();
 	// HTTP-CLI-37.3
 	expect({
-		id: entry.id,
-		slug: entry.slug,
-		listed: list.items.map((item) => item.id).sort(),
-		total: list.total,
-		schema: singleton,
+		entries: [entry.id, entry.slug, entryList.items.map((item) => item.id).sort(), entryList.total],
+		media: [media.id, mediaList.items.map((item) => item.id), mediaList.total],
+		templates: [templateRead.id, templateList.map((item) => item.id)],
+		trash: [trash.kind, trash.id, trashList.map((item) => item.id)],
+		translation: [[translation.id, translation.locale], translationList.map((item) => [item.id, item.locale])],
+		schema: singletonSchema,
+		config: singletonConfig.name,
+		session: singletonSession.admin?.email,
+		plugin: singletonPlugin,
 	}).toEqual({
-		id: first.id,
-		slug: "one",
-		listed: [first.id, second.id].sort(),
-		total: 2,
+		entries: [first.id, "one", [first.id, second.id].sort(), 2],
+		media: [storedMedia.id, [storedMedia.id], 1],
+		templates: [template.id, [template.id]],
+		trash: ["entry", trashed.id, [trashed.id]],
+		translation: [[first.id, "en"], [[first.id, "en"]]],
 		schema: await monti.schema.get(),
+		config: "클라이언트 테스트",
+		session: EMAIL,
+		plugin: { singleton: true },
 	});
 });
