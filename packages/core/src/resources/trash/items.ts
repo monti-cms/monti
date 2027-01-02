@@ -47,10 +47,10 @@ interface ShownRow extends TrashTarget {
 	trashed_at: Date;
 }
 
-/** 앵커 행은 휴지통이 비었을 때도 같은 SQL의 스키마 메타데이터를 돌려준다. */
-type ShownSnapshot = (ShownRow | { [K in keyof ShownRow]: null }) & {
-	version_metadata: CollectionVersionRow[];
-};
+/** 메타데이터 행 하나와 실제 휴지통 행은 같은 SQL의 읽기 시점에 속한다. */
+type ShownSnapshot =
+	| (ShownRow & { version_metadata: null })
+	| ({ [K in keyof ShownRow]: null } & { version_metadata: CollectionVersionRow[] });
 
 const SHOWN = [
 	"item.kind",
@@ -235,16 +235,30 @@ async function readItems(ctx: ReadContext, id?: string): Promise<TrashItem[]> {
 	return withCollectionRead(ctx, names, true, true, async (preflight) => {
 		const query = trashedItems(ctx).select(SHOWN);
 		const shown = id === undefined ? query.where("item.together", "=", false) : query.where("item.id", "=", id);
+		const metadata = ctx.db
+			.selectNoFrom([
+				sql<null>`null::text`.as("kind"),
+				sql<null>`null::uuid`.as("id"),
+				sql<null>`null::text`.as("scope"),
+				sql<null>`null::text`.as("name"),
+				sql<null>`null::text`.as("mime_type"),
+				sql<null>`null::text`.as("media_key"),
+				sql<null>`null::timestamptz`.as("trashed_at"),
+				versionMetadata(names, true),
+			])
+			.$castTo<ShownSnapshot>();
 		const rows = await ctx.db
-			.with("shown", () => shown)
-			.selectFrom(sql<{ one: number }>`(select 1 as one)`.as("anchor"))
-			.leftJoin("shown", (join) => join.onTrue())
+			.selectFrom(shown.as("shown"))
 			.selectAll("shown")
-			.select(versionMetadata(names, true))
-			.orderBy("shown.trashed_at", "desc")
+			.select(sql<null>`null::json`.as("version_metadata"))
 			.$castTo<ShownSnapshot>()
+			.unionAll(metadata)
+			.orderBy("trashed_at", (order) => order.desc().nullsFirst())
 			.execute();
-		checkSnapshotVersions(ctx, names, true, true, rows[0].version_metadata, preflight);
+		// 실제 휴지통 행의 시각은 null이 아니므로, 조회 결과가 비어도 메타데이터 행이 맨 앞에 한 번만 온다.
+		const first = rows[0];
+		if (first === undefined || first.id !== null) throw new Error("휴지통 조회의 스키마 메타데이터 행이 없다");
+		checkSnapshotVersions(ctx, names, true, true, first.version_metadata, preflight);
 		return rows.flatMap((row) => (row.id === null ? [] : [itemOf(row, ctx.storage)]));
 	});
 }
