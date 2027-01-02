@@ -10,7 +10,6 @@ import {
 	PageCanvas,
 } from "@monti-cms/ui";
 import { RotateCcw, Trash2 } from "lucide-react";
-import { useRef } from "react";
 import { useMessages } from "../../../shared/i18n/i18n.tsx";
 import type { Messages } from "../../../shared/i18n/ko.ts";
 import type { TrashConfirmState } from "./use-trash-actions.ts";
@@ -140,7 +139,7 @@ function confirmCopy({ trash }: Messages, state: TrashConfirmState | null, total
 	};
 }
 
-/** 영구 삭제 · 휴지통 비우기 확인 대화창. 열려 있는 동안 최신 문구를 계산하고, 닫히는 애니메이션 동안은 직전 문구를 고정한다. */
+/** 영구 삭제 · 휴지통 비우기 확인 대화창. 현재 대상의 문구를 계산하고 공용 창이 퇴장 중 표시를 유지한다. */
 export function TrashConfirmDialog({
 	state,
 	totalCount,
@@ -155,9 +154,7 @@ export function TrashConfirmDialog({
 	onConfirm: () => void;
 }) {
 	const m = useMessages();
-	const lastCopyRef = useRef(confirmCopy(m, state, totalCount, hasAnyFolder));
-	if (state !== null) lastCopyRef.current = confirmCopy(m, state, totalCount, hasAnyFolder);
-	const copy = lastCopyRef.current;
+	const copy = confirmCopy(m, state, totalCount, hasAnyFolder);
 	return (
 		<ConfirmDialog
 			open={state !== null}

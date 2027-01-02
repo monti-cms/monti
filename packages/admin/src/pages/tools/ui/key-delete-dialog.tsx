@@ -1,5 +1,4 @@
 import { ConfirmDialog, DetailItem, DetailList } from "@monti-cms/ui";
-import { useState } from "react";
 import type { ApiKey, KeyServiceInfo } from "../../../data/types.ts";
 import { useMessages } from "../../../shared/i18n/i18n.tsx";
 import { maskKeyLast4 } from "../model/tools-model.ts";
@@ -17,9 +16,7 @@ export interface KeyDeleteDialogProps {
 /** API 키 삭제 확인 창. 어느 키인지 끝까지 확인할 수 있게 이름 · 서비스 · API 주소 · 끝 네 자리를 본문에 줄이지 않고 적는다. */
 export function KeyDeleteDialog({ target, services, pending, onClose, onConfirm }: KeyDeleteDialogProps) {
 	const m = useMessages();
-	// 닫히는 동안에도 마지막 키를 그대로 보인다.
-	const [item, setItem] = useState(target);
-	if (target !== null && target !== item) setItem(target);
+	const item = target;
 	const label = services.find((info) => info.service === item?.service)?.label;
 	return (
 		<ConfirmDialog

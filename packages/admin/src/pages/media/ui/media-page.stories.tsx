@@ -24,6 +24,7 @@ import { keyboardFocus, OUTLINED } from "../../../fixtures/keyboard-focus.ts";
 import { withTouchOnly } from "../../../fixtures/pointer-gesture.ts";
 import type { Fixtures } from "../../../fixtures/scenarios.ts";
 import { shiftClick, touchTileActions } from "../../../fixtures/selecting.ts";
+import { observeDialogExit, stableDialogExit } from "../../../fixtures/story-actions.ts";
 import {
 	createBackgroundRefreshWitness,
 	createMutationRefreshWitness,
@@ -381,7 +382,10 @@ export const RenameAndTrashFolder: Story = {
 		const input = await within(document.body).findByLabelText("폴더 이름");
 		await userEvent.clear(input);
 		await userEvent.type(input, "대표 이미지");
-		await userEvent.click(within(document.body).getByRole("button", { name: "저장" }));
+		const renameDialog = await within(document.body).findByRole("dialog", { name: "폴더 이름 바꾸기" });
+		const renameExit = await observeDialogExit(renameDialog, () =>
+			userEvent.click(within(renameDialog).getByRole("button", { name: "저장" })),
+		);
 		await waitFor(() => {
 			// ADM-MED-4.1
 			expect(renameFolderSpy).toHaveBeenCalledWith({ id: "f-cover", name: "대표 이미지" });
@@ -395,7 +399,11 @@ export const RenameAndTrashFolder: Story = {
 		await userEvent.click(canvas.getByRole("button", { name: "대표 이미지 더보기" }));
 		await userEvent.click(await within(document.body).findByRole("menuitem", { name: "휴지통으로" }));
 		const dialog = await within(document.body).findByRole("alertdialog");
-		await userEvent.click(within(dialog).getByRole("button", { name: "휴지통으로" }));
+		const trashExit = await observeDialogExit(dialog, () =>
+			userEvent.click(within(dialog).getByRole("button", { name: "휴지통으로" })),
+		);
+		// ADM-MED-4.3
+		expect([renameExit, trashExit]).toEqual([stableDialogExit, stableDialogExit]);
 		await waitFor(() => {
 			// ADM-MED-4.2
 			expect(trashFolderSpy).toHaveBeenCalledWith({ id: "f-cover" });
@@ -970,7 +978,11 @@ export const TrashUnusedVsUsed: Story = {
 		await userEvent.click(within(panel).getByRole("button", { name: "더보기" }));
 		await userEvent.click(await within(document.body).findByRole("menuitem", { name: "휴지통으로" }));
 		const dialog = await within(document.body).findByRole("alertdialog");
-		await userEvent.click(within(dialog).getByRole("button", { name: "휴지통으로" }));
+		const exit = await observeDialogExit(dialog, () =>
+			userEvent.click(within(dialog).getByRole("button", { name: "휴지통으로" })),
+		);
+		// ADM-MED-16.4
+		expect(exit).toEqual(stableDialogExit);
 		await waitFor(() => {
 			// ADM-MED-16.3
 			expect(trashFileSpy).toHaveBeenCalledWith({ id: "m-used" });
