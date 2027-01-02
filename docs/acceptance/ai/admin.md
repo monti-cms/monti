@@ -751,22 +751,23 @@
 <details>
 <summary><strong><code>AI-ADM-48</code></strong> 도구 이름으로 표시 제목과 위험 작업 여부를 계산한다</summary>
 
-- **전제**: 읽기 도구(`entries_list`, `data_export`), 일반 쓰기 도구(`entries_publish`, `folders_create`, `revisions_restore`), 위험 쓰기 도구(`trash_move`, `trash_delete`, `entries_unpublish`, `revisions_delete`)가 주어진다
+- **전제**: 읽기 도구(`entries_list`, `data_export`), 일반 쓰기 도구(`entries_move`, `entries_publish`, `folders_create`, `revisions_restore`), 위험 쓰기 도구(`trash_move`, `trash_delete`, `entries_unpublish`, `revisions_delete`)가 주어진다
 - **행동**: 각 도구 이름에 대해 `"ko"`와 `"en"`으로 `describeToolCall(name, language)`를 호출한다
 - **결과**:
   - `AI-ADM-48.1` `trash_move`, `trash_delete`, `entries_unpublish`, `revisions_delete`는 `danger: true`를 반환한다
-  - `AI-ADM-48.2` `entries_list`, `data_export`, `entries_publish`, `folders_create`, `revisions_restore`는 `danger: false`를 반환한다
+  - `AI-ADM-48.2` `entries_list`, `data_export`, `entries_move`, `entries_publish`, `folders_create`, `revisions_restore`는 `danger: false`를 반환한다
   - `AI-ADM-48.3` `"ko"`와 `"en"` 각각에서 비어 있지 않은 표시 제목을 반환한다
+  - `AI-ADM-48.4` `entries_move`의 한국어 제목과 질문은 `"글 이동"`, `"글을 이동할까요?"`이고 영어 제목과 질문은 `"Move the entries"`, `"Move the entries?"`이다
 
 </details>
 
 <details>
 <summary><strong><code>AI-ADM-49</code></strong> 승인 완료된 쓰기 도구 이름으로 무효화할 CMS 캐시 범위를 계산한다</summary>
 
-- **전제**: `entries_update`, `entries_publish`, `folders_create`, `trash_move`, `trash_restore`, `trash_delete`, `revisions_restore`, `data_import`, `custom_sync`가 주어진다
+- **전제**: `entries_update`, `entries_move`, `entries_publish`, `folders_create`, `trash_move`, `trash_restore`, `trash_delete`, `revisions_restore`, `data_import`, `custom_sync`가 주어진다
 - **행동**: 각 도구 이름에 대해 `invalidationScopesForTool(name)`를 호출한다
 - **결과**:
-  - `AI-ADM-49.1` `entries_update`는 `["entries"]`, `folders_create`는 `["folders"]`, `custom_sync`는 `["custom"]`을 반환한다
+  - `AI-ADM-49.1` `entries_update`와 `entries_move`는 `["entries"]`, `folders_create`는 `["folders"]`, `custom_sync`는 `["custom"]`을 반환한다
   - `AI-ADM-49.2` `entries_publish`는 `["entries", "revisions"]`를 반환한다
   - `AI-ADM-49.3` `trash_move`와 `trash_restore`는 `["trash", "entries", "folders", "media"]`를, `trash_delete`는 `["trash", "entries", "folders", "media", "revisions"]`를 반환한다
   - `AI-ADM-49.4` `revisions_restore`는 `["revisions", "entries"]`를 반환한다

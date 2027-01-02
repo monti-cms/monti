@@ -17,7 +17,7 @@ export async function startAi(options: StartAiOptions): Promise<MontiAi> {
 	const config = await monti.config.get({});
 	const pluginOptions = aiOptionsOf(config.plugins ?? []);
 	if (pluginOptions === undefined) throw new MontiError("BAD_REQUEST", "`ai()` 플러그인이 등록되지 않았습니다");
-	const built = buildTools(monti, { exclude: pluginOptions.exclude });
+	const built = buildTools(monti, { exclude: pluginOptions.exclude, entryUpdate: "move-only" });
 	return aiOf({ db: options.db.withTables<AiDatabase>(), monti, built });
 }
 
