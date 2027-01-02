@@ -4,10 +4,10 @@ import { type AdminClient, AdminClientError } from "../../../shared/api/client.t
 import { validateForPublish } from "../model/editor-model.ts";
 import {
 	conflictClosed,
-	entryChanged,
 	isBusy,
 	isNewEntry,
 	missingFound,
+	publicationAcknowledged,
 	replaced,
 	type SessionNotice,
 	type SessionState,
@@ -25,6 +25,8 @@ export interface SessionCore {
 	hasBody: boolean;
 	state: () => SessionState;
 	update: (change: (s: SessionState) => SessionState) => void;
+	/** 같은 글의 서버 응답을 편집 상태와 함께 반영한다. */
+	applyServerEntry: (entry: Entry) => void;
 	notify: (notice: SessionNotice) => void;
 	openSettings: () => void;
 	invalidate: () => void;
@@ -110,7 +112,10 @@ export function sessionTasks(core: SessionCore) {
 			if (!ready) return null;
 			const at = publishedAt === undefined ? {} : { published_at: publishedAt };
 			const published = await client.entries.publish({ id: ready.id, locale: ready.locale, ...at });
-			core.update((s) => entryChanged(s, published));
+			// 발행본은 편집용 사본이 아니다. 실제 작업본을 읽기 전에는 저장 기준과 편집 내용을 지키고 발행 사실만 받는다.
+			core.update((s) => publicationAcknowledged(s, published));
+			const latest = await client.entries.get({ id: ready.id, locale: ready.locale, draft: true }).catch(() => null);
+			if (latest) core.applyServerEntry(latest);
 			core.invalidate();
 			core.notify({ kind: "published" });
 			return published;
@@ -123,7 +128,7 @@ export function sessionTasks(core: SessionCore) {
 		const done = await core.enqueue("unpublish", async () => {
 			const { id, locale } = core.state().entry;
 			const next = await client.entries.unpublish({ id, locale });
-			core.update((s) => entryChanged(s, next));
+			core.applyServerEntry(next);
 			core.invalidate();
 			core.notify({ kind: "unpublished" });
 			return true;
@@ -184,15 +189,15 @@ export function sessionTasks(core: SessionCore) {
 	}
 
 	/**
-	 * 지금 언어를 원문 언어로 삼는다. 저장하지 않은 글은 그대로 두어 이어서 저장할 수 있다. 고친 시각은 응답의 것을 받지
-	 * 않는다. 그사이 다른 곳에서 고친 글이면 다음 저장이 충돌로 알려야 한다. 화면에 붙어 있을 때 끝났으면 `true`.
+	 * 지금 언어를 원문 언어로 삼는다. 그사이 다른 곳에서 내용이 바뀌면 다른 서버 응답과 같은 전이로 반영한다.
+	 * 저장하지 않은 글은 그대로 지키고, 화면에 붙어 있을 때 끝났으면 `true`.
 	 */
 	async function setSourceLocale(): Promise<boolean> {
 		if (!persisted()) return false;
 		const done = await core.enqueue("setSourceLocale", async () => {
 			const { id, locale } = core.state().entry;
 			const next = await client.entries.setSourceLocale({ id, locale });
-			core.update((s) => entryChanged(s, { ...next, updated_at: s.entry.updated_at }));
+			core.applyServerEntry(next);
 			core.invalidate();
 			return true;
 		});

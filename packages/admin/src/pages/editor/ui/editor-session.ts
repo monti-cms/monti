@@ -1,13 +1,12 @@
-import type { QueryClient } from "@tanstack/react-query";
-import type { Collection, Entry } from "../../../data/types.ts";
+import type { Entry } from "../../../data/types.ts";
 import { entryQueries } from "../../../entities/entry/api/queries.ts";
 import { trashQueries } from "../../../entities/trash/api/queries.ts";
-import { type AdminClient, AdminClientError } from "../../../shared/api/client.ts";
-import type { EditorDraft } from "../model/editor-model.ts";
+import { AdminClientError } from "../../../shared/api/client.ts";
 import {
 	afterSave,
 	conflictKind,
 	edited,
+	entryChanged,
 	finished,
 	losesWork,
 	openSession,
@@ -25,60 +24,13 @@ import {
 	uploadEnded,
 	uploadStarted,
 } from "../model/editor-session.ts";
-import { type SessionCore, type SessionTasks, sessionTasks, singleEntry } from "./editor-session-tasks.ts";
+import { type SessionCore, sessionTasks, singleEntry } from "./editor-session-tasks.ts";
+import type { EditorSession, EditorSessionInput } from "./editor-session-types.ts";
+
+export type { EditorSession, EditorSessionInput, SessionHandlers } from "./editor-session-types.ts";
 
 // 글 하나를 여는 동안 사는 편집 세션의 실행기. 그 글의 서버 쓰기는 모두 줄 하나에 서서 차례로 나간다.
 // React를 쓰지 않는다. 화면은 `use-editor-session.ts`가 붙인다.
-
-/** 세션이 스스로 부르는 화면 쪽 처리기. `entryCreated`와 `ended` 말고는 붙어 있을 때만 부른다. */
-export interface SessionHandlers {
-	/** 새 글이 첫 저장으로 글이 되었다. */
-	created: (entry: Entry) => void;
-	/** 새 글이 서버에 만들어졌다. 화면을 떠난 뒤에 답이 와도 부른다. */
-	entryCreated?: (entry: Entry) => void;
-	/** 화면을 떠났고 줄에 선 쓰기도 모두 끝났다. 이 뒤로는 `entryCreated`를 부르지 않는다. */
-	ended?: () => void;
-	/** 글 설정 패널을 열어 안내한다(주소 중복, 빠진 칸). */
-	openSettings: () => void;
-	/** 알림. 말을 만들 때 쓰도록 그때의 상태를 함께 준다. */
-	notice: (notice: SessionNotice, state: SessionState) => void;
-}
-
-export interface EditorSessionInput {
-	client: AdminClient;
-	queryClient: QueryClient;
-	collectionKey: string;
-	collection: Collection;
-	hasBody: boolean;
-	entry: Entry;
-	autosaveDelayMs: number;
-	/** 렌더마다 새 콜백이 오므로 묶음을 받아 그때의 것을 부른다. */
-	handlers: { current: SessionHandlers };
-}
-
-export interface EditorSession extends SessionTasks {
-	getState: () => SessionState;
-	subscribe: (listener: () => void) => () => void;
-	/** 화면에 붙인다. 떼었다 다시 붙여도(StrictMode) 살아난다. */
-	attach: () => void;
-	/** 화면이 사라졌다. 자동 저장을 멈추고, 이미 누른 쓰기는 서버에서 끝까지 하되 화면에 돌려주지 않는다. */
-	detach: () => void;
-	/** 사용자가 `나가기`를 골랐다. 다시 고치기 전까지는 잃을 것이 없다. */
-	discard: () => void;
-	/** `나가기`를 골랐지만 떠나지 못했다(갈 곳을 만들지 못함). 버린 것을 되돌리고 자동 저장을 다시 건다. */
-	keep: () => void;
-	/** `나가기`로 버렸는가. 버린 글은 이미 줄에 서 있던 일도 저장하지 않는다. */
-	isDiscarded: () => boolean;
-	/** 지금 나가면 잃는 것이 있는가. 떠났거나 버린 세션이면 거짓. */
-	losesWork: () => boolean;
-	edit: (update: (draft: EditorDraft) => EditorDraft) => void;
-	/** `저장` 단추. */
-	save: () => Promise<Entry | null>;
-	/** 발행본 보기에 들어가면 자동 저장을 멈추고, 초안으로 돌아오면 다시 건다. */
-	pauseAutosave: () => void;
-	resumeAutosave: () => void;
-	uploadTracker: { started: (id: string) => void; ended: (id: string) => void };
-}
 
 export function createEditorSession(input: EditorSessionInput): EditorSession {
 	const { client, queryClient, collectionKey, collection, hasBody, autosaveDelayMs, handlers } = input;
@@ -89,6 +41,7 @@ export function createEditorSession(input: EditorSessionInput): EditorSession {
 	let paused = false;
 	let timer: ReturnType<typeof setTimeout> | null = null;
 	let line: Promise<unknown> = Promise.resolve();
+	let reads = 0;
 	let waitingSave: { promise: Promise<Entry | null>; reason: SaveReason } | null = null;
 
 	const emit = () => {
@@ -120,6 +73,27 @@ export function createEditorSession(input: EditorSessionInput): EditorSession {
 			void save("auto");
 		}, autosaveDelayMs);
 	};
+
+	/** 직접 작업의 응답과 다시 읽은 작업본은 같은 상태 전이를 쓴다. */
+	function applyServerEntry(entry: Entry) {
+		const next = entryChanged(state, entry, collection, hasBody);
+		if (next === state) return;
+		update(() => next);
+		schedule();
+	}
+
+	/** 다시 읽는 동안 앞선 쓰기가 남아 있으면 차례를 기다린다. 쓰기보다 앞선 조회가 같은 시각의 새 발행 상태를 덮지 않게 한다. */
+	function receive(entry: Entry) {
+		const read = ++reads;
+		const before = state.entry;
+		const apply = () => {
+			if (read !== reads || !attached || discarded) return;
+			if (state.entry !== before && Date.parse(entry.updated_at) <= Date.parse(state.entry.updated_at)) return;
+			applyServerEntry(entry);
+		};
+		if (state.tasks.length > 0) void line.then(apply);
+		else apply();
+	}
 
 	function inLine<T>(kind: TaskKind, run: () => Promise<T>): Promise<T> {
 		update((s) => queued(s, kind));
@@ -224,6 +198,7 @@ export function createEditorSession(input: EditorSessionInput): EditorSession {
 		hasBody,
 		state: () => state,
 		update,
+		applyServerEntry,
 		notify,
 		openSettings,
 		invalidate,
@@ -241,6 +216,7 @@ export function createEditorSession(input: EditorSessionInput): EditorSession {
 	return {
 		...sessionTasks(core),
 		getState: () => state,
+		receive,
 		subscribe: (listener) => {
 			listeners.add(listener);
 			return () => listeners.delete(listener);

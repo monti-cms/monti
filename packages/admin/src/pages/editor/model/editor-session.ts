@@ -1,5 +1,6 @@
 import type { Collection, Entry, In } from "../../../data/types.ts";
 import { NEW_ENTRY } from "../../../entities/entry/model/entry.ts";
+import { canonicalEqual } from "../../../shared/lib/canonical-equal.ts";
 import { type ConflictDiff, diffConflict, draftFromEntry, type EditorDraft, isDraftDirty } from "./editor-model.ts";
 
 // 글 하나를 여는 동안의 편집 세션: 상태의 모양과 전이. 서버를 부르는 실행기는 `ui/editor-session.ts`다.
@@ -182,8 +183,31 @@ export function replaced(s: SessionState, entry: Entry, hasBody: boolean): Sessi
 	};
 }
 
-/** 발행 · 발행 취소 · 원문 언어 바꾸기 응답. 내용을 바꾸는 일이 아니므로 서버가 받아들인 초안은 그대로 둔다. */
-export const entryChanged = (s: SessionState, entry: Entry): SessionState => ({ ...s, entry });
+/** 발행본은 휴지통 참조 등이 걸러진 읽기용 사본이다. 발행 사실만 받고 편집 값과 저장 기준은 실제 작업본을 읽기 전까지 지킨다. */
+export function publicationAcknowledged(s: SessionState, published: Entry): SessionState {
+	if (published.id !== s.entry.id || published.locale !== s.entry.locale) return s;
+	return {
+		...s,
+		entry: {
+			...s.entry,
+			published_at: published.published_at,
+			locales: { ...s.entry.locales, [published.locale]: "published" },
+		},
+	};
+}
+
+/** 서버에서 받은 같은 글의 최신본. 편집 내용이 그대로면 상태만 갱신하고 입력 이력을 유지한다.
+ * 내용이 달라졌으면 고치지 않은 글은 최신본으로 바꾸고, 고친 글이나 올리는 중인 파일은 충돌 창으로 지킨다.
+ */
+export function entryChanged(s: SessionState, entry: Entry, collection: Collection, hasBody: boolean): SessionState {
+	if (entry.id !== s.entry.id || entry.locale !== s.entry.locale) return s;
+	const known = s.conflict?.latestEntry ?? s.entry;
+	if (Date.parse(entry.updated_at) < Date.parse(known.updated_at)) return s;
+	if (canonicalEqual(entry, known)) return s;
+	if (s.conflict) return staleConflict(s, entry, collection, hasBody);
+	if (!isDraftDirty(draftFromEntry(s.entry, hasBody), draftFromEntry(entry, hasBody))) return { ...s, entry };
+	return losesWork(s) ? staleConflict(s, entry, collection, hasBody) : replaced(s, entry, hasBody);
+}
 
 export const conflictClosed = (s: SessionState): SessionState => ({ ...s, conflict: null });
 

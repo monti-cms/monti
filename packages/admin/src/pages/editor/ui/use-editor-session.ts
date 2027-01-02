@@ -28,7 +28,7 @@ interface UseEditorSessionInput {
 	collectionKey: string;
 	collection: Collection | undefined;
 	hasBody: boolean;
-	/** 세션을 시작할 글. 세션을 만든 뒤에는 다시 보지 않는다. */
+	/** 세션을 시작할 글 또는 조회가 갱신되어 받은 같은 작업본. */
 	loadedEntry: Entry | undefined;
 	autosaveDelayMs: number;
 	handlers: SessionHandlers;
@@ -73,6 +73,10 @@ export function useEditorSession({
 		session.attach();
 		return () => session.detach();
 	}, [session]);
+
+	useEffect(() => {
+		if (loadedEntry) session?.receive(loadedEntry);
+	}, [session, loadedEntry]);
 
 	const state = useSyncExternalStore(session?.subscribe ?? noSubscription, () => session?.getState() ?? null);
 	return { session, state };
