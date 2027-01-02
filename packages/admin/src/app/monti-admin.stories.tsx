@@ -57,7 +57,7 @@ export const ExtremeList: Story = {
 		await userEvent.click(within(heading).getByRole("button", { name: "글" }));
 		const menu = await screen.findByRole("menu");
 		await waitFor(() => expect(inViewport(menu)).toBe(true));
-		expect(within(menu).getAllByRole("menuitem").length).toBeGreaterThanOrEqual(100);
+		expect(within(menu).getAllByRole("menuitemradio").length).toBeGreaterThanOrEqual(100);
 		expect(menu.scrollHeight).toBeGreaterThan(menu.clientHeight);
 		await userEvent.keyboard("{Escape}");
 		await waitFor(() => expect(screen.queryByRole("menu")).toBeNull());

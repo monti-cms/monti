@@ -172,16 +172,20 @@ export const AlignText: Story = {
 		] as const) {
 			await openBlockMenu(body.getByText(value));
 			await userEvent.click(screen.getByRole("menuitem", { name: "정렬" }));
-			const items = within((await screen.findByRole("menuitem", { name })).closest('[role="menu"]') as HTMLElement);
-			shown.push(items.getAllByRole("menuitem").map((each) => [each.textContent, each.ariaCurrent]));
-			await userEvent.click(items.getByRole("menuitem", { name }));
+			const items = within(
+				(await screen.findByRole("menuitemradio", { name })).closest('[role="menu"]') as HTMLElement,
+			);
+			shown.push(
+				items.getAllByRole("menuitemradio").map((each) => [each.textContent, each.getAttribute("aria-checked")]),
+			);
+			await userEvent.click(items.getByRole("menuitemradio", { name }));
 			await menuClosed();
 			shown.push(getComputedStyle(body.getByText(value)).textAlign);
 		}
 		const choices = [
 			["왼쪽", "true"],
-			["가운데", null],
-			["오른쪽", null],
+			["가운데", "false"],
+			["오른쪽", "false"],
 		];
 		// ADM-INT-24.1
 		expect(shown).toEqual([choices, "center", choices, "right", choices, "center"]);

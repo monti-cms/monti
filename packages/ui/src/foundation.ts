@@ -13,6 +13,8 @@ export {
 } from "./components/ui/context-menu.tsx";
 export {
 	Menu,
+	MenuCheckboxItem,
+	type MenuCheckboxItemProps,
 	MenuItem,
 	type MenuItemProps,
 	type MenuProps,

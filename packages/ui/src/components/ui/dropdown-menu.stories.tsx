@@ -1,8 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { Check } from "lucide-react";
 import { useState } from "react";
 import { expect, fn, screen, waitFor } from "storybook/test";
-import { Icon } from "../../primitives/icon.tsx";
 import { emulateReducedMotion, prefersReducedMotion, withMotion } from "../../stories/reduced-motion.ts";
 import { Button } from "./button.tsx";
 import { Menu, MenuItem, MenuRadioGroup, MenuRadioItem, MenuSeparator, Submenu } from "./dropdown-menu.tsx";
@@ -75,7 +73,9 @@ export const WithSubmenu: Story = {
 		trigger: <Button>모델</Button>,
 		children: (
 			<>
-				<MenuItem trail={<Icon icon={Check} size="sm" />}>기본값</MenuItem>
+				<MenuRadioGroup defaultValue="default">
+					<MenuRadioItem value="default">기본값</MenuRadioItem>
+				</MenuRadioGroup>
 				<MenuSeparator />
 				<Submenu label="Anthropic">
 					<MenuItem>Sonnet 5.5</MenuItem>

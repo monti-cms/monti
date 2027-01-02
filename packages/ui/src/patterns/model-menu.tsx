@@ -1,8 +1,8 @@
 import { Slider as SliderPrimitive } from "@base-ui/react/slider";
-import { Check, ChevronDown, Search } from "lucide-react";
+import { ChevronDown, Search } from "lucide-react";
 import { type KeyboardEvent, useState } from "react";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuTrigger } from "../components/ui/dropdown-menu.tsx";
-import { Button, Icon, MenuItem, MenuSeparator, Submenu } from "../foundation.ts";
+import { Button, Icon, MenuRadioGroup, MenuRadioItem, MenuSeparator, Submenu } from "../foundation.ts";
 
 // Monti 보내기 칸의 모델 고르기. 보내기 버튼 바로 왼쪽의 칩(`Sonnet 5.5 ⌄`)을 누르면 위로 열리고 칩 오른쪽 끝에 맞춘다.
 // 맨 위 찾기 칸, 기본값 줄, 회사마다 하위 메뉴 한 줄, 맨 아래 생각 깊이 막대. 찾기 칸에 글자를 치면 회사 구분 없이 맞는 모델만 늘어선다.
@@ -66,7 +66,6 @@ export function ModelMenu({
 	const current = all.find((model) => model.id === value) ?? defaultModel;
 	const needle = query.trim().toLowerCase();
 	const found = needle === "" ? [] : all.filter((model) => model.label.toLowerCase().includes(needle));
-	const check = (id: string) => (id === value ? <Check className="ml-auto" aria-hidden="true" /> : null);
 
 	return (
 		<DropdownMenu onOpenChange={(open) => (open ? null : setQuery(""))}>
@@ -97,27 +96,31 @@ export function ModelMenu({
 						found.length === 0 ? (
 							<div className="px-2.5 py-2 text-ink-soft text-type-label">{emptyLabel}</div>
 						) : (
-							found.map((model) => (
-								<MenuItem key={model.id} onClick={() => onValueChange(model.id)} trail={model.provider}>
-									<span className="min-w-0 truncate">{model.label}</span>
-								</MenuItem>
-							))
+							<MenuRadioGroup value={value} onValueChange={onValueChange}>
+								{found.map((model) => (
+									<MenuRadioItem key={model.id} value={model.id} trail={model.provider}>
+										<span className="min-w-0 truncate">{model.label}</span>
+									</MenuRadioItem>
+								))}
+							</MenuRadioGroup>
 						)
 					) : (
 						<>
-							<MenuItem onClick={() => onValueChange(defaultModel.id)}>
-								<span className="shrink-0">{defaultLabel}</span>
-								<span className="min-w-0 truncate text-ink-soft">{defaultModel.label}</span>
-								{check(defaultModel.id)}
-							</MenuItem>
+							<MenuRadioGroup value={value} onValueChange={onValueChange}>
+								<MenuRadioItem value={defaultModel.id}>
+									<span className="shrink-0">{defaultLabel}</span>
+									<span className="min-w-0 truncate text-ink-soft">{defaultModel.label}</span>
+								</MenuRadioItem>
+							</MenuRadioGroup>
 							{providers.map((provider) => (
 								<Submenu key={provider.name} label={provider.name}>
-									{provider.models.map((model) => (
-										<MenuItem key={model.id} onClick={() => onValueChange(model.id)}>
-											<span className="min-w-0 truncate">{model.label}</span>
-											{check(model.id)}
-										</MenuItem>
-									))}
+									<MenuRadioGroup value={value} onValueChange={onValueChange}>
+										{provider.models.map((model) => (
+											<MenuRadioItem key={model.id} value={model.id}>
+												<span className="min-w-0 truncate">{model.label}</span>
+											</MenuRadioItem>
+										))}
+									</MenuRadioGroup>
 								</Submenu>
 							))}
 						</>
