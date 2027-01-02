@@ -48,6 +48,37 @@ export const WithContent: Story = {
 	args: { description: undefined, children: <Input aria-label="폴더 이름" defaultValue="안내" /> },
 };
 
+export const WithFooterStart: Story = {
+	name: "버튼 줄 왼쪽의 상태 글",
+	args: {
+		title: "API 키 수정",
+		description: undefined,
+		children: <Input aria-label="비밀 키" />,
+		footerStart: <output className="flex items-center gap-1 text-ink-soft text-type-caption">연결을 확인했어요</output>,
+		actions: (
+			<>
+				<Button variant="quiet">취소</Button>
+				<Button variant="secondary">연결 확인</Button>
+				<Button variant="primary">저장</Button>
+			</>
+		),
+	},
+	play: async () => {
+		const dialog = screen.getByRole("dialog");
+		await waitFor(() => expect(dialog).toBeVisible());
+		await waitFor(() => expect(dialog.getAnimations({ subtree: true })).toEqual([]));
+		const [status, input, cancel] = [
+			screen.getByRole("status"),
+			screen.getByRole("textbox"),
+			screen.getByRole("button", { name: "취소" }),
+		].map((element) => element.getBoundingClientRect());
+		// 본문 왼쪽 선에서 시작해 버튼과 같은 줄에 선다.
+		expect(status.left).toBe(input.left);
+		expect(status.right).toBeLessThan(cancel.left);
+		expect(status.top + status.height / 2).toBeCloseTo(cancel.top + cancel.height / 2, 0);
+	},
+};
+
 const FOLDERS = [
 	{ id: "cover", name: "표지" },
 	{ id: "people", name: "인물" },
