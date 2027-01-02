@@ -114,6 +114,13 @@ describe("scripts/ci-plan", () => {
 		assert.equal(deletedPkg.hasStories, true);
 	});
 
+	it("공용 테스트 DB 변경은 모든 PostgreSQL fixture 소비자의 테스트를 실행한다", () => {
+		const plan = computeCiPlan({ packages, changedFiles: ["packages/test-db/src/index.ts"] });
+		for (const pkg of ["ai", "cli", "core", "http", "inbox", "revisions", "transfer", "test-db"]) {
+			assert.ok(plan.dbTests.includes(pkg), pkg);
+		}
+	});
+
 	it("알 수 없는 새 테스트 패키지가 추가되면 기본으로 Postgres가 있는 DB 잡에 안전하게 배정한다", () => {
 		const synthetic = [
 			...packages,

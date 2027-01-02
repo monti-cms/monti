@@ -1,4 +1,3 @@
-import { randomUUID } from "node:crypto";
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import type { AddressInfo } from "node:net";
 import {
@@ -9,31 +8,9 @@ import {
 	type StorageAdapter,
 	startMonti,
 } from "@monti-cms/core";
-import { Kysely, PostgresDialect, sql } from "kysely";
-import pg from "pg";
+import { createTestDatabase } from "@monti-cms/test-db";
+import type { Kysely } from "kysely";
 import { transfer } from "../plugin/plugin";
-
-function testServer(database?: string): pg.PoolConfig {
-	const url = process.env.TEST_DATABASE_URL;
-	if (url === undefined) return { database: database ?? "postgres" };
-	if (database === undefined) return { connectionString: url };
-	const other = new URL(url);
-	other.pathname = `/${database}`;
-	return { connectionString: other.toString() };
-}
-
-function connect(config: pg.PoolConfig): Kysely<Database> {
-	return new Kysely<Database>({ dialect: new PostgresDialect({ pool: new pg.Pool({ ...config, max: 6 }) }) });
-}
-
-async function onServer(run: (server: Kysely<Database>) => Promise<void>): Promise<void> {
-	const server = connect(testServer());
-	try {
-		await run(server);
-	} finally {
-		await server.destroy();
-	}
-}
 
 interface StoredObject {
 	bytes: Uint8Array;
@@ -176,11 +153,8 @@ export async function createTestSite(options: {
 	extraPlugins?: MontiConfig["plugins"];
 	secret?: string;
 }): Promise<TestSite> {
-	const dbName = `monti_trf_test_${randomUUID().replaceAll("-", "")}`;
-	await onServer(async (server) => {
-		await sql`create database ${sql.id(dbName)} template template0`.execute(server);
-	});
-	const db = connect(testServer(dbName));
+	const testDb = await createTestDatabase<Database>("trf", 6);
+	const { db } = testDb;
 	const storageServer = options.withStorage === false ? undefined : await createLocalStorage();
 	const config: MontiConfig = {
 		name: options.name ?? "Test Site",
@@ -199,11 +173,11 @@ export async function createTestSite(options: {
 		secret: options.secret,
 	});
 	const drop = async () => {
-		await storageServer?.close();
-		await db.destroy();
-		await onServer(async (server) => {
-			await sql`drop database if exists ${sql.id(dbName)} with (force)`.execute(server);
-		});
+		try {
+			await storageServer?.close();
+		} finally {
+			await testDb.drop();
+		}
 	};
 	return { db, monti, schema: options.schema, config, storageServer, drop };
 }

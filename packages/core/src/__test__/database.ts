@@ -1,54 +1,12 @@
-import { randomUUID } from "node:crypto";
-import { Kysely, PostgresDialect, sql } from "kysely";
-import pg from "pg";
+import { createTestDatabase as createDatabase, type TestDatabase as DatabaseFixture } from "@monti-cms/test-db";
+import { type Kysely, sql } from "kysely";
 
-/**
- * How to reach `database` on the test server. Without `TEST_DATABASE_URL` the driver's defaults pick the server (the
- * `PGHOST`, `PGPORT` and `PGUSER` variables, else the local server as the current user). With it, the URL names the
- * server and its own database, and any other database on it is reached by changing the URL's path.
- */
-export function testServer(database?: string): pg.PoolConfig {
-	const url = process.env.TEST_DATABASE_URL;
-	if (url === undefined) return { database: database ?? "postgres" };
-	if (database === undefined) return { connectionString: url };
-	const other = new URL(url);
-	other.pathname = `/${database}`;
-	return { connectionString: other.toString() };
-}
+export { testServer } from "@monti-cms/test-db";
 
-export interface TestDatabase {
-	db: Kysely<unknown>;
-	drop: () => Promise<void>;
-}
+export type TestDatabase = DatabaseFixture<unknown>;
 
-function connect<DB>(config: pg.PoolConfig): Kysely<DB> {
-	return new Kysely<DB>({ dialect: new PostgresDialect({ pool: new pg.Pool({ ...config, max: 4 }) }) });
-}
-
-/** Runs `run` with a connection to the server's own database, used to create and drop the test databases. */
-async function onServer(run: (server: Kysely<unknown>) => Promise<void>): Promise<void> {
-	const server = connect<unknown>(testServer());
-	try {
-		await run(server);
-	} finally {
-		await server.destroy();
-	}
-}
-
-/** A new, empty Postgres database of its own for one test. `drop` closes the connection and removes the database. */
-export async function createTestDatabase(): Promise<TestDatabase> {
-	const name = `monti_core_test_${randomUUID().replaceAll("-", "")}`;
-	await onServer(async (server) => {
-		await sql`create database ${sql.id(name)} template template0`.execute(server);
-	});
-	const db = connect<unknown>(testServer(name));
-	const drop = async () => {
-		await db.destroy();
-		await onServer(async (server) => {
-			await sql`drop database if exists ${sql.id(name)} with (force)`.execute(server);
-		});
-	};
-	return { db, drop };
+export function createTestDatabase(): Promise<TestDatabase> {
+	return createDatabase<unknown>("core");
 }
 
 /** The names of a table's columns, sorted by code unit; empty when the table does not exist. */

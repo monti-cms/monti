@@ -1,55 +1,12 @@
-import { randomUUID } from "node:crypto";
 import type { Database } from "@monti-cms/core";
-import { Kysely, PostgresDialect, type QueryExecutorProvider, sql } from "kysely";
-import pg from "pg";
+import { createTestDatabase as createDatabase, type TestDatabase as DatabaseFixture } from "@monti-cms/test-db";
+import { type Kysely, type QueryExecutorProvider, sql } from "kysely";
 import { vi } from "vitest";
 
-/**
- * 테스트 서버의 `database`에 닿는 연결 설정. `TEST_DATABASE_URL`이 없으면 드라이버 기본값(`PGHOST`·`PGPORT`·`PGUSER`,
- * 없으면 현재 사용자로 로컬 서버)을 쓰고, 있으면 URL의 경로만 바꿔 같은 서버의 다른 DB에 닿는다.
- */
-function testServer(database?: string): pg.PoolConfig {
-	const url = process.env.TEST_DATABASE_URL;
-	if (url === undefined) return { database: database ?? "postgres" };
-	if (database === undefined) return { connectionString: url };
-	const other = new URL(url);
-	other.pathname = `/${database}`;
-	return { connectionString: other.toString() };
-}
+export type TestDatabase = DatabaseFixture<Database>;
 
-export interface TestDatabase {
-	db: Kysely<Database>;
-	drop: () => Promise<void>;
-}
-
-function connectDb(config: pg.PoolConfig): Kysely<Database> {
-	return new Kysely<Database>({ dialect: new PostgresDialect({ pool: new pg.Pool({ ...config, max: 6 }) }) });
-}
-
-/** 서버 자체 DB에 연결해 `run`을 실행한다. 테스트 DB를 만들고 지울 때 쓴다. */
-async function onServer(run: (server: Kysely<Database>) => Promise<void>): Promise<void> {
-	const server = connectDb(testServer());
-	try {
-		await run(server);
-	} finally {
-		await server.destroy();
-	}
-}
-
-/** 테스트 하나만 쓰는 빈 PostgreSQL DB. `drop`은 연결을 닫고 DB를 지운다. */
-export async function createTestDatabase(): Promise<TestDatabase> {
-	const name = `monti_inbox_test_${randomUUID().replaceAll("-", "")}`;
-	await onServer(async (server) => {
-		await sql`create database ${sql.id(name)} template template0`.execute(server);
-	});
-	const db = connectDb(testServer(name));
-	const drop = async () => {
-		await db.destroy();
-		await onServer(async (server) => {
-			await sql`drop database if exists ${sql.id(name)} with (force)`.execute(server);
-		});
-	};
-	return { db, drop };
+export function createTestDatabase(): Promise<TestDatabase> {
+	return createDatabase<Database>("inbox", 6);
 }
 
 /** 실행이 거절되면 그 오류 코드, 성공하면 null. */
