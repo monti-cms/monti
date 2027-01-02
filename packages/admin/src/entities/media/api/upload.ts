@@ -1,5 +1,6 @@
+import { readUploadRejectionDetails, type UploadRejectionDetails } from "@monti-cms/core/rules";
 import type { MediaItem } from "../../../data/types.ts";
-import type { AdminClient } from "../../../shared/api/client.ts";
+import { type AdminClient, AdminClientError } from "../../../shared/api/client.ts";
 import type { UploadProgress, UploadTransport } from "../../../shared/api/upload-transport.ts";
 import { readImageDimensions } from "./image-dimensions.ts";
 
@@ -46,18 +47,39 @@ export async function uploadMediaFile(
 	return orAbort(created, signal);
 }
 
-/** 파일을 하나씩 올린다. 실패한 파일은 건너뛰고 그 이름을 모은다. */
+export interface UploadFailure {
+	/** 같은 이름을 고른 경우도 묶음 안에서 각 실패를 구별한다. */
+	id: number;
+	filename: string;
+	details?: UploadRejectionDetails;
+}
+
+export interface UploadFailureReport {
+	succeeded: number;
+	failed: readonly UploadFailure[];
+}
+
+/** 정해진 도메인 거절 상세만 남긴다. 임의 오류 원문은 렌더링하지 않는다. */
+function failureOf(id: number, filename: string, error: unknown): UploadFailure {
+	const details =
+		error instanceof AdminClientError && error.code === "BAD_REQUEST"
+			? readUploadRejectionDetails(error.details)
+			: undefined;
+	return { id, filename, details };
+}
+
+/** 파일을 하나씩 올린다. 실패한 파일은 건너뛰고 안전한 이유만 함께 모은다. */
 export async function uploadEach(
 	files: readonly File[],
 	upload: (file: File) => Promise<MediaItem>,
-): Promise<{ uploaded: MediaItem[]; failed: string[] }> {
+): Promise<{ uploaded: MediaItem[]; failed: UploadFailure[] }> {
 	const uploaded: MediaItem[] = [];
-	const failed: string[] = [];
+	const failed: UploadFailure[] = [];
 	for (const file of files) {
 		try {
 			uploaded.push(await upload(file));
-		} catch {
-			failed.push(file.name);
+		} catch (error) {
+			failed.push(failureOf(failed.length, file.name, error));
 		}
 	}
 	return { uploaded, failed };

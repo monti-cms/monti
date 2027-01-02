@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { AdminClient } from "../../../shared/api/client.ts";
+import { type AdminClient, AdminClientError } from "../../../shared/api/client.ts";
 import { putFile } from "../../../shared/api/upload-transport.ts";
 import { replaceMediaFile, uploadEach, uploadMediaFile } from "./upload.ts";
 
@@ -215,7 +215,39 @@ describe("미디어 올리기 요청", () => {
 			if (name === "b") throw new Error("실패");
 			return { id: name } as never;
 		});
-		expect(result).toEqual({ uploaded: [{ id: "a" }, { id: "c" }], failed: ["b"] });
+		expect(result).toEqual({
+			uploaded: [{ id: "a" }, { id: "c" }],
+			failed: [{ id: 0, filename: "b", details: undefined }],
+		});
+	});
+
+	it("회귀: 지원되는 업로드 거절 상세만 파일명과 함께 남긴다", async () => {
+		const mime = { reason: "upload_mime_not_allowed" };
+		const size = { reason: "upload_size_out_of_range", min_bytes: 1, max_bytes: 1024 };
+		const secret = "hidden raw value";
+		const denied = [
+			new AdminClientError("BAD_REQUEST", secret, mime),
+			new AdminClientError("BAD_REQUEST", secret, size),
+			new AdminClientError("BAD_REQUEST", secret, { ...mime, secret }),
+			new AdminClientError("BAD_REQUEST", secret, { ...size, max_bytes: Number.MAX_SAFE_INTEGER + 1 }),
+			new AdminClientError("BAD_REQUEST", secret, { ...size, min_bytes: 1025 }),
+			new AdminClientError("BAD_REQUEST", secret, { ...size, min_bytes: 0 }),
+			new AdminClientError("BAD_REQUEST", secret, { ...size, max_bytes: "1024" }),
+			new AdminClientError("BAD_REQUEST", secret, Object.create(mime)),
+			new AdminClientError("INTERNAL_ERROR", secret, size),
+			new Error(secret),
+		];
+		const files = denied.map((_, index) => new File([], `${index}.bin`));
+		const calls: string[] = [];
+		const { failed, uploaded } = await uploadEach(files, async ({ name }) => {
+			calls.push(name);
+			throw denied[Number.parseInt(name, 10)];
+		});
+		expect({ failed, uploaded, calls }).toEqual({
+			failed: files.map(({ name }, index) => ({ id: index, filename: name, details: [mime, size][index] })),
+			uploaded: [],
+			calls: files.map(({ name }) => name),
+		});
 	});
 
 	it("회귀: 전송이 끝나는 그 순간에 그만두어도 파일을 등록하지 않는다", async () => {

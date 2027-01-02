@@ -6,6 +6,7 @@ import { LoadMoreItems } from "../../../entities/folder/ui/load-more-items.tsx";
 import { MixedBulkBar, MixedBulkContextMenu } from "../../../entities/folder/ui/mixed-bulk-bar.tsx";
 import { useMixedSelection } from "../../../entities/folder/ui/use-mixed-selection.ts";
 import { MediaLoadError } from "../../../entities/media/ui/media-load-error.tsx";
+import { UploadFailureNotice } from "../../../entities/media/ui/upload-failure-notice.tsx";
 import {
 	StatusBarScope,
 	useStatusBarContext,
@@ -219,6 +220,10 @@ function MediaPageBody({ folder, file, onSearchChange, onOpenEntry }: MediaPageP
 									</Button>
 								) : null}
 							</Toast>
+						) : actions.uploadFailure ? (
+							<div className="w-full max-w-120">
+								<UploadFailureNotice report={actions.uploadFailure} onDismiss={actions.dismissUploadFailure} />
+							</div>
 						) : undefined
 					}
 				>

@@ -67,8 +67,8 @@
 - **전제**: `allowedMimeTypes`와 `maxSize`를 지정한 `s3Storage` 어댑터가 있다
 - **행동**: 허용되지 않은 형식과 최대 크기를 넘는 크기로 `adapter.ticket`을 호출한다
 - **결과**:
-  - `S3-ADP-5.1` 비허용 MIME 호출이 `BAD_REQUEST` 오류를 던진다
-  - `S3-ADP-5.2` 크기 초과 호출이 `BAD_REQUEST` 오류를 던진다
+  - `S3-ADP-5.1` 비허용 MIME 호출이 `BAD_REQUEST` 오류를 던지고 `details`는 `{ reason: "upload_mime_not_allowed" }`이다
+  - `S3-ADP-5.2` 크기 초과 호출이 `BAD_REQUEST` 오류를 던지고 `details`에는 `reason: "upload_size_out_of_range"`와 설정된 허용 크기 범위(최소 1바이트, 최대 `maxSize`)가 담긴다
 
 </details>
 

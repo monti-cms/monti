@@ -11,7 +11,7 @@ import { folderPath } from "../../folder/model/tree.ts";
 import { useBatches } from "../../folder/ui/use-batches.ts";
 import { useCanReadMedia } from "../../schema/ui/use-can-read-media.ts";
 import { mediaQueries } from "../api/queries.ts";
-import { uploadEach } from "../api/upload.ts";
+import { type UploadFailureReport, uploadEach } from "../api/upload.ts";
 import { buildMediaListInput, type MediaKind } from "../model/media-file.ts";
 import { useMediaLibrary } from "./media-library.tsx";
 
@@ -78,6 +78,7 @@ export function useMediaPicker({ imageOnly = false, many = false }: MediaPickerM
 	const [picked, setPicked] = useState<readonly MediaItem[]>([]);
 	const uploadLock = useWriteLock();
 	const [uploadError, setUploadError] = useState<string | null>(null);
+	const [uploadFailure, setUploadFailure] = useState<UploadFailureReport | null>(null);
 
 	const pick = (item: MediaItem, checked = true) =>
 		setPicked((was) => {
@@ -88,6 +89,7 @@ export function useMediaPicker({ imageOnly = false, many = false }: MediaPickerM
 	async function upload(files: readonly File[]) {
 		if (uploadLock.pending || files.length === 0) return;
 		setUploadError(null);
+		setUploadFailure(null);
 		if (imageOnly && files.some((file) => !file.type.startsWith("image/"))) {
 			setUploadError(m.media.picker.imageOnly);
 			return;
@@ -99,7 +101,7 @@ export function useMediaPicker({ imageOnly = false, many = false }: MediaPickerM
 				return item;
 			});
 			if (uploaded.length > 0) place.showUploaded();
-			if (failed.length > 0) setUploadError(m.media.uploadPartialError(uploaded.length, failed));
+			if (failed.length > 0) setUploadFailure({ succeeded: uploaded.length, failed });
 		});
 	}
 
@@ -111,6 +113,8 @@ export function useMediaPicker({ imageOnly = false, many = false }: MediaPickerM
 		pick,
 		uploading: uploadLock.pending,
 		uploadError,
+		uploadFailure,
+		dismissUploadFailure: () => setUploadFailure(null),
 		upload,
 	};
 }

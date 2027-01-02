@@ -160,9 +160,15 @@ it("S3-ADP-5 허용되지 않은 파일 형식이나 최대 크기 초과 파일
 	const adapter = adapterOf({ allowedMimeTypes: ["image/png"], maxSize: 1024 });
 
 	// S3-ADP-5.1
-	expect(await asyncCodeOf(adapter.ticket(randomUUID(), { mime: "image/jpeg", size: 100 }))).toBe("BAD_REQUEST");
+	await expect(adapter.ticket(randomUUID(), { mime: "image/jpeg", size: 100 })).rejects.toMatchObject({
+		code: "BAD_REQUEST",
+		details: { reason: "upload_mime_not_allowed" },
+	});
 	// S3-ADP-5.2
-	expect(await asyncCodeOf(adapter.ticket(randomUUID(), { mime: "image/png", size: 1025 }))).toBe("BAD_REQUEST");
+	await expect(adapter.ticket(randomUUID(), { mime: "image/png", size: 1025 })).rejects.toMatchObject({
+		code: "BAD_REQUEST",
+		details: { reason: "upload_size_out_of_range", min_bytes: 1, max_bytes: 1024 },
+	});
 });
 
 it("S3-ADP-6 버킷에 올라간 파일의 형식과 크기를 조회한다", async () => {

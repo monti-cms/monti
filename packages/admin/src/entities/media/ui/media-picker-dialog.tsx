@@ -24,6 +24,7 @@ import { mediaFolderPath, mediaMetaText } from "../model/media-file.ts";
 import { MediaKindMenu } from "./media-kind-menu.tsx";
 import { MediaLoadError } from "./media-load-error.tsx";
 import { MediaThumb } from "./media-thumb.tsx";
+import { UploadFailureNotice } from "./upload-failure-notice.tsx";
 import { type MediaPickerMode, useMediaPicker } from "./use-media-picker.ts";
 
 type Picker = ReturnType<typeof useMediaPicker>;
@@ -136,6 +137,7 @@ function PickerBody({ picker, many }: { picker: Picker; many?: boolean }) {
 	const hrefOf = useHrefOf();
 	const { folderId, search, kind } = picker;
 	const top = useRef<HTMLDivElement>(null);
+	const uploadNotice = useRef<HTMLDivElement>(null);
 	// 창 안에서는 `ScrollArea`가 아니라 창의 몸이 스크롤한다.
 	const [viewport, setViewport] = useState<HTMLElement | null>(null);
 	const attach = useCallback((node: HTMLDivElement | null) => {
@@ -150,12 +152,25 @@ function PickerBody({ picker, many }: { picker: Picker; many?: boolean }) {
 		prevResetKey.current = resetKey;
 		top.current?.scrollIntoView({ block: "start" });
 	}, [resetKey]);
+	// 업로드가 끝난 뒤 새 오류가 화면 밖에 있을 때에만 안내가 보이는 곳으로 옮긴다.
+	useLayoutEffect(() => {
+		const notice = uploadNotice.current;
+		if (picker.isError || picker.isLoading || !picker.uploadFailure || !notice || !viewport) return;
+		const rect = notice.getBoundingClientRect();
+		const view = viewport.getBoundingClientRect();
+		if (rect.top < view.top || rect.bottom > view.bottom) notice.scrollIntoView({ block: "nearest" });
+	}, [picker.uploadFailure, viewport, picker.isError, picker.isLoading]);
 	if (picker.isError) return <MediaLoadError onRetry={picker.retry} />;
 	if (picker.isLoading) return <ReadLoading label={m.list.loading} layout="inline" delayed={false} />;
 	const filtered = search !== "" || kind !== "all";
 	return (
 		<div ref={attach} className="flex min-h-full flex-col gap-4">
 			{picker.uploadError ? <Banner tone="error">{picker.uploadError}</Banner> : null}
+			{picker.uploadFailure ? (
+				<div ref={uploadNotice}>
+					<UploadFailureNotice report={picker.uploadFailure} onDismiss={picker.dismissUploadFailure} />
+				</div>
+			) : null}
 			<ReadRefreshNotice state={picker.readState} />
 			<FolderShelf
 				listing={picker.folderListing}
