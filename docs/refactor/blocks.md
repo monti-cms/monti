@@ -109,6 +109,11 @@ import { components } from "@monti-cms/blocks/react";
   - **편의 re-export**: `blocks`, `marks`, `codeMarks`, `components` 및 `@monti-cms/blocks/react`의 공용 export 전체(`marks`에 5종 마크 통합 완료)
   - **에디터 전용 컴포넌트 · 마크 설정 · 코드 편집기**: `editorComponents` (`EditorBlockComponentsFor<typeof blocks>` 충족, 10종 완결: `callout`, `collapsible`, `tabs`, `tab`, `columns`, `column`, `codeExplorer`, `chart`, `math`, `mermaid`), `editorMarks` (`EditorMarkConfigsFor<typeof marks>` 충족, 5종 완결: `tooltip`, `color`, `codeRef` [시각 연결 `onAction` · `CodeRefCard` · 초안 `DraftView` · 끊긴 링크 `diagnose`], `codeTip` [`scope: "code"`], `codeFold` [`scope: "code"`]), `codeEditor` (`EditorCodeBlockConfig`, 기본 설정), `createCodeEditor(config?: CodeBlockConfig)` (사이트 `languages`·`themes`·`tools`·`omitLineEffects`·`lineEffects` 주입)
 
+
+- 공개 블록·마크의 UI 문구는 `createComponents({ labels?: BlockLabels })`와 `createCodeBlock(colors?, scope?, labels?)`에서 지정할 수 있다. 문구를 직접 표시하는 개별 컴포넌트도 필요한 문자열 옵션을 받을 수 있다. 레지스트리 `components`를 직접 쓰거나 옵션을 생략한 기존 호출의 한국어 문구는 그대로다. 일부 문구만 전달하면 나머지는 기본값을 사용하고, 언어 선택은 사이트가 하며 전역 언어 상태나 스키마 변경은 없다.
+- `BlockLabels`는 문자열과 차트 오류 코드별 문자열 템플릿만 받는다. 제목·탭 이름·코드와 설명·차트 데이터 등 작성자의 값은 번역하지 않는다. 비어 있는 제목·탭에만 폴백을 쓰며 표시 이름을 바꿔도 기존 `defaultValue`가 가리키는 탭은 변하지 않는다. 탭 번호와 오류 줄 번호에는 자리표시자를 치환한다. 차트 오류는 기존 파서 메시지의 코드별 템플릿을 재사용/대체하고 Mermaid는 Monti가 만드는 안내만 번역한다.
+- 복사 성공·실패는 번역된 문구가 아닌 상태로 구분하고, 접기·복사·코드 연결·파일 트리·차트/Mermaid의 문구와 접근 가능한 이름을 함께 설정한다. 서버 선행 렌더의 클라이언트 경계에는 함수가 아닌 직렬화 가능한 문구만 전달한다. 한국어/다른 언어 사용 사례는 패키지 README의 `<MontiDoc />` 예제로 보이며, 블록 플러그인이 설치되지 않은 예제 블로그의 설정은 변경하지 않는다.
+
 ### 4.2 2B-1 컴포넌트 명세 (확정 디자인 기준)
 
 | 대상 | 블로그 컴포넌트 (`components`) | 에디터 UI (`editorComponents` / `editorMarks`) |
@@ -219,7 +224,7 @@ import { components } from "@monti-cms/blocks/react";
 - **공개 export**:
   - `@monti-cms/blocks/react`의 `components`는 기존 10종 블록 + `marks` 2종(`tooltip`, `color`) + `codeMarks` 3종(`codeRef`, `codeTip`, `codeFold`) + 내장 `codeBlock` 오버라이드(`CodeBlock`) 총 **16키**를 제공한다(`RenderComponentsFor<typeof blocks, typeof marks>`와 `RenderComponentsFor<typeof blocks, readonly [...typeof marks, ...typeof codeMarks]>`를 모두 충족). `@monti-cms/blocks/admin`은 `./react`의 공용 export를 그대로 re-export한다.
   - 편의 re-export로 `codeRef`, `codeTip`, `codeFold`, `codeMarks`를 루트 `@monti-cms/blocks`와 동일 참조로 내보낸다.
-  - 개별 컴포넌트 `CodeBlock`, `CodeRef`, 팩토리 `createCodeBlock(colors?, scope?)`, `createComponents({ code?: CodeColors; blockLinks?: Readonly<Record<string, string>>; scope?: string })`를 내보낸다.
+  - 개별 컴포넌트 `CodeBlock`, `CodeRef`, 팩토리 `createCodeBlock(colors?, scope?, labels?)`, `createComponents({ code?: CodeColors; blockLinks?: Readonly<Record<string, string>>; scope?: string; labels?: BlockLabels })`를 내보낸다.
   - **SSR / RSC 직렬화 경계**: `createComponents({ code })`는 서버에서 `colors.lines(code, language)`를 동기 계산해 함수·하이라이터 인스턴스가 없는 순수 JSON 직렬화 가능 데이터(`CodeToken[][]` 및 정규화 코드 속성)만 클라이언트 상호작용 잎(`CopyButton`, `CodeFold`, `CodeTip`)에 넘기도록 분리한다. 하이드레이션 전 서버 HTML(`renderToStaticMarkup`)에 `--shiki-light` · `--shiki-dark` 토큰이 이미 포함되며, `components`만 바로 넘긴 클라이언트 렌더에서는 쓰인 언어만 지연 로드해 색칠하고 빠른 언어/소스 전환 및 언마운트 시 시퀀스 번호·취소 플래그로 이전 요청 결과가 최신 화면을 덮어쓰지 않도록 방어한다.
 - **`CodeBlock` 디자인 및 동작**:
   - `10px` 둥근 프레임 + `1px` 테두리 + 종이보다 한 톤 짙은 바탕(`--monti-block-code-bg`, 라이트·다크 자동 대응). `<figure data-code-block={block.id} data-code-scope={scope}>`를 사용한다.

@@ -10,6 +10,7 @@ import {
 	useRef,
 } from "react";
 import { createPortal } from "react-dom";
+import { type LabelProps, labelOf } from "../labels";
 import { CodeTokenText, digitsStyle } from "./code-pieces";
 import type { PreviewLine } from "./code-ref-dom";
 import { usePopover } from "./use-popover";
@@ -41,7 +42,7 @@ const PreviewLines = ({ lines }: { lines: readonly PreviewLine[] }) => (
 	</pre>
 );
 
-interface PreviewProps {
+interface PreviewProps extends LabelProps {
 	/** 보일 줄. 비어 있으면 닫혀 있다. */
 	lines: readonly PreviewLine[];
 	anchor: RefObject<HTMLElement | null>;
@@ -50,9 +51,12 @@ interface PreviewProps {
 	onClose: () => void;
 }
 
-const JumpButton = (props: Pick<ComponentProps<"button">, "ref" | "onClick" | "onKeyDown">) => (
+const JumpButton = ({
+	labels,
+	...props
+}: Pick<ComponentProps<"button">, "ref" | "onClick" | "onKeyDown"> & LabelProps) => (
 	<button type="button" className="monti-block-code-action" {...props}>
-		코드 전체 보기
+		{labelOf(labels, "viewCode")}
 	</button>
 );
 
@@ -62,7 +66,7 @@ interface PopoverProps extends PreviewProps {
 }
 
 /** 글자 곁에 뜨는 미리보기. 마우스나 초점이 그 안에 있는 동안에는 열려 있다. */
-export function PreviewPopover({ lines, anchor, jumpButton, onJump, onClose, onKeep }: PopoverProps) {
+export function PreviewPopover({ lines, anchor, jumpButton, onJump, onClose, onKeep, labels }: PopoverProps) {
 	const popover = usePopover<HTMLElement>(lines.length > 0, anchor);
 	if (lines.length === 0) return null;
 	/** 띄운 것은 문서 끝에 있다. `Tab`이 글자의 앞뒤로 이어지도록 초점을 먼저 글자로 옮긴다. */
@@ -75,7 +79,7 @@ export function PreviewPopover({ lines, anchor, jumpButton, onJump, onClose, onK
 		<section
 			ref={popover}
 			popover="manual"
-			aria-label="연결된 코드"
+			aria-label={labelOf(labels, "linkedCode")}
 			className="monti-block-code-popover"
 			onPointerEnter={onKeep}
 			onPointerLeave={onClose}
@@ -85,7 +89,7 @@ export function PreviewPopover({ lines, anchor, jumpButton, onJump, onClose, onK
 		>
 			<PreviewLines lines={lines} />
 			<div className="monti-block-code-actions">
-				<JumpButton ref={jumpButton} onClick={onJump} onKeyDown={returnFocus} />
+				<JumpButton labels={labels} ref={jumpButton} onClick={onJump} onKeyDown={returnFocus} />
 			</div>
 		</section>,
 		themeRoot(anchor.current),
@@ -93,7 +97,7 @@ export function PreviewPopover({ lines, anchor, jumpButton, onJump, onClose, onK
 }
 
 /** 터치 기기의 화면 아래에서 뜨는 미리보기. */
-export function PreviewSheet({ lines, anchor, onJump, onClose }: PreviewProps) {
+export function PreviewSheet({ lines, anchor, onJump, onClose, labels }: PreviewProps) {
 	const sheet = useRef<HTMLDialogElement>(null);
 	const isOpen = lines.length > 0;
 	useEffect(() => {
@@ -102,13 +106,14 @@ export function PreviewSheet({ lines, anchor, onJump, onClose }: PreviewProps) {
 	if (!isOpen) return null;
 	const close = () => sheet.current?.close();
 	return createPortal(
-		<dialog ref={sheet} aria-label="연결된 코드" className="monti-block-code-sheet" onClose={onClose}>
+		<dialog ref={sheet} aria-label={labelOf(labels, "linkedCode")} className="monti-block-code-sheet" onClose={onClose}>
 			<PreviewLines lines={lines} />
 			<div className="monti-block-code-actions">
 				<button type="button" className="monti-block-code-action" onClick={close}>
-					닫기
+					{labelOf(labels, "closePreview")}
 				</button>
 				<JumpButton
+					labels={labels}
 					onClick={(event) => {
 						close();
 						onJump(event);
@@ -125,7 +130,7 @@ export interface Jump {
 	isKeyboard: boolean;
 }
 
-interface ReturnButtonProps {
+interface ReturnButtonProps extends LabelProps {
 	anchor: Element | null;
 	/** 키보드로 옮겨 갔으면 이 단추가 초점을 이어받아, 곧바로 돌아갈 수 있다. */
 	jump: Jump;
@@ -133,14 +138,14 @@ interface ReturnButtonProps {
 }
 
 /** 화면 아래에 떠 있는 "읽던 곳으로" 단추. */
-export function ReturnButton({ anchor, jump, onClick }: ReturnButtonProps): ReactNode {
+export function ReturnButton({ anchor, jump, onClick, labels }: ReturnButtonProps): ReactNode {
 	const button = useRef<HTMLButtonElement>(null);
 	useEffect(() => {
 		if (jump.isKeyboard) button.current?.focus({ preventScroll: true });
 	}, [jump]);
 	return createPortal(
 		<button ref={button} type="button" className="monti-block-code-action monti-block-code-return" onClick={onClick}>
-			읽던 곳으로
+			{labelOf(labels, "returnToReading")}
 		</button>,
 		themeRoot(anchor),
 	);
