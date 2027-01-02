@@ -679,6 +679,15 @@ it("TRH-RST-5 폴더를 되살릴 때 같은 위치에 같은 이름의 활성 �
 
 it("TRH-RST-6 슬러그가 활성 글과 겹치는 글은 번호를 붙여 되살린다", async () => {
 	const trashed = await createEntry({ slug: "hello" });
+	// DB 시계보다 앞선 시각에서도 복원한 주소가 이전 수정 시각과 겹치지 않아야 한다.
+	const before = new Date("2099-01-01T00:00:00.000Z");
+	await tables
+		.updateTable(`${POSTS}_data`)
+		.set({ updated_at: before })
+		.where("entry_id", "=", trashed.id)
+		.where("locale", "=", "ko")
+		.where("status", "=", "draft")
+		.execute();
 	await moveToTrash(trashed.id);
 	const active = await createEntry({ slug: "hello" });
 
@@ -691,6 +700,10 @@ it("TRH-RST-6 슬러그가 활성 글과 겹치는 글은 번호를 붙여 되�
 	}).toEqual({ slug: "hello-2", trashed_at: null });
 	// TRH-RST-6.2
 	expect((await copyRows(active.id, POSTS, "draft"))[0].slug).toBe("hello");
+	// TRH-RST-6.3
+	expect(((await copyRows(trashed.id, POSTS, "draft"))[0].updated_at as Date).getTime()).toBeGreaterThanOrEqual(
+		before.getTime() + 1,
+	);
 });
 
 it("TRH-RST-7 미디어를 되살리면 휴지통에서 나온다", async () => {

@@ -1979,6 +1979,68 @@ it("ENT-UPD-27 같은 마지막 수정 시각으로 같은 글을 동시에 두 
 	expect(await dataRow(TOPICS, entry.id, "ko", "draft")).toMatchObject({ name: "첫째" });
 });
 
+it("ENT-UPD-28 복원으로 주소가 바뀐 글은 복원 전 편집 탭의 저장으로 덮어쓸 수 없다", async () => {
+	const monti = heldMonti();
+	const folder = await seedFolder();
+	const entry = await monti.entries.create({
+		collection: POSTS,
+		locale: "ko",
+		slug: "restore",
+		folder_id: folder,
+		fields: { title: "복원 전 제목" },
+	});
+	await monti.entries.addLocale({ id: entry.id, locale: "en", slug: "restore-en", fields: { title: "English title" } });
+	// 두 언어의 기준 시각을 구분해 두어 충돌하지 않은 영어까지 갱신하는 구현도 잡는다.
+	for (const [locale, updated_at] of [
+		["ko", new Date("2099-01-01T00:00:00.000Z")],
+		["en", new Date("2099-01-01T00:00:00.010Z")],
+	] as const) {
+		await tables
+			.updateTable(`${POSTS}_data`)
+			.set({ updated_at })
+			.where("entry_id", "=", entry.id)
+			.where("locale", "=", locale)
+			.where("status", "=", "draft")
+			.execute();
+	}
+	const opened = await monti.entries.get({ id: entry.id, locale: "ko", draft: true });
+	const openedEn = await monti.entries.get({ id: entry.id, locale: "en", draft: true });
+	await monti.trash.move({ id: folder });
+	const occupying = await monti.entries.create({
+		collection: POSTS,
+		locale: "ko",
+		slug: "restore",
+		fields: { title: "다른 글" },
+	});
+	await monti.trash.restore({ id: folder });
+	const restored = await monti.entries.get({ id: entry.id, locale: "ko", draft: true });
+	const restoredEn = await monti.entries.get({ id: entry.id, locale: "en", draft: true });
+	const restoredRow = await dataRow(POSTS, entry.id, "ko", "draft");
+	await monti.entries.update({ id: occupying.id, slug: "restore-freed" });
+	// ENT-UPD-28.3
+	await expect(
+		monti.entries.update({
+			id: opened.id,
+			locale: "ko",
+			slug: String(opened.slug),
+			fields: { title: "이전 화면의 저장" },
+			expected_updated_at: opened.updated_at.toISOString(),
+		}),
+	).rejects.toMatchObject({ code: "CONFLICT" });
+	// ENT-UPD-28.1
+	expect({ slug: restored.slug, newer: restored.updated_at.getTime() >= opened.updated_at.getTime() + 1 }).toEqual({
+		slug: "restore-2",
+		newer: true,
+	});
+	// ENT-UPD-28.2
+	expect({ slug: restoredEn.slug, updated_at: restoredEn.updated_at }).toEqual({
+		slug: openedEn.slug,
+		updated_at: openedEn.updated_at,
+	});
+	// ENT-UPD-28.4
+	expect(await dataRow(POSTS, entry.id, "ko", "draft")).toEqual(restoredRow);
+});
+
 it("ENT-PUB-1 슬러그와 필수 필드가 채워진 작업본으로 발행본을 만든다", async () => {
 	// 스키마에 있는 분기를 고른 조건부 필드도 함께 채운다.
 	const columns = { ...FILLED_NOTE, kind: "plain", kind__plain__note: "메모" };
