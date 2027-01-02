@@ -8,7 +8,7 @@ import {
 } from "../../db/revision-storage";
 import { sqlName, sqlString } from "../../db/sql-text";
 import { MontiError } from "../../engine/errors";
-import { fixedDataColumns, isCollectionKey, MAX_IDENTIFIER_BYTES } from "../../engine/schema-file";
+import { fixedDataColumns, isCollectionKey, MAX_IDENTIFIER_BYTES, validSchema } from "../../engine/schema-file";
 import type { Schema } from "../../engine/types";
 import { createStatements, dropStatement, fixedRelsColumns } from "./collection-tables";
 import { columnDiff } from "./column-diff";
@@ -18,19 +18,43 @@ import { type CollectionSnapshot, type SchemaSnapshot, snapshotOf } from "./snap
 const noColumns: CollectionSnapshot = { data: [], rels: [] };
 const registry = sqlName(collectionVersionsTable);
 
+const invalidSnapshotIdentifier = "이전 _snapshot.json에 허용되지 않은 식별자가 있다. 스냅샷을 확인한다";
+
+/** 오류 안내에는 현재 검증된 스키마의 안전한 이름만 사용한다. 이전 스냅샷의 임의 이름은 표시하지 않는다. */
+function snapshotTableLabel(name: string, role: "_data" | "_rels", next: Schema): string {
+	if (/^[A-Za-z_]/.test(name) && !/[^A-Za-z0-9_-]/.test(name)) {
+		try {
+			if (Object.hasOwn(validSchema(next).collections, name)) return `${name}${role}`;
+		} catch {
+			// 현재 스키마도 잘못되었으면 이전 스냅샷의 오류를 우선 안내한다.
+		}
+	}
+	return role;
+}
+
 /** 사용자 스냅샷이 시스템의 고정 열을 변경하지 못하게 한다. */
-function isAllowedSnapshot(prev: SchemaSnapshot): boolean {
+function validateSnapshot(prev: SchemaSnapshot, next: Schema): void {
 	const allowedName = (name: string) =>
 		name !== "" && !name.includes('"') && !name.includes(".") && Buffer.byteLength(name) <= MAX_IDENTIFIER_BYTES;
-	const allowedColumn = (name: string, fixed: readonly string[]) =>
-		allowedName(name) && !fixed.includes(name) && name !== revisionColumn && name !== publishedFromRevisionColumn;
-	return Object.entries(prev.collections).every(
-		([name, { data, rels }]) =>
-			isCollectionKey(name) &&
-			[name, `${name}_data`, `${name}_rels`].every(allowedName) &&
-			data.every((column) => allowedColumn(column.name, fixedDataColumns)) &&
-			rels.every((column) => allowedColumn(column.name, fixedRelsColumns)),
-	);
+	for (const [name, { data, rels }] of Object.entries(prev.collections)) {
+		if (!isCollectionKey(name) || ![name, `${name}_data`, `${name}_rels`].every(allowedName))
+			throw new MontiError("BAD_REQUEST", invalidSnapshotIdentifier);
+		for (const [role, columns, fixed] of [
+			["_data", data, fixedDataColumns],
+			["_rels", rels, fixedRelsColumns],
+		] as const) {
+			const reserved = [...fixed, revisionColumn, publishedFromRevisionColumn];
+			for (const column of columns) {
+				if (!allowedName(column.name)) throw new MontiError("BAD_REQUEST", invalidSnapshotIdentifier);
+				const systemColumn = reserved.find((key) => key === column.name);
+				if (systemColumn !== undefined)
+					throw new MontiError(
+						"BAD_REQUEST",
+						`이전 _snapshot.json의 ${snapshotTableLabel(name, role, next)} 사용자 열 목록에 고정·예약 열 ${systemColumn}이 있다. 스냅샷을 확인한다`,
+					);
+			}
+		}
+	}
 }
 
 function collectionDiff(key: string, prev: CollectionSnapshot, next: CollectionSnapshot): string[] {
@@ -97,8 +121,7 @@ function planCollection(
 
 /** 물리 변경과 현재 적용 의미를 한 계획에서 정한다. 스키마 변경은 사본 자체의 시각·버전을 고치지 않는다. */
 export function planTableChanges(prev: SchemaSnapshot, next: Schema): TablePlan {
-	if (!isAllowedSnapshot(prev))
-		throw new MontiError("BAD_REQUEST", "이전 스냅샷에 허용되지 않은 식별자나 고정 열 이름이 있다");
+	validateSnapshot(prev, next);
 	const before = new Map(Object.entries(prev.collections));
 	const after = new Map(Object.entries(snapshotOf(next).collections));
 	const dropped = [...before.keys()].filter((name) => !after.has(name));

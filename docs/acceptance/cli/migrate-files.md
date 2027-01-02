@@ -75,12 +75,13 @@
 <details>
 <summary><strong><code>CLI-MGF-6</code></strong> 허용되지 않은 식별자나 고정 열이 섞인 `_snapshot.json`으로는 마이그레이션 파일을 만들 수 없다</summary>
 
-- **전제**: 컬렉션 키에 `"`가 있는 경우와, 컬렉션의 사용자 열 목록에 해당 테이블의 고정 열 이름(`_data`의 `created_at`·`translation_seen`·내부 버전 열, `_rels`의 `path`·`position` 등)이 들어 있는 경우의 `_snapshot.json`이 각각 디렉터리에 저장되어 있다
+- **전제**: 컬렉션 키에 `"`가 있는 경우와, 컬렉션의 사용자 열 목록에 해당 테이블의 고정 열 이름(`_data`의 `created_at`·`translation_seen`·내부 버전 열, `_rels`의 `path`·`position` 등)이 들어 있는 경우의 `_snapshot.json`이 각각 디렉터리에 저장되어 있다. 서로 다른 현재 선언 컬렉션의 고정 열 오류, 현재 스키마에 없는 임의 컬렉션 키와 제어 문자가 섞인 식별자, 유효하지만 기록에 안전하지 않은 컬렉션 키도 준비한다.
 - **행동**: 정상 스키마로 각 `generateMigration`과 `dryRun: true`를 실행한다
 - **결과**:
   - `CLI-MGF-6.1` `BAD_REQUEST` 오류를 던진다
   - `CLI-MGF-6.2` 디렉터리에 새 `.sql` 파일이 생기지 않는다
   - `CLI-MGF-6.3` 기존 `_snapshot.json` 내용이 원래 그대로이다
+  - `CLI-MGF-6.4` 오류는 `_snapshot.json` 확인을 안내한다. 고정 열 오류라면 해당 테이블 종류(`_data` 또는 `_rels`)와 코어가 정의한 고정·예약 열 이름을 표시하고, 컬렉션 키는 현재 검증된 스키마에 선언되어 있고 표시하기 안전한 식별자일 때만 함께 표시한다. 그 밖의 임의 스냅샷 키·식별자·파일 내용·경로는 표시하지 않는다.
 
 </details>
 
