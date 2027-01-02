@@ -36,6 +36,7 @@ const assistant = await startAi({ db, monti });
 
 ```ts
 // 1. Store and check a key via core
+// The service must be one a plugin registers; `monti.keys.services()` lists them.
 const key = await monti.keys.create({ service: "openai", name: "OpenAI", secret: "sk-..." });
 
 // 2. Fetch available models directly from the provider API (no DB cache)

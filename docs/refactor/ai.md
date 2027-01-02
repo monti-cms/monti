@@ -7,7 +7,7 @@
 판단 기준은 하나다. **"CMS의 `Operation`을 AI SDK 도구로 연결해 대화를 실행하고, 변경 작업은 표준 `toolApproval`로 승인을 거쳐 실행하는 최소 서버 엔진을 만드는 데 필요한가?"**
 
 **`ai`가 하는 일**
-- **코어 플러그인 등록 (`ai`)**: `monti.config.ts`에 `plugins: [ai()]`(필요 시 `ai({ exclude })`) 한 줄로 PostgreSQL `ai` 스키마 테이블 3개(`settings`, `conversations`, `messages`) 마이그레이션, 내장 공급자 4종(`openai`, `anthropic`, `google`, `openrouter`)의 `keyServices` 연결 확인, 사이트별 도구 제외 목록을 등록한다.
+- **코어 플러그인 등록 (`ai`)**: `monti.config.ts`에 `plugins: [ai()]`(필요 시 `ai({ exclude })`) 한 줄로 PostgreSQL `ai` 스키마 테이블 3개(`settings`, `conversations`, `messages`) 마이그레이션, 내장 공급자 4종(`openai`, `anthropic`, `google`, `openrouter`)의 `keyServices`(화면에 보일 이름 `OpenAI`·`Anthropic`·`Google`·`OpenRouter`와 연결 확인), 사이트별 도구 제외 목록을 등록한다.
 - **설정과 모델 조회 (`settings`, `models`)**: 코어 `api_keys`(`monti.withStoredKey`)에 저장된 키 중 사이트 기본 키·모델 1쌍을 관리하고, 키별 모델 목록은 DB 캐시 없이 필요할 때 공급자 API에서 직접 조회한다.
 - **CMS `Operation` → AI SDK 도구 자동 변환**: `monti.spec()`에서 `sensitive: true`와 `exclude`만 제외하고 나머지 모든 코어·플러그인 작업을 AI SDK 도구로 변환한다(단, 기존 글 내용 수정과 폴더 이동을 나누기 위해 `entries.update`의 기본 분리는 7절의 합의를 따른다).
 - **표준 스트림과 도구 승인 (`run`)**: AI SDK v7 표준 `streamText` + `toolApproval` + `toUIMessageStream`(`@ai-sdk/react`의 `useChat` 호환)을 그대로 사용한다.

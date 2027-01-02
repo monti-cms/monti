@@ -36,6 +36,7 @@ const assistant = await startAi({ db, monti });
 
 ```ts
 // 1. 코어 키 저장소에 API 키 저장
+// 플러그인이 등록한 서비스의 키만 저장할 수 있다. `monti.keys.services()`가 그 목록을 돌려준다.
 const key = await monti.keys.create({ service: "openai", name: "OpenAI", secret: "sk-..." });
 
 // 2. 공급자 API에서 사용 가능한 모델 목록 직접 조회 (DB 캐시 없음)
