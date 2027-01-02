@@ -6,26 +6,27 @@
 |---|---|---|
 | 진입 · 레이아웃 · 새 글 | `AdminFrame` 안에서 사이드바 상태와 하단 몬티 바텀바를 그대로 유지하며 전체 높이 본문 도화지 위에 떠 있는 상단 모서리 막대(`EditorTopbar`), 중앙 제목·본문(TipTap), 우측 토글 `글 설정` 패널로 글을 연다. `id: "new"`는 `?template`·`?folder`·`?locale`을 이어받아 첫 저장으로 생성하고, `body: false` 컬렉션은 목록 화면 오른쪽 상세 패널의 필드 폼으로 편집한다 | 로딩 표시, 없는 글(`NOT_FOUND`) 안내, 조회 실패 재시도, 새 글 생성 중 중복 요청 차단 |
 | 본문 · 스키마 필드 편집 | `/` 슬래시 메뉴로 문단·제목(H1~H3)·목록·인용·코드 블록·구분선을 넣고, 선택 서식 막대로 굵게·기울임·밑줄·취소선·인라인 코드·링크를 적용한다. `글 설정` 패널에서 슬러그와 스키마 필드(`text`·`number`·`boolean`·`date`·`select`·`relation`·`conditional`·`media` 미리보기/제거)를 편집한다 | 위험한 링크 URL(`javascript:`, `//host`, `/\host`, 제어 문자) 거절, 왕복 변환 시 기존 블록 `id`·`orderedList.start` 및 확장·커스텀 블록(`checklist`·`image`·`table`·`file`·`footnote`·`callout`)·인라인(`hardBreak`·`footnoteRef`)·마크(`sup`·`sub`) 보존, 중복 블록 `id` 정규화 |
-| 저장 · 발행 · 충돌 | 입력 멈춤 후 자동 저장과 상단바 `저장` 버튼 즉시 저장(`expected_updated_at` 포함), 블로그 미리보기 연결(`onPreview`), 발행본 읽기 전용 전환·발행본으로 되돌리기, `발행하기`(새 글 포함)·`발행 취소`·`복제`·`휴지통으로`(`body: false` 컬렉션은 `공개하기`·`공개됨`·`공개 취소`·`공개본 보기`·`복제`)를 제공한다 | 저장 직렬화(자동 저장·즉시 저장 경합 차단), 슬러그·필수 필드 누락 및 서버 발행 거절(`BAD_REQUEST`·`CONFLICT`) 안내, `CONFLICT` 시 동시 수정 비교 vs 슬러그 중복 구분, 편집 중 글 삭제(`NOT_FOUND`)·저장 실패 시 미저장 보존, 미저장 이탈 확인, 발행 중 중복 클릭 차단, 작업본·발행본 검토 버전 불일치 시 미저장 여부에 따른 기존 충돌 복구 |
+| 저장 · 발행 · 충돌 | 입력 멈춤 후 자동 저장과 상단바 `저장` 버튼 즉시 저장(`expected_version` 포함), 블로그 미리보기 연결(`onPreview`), 발행본 읽기 전용 전환·발행본으로 되돌리기, `발행하기`(새 글 포함)·`발행 취소`·`복제`·`휴지통으로`(`body: false` 컬렉션은 `공개하기`·`공개됨`·`공개 취소`·`공개본 보기`·`복제`)를 제공한다 | 저장 직렬화(자동 저장·즉시 저장 경합 차단), 슬러그·필수 필드 누락 및 서버 발행 거절(`BAD_REQUEST`·`CONFLICT`) 안내, `CONFLICT` 시 동시 수정 비교 vs 슬러그 중복 구분, 편집 중 글 삭제(`NOT_FOUND`)·저장 실패 시 미저장 보존, 미저장 이탈 확인, 발행 중 중복 클릭 차단, 작업본·발행본 검토 버전 불일치 시 미저장 여부에 따른 기존 충돌 복구 |
 
 > **공통 계약**:
 > - **순수 에디터 범위 (AI · 커스텀 단축키 제외)**: AI 도크·제안 카드·인라인 diff와 커스텀 키보드 단축키(`Cmd/Ctrl+S` 등)는 이 문서에 포함하지 않는다. 저장은 자동 저장과 상단바 `저장` 버튼으로 수행한다. 미디어 피커와 이미지·표·각주 편집은 [`blocks.md`](blocks.md), 블록 핸들·슬래시·서식·되돌리기는 `interaction.md`, 다국어 번역·원문 비교는 `translation.md`에서 다룬다.
 > - **core `entries` 계약 일치**:
+>   - **비교 버전과 표시 날짜 분리**: 작업본 `version`과 발행본 `published_version`(미발행은 `null`)은 코어의 글별 비교 버전으로 전달한다. `updated_at`·`published_updated_at`·`published_at`은 날짜 표현과 기존 정렬에 사용하며 동시성 비교의 입력으로 쓰지 않는다. 발행 응답의 발행본 버전으로 작업본 버전을 대신하지 않는다. 이전 조회가 같은 편집 세션의 발행·취소 완료 후 늦게 도착해 실제 완료 상태를 되돌리지 않게 하며, 이후 실제 조회로 확인된 새로운 상태 변경은 반영한다.
 >   - **제목 필드**: 컬렉션의 제목은 `titleFieldKey`(스키마에서 `type === "text"`인 `title` → `name` → 첫 최상위 `text` 필드 순으로 고르며, 모두 없으면 `"title"`)에 저장한다.
 >   - **기존 글 열기**: `entries.get({ id, locale, draft: true })`로 작업본을 조회한다. `발행본` 판으로 전환할 때만 `entries.get({ id, locale, draft: false })`를 읽기 전용으로 조회한다.
 >   - **새 글(`id === "new"`)**: 초기 언어는 `?locale`(없으면 `schema.locales[0]`)이며 원문 언어가 된다. `?template`이 있으면 `templates.get` 본문으로 시작하고 `?folder`를 초기 폴더로 둔다. 첫 저장(자동 저장·`저장` 버튼·발행·복제 직전 저장)에서 `entries.create({ collection, locale, slug, folder_id, fields, body })`를 호출해 실제 `id`를 발급받고 주소(`#/c/:collection/:id`, `replace: true`)를 교체한다.
->   - **저장 직렬화**: 저장은 한 번에 하나씩만 실행한다. 저장 중 새 변경이 들어오면 진행 중인 저장이 끝난 뒤 최신 `updated_at`을 `expected_updated_at`으로 담아 한 번만 이어서 저장한다(`body: false` 컬렉션은 `body` 생략). 기존 글 저장(`entries.update`)은 `folder_id`를 보내지 않는다(폴더 이동은 목록 화면에서만 수행).
+>   - **저장 직렬화**: 저장은 한 번에 하나씩만 실행한다. 저장 중 새 변경이 들어오면 진행 중인 저장이 끝난 뒤 최신 `version`을 `expected_version`으로 담아 한 번만 이어서 저장한다(`body: false` 컬렉션은 `body` 생략). 기존 글 저장(`entries.update`)은 `folder_id`를 보내지 않는다(폴더 이동은 목록 화면에서만 수행).
 >   - **블로그 미리보기 (`onPreview`)**: 미리보기는 관리자 내부 가짜 뷰가 아니라 실제 블로그(`draftMode` 등 호스트 사이트) 렌더링으로 연다. `onPreview`가 연결된 경우에만 상단바에 미리보기 버튼을 표시하며, 누르면 미저장 변경을 먼저 저장한 뒤 저장된 글로 `onPreview(entry)`를 호출한다.
   - **발행 · 발행 취소 · 되돌리기 · 복제 · 휴지통**:
->     - `발행하기`는 미저장 변경(또는 새 글)을 먼저 저장한 뒤 `entries.publish({ id, locale, expected_updated_at, expected_published })`를 호출한다. 발행을 시작할 때 화면에서 검토한 `id`·`locale`·`expected_published`를 유지한다. 같은 편집 세션에서 검토한 작업본을 기준으로 줄에 선 자기 저장이 성공했다면 그 마지막 응답의 `updated_at`을 `expected_updated_at`에 넣는다. 새 글은 자기 생성 응답으로 받은 `id`·`locale`·작업본 시각을 기준으로 같은 규칙을 따르고 `expected_published: null`을 쓴다. 발행 시각을 지정하는 메뉴도 같은 계약을 따른다. 화면의 필수값·슬러그 누락 확인은 `글 설정` 패널을 열어 안내하는 입력 보조이며, 기존 서버 거절은 사유를 알리고 초안 상태를 유지한다.
->     - `발행 취소`는 확인 창을 열 때 검토한 해당 글의 `id`·`locale`·`expected_published`를 보존해 확정 시 `entries.unpublish`를 호출한다. 이미 줄에 선 같은 편집 세션의 자기 저장이 끝날 때까지 기다린 뒤 위의 작업본 버전 규칙을 적용하되, 아직 저장되지 않은 변경을 취소를 위해 새로 저장하지 않는다. 다른 편집의 작업본이나 발행본 변경, 최신본 불러오기, 글 또는 언어 변경으로 검토했던 작업본과 자기 저장의 연속성이 끊긴 경우 이전 검토 버전을 새 값으로 대체하지 않는다. 발행과 취소 모두 이미 검토한 `expected_published`는 바꾸지 않으며, 본문 없는 상세 패널의 공개·공개 취소도 이 계약을 따른다.
+>     - `발행하기`는 미저장 변경(또는 새 글)을 먼저 저장한 뒤 `entries.publish({ id, locale, expected_version, expected_published_version })`를 호출한다. 발행을 시작할 때 화면에서 검토한 `id`·`locale`·`expected_published_version`을 유지한다. 같은 편집 세션에서 검토한 작업본을 기준으로 줄에 선 자기 저장이 성공했다면 그 마지막 응답의 `version`을 `expected_version`에 넣는다. 새 글은 자기 생성 응답으로 받은 `id`·`locale`·작업본 `version`을 기준으로 같은 규칙을 따르고 `expected_published_version: null`을 쓴다. 발행 시각을 지정하는 메뉴도 같은 계약을 따른다. 화면의 필수값·슬러그 누락 확인은 `글 설정` 패널을 열어 안내하는 입력 보조이며, 기존 서버 거절은 사유를 알리고 초안 상태를 유지한다.
+>     - `발행 취소`는 확인 창을 열 때 검토한 해당 글의 `id`·`locale`·`expected_published_version`을 보존해 확정 시 `entries.unpublish`를 호출한다. 이미 줄에 선 같은 편집 세션의 자기 저장이 끝날 때까지 기다린 뒤 위의 작업본 버전 규칙을 적용하되, 아직 저장되지 않은 변경을 취소를 위해 새로 저장하지 않는다. 다른 편집의 작업본이나 발행본 변경, 최신본 불러오기, 글 또는 언어 변경으로 검토했던 작업본과 자기 저장의 연속성이 끊긴 경우 이전 검토 버전을 새 값으로 대체하지 않는다. 발행과 취소 모두 이미 검토한 `expected_published_version`은 바꾸지 않으며, 본문 없는 상세 패널의 공개·공개 취소도 이 계약을 따른다.
 >     - `발행본으로 되돌리기`는 확인 후 발행본(`entries.get({ id, locale, draft: false })`)의 `slug`·`fields`·`body`로 `entries.update`를 호출해 작업본을 덮어쓴다.
 >     - `복제`는 미저장 변경이 있으면 먼저 저장한 뒤 `entries.duplicate({ id })`를 호출하고 복제된 글로 이동한다.
 >     - `휴지통으로`는 목록 화면(`ADM-LST-11`)과 같은 기준으로 발행 이력이 없는 초안이면 확인 없이 즉시 `trash.move({ id })`를 호출하고, 발행 이력이 있으면 확인 대화창 승인 후 `trash.move({ id })`를 호출해 목록으로 돌아간다.
 > - **본문 엔진(TipTap) ↔ Monti `Doc` 양방향 어댑터**: `pages/editor/model/`의 순수 변환 함수가 Monti `Doc`(`{ blocks: Block[] }`)과 TipTap JSON을 왕복 변환한다. 기존 블록의 `id`, `orderedList.attrs.start`, 확장·커스텀 블록(`checklist`·`image`·`table`·`file`·`footnote`·미등록 블록)과 미지 속성, 인라인(`hardBreak`·`footnoteRef`), 마크(`sup`·`sub`)를 손실 없이 보존한다.
-> - **`CONFLICT` 구분 (동시 수정 vs 슬러그 중복)**: `entries.update`가 `CONFLICT`로 실패하면 최신 작업본(`entries.get({ id, locale, draft: true })`)을 다시 조회해 `updated_at`을 보낸 `expected_updated_at`과 비교한다.
->   - `updated_at`이 달라졌으면 **동시 수정 충돌**로 보고 `내 수정본`과 `최신본`을 나란히 비교하는 대화창을 연다(`내 수정본 유지`는 최신 `updated_at`으로 재저장, `최신본 불러오기`는 미저장 변경을 버리고 교체).
->   - `updated_at`이 같으면 **슬러그 중복 충돌**로 보고 비교 대화창 대신 슬러그 중복 안내를 표시하며 `글 설정` 패널을 연다.
+> - **`CONFLICT` 구분 (동시 수정 vs 슬러그 중복)**: `entries.update`가 `CONFLICT`로 실패하면 최신 작업본(`entries.get({ id, locale, draft: true })`)을 다시 조회해 `version`을 보낸 `expected_version`과 비교한다.
+>   - `version`이 달라졌으면 **동시 수정 충돌**로 보고 `내 수정본`과 `최신본`을 나란히 비교하는 대화창을 연다(`내 수정본 유지`는 최신 `version`으로 재저장, `최신본 불러오기`는 미저장 변경을 버리고 교체).
+>   - `version`이 같으면 **슬러그 중복 충돌**로 보고 비교 대화창 대신 슬러그 중복 안내를 표시하며 `글 설정` 패널을 연다.
 >   - 발행·취소가 `CONFLICT`로 실패하면 최신 작업본 조회의 작업본·발행본 버전을 그 요청에 담은 값과 비교한다. 두 값이 같고 발행 슬러그가 중복되면 기존 오류를 표시한다. 검토 버전이 달라졌으면 미저장 변경이 없는 화면에는 다른 곳에서 바뀌어 발행/취소하지 못했다는 토스트를 보이고 최신 작업본·발행 상태·시각을 반영한다. 미저장 내용이 있는 화면에는 기존 `내 수정본`·`최신본` 비교창을 열고 기존 선택 동작을 사용한다. 실패한 발행·취소를 자동으로 재실행하지 않는다. 최신본 조회 자체가 실패해도 기존 편집 입력과 저장 기준을 잃지 않는다.
 > - **시각 · 촉감 검증**: 여백·크기·색·모션 감각은 이 문서에 적지 않고 [`docs/refactor/admin.md`](../../../../refactor/admin.md) 6절의 브라우저 3단계 검수와 오너 `agentation` 리뷰에서 확인한다.
 
@@ -81,7 +82,7 @@
 - **행동**: 제목을 `자동 저장 제목`으로 고치고 자동 저장 디바운스 시간이 지나기를 기다린다
 - **결과**:
   - `ADM-EDT-3.1` 입력 직후 상태가 `저장 안 됨`으로 바뀐다
-  - `ADM-EDT-3.2` 디바운스 후 `entries.update`가 `fields.title: "자동 저장 제목"`과 직전 `expected_updated_at`으로 자동 호출되고 상태가 `저장됨`으로 바뀐다
+  - `ADM-EDT-3.2` 디바운스 후 `entries.update`가 `fields.title: "자동 저장 제목"`과 직전 `expected_version`으로 자동 호출되고 상태가 `저장됨`으로 바뀐다
 
 </details>
 
@@ -91,7 +92,7 @@
 - **전제**: 저장된 `posts` 글이 편집 화면에 열려 있다
 - **행동**: 본문 문단을 고친 직후 상단바 `저장` 버튼을 누른다
 - **결과**:
-  - `ADM-EDT-4.1` 디바운스를 기다리지 않고 `entries.update`가 수정된 `body`와 `expected_updated_at`으로 즉시 호출된다
+  - `ADM-EDT-4.1` 디바운스를 기다리지 않고 `entries.update`가 수정된 `body`와 `expected_version`으로 즉시 호출된다
   - `ADM-EDT-4.2` 저장 완료 후 상태가 `저장됨`으로 바뀐다
 
 </details>
@@ -191,7 +192,7 @@
 - **전제**: 슬러그와 필수 필드가 채워진 `초안` 상태의 `posts` 글이 열려 있다
 - **행동**: 제목을 고친 뒤 저장을 기다리지 않고 `발행하기`를 누른다
 - **결과**:
-  - `ADM-EDT-13.1` `entries.update`로 변경분이 먼저 저장된 뒤, 같은 편집 세션에서 이어진 마지막 자기 저장 응답의 작업본 `updated_at`과 발행 시작 시 검토한 발행 상태를 각각 `expected_updated_at`, `expected_published`로 넣은 `entries.publish({ id, locale, expected_updated_at, expected_published })`가 순서대로 호출된다
+  - `ADM-EDT-13.1` `entries.update`로 변경분이 먼저 저장된 뒤, 같은 편집 세션에서 이어진 마지막 자기 저장 응답의 작업본 `version`과 발행 시작 시 검토한 발행본 `published_version`을 각각 `expected_version`, `expected_published_version`으로 넣은 `entries.publish({ id, locale, expected_version, expected_published_version })`가 순서대로 호출된다
   - `ADM-EDT-13.2` 발행 완료 후 상태 배지가 `발행됨`으로 바뀐다
 
 </details>
@@ -202,7 +203,7 @@
 - **전제**: `id: "new"`로 `posts` 새 글 화면이 열려 있다
 - **행동**: 제목과 슬러그를 입력한 뒤 저장을 기다리지 않고 `발행하기`를 누른다
 - **결과**:
-  - `ADM-EDT-14.1` `entries.create`가 먼저 호출되고 반환된 `id`·`locale`·`updated_at` 및 `expected_published: null`로 `entries.publish`가 이어서 호출된다
+  - `ADM-EDT-14.1` `entries.create`가 먼저 호출되고 반환된 `id`·`locale`·`version` 및 `expected_published_version: null`로 `entries.publish`가 이어서 호출된다
   - `ADM-EDT-14.2` 주소가 새 글 `id`로 교체(`replace: true`)되고 상태 배지가 `발행됨`으로 바뀐다
 
 </details>
@@ -213,7 +214,7 @@
 - **전제**: `발행됨` 상태의 `posts` 글이 열려 있다
 - **행동**: 발행 분할 메뉴에서 `발행 취소`를 눌러 확인 대화창을 승인한다
 - **결과**:
-  - `ADM-EDT-15.1` 확인 전에는 호출되지 않고, 승인 후 확인 창을 열 때 검토한 `id`·`locale`·`expected_published` 및 그때의 작업본 시각(연속된 자기 저장이 성공했으면 마지막 자기 저장 응답의 시각)을 `expected_updated_at`으로 담은 `entries.unpublish`가 호출된다
+  - `ADM-EDT-15.1` 확인 전에는 호출되지 않고, 승인 후 확인 창을 열 때 검토한 `id`·`locale`·`expected_published_version` 및 그때의 작업본 버전(연속된 자기 저장이 성공했으면 마지막 자기 저장 응답의 `version`)을 `expected_version`으로 담은 `entries.unpublish`가 호출된다
   - `ADM-EDT-15.2` 상태 배지가 `초안`으로 바뀐다
 
 </details>
@@ -246,7 +247,7 @@
 - **전제**: 발행 이력이 있는 `바뀜` 상태의 `posts` 글이 편집 화면에 열려 있다
 - **행동**: 제목을 고친 뒤 발행 분할 메뉴에서 `현재 시각으로 다시 발행`을 선택한다
 - **결과**:
-  - `ADM-EDT-39.1` 미저장 변경이 먼저 `entries.update`로 저장된 뒤, 그 저장 응답의 작업본 시각과 발행 시작 시 검토한 발행본 버전 및 지정한 ISO 8601 `published_at`을 담아 `entries.publish`가 호출된다
+  - `ADM-EDT-39.1` 미저장 변경이 먼저 `entries.update`로 저장된 뒤, 그 저장 응답의 작업본 `version`과 발행 시작 시 검토한 발행본 버전 및 지정한 ISO 8601 `published_at`을 담아 `entries.publish`가 호출된다
   - `ADM-EDT-39.2` 완료 후 상태 배지가 `발행됨`으로 바뀐다
 
 </details>
@@ -268,7 +269,7 @@
 - **전제**: `body: false`인 `tags` 컬렉션에 주소와 이름이 채워진 `초안` 항목이 상세 패널(`EntrySideEditor`)로 열려 있다
 - **행동**: 패널 푸터의 `공개하기` 단추를 클릭한다
 - **결과**:
-  - `ADM-EDT-42.1` 검토한 작업본·발행본의 버전 입력을 포함한 `entries.publish({ id, locale, expected_updated_at, expected_published })`가 호출된다
+  - `ADM-EDT-42.1` 검토한 작업본·발행본의 버전 입력을 포함한 `entries.publish({ id, locale, expected_version, expected_published_version })`가 호출된다
   - `ADM-EDT-42.2` 패널 헤더의 상태 배지가 `공개됨`으로 바뀐다
 
 </details>
@@ -292,7 +293,7 @@
 - **결과**:
   - `ADM-EDT-44.1` 확인 창의 제목이 `공개를 취소할까요?`로 표시된다
   - `ADM-EDT-44.2` 확정 전에는 `entries.unpublish`가 호출되지 않는다
-  - `ADM-EDT-44.3` 확정 시 확인 창을 열 때 검토한 `id`·`locale`·`expected_published` 및 그때의 작업본 시각(연속된 자기 저장이 성공했으면 마지막 자기 저장 응답의 시각)을 `expected_updated_at`으로 담은 `entries.unpublish({ id, locale, expected_updated_at, expected_published })`가 호출된다
+  - `ADM-EDT-44.3` 확정 시 확인 창을 열 때 검토한 `id`·`locale`·`expected_published_version` 및 그때의 작업본 버전(연속된 자기 저장이 성공했으면 마지막 자기 저장 응답의 `version`)을 `expected_version`으로 담은 `entries.unpublish({ id, locale, expected_version, expected_published_version })`가 호출된다
   - `ADM-EDT-44.4` 패널 헤더의 상태 배지가 `초안`으로 바뀐다
 
 </details>
@@ -349,7 +350,7 @@
 - **행동**: 제목을 고쳐 저장을 시작한 직후(저장이 끝나기 전에) 플러그인의 글 교체 버튼을 클릭한 뒤 보류된 저장을 완료한다
 - **결과**:
   - `ADM-EDT-49.1` 진행 중이던 저장이 완료되기 전에는 플러그인의 쓰기 콜백이 실행되지 않는다
-  - `ADM-EDT-49.2` 저장이 완료된 뒤 쓰기 콜백이 저장 후 새 `updated_at`을 받아 실행되고 편집기 제목이 교체된 제목으로 반영된다
+  - `ADM-EDT-49.2` 저장이 완료된 뒤 쓰기 콜백이 저장 후 새 `version`을 받아 실행되고 편집기 제목이 교체된 제목으로 반영된다
 
 </details>
 
@@ -446,7 +447,7 @@
 <details>
 <summary><strong><code>ADM-EDT-22</code></strong> <code>[story]</code> 저장 중 동시 수정 충돌이 나면 나란히 비교해 최신본을 불러온다</summary>
 
-- **전제**: `entries.update`가 `CONFLICT`를 반환하고 다시 조회한 최신 작업본의 `updated_at`이 보낸 `expected_updated_at`과 다르다
+- **전제**: `entries.update`가 `CONFLICT`를 반환하고 다시 조회한 최신 작업본의 `version`이 보낸 `expected_version`과 다르다
 - **행동**: 내용을 고쳐 상단바 `저장` 버튼으로 저장해 충돌 대화창을 연 뒤 `최신본 불러오기`를 누른다
 - **결과**:
   - `ADM-EDT-22.1` 충돌 대화창에 `내 수정본`과 `최신본`의 변경 내용이 나란히 표시된다
@@ -457,10 +458,10 @@
 <details>
 <summary><strong><code>ADM-EDT-23</code></strong> <code>[story]</code> 저장 중 동시 수정 충돌에서 내 수정본 유지를 고르면 최신 기준으로 다시 저장한다</summary>
 
-- **전제**: 첫 `entries.update`가 `CONFLICT`를 반환하고 최신 작업본의 `updated_at`이 다르며, 최신 `updated_at`을 담아 재요청하면 성공한다
+- **전제**: 첫 `entries.update`가 `CONFLICT`를 반환하고 최신 작업본의 `version`이 다르며, 최신 `version`을 담아 재요청하면 성공한다
 - **행동**: 내용을 고쳐 상단바 `저장` 버튼으로 저장해 충돌 대화창을 연 뒤 `내 수정본 유지`를 누른다
 - **결과**:
-  - `ADM-EDT-23.1` 재시도된 `entries.update`에 최신 작업본의 `updated_at`이 `expected_updated_at`으로 전달된다
+  - `ADM-EDT-23.1` 재시도된 `entries.update`에 최신 작업본의 `version`이 `expected_version`으로 전달된다
   - `ADM-EDT-23.2` 대화창이 닫히고 내 수정 내용이 유지된 채 `저장됨` 상태가 된다
 
 </details>
@@ -468,7 +469,7 @@
 <details>
 <summary><strong><code>ADM-EDT-24</code></strong> <code>[story]</code> 저장 중 슬러그가 다른 글과 겹치면 비교창 없이 슬러그 중복을 알린다</summary>
 
-- **전제**: `entries.update`가 `CONFLICT`를 반환하고 다시 조회한 작업본의 `updated_at`이 보낸 `expected_updated_at`과 같다
+- **전제**: `entries.update`가 `CONFLICT`를 반환하고 다시 조회한 작업본의 `version`이 보낸 `expected_version`과 같다
 - **행동**: `글 설정`에서 슬러그를 바꾸고 상단바 `저장` 버튼으로 저장한다
 - **결과**:
   - `ADM-EDT-24.1` 동시 수정 비교 대화창이 열리지 않는다
@@ -527,7 +528,7 @@
 - **행동**: 제목을 고쳐 상단바 `저장` 버튼을 누른 직후 응답 전에 제목을 한 번 더 고쳐 상단바 `저장` 버튼을 누른다
 - **결과**:
   - `ADM-EDT-29.1` 첫 `entries.update`가 끝나기 전에는 두 번째 `entries.update`가 호출되지 않는다
-  - `ADM-EDT-29.2` 두 번째 `entries.update`는 첫 응답이 돌려준 새 `updated_at`을 `expected_updated_at`으로 담아 호출된다
+  - `ADM-EDT-29.2` 두 번째 `entries.update`는 첫 응답이 돌려준 새 `version`을 `expected_version`으로 담아 호출된다
 
 </details>
 
@@ -629,7 +630,7 @@
 - **전제**: `posts` 편집기에서 제목 편집 후 발행을 누르면 자기 저장이 성공하고, 그 직후 다른 편집기가 제목·본문을 수정해 저장한다. 발행 응답은 해당 버전 불일치 `CONFLICT`, 다시 조회한 값은 다른 편집기의 최신 작업본과 현재 발행 상태이다. 자기 저장 뒤 화면에 추가 미저장 변경은 없다.
 - **행동**: 제목을 고친 뒤 `발행하기`를 누르고 요청 결과를 기다린다.
 - **결과**:
-  - `ADM-EDT-60.1` 발행 요청의 `expected_updated_at`은 자기 저장 응답의 것, `expected_published`는 발행 시작 시 검토한 값이다.
+  - `ADM-EDT-60.1` 발행 요청의 `expected_version`은 자기 저장 응답의 것, `expected_published_version`은 발행 시작 시 검토한 값이다.
   - `ADM-EDT-60.2` 다른 곳에서 바뀌어 발행하지 못했다는 토스트가 표시된다.
   - `ADM-EDT-60.3` 에디터의 제목·본문이 최신 작업본과 일치한다.
   - `ADM-EDT-60.4` 상태 배지 및 발행 시각이 최신 조회와 일치한다.
@@ -671,7 +672,7 @@
 - **행동**: 열어 둔 `공개 취소` 확인 창을 확정하고 기존 충돌 비교창에서 `내 수정본 유지`를 고른다.
 - **결과**:
   - `ADM-EDT-63.1` 내 미저장 이름과 최신 작업본을 기존 비교창에서 확인할 수 있다.
-  - `ADM-EDT-63.2` 내 수정본 유지에 따른 `entries.update`는 다시 조회한 작업본의 `updated_at`을 `expected_updated_at`으로 보낸다.
+  - `ADM-EDT-63.2` 내 수정본 유지에 따른 `entries.update`는 다시 조회한 작업본의 `version`을 `expected_version`으로 보낸다.
   - `ADM-EDT-63.3` 편집 화면에 내 이름이 저장된 상태로 남는다.
   - `ADM-EDT-63.4` 처음 실패한 공개 취소 요청 외 자동 취소 호출이 없다.
   - `ADM-EDT-63.5` 최신 공개 상태가 유지된다.
@@ -684,7 +685,7 @@
 - **전제**: `posts` 편집기에 발행된 글이 열려 있다. 제목을 고치고 자동 저장이 완료되기 전에 발행 취소 확인 창을 열었다. 그 창을 연 뒤 같은 편집 세션의 자동 저장이 성공했으며 다른 편집에서 작업본이나 발행본을 바꾸지 않았다.
 - **행동**: 열린 `발행 취소` 확인 창을 확정한다.
 - **결과**:
-  - `ADM-EDT-64.1` `entries.unpublish`가 한 번 호출되고, `expected_updated_at`은 성공한 자기 저장 응답의 값, `expected_published`는 처음 확인 창에서 검토한 값이다.
+  - `ADM-EDT-64.1` `entries.unpublish`가 한 번 호출되고, `expected_version`은 성공한 자기 저장 응답의 값, `expected_published_version`은 처음 확인 창에서 검토한 값이다.
   - `ADM-EDT-64.2` 편집 화면의 제목은 저장한 제목 그대로다.
   - `ADM-EDT-64.3` 상태 배지가 `초안`으로 바뀐다.
   - `ADM-EDT-64.4` 다른 곳에서 바뀌어 취소하지 못했다는 토스트가 나타나지 않는다.
@@ -697,7 +698,7 @@
 - **전제**: 슬러그와 필수 필드가 채워진 `posts` 초안에서 첫 제목의 자기 저장 요청이 진행 중이며, 이어서 고친 두 번째 제목의 자기 저장이 줄에 서 있다. 다른 편집은 없다.
 - **행동**: 두 자기 저장이 끝나기 전에 `발행하기`를 누른다.
 - **결과**:
-  - `ADM-EDT-65.1` 두 자기 저장이 순서대로 성공한 뒤 `entries.publish`가 한 번 호출되고, `expected_updated_at`은 마지막 자기 저장 응답의 값, `expected_published`는 발행을 시작할 때 검토한 값이다.
+  - `ADM-EDT-65.1` 두 자기 저장이 순서대로 성공한 뒤 `entries.publish`가 한 번 호출되고, `expected_version`은 마지막 자기 저장 응답의 값, `expected_published_version`은 발행을 시작할 때 검토한 값이다.
   - `ADM-EDT-65.2` 발행본에 두 번째 제목이 들어 있다.
   - `ADM-EDT-65.3` 상태 배지가 `발행됨`으로 바뀐다.
   - `ADM-EDT-65.4` 다른 곳에서 바뀌어 발행하지 못했다는 토스트가 나타나지 않는다.
@@ -710,7 +711,7 @@
 - **전제**: 발행 전에 확인할 본문 경고가 있는 `posts` 초안에서 발행을 눌러 경고 확인 창을 열었다. 그때 줄에 서 있던 두 자기 저장이 성공해 최종 제목을 저장했다. 다른 편집은 없으며 확인할 본문과 번역 연결 상태는 바뀌지 않았다.
 - **행동**: 열린 발행 전 경고 확인 창에서 발행을 확정한다.
 - **결과**:
-  - `ADM-EDT-66.1` `entries.publish`가 한 번 호출되고, `expected_updated_at`은 마지막 자기 저장 응답의 값, `expected_published`는 처음 발행을 시작할 때 검토한 값이다.
+  - `ADM-EDT-66.1` `entries.publish`가 한 번 호출되고, `expected_version`은 마지막 자기 저장 응답의 값, `expected_published_version`은 처음 발행을 시작할 때 검토한 값이다.
   - `ADM-EDT-66.2` 발행본에 마지막으로 저장한 제목이 들어 있다.
   - `ADM-EDT-66.3` 상태 배지가 `발행됨`으로 바뀐다.
   - `ADM-EDT-66.4` 같은 경고의 확인 창이 다시 열리지 않는다.
@@ -820,9 +821,20 @@
 - **전제**: 발행된 글의 편집 세션에서 발행할 작업본과 발행본을 검토했다. 자기 저장이 성공하고 다른 편집기의 최신 작업본을 받아들인 뒤, 그 위에 다시 자기 저장을 성공했다. 이전에 검토한 발행본은 그대로다.
 - **행동**: 처음 검토한 발행 입력으로 편집 세션의 발행 작업을 실행한다.
 - **결과**:
-  - `ADM-EDT-67.1` `entries.publish`가 한 번 호출되며 `id`·`locale`·`expected_updated_at`·`expected_published` 모두 처음 검토한 값이다.
+  - `ADM-EDT-67.1` `entries.publish`가 한 번 호출되며 `id`·`locale`·`expected_version`·`expected_published_version` 모두 처음 검토한 값이다.
   - `ADM-EDT-67.2` 검토본 불일치로 거절되고 다른 곳에서 바뀌어 발행하지 못했다는 안내(`publishStale`)를 보낸다.
   - `ADM-EDT-67.3` 편집 세션의 작업본은 마지막 자기 저장의 내용으로 남는다.
   - `ADM-EDT-67.4` 기존 발행본은 그대로 유지된다.
+
+</details>
+
+<details>
+<summary><strong><code>ADM-EDT-68</code></strong> <code>[unit]</code> 이전 조회가 방금 완료한 발행·취소 상태를 되돌리지 않는다</summary>
+
+- **전제**: 편집기가 작업본을 다시 읽는 동안 같은 세션의 발행 또는 취소가 완료된다. 작업본의 내용·`version`·`updated_at`은 그대로이고 공개본의 존재 여부가 바뀐다(발행 전에서 발행, 발행에서 미발행 두 경우).
+- **행동**: 먼저 시작한 조회 결과를 작업 완료 뒤 늦게 전달한 후 실제 이후의 조회에서 공개본 상태가 다시 바뀐 결과를 전달한다.
+- **결과**:
+  - `ADM-EDT-68.1` 이전 조회는 완료된 해당 글의 발행 상태와 검토 기준을 되돌리지 않는다.
+  - `ADM-EDT-68.2` 이후 현재 조회로 확인한 실제 상태 변경을 반영하며 미저장 입력과 기존 충돌 처리 규칙을 유지한다.
 
 </details>

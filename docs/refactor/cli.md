@@ -59,7 +59,7 @@ monti <command> [options]
 1. **JSON 표준 입력 (`--input`)**:
    - `--input '{"collection":"posts"}'` 또는 `--input -`(`stdin`에서 JSON 읽기)로 모든 Operation 입력(union `anyOf`, `null`, 중첩 객체 `fields`·`body`, 배열 등)을 그대로 전달한다.
 2. **단순 스칼라 플래그 (`--<key> <value>`)**:
-   - `entries.publish`·`entries.unpublish`는 검토한 해당 언어의 작업본과 발행본 버전을 필수로 받는다. 객체 또는 `null`인 `expected_published`를 포함한 JSON은 `--input`으로 전달하며 CLI는 비교 버전을 자동 조회·채우거나 충돌 시 재시도하지 않는다.
+   - `entries.publish`·`entries.unpublish`는 검토한 해당 언어의 작업본과 발행본 버전을 필수로 받는다. 비교 버전 문자열 또는 `null`인 `expected_published_version`을 포함한 JSON은 `--input`으로 전달하며 CLI는 비교 버전을 자동 조회·채우거나 충돌 시 재시도하지 않는다.
    - `--input`을 쓰지 않을 때, 해당 속성이 허용하는 스칼라 타입(`string`, `number`, `integer`, `boolean`)에 맞춰 변환해 전달한다(`body`·`fields` 같은 객체/배열이나 `string | null`의 `null`은 `--input` 사용).
    - `--input`과 개별 `--<key>` 플래그를 동시에 주면 모호함을 막기 위해 종료 코드 `2`로 거절한다.
 3. **민감 입력 보호 (비밀값 가리기)**:
@@ -96,7 +96,7 @@ migrations/
 
 ### 5.2 SQL 생성 규칙 (`core`와 단일 함수 공유)
 - `core`가 공개하는 순수 함수 `snapshotOf(schema)`와 `planSchemaDiff(prevSnapshot, nextSchema)`를 그대로 사용한다. 개발 서버의 `syncSchemaTables`와 CLI의 `migrate generate`가 **동일한 비교·판단 로직**(FK 대상 변경 시 `DROP`+`ADD`, 타입 변경 시 `castExpression` 등)을 공유한다.
-- `_snapshot.json`에는 사용자 `Schema` 원본이 아니라 DB 테이블·컬럼 스펙(`snapshotOf` 결과)을 저장해, 이후 `core` 버전이 올라가도 과거 DB 상태가 변질되지 않게 한다.
+- `_snapshot.json`에는 사용자 `Schema` 원본이 아니라 DB 테이블·컬럼 스펙, canonical 저장 의미 및 버전 저장 형식의 표식(`snapshotOf` 결과)을 저장해, 이후 `core` 버전이 올라가도 과거 DB 상태가 변질되지 않게 한다. 파괴적인 의미 변경은 새 컬렉션 세대를 SQL에 반영하고 호환 추가·validation-only 변경은 의미 기록만 갱신한다. 실제 epoch 값은 적용 DB에서 생성하며 사본 수정 시각을 일괄 수정하지 않는다. 구형 물리 snapshot에는 다음 번호 SQL을 생성해 기존 사본 버전을 백필한다. 이미 적용한 0001 및 기존 파일은 다시 작성하지 않으며 새 DB에서 구형 project 0001을 실행한 뒤에도 같은 upgrade SQL이 버전 저장을 준비한다.
 - `prev`와 `next` 사이에 변경 SQL이 없으면 새 `.sql` 파일을 만들지 않고 `stdout`에 `null`, `stderr`에 `"변경 사항이 없다"` 안내를 출력한다.
 - 파일 반영 시 `.sql` 파일을 먼저 기록한 뒤 `_snapshot.json`을 임시 파일에서 교체(원자적 rename)해 중간 중단으로 스냅샷이 깨지지 않게 한다.
 - `--dry-run`을 주면 디스크에 `.sql` 파일과 `_snapshot.json`을 쓰지 않고 `{ "sql": "..." }` JSON만 출력한다.
@@ -104,9 +104,11 @@ migrations/
 ### 5.3 적용(`up`)과 상태(`status`)
 - `monti migrate up`:
   - `config.dev === true`이면 DB를 건드리지 않고 실행을 거절한다.
+  - 컬렉션이 기록된 구형 물리 스냅샷(`versionStorage: 1` 없음)은 내장·프로젝트 마이그레이션 실행 전에 `up`과 `up --dry-run` 모두 실행 오류(1)로 거절하고 `monti migrate generate --dry-run` 확인 및 `monti migrate generate` 생성 안내를 출력한다. 스냅샷 없이 수동 SQL을 적용하는 흐름과 컬렉션이 없는 스냅샷은 그대로 유지한다.
   - DB 연결 성공 후 서버에서 실제 접속한 호스트·포트·DB 이름(`current_database()`, `inet_server_addr()`, `inet_server_port()`)을 조회해 비밀번호 유출 없이 `stderr`에 출력한다.
   - 먼저 `migrateMonti({ db, schema, config })`로 `core`·플러그인 내장 마이그레이션을 적용한 뒤, `migrations/*.sql`을 파일명 오름차순으로 읽어 `core`의 공개 `migrate(db, "project", steps)`로 실행한다(`"project"`은 사용자 프로젝트 SQL 마이그레이션 전용 출처이며, 각 `.sql` 파일은 `pg` 드라이버 위에서 바인딩 없는 `sql.raw(text)`로 한 트랜잭션 안에서 실행). 동시 실행 시 각 호출은 자신이 실제 적용한 파일 목록만 반환한다.
   - `--dry-run`을 주면 스키마·플러그인 사전 검증(`snapshotOf`·`specOf`) 후 단일 트랜잭션 안에서 `migrations` 테이블 준비·미적용 코어(`coreMigrations`)·플러그인·프로젝트 `.sql` 단계 실행 및 이력 기록을 순서대로 시험 실행한 뒤 무조건 롤백해, 빈 DB에서도 테이블을 하나도 남기지 않는다(파일 안에 `COMMIT`이나 `CREATE INDEX CONCURRENTLY` 같은 트랜잭션 외부 구문이 없는 일반 DDL·DML을 기준으로 한다).
+  - 실제 적용에 성공한 뒤 선언 컬렉션 중 현재 DB에 버전 기록이 없는 이름을 `stderr`에 경고하고 운영 SQL 마이그레이션 확인을 안내한다. 수동 SQL 적용의 성공 여부와 `stdout` 파일 배열은 바꾸지 않고 스냅샷 없는 기존 테이블에 초기 SQL 생성·적용을 안내하지 않는다.
   - 모든 CLI 명령의 오류 출력(`stderr`)에서는 `DATABASE_URL`의 연결 비밀번호와 `MONTI_SECRET` 원문을 가려 노출하지 않는다.
 - `monti migrate status`:
   - `migrateMonti`를 부르지 않고 DB 연결만 열어 `migrations` 테이블의 `source = "project"` 행만 조회해 각 `.sql` 파일의 `{ name, applied }` 목록을 JSON으로 출력한다(`migrations` 테이블이 아직 없으면 생성하지 않고 모든 파일을 `applied: false`로 반환).

@@ -20,6 +20,8 @@ const entry = (fields: Entry["fields"], blocks?: Block[]): Entry => ({
 	slug: "post",
 	published_at: null,
 	published_updated_at: null,
+	version: "v1:1:1",
+	published_version: null,
 	created_at: new Date(0).toISOString(),
 	updated_at: new Date(0).toISOString(),
 	locales: { ko: "draft" },

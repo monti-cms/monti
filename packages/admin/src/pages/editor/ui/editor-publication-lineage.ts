@@ -1,3 +1,4 @@
+import { compareEntryVersions, isEntryVersion, sameSchemaEpoch } from "@monti-cms/core/entry-version";
 import type { Entry } from "../../../data/types.ts";
 import {
 	matchesPublicationReview,
@@ -29,7 +30,7 @@ export function createPublicationLineage() {
 		},
 		advance(review: PublicationReview, entry: Entry): PublicationReview | null {
 			if (reviewed.get(review) !== epoch) return null;
-			return { ...review, id: entry.id, locale: entry.locale, expected_updated_at: entry.updated_at };
+			return { ...review, id: entry.id, locale: entry.locale, expected_version: entry.version };
 		},
 		reset: () => {
 			epoch += 1;
@@ -40,11 +41,18 @@ export function createPublicationLineage() {
 	};
 }
 
-/** 자기 저장은 작업본 시각과 새 글의 실제 ID만 바꿀 수 있다. 공개본이나 다른 글의 응답으로 검토를 잇지 않는다. */
+/** 자기 저장은 같은 스키마 세대에서 작업본 버전만 전진시킨다. 첫 생성은 실제 ID와 버전을 한 번만 받을 수 있다. */
 export function isOwnSaveResult(from: Entry, result: Entry, created: boolean): boolean {
-	const before = publicationReview(from);
-	return matchesPublicationReview(
-		{ ...before, id: created ? result.id : before.id, expected_updated_at: result.updated_at },
-		result,
+	if (
+		from.locale !== result.locale ||
+		from.published_version !== result.published_version ||
+		!isEntryVersion(result.version)
+	)
+		return false;
+	if (created) return from.id === "new" && result.id !== "new" && result.published_version === null;
+	return (
+		from.id === result.id &&
+		sameSchemaEpoch(from.version, result.version) &&
+		compareEntryVersions(from.version, result.version) < 0
 	);
 }

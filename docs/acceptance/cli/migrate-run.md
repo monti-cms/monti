@@ -4,7 +4,7 @@
 
 | 기능 | 하는 일 | 주요 거절 |
 |---|---|---|
-| `runMigrations` | 운영 설정(`config.dev !== true`)에서 내장 마이그레이션과 미적용 프로젝트 `.sql` 파일(`source = "project"`)을 이름순으로 실행하고(동시 실행 시 각 호출은 자신이 실제 적용한 파일만 반환), `dryRun: true`이면 미적용 내장·프로젝트 단계 전체를 한 트랜잭션으로 시험 실행 후 롤백한다 | `config.dev === true` 시 실행 오류(`exitCode: 1`), 실패한 SQL 파일 롤백·중단 |
+| `runMigrations` | 운영 설정(`config.dev !== true`)에서 내장 마이그레이션과 미적용 프로젝트 `.sql` 파일(`source = "project"`)을 이름순으로 실행하고(동시 실행 시 각 호출은 자신이 실제 적용한 파일만 반환), `dryRun: true`이면 미적용 내장·프로젝트 단계 전체를 한 트랜잭션으로 시험 실행 후 롤백한다 | `config.dev === true` 또는 버전 도입 전 구형 생성 스냅샷 적용 시 실행 오류(`exitCode: 1`), 실패한 SQL 파일 롤백·중단 |
 | `getMigrationStatus` | DB를 변경하지 않고 `migrations` 테이블의 `source = "project"` 이력과 디렉터리의 `.sql` 파일을 대조해 적용 여부를 돌려준다 | 없음 |
 
 ---
@@ -133,5 +133,45 @@
 - **행동**: `getMigrationStatus({ db, dir })`를 실행한다
 - **결과**:
   - `CLI-MGR-8.1` 반환값이 `[{ name: "0001_init.sql", applied: true }, { name: "0002_add_subtitle.sql", applied: false }]`이다
+
+</details>
+
+<details>
+<summary><strong><code>CLI-MGR-13</code></strong> 생성한 운영 마이그레이션도 영향받은 컬렉션의 검토 버전을 무효화한다</summary>
+
+- **전제**: 이전 생성 SQL이 이미 적용되어 저장 의미가 기록된 운영 DB와 발행·미발행·바뀜 글, 번역 및 별개 컬렉션 글이 있다. 변경 전 검토 버전을 읽어 두었다.
+- **행동**: 독립적인 필드 삭제/재추가, 같은 물리 열의 종류 변경(허용 선택 값에 작은따옴표·세미콜론이 들어 있는 경우 포함), 다건 관계 경로 변경을 `generateMigration`으로 생성하고 `runMigrations`로 적용한 뒤 최신 스키마의 클라이언트로 이전 버전을 사용하는 저장·발행·취소를 각각 요청한다.
+- **결과**:
+  - `CLI-MGR-13.1` 각 생성 파일의 적용 뒤 영향받은 모든 남은 사본에 `SCH-UPD-39`의 새 세대·버전 및 기존 날짜·발행 상태 보존 계약이 적용된다.
+  - `CLI-MGR-13.2` 이전 검토 버전의 요청들이 각각 `CONFLICT` 오류를 던진다.
+  - `CLI-MGR-13.3` 거절된 요청 직전의 사본·다건 연결 행 및 사용처가 그대로이다.
+  - `CLI-MGR-13.4` 다른 컬렉션 사본 행들은 변경 전과 같다.
+  - `CLI-MGR-13.5` DB에 적용된 저장 의미가 그 파일의 적용 결과와 같고 그 파일의 프로젝트 이력이 남는다.
+
+</details>
+
+<details>
+<summary><strong><code>CLI-MGR-14</code></strong> 이미 적용된 구형 프로젝트와 새 DB 모두에서 버전 저장을 안전하게 도입한다</summary>
+
+- **전제**: 구형 프로젝트의 이미 존재하는 0001 SQL·스냅샷과 새로 생성한 버전 도입 SQL이 있고, 0001이 실제 적용된 기존 DB 및 아직 비어 있는 새 DB를 독립 준비한다. 기존 DB에 합법 version/revision/schema_epoch 필드와 조건부 하위 필드·여러 사본이 있다.
+- **행동**: 양쪽에서 `migrate up`을 실행하고 정상 글 조회·수정·발행을 수행한 뒤 다시 적용한다. 별도 실패 유도 단계 및 `--dry-run`을 실행한다.
+- **결과**:
+  - `CLI-MGR-14.1` 적용된 기존 0001 SQL 파일과 기존 적용 이력은 그대로이다.
+  - `CLI-MGR-14.2` 기존 사본 데이터·연결 및 생성·수정·발행 시각과 발행 상태가 업그레이드 직후 그대로이다.
+  - `CLI-MGR-14.3` 두 DB에 실제 버전 저장이 준비되고 모든 기존 사본의 조회 버전이 유효하다.
+  - `CLI-MGR-14.4` 두 DB에서 현재의 검토 버전을 이용한 수정·발행이 성공한다.
+  - `CLI-MGR-14.5` 다시 적용해도 적용할 파일이 없고 기존 사본 버전과 저장 의미 기록은 변하지 않는다.
+  - `CLI-MGR-14.6` 실패 또는 드라이런으로 롤백한 단계의 사본·연결·저장 의미 기록·세대·이력이 실행 전과 같다.
+
+</details>
+
+<details>
+<summary><strong><code>CLI-MGR-15</code></strong> 버전 도입 SQL을 만들기 전에는 기존 및 빈 DB에 구형 생성 프로젝트를 적용하지 않는다</summary>
+
+- **전제**: 컬렉션이 기록된 구형 물리 스냅샷(`_snapshot.json`에 `versionStorage: 1` 없음)과 구형 SQL 파일들만 있고, 버전 도입 SQL을 아직 생성하지 않았다. 기존 SQL이 적용된 사본·연결이 있는 DB와 빈 DB를 독립 준비한다.
+- **행동**: 각 DB에서 `migrate up --dry-run`과 `migrate up`을 실행한다.
+- **결과**:
+  - `CLI-MGR-15.1` 네 요청 모두 실행 오류(`exitCode: 1`)이며 `monti migrate generate --dry-run`으로 확인한 뒤 `monti migrate generate`로 버전 도입 SQL을 생성하라는 안내가 있다.
+  - `CLI-MGR-15.2` 두 DB의 테이블·열·인덱스·시퀀스·사본·연결·저장 의미·적용 이력 및 프로젝트 SQL·스냅샷 파일이 실행 전과 같다.
 
 </details>

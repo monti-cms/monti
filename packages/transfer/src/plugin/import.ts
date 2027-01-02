@@ -110,8 +110,8 @@ async function runPublishPhase(ctx: WriteContext, plan: ImportPlan, schema: Sche
 			await ctx.core.entries.publish({
 				id,
 				locale,
-				expected_updated_at: saved.updated_at.toISOString(),
-				expected_published: null,
+				expected_version: saved.version,
+				expected_published_version: null,
 				published_at: loc.published.published_at,
 			});
 			if (loc.published.copy !== undefined) {

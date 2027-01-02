@@ -386,8 +386,8 @@
 <details>
 <summary><strong><code>AI-ADM-25</code></strong> 승인이 필요한 도구를 승인하면 서버에 전달해 도구 완료 청크가 도착하는 시점에 해당 리소스 캐시를 한 번 무효화한다</summary>
 
-- **전제**: 첫 `POST /api/ai/run` 응답이 끝나며 `entries_publish` 도구의 `state: "approval-requested"`, `approval: { id: "appr-1" }`과 명시적 언어·사용자 지정 `published_at`·비교용 `expected_updated_at`·`expected_published: null` 입력을 가진 파트가 표시되고, 승인 후속 스트림은 ① `tool-output-available` 청크 전송 전 보류, ② `tool-output-available` 전송 후 스트림을 열어 둔 채 보류, ③ `"발행을 마쳤어요"` 텍스트 전송 후 종료 순서로 제어된다
-- **행동**: 표시된 승인 상자에서 `승인` 버튼을 누른 뒤 각 단계(① 도구 결과 전, ② `tool-output-available` 직후 스트림 열린 상태, ③ 스트림 종료 후)의 무효화 횟수와 화면 상태를 확인한다
+- **전제**: 첫 `POST /api/ai/run` 응답이 끝나며 `entries_publish` 도구의 `state: "approval-requested"`, `approval: { id: "appr-1" }`과 명시적 언어·사용자 지정 `published_at`·비교용 `expected_version`·`expected_published_version: null` 입력을 가진 파트가 표시되고, 승인 후속 스트림은 ① `tool-output-available` 청크 전송 전 보류, ② `tool-output-available` 전송 후 스트림을 열어 둔 채 보류, ③ `"발행을 마쳤어요"` 텍스트 전송 후 종료 순서로 제어된다
+- **행동**: 이전 날짜 기반 비교 입력을 가진 저장 승인 카드도 표시를 확인한다. 표시된 새 승인 상자에서 `승인` 버튼을 누른 뒤 각 단계(① 도구 결과 전, ② `tool-output-available` 직후 스트림 열린 상태, ③ 스트림 종료 후)의 무효화 횟수와 화면 상태를 확인한다
 - **결과**:
   - `AI-ADM-25.1` 승인 전에는 `ToolApprovalCard`가 `pending` 상태로 표시된다
   - `AI-ADM-25.2` `승인` 클릭 시 `POST /api/ai/run`이 `{ conversationId, approvals: [{ approvalId: "appr-1", approved: true }] }`로 호출된다
@@ -396,7 +396,7 @@
   - `AI-ADM-25.5` 스트림 완료 후 카드가 승인됨 상태로 접힌다
   - `AI-ADM-25.6` 스트림 완료 후에도 `api.invalidate`는 추가로 호출되지 않는다
   - `AI-ADM-25.7` 후속 응답 `"발행을 마쳤어요"`가 표시된다
-  - `AI-ADM-25.8` 승인 카드에 보호용 `expected_updated_at`·`expected_published` 내부 키나 값이 표시되지 않는다
+  - `AI-ADM-25.8` 승인 카드에 보호용 `expected_version`·`expected_published_version` 및 이전 날짜 기반 `expected_updated_at`·`expected_published` 내부 키나 값이 표시되지 않는다
   - `AI-ADM-25.9` 승인 카드에 언어 및 사용자가 지정한 `published_at`은 기존 표시 방법으로 나타난다
 
 </details>

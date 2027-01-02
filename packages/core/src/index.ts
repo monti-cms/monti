@@ -1,8 +1,8 @@
 import type { Kysely } from "kysely";
 import type { z } from "zod";
 import { migrate } from "./db/migrate";
-import { initial } from "./db/migrations/0001-initial";
-import type { Database, Migration } from "./db/types";
+import { coreMigrations } from "./db/migrations";
+import type { Database } from "./db/types";
 import { createMonti } from "./engine/engine";
 import {
 	defineEffect as defineEngineEffect,
@@ -74,10 +74,19 @@ export type {
 	StorageAdapter,
 	ValueFieldSchema,
 } from "./engine/types";
+export {
+	compareEntryVersions,
+	type EntryVersion,
+	isEntryVersion,
+	makeEntryVersion,
+	parseEntryVersion,
+	sameSchemaEpoch,
+} from "./entry-version";
 export { COLLECTION_ICONS, type CollectionIcon } from "./icons";
 export type { ListResult } from "./resources/_shared/list";
 export type { FieldWhere } from "./resources/entries/list-input";
 export type { Entry, EntryData, PublicationState } from "./resources/entries/types";
+export { entryVersionInput, withoutLegacyEntryGuards } from "./resources/entries/version-input";
 export {
 	type RemoveLooseFilesFailure,
 	type RemoveLooseFilesResult,
@@ -85,6 +94,7 @@ export {
 } from "./resources/media/loose-files";
 export { removePluginMediaUses, replacePluginMediaUses } from "./resources/media/plugin-uses";
 export type { MediaItem } from "./resources/media/queries";
+export { missingCollectionRegistrations } from "./resources/schema/guard";
 export { planSchemaDiff } from "./resources/schema/schema-diff";
 export type { SchemaSnapshot } from "./resources/schema/snapshot";
 export { snapshotOf } from "./resources/schema/snapshot";
@@ -244,7 +254,7 @@ export function specOf(plugins: Plugin[] = []): OperationSpec[] {
 }
 
 /** core에 들어 있는 마이그레이션 단계들, 실행 순서대로. `migrateMonti`는 이것을 `"@monti-cms/core"` 출처로 실행한다. */
-export const coreMigrations: readonly Migration[] = [initial];
+export { coreMigrations } from "./db/migrations";
 
 /** core의 단계를 `"@monti-cms/core"` 출처로, 그다음 각 플러그인의 단계를 그 `name` 출처로 실행한다. */
 async function migrateAll(db: Kysely<Database>, plugins: Plugin[]): Promise<void> {

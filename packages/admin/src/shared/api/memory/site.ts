@@ -1,4 +1,5 @@
 import { COLLECTION_ICONS } from "@monti-cms/core/icons";
+import { invalidatesEpoch, semanticOf } from "@monti-cms/core/schema-semantic";
 import { z } from "zod";
 import type {
 	CoreApiKey as ApiKey,
@@ -11,8 +12,10 @@ import type {
 	Schema,
 	CoreTemplate as Template,
 } from "../../../data/types.ts";
+import type { Fixtures } from "../../../fixtures/scenarios.ts";
 import { normalizeBaseUrl } from "../../lib/base-url.ts";
 import { AdminClientError } from "../client.ts";
+import { advanceEpoch } from "./entry-version.ts";
 import { found, type Handlers, replaced } from "./store.ts";
 
 const isoTimestamp = z.iso.datetime({ offset: true });
@@ -113,7 +116,12 @@ export const schema: Handlers<"schema"> = {
 			locales: input.locales ?? state.schema.locales,
 			collections: input.collections ?? state.schema.collections,
 		});
-		return { out: nextSchema, next: { ...state, schema: nextSchema } };
+		let next: Fixtures = { ...state, schema: nextSchema };
+		for (const [name, definition] of Object.entries(nextSchema.collections)) {
+			const previous = state.schema.collections[name];
+			if (!previous || invalidatesEpoch(semanticOf(previous), semanticOf(definition))) next = advanceEpoch(next, name);
+		}
+		return { out: nextSchema, next };
 	},
 };
 

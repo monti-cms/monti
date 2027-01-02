@@ -405,12 +405,44 @@ it("HTTP-HDL-16 검증 실패·잘못된 로그인·권한 없음·없는 대상
 	const bypassSlug = await send(handler, "GET", "/api/entries/invalid-id?collection=posts&locale=ko&slug=hello", {
 		cookie,
 	});
-	const json = { id: reviewed.id, locale: reviewed.locale, expected_updated_at: reviewed.updated_at.toISOString() };
+	const valid = publicationInput(reviewed);
+	if (reviewed.published_updated_at === null || reviewed.published_at === null) throw new Error("발행본이 없다");
+	const legacy = {
+		id: reviewed.id,
+		locale: reviewed.locale,
+		expected_updated_at: reviewed.updated_at.toISOString(),
+		expected_published: {
+			updated_at: reviewed.published_updated_at.toISOString(),
+			published_at: reviewed.published_at.toISOString(),
+		},
+	};
+	const { expected_published_version: _published, ...missingVersion } = valid;
+	const update = {
+		id: reviewed.id,
+		locale: reviewed.locale,
+		slug: "legacy-guard-must-not-write",
+		expected_updated_at: legacy.expected_updated_at,
+	};
+	const attempts = [
+		...["publish", "unpublish"].flatMap((action) =>
+			[missingVersion, legacy, { ...valid, ...legacy }].map((json) => ({
+				method: "POST",
+				path: `/api/entries/${action}`,
+				json,
+			})),
+		),
+		...[update, { ...update, expected_version: valid.expected_version }].map((json) => ({
+			method: "PATCH",
+			path: `/api/entries/${reviewed.id}`,
+			json,
+		})),
+	];
 	const beforePublish = await publicationRows(db, entry.id);
-	const missingPublish = await send(handler, "POST", "/api/entries/publish", { cookie, json });
-	const afterPublish = await publicationRows(db, entry.id);
-	const missingUnpublish = await send(handler, "POST", "/api/entries/unpublish", { cookie, json });
-	const afterUnpublish = await publicationRows(db, entry.id);
+	const failures = [];
+	for (const { method, path, json } of attempts) {
+		const response = await send(handler, method, path, { cookie, json });
+		failures.push({ status: response.status, body: await bodyOf(response), rows: await publicationRows(db, entry.id) });
+	}
 	// HTTP-HDL-16.1
 	expect([invalid.status, (await bodyOf(invalid)).error.code]).toEqual([400, "BAD_REQUEST"]);
 	// HTTP-HDL-16.2
@@ -437,14 +469,11 @@ it("HTTP-HDL-16 검증 실패·잘못된 로그인·권한 없음·없는 대상
 		(await bodyOf(bypassSlug)).error.code,
 	]).toEqual([400, "BAD_REQUEST", 400, "BAD_REQUEST"]);
 	// HTTP-HDL-16.7
-	expect([
-		missingPublish.status,
-		(await bodyOf(missingPublish)).error.code,
-		missingUnpublish.status,
-		(await bodyOf(missingUnpublish)).error.code,
-	]).toEqual([400, "BAD_REQUEST", 400, "BAD_REQUEST"]);
+	expect(failures.map(({ status, body }) => [status, body.error.code])).toEqual(
+		attempts.map(() => [400, "BAD_REQUEST"]),
+	);
 	// HTTP-HDL-16.8
-	expect([afterPublish, afterUnpublish]).toEqual([beforePublish, afterPublish]);
+	expect(failures.map(({ rows }) => rows)).toEqual(attempts.map(() => beforePublish));
 });
 
 it("HTTP-HDL-17 작업 실행 중 예기치 않은 내부 오류가 나면 내부 상세를 숨기고 서버 오류(`500`)를 돌려준다", async () => {

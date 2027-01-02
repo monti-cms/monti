@@ -46,6 +46,9 @@ export function blankEntry(collection: string, locale: string, template?: Templa
 		published_updated_at: null,
 		created_at: now,
 		updated_at: now,
+		// 아직 서버에서 발급한 버전은 없다. 새 글 저장 전까지 이 값은 요청에 쓰지 않는다.
+		version: "v1:1:1",
+		published_version: null,
 		locales: { [locale]: "draft" },
 		fields: {},
 		body:

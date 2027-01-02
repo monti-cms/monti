@@ -85,7 +85,7 @@ export function createDemoClient(scenario: "default" | "extreme" | "empty", fail
 			slug,
 			fields: kept,
 			body,
-			expected_updated_at: input.expected_updated_at,
+			expected_version: input.expected_version,
 		} as Parameters<typeof entries.update>[1]);
 		return { out: { entry: out, revision: find(input.id), warnings }, next };
 	};

@@ -323,7 +323,7 @@
 <details>
 <summary><strong><code>AI-RUN-21</code></strong> 발행이나 취소를 승인하기 전에 글이 바뀌면 이전 승인 요청으로 실행할 수 없다</summary>
 
-- **전제**: 실제 Core 글의 작업본·발행본 조회 값을 입력에 담은 `entries_publish` 또는 `entries_unpublish` 도구 호출이 대화에 `approval-requested` 상태로 저장되어 있다. 승인 전에 다른 편집기가 발행본만 변경하거나 작업본을 수정했다.
+- **전제**: 실제 Core 글의 작업본·발행본 조회 값을 입력에 담은 `entries_publish` 또는 `entries_unpublish` 도구 호출이 대화에 `approval-requested` 상태로 저장되어 있다. 승인 전에 다른 편집기가 발행본만 변경하거나 작업본을 수정했거나, 날짜는 그대로인 스키마 정의 변경으로 해당 글의 비교 버전이 바뀌었다.
 - **행동**: 저장된 `approvalId`에 `approved: true`를 보내 `ai.run({ conversationId, approvals })` 스트림을 끝까지 읽는다.
 - **결과**:
   - `AI-RUN-21.1` Core로 전달되는 도구 입력은 저장된 승인 요청의 `id`·`locale` 및 두 버전 그대로이며 새 버전으로 대체되지 않는다.
@@ -338,7 +338,7 @@
 <details>
 <summary><strong><code>AI-RUN-22</code></strong> 예전 방식으로 저장된 승인 요청에 확인한 글 버전이 없으면 승인해도 실행하지 않는다</summary>
 
-- **전제**: 입력에 명시 언어 또는 두 필수 버전 중 하나 이상이 빠진 과거 `entries_publish` 또는 `entries_unpublish` 도구 호출이 `approval-requested` 상태로 저장되어 있다.
+- **전제**: 입력에 명시 언어 또는 새 필수 버전 중 하나 이상이 빠졌거나 구 날짜 기반 `expected_updated_at`·`expected_published`를 담은(새 비교 입력을 같이 담은 경우도 포함) 과거 `entries_publish` 또는 `entries_unpublish` 도구 호출이 `approval-requested` 상태로 저장되어 있다.
 - **행동**: 그 기존 `approvalId`에 `approved: true`를 보내 스트림을 끝까지 읽는다.
 - **결과**:
   - `AI-RUN-22.1` 해당 호출에서 버전 입력 오류가 전달된다.

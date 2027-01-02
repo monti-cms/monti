@@ -7,7 +7,9 @@
 	"type": "module",
 	"exports": {
 		".": "./src/index.ts",
-		"./icons": "./src/icons.ts"
+		"./icons": "./src/icons.ts",
+		"./entry-version": "./src/entry-version.ts",
+		"./schema-semantic": "./src/resources/schema/semantic.ts"
 	},
 	"scripts": {
 		"lint:deps": "depcruise --config .dependency-cruiser.cjs src",

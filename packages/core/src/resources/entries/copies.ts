@@ -1,3 +1,5 @@
+import { sql } from "kysely";
+import { nextRevision, publishedFromRevisionColumn, revisionColumn } from "../../db/revision-storage";
 import type { CollectionSchema, WriteContext } from "../../engine/types";
 import { nextUpdatedAt } from "../_shared/updated-at";
 import { encodeData } from "./encode";
@@ -11,6 +13,8 @@ export interface CopyValues {
 	published_at?: Date | string | null;
 	/** 발행본이 작업본에서 그대로 옮겨 받는 시각. */
 	stamps?: { created_at: Date; updated_at: Date };
+	/** 발행본이 동기화한 작업본 revision. 작업본은 null이다. */
+	publishedFromRevision?: string;
 }
 
 /**
@@ -27,12 +31,21 @@ export async function saveCopy(
 ): Promise<void> {
 	const db = tablesOf(ctx.db);
 	const { columns, rels } = encodeData(collection, values.data);
-	const row = { ...columns, slug: values.slug, published_at: values.published_at ?? null };
+	const row = {
+		...columns,
+		slug: values.slug,
+		published_at: values.published_at ?? null,
+		[publishedFromRevisionColumn]: values.publishedFromRevision ?? null,
+	};
 	const stamps = values.stamps ?? { updated_at: nextUpdatedAt(`${name}_data.updated_at`) };
 	await db
 		.insertInto(`${name}_data`)
-		.values({ ...key, ...row, ...values.stamps })
-		.onConflict((conflict) => conflict.columns(["entry_id", "locale", "status"]).doUpdateSet({ ...row, ...stamps }))
+		.values({ ...key, ...row, ...values.stamps, [revisionColumn]: nextRevision() })
+		.onConflict((conflict) =>
+			conflict
+				.columns(["entry_id", "locale", "status"])
+				.doUpdateSet({ ...row, ...stamps, [revisionColumn]: sql.ref(`excluded.${revisionColumn}`) }),
+		)
 		.execute();
 	await db
 		.deleteFrom(`${name}_rels`)

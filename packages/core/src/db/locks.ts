@@ -4,8 +4,23 @@ import { type QueryExecutorProvider, sql } from "kysely";
  * 스키마·설정 변경의 트랜잭션 잠금. 컬렉션 테이블을 맞추는 일(`schema.update`, `migrateMonti`)과 스키마·설정 파일을 바꾸는
  * 쓰기가 이 잠금을 잡고 하나씩 차례로 실행된다. 트랜잭션이 끝나면 풀린다. 같은 트랜잭션에서 다시 잡아도 기다리지 않는다.
  */
+const schemaLockKeySql = "hashtextextended('monti:schema', 0)";
+export const schemaChangeLockSql = `select pg_advisory_xact_lock(${schemaLockKeySql})`;
+
 export async function lockSchemaChanges(db: QueryExecutorProvider): Promise<void> {
-	await sql`select pg_advisory_xact_lock(hashtextextended('monti:schema', 0))`.execute(db);
+	await sql.raw(schemaChangeLockSql).execute(db);
+}
+
+/** 전체 컬렉션의 정의 고정과 이미 고정한 단계의 배타 잠금 전환은 기다리지 않는다. */
+export async function tryLockSchemaDefinition(
+	db: QueryExecutorProvider,
+	mode: "shared" | "exclusive",
+): Promise<boolean> {
+	const operation = mode === "shared" ? "pg_try_advisory_xact_lock_shared" : "pg_try_advisory_xact_lock";
+	const { rows } = await sql<{
+		locked: boolean;
+	}>`select ${sql.raw(operation)}(${sql.raw(schemaLockKeySql)}) as locked`.execute(db);
+	return rows[0]?.locked === true;
 }
 
 /**

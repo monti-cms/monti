@@ -12,6 +12,8 @@ export interface SessionCore {
 	update: (change: (s: SessionState) => SessionState) => void;
 	/** 같은 글의 서버 응답을 편집 상태와 함께 반영한다. */
 	applyServerEntry: (entry: Entry) => void;
+	/** 발행 결과를 반영한 뒤 앞선 글 읽기를 취소하고 관련 캐시를 동기화한다. */
+	syncPublicationQueries: () => Promise<void>;
 	notify: (notice: SessionNotice) => void;
 	openSettings: () => void;
 	invalidate: () => void;
@@ -28,7 +30,7 @@ export interface SessionCore {
 	ensureSaved: () => Promise<Entry | null>;
 	/** 검토한 작업본과 발행본을 기억한다. */
 	reviewPublication: () => PublicationReview;
-	/** 검토 이후 연속된 자기 저장의 마지막 작업본 시각만 반영한다. */
+	/** 검토 이후 연속된 자기 저장의 마지막 작업본 버전만 반영한다. */
 	advanceReviewedDraft: (review: PublicationReview) => PublicationReview | null;
 	sendSave: (expected?: string) => Promise<Entry | null>;
 	clearTimer: () => void;

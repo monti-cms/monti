@@ -230,12 +230,12 @@ it("HTTP-CLI-36 HTTP 클라이언트도 조회했던 공개본의 버전이 바�
 	const entry = await monti.entries.create({ collection: "posts", locale: "ko", slug: "hello" });
 	await monti.entries.publish({ ...publicationInput(entry), published_at: "2026-12-01T00:00:00.000Z" });
 	const reviewed = await client.entries.get({ id: entry.id, locale: "ko", draft: true });
-	if (reviewed.published_at === null || reviewed.published_updated_at === null) throw new Error("발행본이 없다");
+	if (reviewed.published_version === null) throw new Error("발행본이 없다");
 	const input = {
 		id: reviewed.id,
 		locale: reviewed.locale,
-		expected_updated_at: reviewed.updated_at,
-		expected_published: { updated_at: reviewed.published_updated_at, published_at: reviewed.published_at },
+		expected_version: reviewed.version,
+		expected_published_version: reviewed.published_version,
 	};
 	const current = await monti.entries.get({ id: entry.id, locale: "ko", draft: true });
 	await monti.entries.publish({ ...publicationInput(current), published_at: "2026-12-02T00:00:00.000Z" });

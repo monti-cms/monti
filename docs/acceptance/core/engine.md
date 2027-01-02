@@ -511,7 +511,7 @@
 - **전제**: 코어의 `entries` 리소스가 등록된 `monti`가 있다.
 - **행동**: `monti.spec()`을 실행한다.
 - **결과**:
-  - `ENG-SPEC-2.1` `entries.publish`·`entries.unpublish` 입력 JSON Schema에서 `id`, `locale`, `expected_updated_at`, `expected_published`가 모두 필수 속성이다.
-  - `ENG-SPEC-2.2` 두 `expected_published` 입력은 `null` 또는 `updated_at`·`published_at` 두 속성이 모두 필수인 객체이며 각 시각은 기존 타임존 포함 ISO 8601 계약을 따른다.
+  - `ENG-SPEC-2.1` `entries.publish`·`entries.unpublish` 입력 JSON Schema에서 `id`, `locale`, `expected_version`, `expected_published_version`가 모두 필수 속성이다.
+  - `ENG-SPEC-2.2` 두 `expected_published_version` 입력은 `null` 또는 공통 계약의 버전 문자열이고 `expected_version`은 버전 문자열이다.
 
 </details>

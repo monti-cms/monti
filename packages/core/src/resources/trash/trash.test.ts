@@ -6,7 +6,7 @@ import { createMemoryStorage, type MemoryStorage } from "../../__test__/memory-s
 import { reviewedPublication } from "../../__test__/publication";
 import { holdingAfter, overlap } from "../../__test__/race";
 import { migrate } from "../../db/migrate";
-import { initial } from "../../db/migrations/0001-initial";
+import { coreMigrations } from "../../db/migrations";
 import type { Database } from "../../db/types";
 import { createMonti } from "../../engine/engine";
 import type { Schema } from "../../engine/types";
@@ -70,7 +70,7 @@ function montiOn(on: Kysely<Database>, withStorage = true) {
 
 beforeEach(async () => {
 	testDb = await createTestDatabase();
-	await migrate(testDb.db, "@monti-cms/core", [initial]);
+	await migrate(testDb.db, "@monti-cms/core", coreMigrations);
 	await syncSchemaTables(testDb.db, SCHEMA);
 	db = testDb.db as Kysely<Database>;
 	tables = testDb.db.withTables<Record<string, Row>>();

@@ -106,10 +106,10 @@
 <details>
 <summary><strong><code>REV-ADM-8</code></strong> 복원하면 빠지거나 유지되는 내용이 있을 때 시험 실행으로 복원 확인 창에 미리 알려 준다</summary>
 
-- **전제**: 발행됨 상태(`locales.ko === "published"`, `isDirty: false`)의 글에 `entry.updated_at`이 `"2026-12-27T08:00:00.000Z"`이고, `revisions.restore`의 `dryRun: true` 호출이 `dropped_field`(`legacy`)와 `slug_conflict` 경고를 돌려준다
+- **전제**: 발행됨 상태(`locales.ko === "published"`, `isDirty: false`)의 글에 `entry.version`이 `"v1:1:1"`이고, `revisions.restore`의 `dryRun: true` 호출이 `dropped_field`(`legacy`)와 `slug_conflict` 경고를 돌려준다
 - **행동**: 전체 화면 이력 모드를 열어 `v1`을 조회한 뒤 `이 버전으로 복원` 버튼을 누른다
 - **결과**:
-  - `REV-ADM-8.1` `revisions.restore`가 `{ id, expected_updated_at: "2026-12-27T08:00:00.000Z" }`, `{ dryRun: true }`로 호출되고 읽기 화면에는 안내 상자를 띄우지 않는다
+  - `REV-ADM-8.1` `revisions.restore`가 `{ id, expected_version: "v1:1:1" }`, `{ dryRun: true }`로 호출되고 읽기 화면에는 안내 상자를 띄우지 않는다
   - `REV-ADM-8.2` `이 버전으로 복원`을 누르면 열린 복원 확인 창에 `dropped_field`와 `slug_conflict` 경고 문구가 표시된다
 
 </details>
@@ -127,10 +127,10 @@
 <details>
 <summary><strong><code>REV-ADM-9</code></strong> 이 버전으로 복원은 확인 창을 거쳐 편집 세션의 쓰기 줄 안에서 복원해 초안으로 돌아간다</summary>
 
-- **전제**: 전체 화면 이력 모드에서 `v1`이 선택되어 있고 `api.replaceEntry`가 쓰기 콜백에 최신 `expectedUpdatedAt: "2026-12-27T08:00:00.000Z"`를 넘겨 실행하며, `revisions.restore`가 복원된 `entry`를 돌려준다
+- **전제**: 전체 화면 이력 모드에서 `v1`이 선택되어 있고 `api.replaceEntry`가 쓰기 콜백에 최신 `expectedVersion: "v1:1:1"`를 넘겨 실행하며, `revisions.restore`가 복원된 `entry`를 돌려준다
 - **행동**: 상단의 `이 버전으로 복원` 버튼을 누른 뒤 열린 확인 창에서 복원을 확정한다
 - **결과**:
-  - `REV-ADM-9.1` 확인 창 확정 시 `revisions.restore`가 `{ id, expected_updated_at: "2026-12-27T08:00:00.000Z" }`로(`dryRun` 없이) 호출된다
+  - `REV-ADM-9.1` 확인 창 확정 시 `revisions.restore`가 `{ id, expected_version: "v1:1:1" }`로(`dryRun` 없이) 호출된다
   - `REV-ADM-9.2` `api.replaceEntry`가 복원된 `result.entry`를 돌려받으며 완료된다
   - `REV-ADM-9.3` `onClose`가 호출되어 초안 편집으로 돌아간다
 

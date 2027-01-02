@@ -7,7 +7,7 @@ import { recountEntryMediaUses } from "../media/uses";
 import { saveCopy } from "./copies";
 import { dataShape, type entryLocaleInput, slugInput } from "./inputs";
 import { findLockedEntry } from "./locks";
-import { findEntry } from "./read";
+import { findEntryIn } from "./read";
 import { tablesOf } from "./tables";
 import type { Entry } from "./types";
 import { checkData, rejectTakenSlug } from "./validate";
@@ -45,7 +45,7 @@ export async function addLocale(input: z.infer<typeof addLocaleInput>, ctx: Writ
 	await rejectTakenSlug(ctx, name, { id, locale: input.locale, slug }, "draft");
 	await saveCopy(ctx, name, collection, { entry_id: id, locale: input.locale, status: "draft" }, { slug, data });
 	await recountEntryMediaUses(ctx, name, collection, id);
-	return findEntry(ctx, { id, locale: input.locale }, "draft");
+	return findEntryIn(ctx, name, { id, locale: input.locale }, "draft");
 }
 
 /**

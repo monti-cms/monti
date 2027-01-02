@@ -4,7 +4,7 @@ import { afterEach, beforeEach, expect, it } from "vitest";
 import { createTestDatabase, type TestDatabase } from "../../__test__/database";
 import { holdingAfter, overlap } from "../../__test__/race";
 import { migrate } from "../../db/migrate";
-import { initial } from "../../db/migrations/0001-initial";
+import { coreMigrations } from "../../db/migrations";
 import type { Database } from "../../db/types";
 import { createMonti } from "../../engine/engine";
 import type { MontiConfig, Schema } from "../../engine/types";
@@ -55,7 +55,7 @@ function heldMonti(pattern: RegExp, hold: () => Promise<void>) {
 }
 
 /** 한 조회의 원문 및 번역본 SELECT가 반환되기 전에 별도 쓰기 커밋을 기다린다. */
-const TRANSLATION_READ = /"d"\."locale" = "e"\."source_locale" or "d"\."locale" = \$/;
+const OWNER_READ = /select "id" from "posts".*where "id" =/;
 const POSTS_READ = /from "posts" as "e" inner join "posts_data" as "d"/;
 const PAGES_READ = /from "pages" as "e" inner join "pages_data" as "d"/;
 
@@ -78,7 +78,7 @@ function montiOf(schema: Schema = SCHEMA) {
 
 beforeEach(async () => {
 	testDb = await createTestDatabase();
-	await migrate(testDb.db, "@monti-cms/core", [initial]);
+	await migrate(testDb.db, "@monti-cms/core", coreMigrations);
 	await syncSchemaTables(testDb.db, SCHEMA);
 	db = testDb.db as Kysely<Database>;
 	tables = testDb.db as Kysely<Record<string, Row>>;
@@ -628,7 +628,7 @@ it("TST-UPD-15 같은 번역 언어에서 서로 다른 두 필드를 동시에 
 	const [title, summary] = await overlap(
 		db,
 		(hold) =>
-			heldMonti(TRANSLATION_READ, hold).translationStatus.update({
+			heldMonti(OWNER_READ, hold).translationStatus.update({
 				id: entry.id,
 				locale: "en",
 				fields: { title: true },
@@ -652,7 +652,7 @@ it("TST-UPD-16 원문 언어를 바꾸는 동안 번역 상태 확인이 겹쳐�
 	const [, source] = await overlap(
 		db,
 		(hold) =>
-			heldMonti(TRANSLATION_READ, hold).translationStatus.update({
+			heldMonti(OWNER_READ, hold).translationStatus.update({
 				id: entry.id,
 				locale: "ja",
 				fields: { title: true },

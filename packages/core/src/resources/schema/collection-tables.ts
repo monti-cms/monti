@@ -1,5 +1,4 @@
-/** 컬렉션 기본 테이블에 다는 주석. 이 주석이 있는 테이블만 컬렉션 테이블로 보고 동기화한다. */
-export const collectionMarker = "monti:collection";
+import { collectionMarker, newCopyStorageDDL } from "../../db/revision-storage";
 
 /** 스키마와 상관없이 늘 있는 `<collection>_rels` 열. */
 export const fixedRelsColumns = ["entry_id", "locale", "status", "path", "position"] as const;
@@ -23,6 +22,7 @@ function dataTable(key: string): string {
 		created_at timestamptz(3) not null default date_trunc('milliseconds', now()),
 		updated_at timestamptz(3) not null default date_trunc('milliseconds', now()),
 		translation_seen jsonb not null default '{}'::jsonb,
+		${newCopyStorageDDL}
 		primary key (entry_id, locale, status)
 	)`;
 }

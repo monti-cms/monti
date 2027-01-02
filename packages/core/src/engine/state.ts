@@ -1,6 +1,6 @@
 import { readFile } from "node:fs/promises";
 import type { Kysely, Transaction } from "kysely";
-import { lockSchemaChanges } from "../db/locks";
+import { lockSchemaChanges, tryLockSchemaDefinition } from "../db/locks";
 import type { Database } from "../db/types";
 import { configWithName } from "./config-file";
 import { MontiError } from "./errors";
@@ -41,19 +41,36 @@ export function createState(initial: MontiState) {
 }
 
 /**
- * 스키마·설정을 바꾸는 단계의 잠금. DB 잠금을 먼저 잡고 엔진의 차례 줄을 받는다: 앞 단계가 DB 잠금을 쥔 채 기다리면
- * PostgreSQL이 교착을 알아챈다. 차례는 커밋 뒤 파일 교체까지 쥐고 있다가 `release`에서 넘긴다. 같은 단계는 한 번만 받는다.
+ * 단계의 스키마 정의 잠금을 한 곳에서 관리한다. 전체 컬렉션 쓰기는 비차단 공유 잠금, 정의 변경은 배타 잠금을 받는다.
+ * 공유 잠금을 이미 가진 단계의 배타 전환만 기다리지 않는다(두 단계가 동시에 전환하며 교착되는 것을 막는다).
+ * 배타 DB 잠금 뒤에는 기존 엔진 차례 줄을 받고, 커밋 뒤 파일 교체까지 쥔다.
  */
 function changeLock(acquire: Acquire) {
+	let definition: Promise<void> | undefined;
 	let held: Promise<() => void> | undefined;
+	function requireLock(locked: boolean): void {
+		if (!locked) throw new MontiError("CONFLICT", "다른 작업이 전체 컬렉션 정의를 고정하고 있다");
+	}
+	async function holdDefinition(db: Transaction<Database>): Promise<void> {
+		if (held !== undefined) {
+			await held;
+			return;
+		}
+		definition ??= tryLockSchemaDefinition(db, "shared").then(requireLock);
+		await definition;
+	}
 	async function hold(db: Transaction<Database>): Promise<void> {
-		held ??= lockSchemaChanges(db).then(acquire);
+		held ??= (
+			definition === undefined
+				? lockSchemaChanges(db)
+				: definition.then(() => tryLockSchemaDefinition(db, "exclusive")).then(requireLock)
+		).then(acquire);
 		await held;
 	}
 	function release(): void {
 		held?.then((unlock) => unlock(), ignore);
 	}
-	return { hold, release };
+	return { hold, holdDefinition, release };
 }
 
 type ChangeLock = ReturnType<typeof changeLock>;
@@ -121,8 +138,9 @@ function stageOf(shared: MontiState, acquire: Acquire): Stage {
 		files.add(configChange(shared, copy.config));
 	}
 	function context(db: Transaction<Database>): BaseWriteContext {
-		const changes: Pick<BaseWriteContext, "setSchema" | "setConfig"> = {
+		const changes: Pick<BaseWriteContext, "setSchema" | "setConfig" | "holdSchemaDefinition"> = {
 			setSchema: setSchema.bind(null, db),
+			holdSchemaDefinition: lock.holdDefinition.bind(null, db),
 			setConfig: setConfig.bind(null, db),
 		};
 		return { db, schema: copy.schema, config: copy.config, storage: copy.config?.storage, ...changes };

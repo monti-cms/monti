@@ -27,12 +27,22 @@ export interface PublishedSnapshot {
 	body: Doc | null;
 	published_at: Date;
 	updated_at: Date;
+	/** 동기화된 작업본의 내부 revision(기존 정적 픽스처는 처음 준비할 때 채운다). */
+	sourceRevision?: string | null;
 }
 
 /** 글이 언어마다 따로 갖는 값(core `<collection>_data`의 작업본 한 줄). */
 export type EntryCopy = Pick<
 	Entry,
-	"slug" | "fields" | "body" | "published_at" | "published_updated_at" | "created_at" | "updated_at"
+	| "slug"
+	| "fields"
+	| "body"
+	| "published_at"
+	| "published_updated_at"
+	| "created_at"
+	| "updated_at"
+	| "version"
+	| "published_version"
 >;
 
 /** 번역하는 사람이 확인한 원문 값을 그때 모습 그대로 적은 기록(core `translation_seen`). */
@@ -45,6 +55,8 @@ export interface TranslationSeen {
 
 /** 화면 하나가 받는 데모 데이터 전부. 글은 작업본(원문 언어)이고 `locales`가 언어별 상태다. */
 export interface Fixtures {
+	/** 메모리 어댑터 내부의 고수위와 컬렉션 세대. 정적 픽스처는 처음 준비할 때 채운다. */
+	entryVersionClock?: { revision: string; epochs: Record<string, string> };
 	siteName: string;
 	/** 개발 서버 여부(`config.dev`). `true`일 때만 `config.update`·`schema.update`를 허용한다. */
 	dev: boolean;
@@ -101,6 +113,13 @@ export function schemaOf(locales: string[]): Schema {
 	};
 }
 
+/** 실제 날짜와 별개의 데모 사본 토큰. 원본 픽스처는 한 번 만들어 재사용한다. */
+let fixtureRevision = 0n;
+export function fixtureVersions(published = false) {
+	const version = `v1:1:${++fixtureRevision}`;
+	return { version, published_version: published ? `v1:1:${++fixtureRevision}` : null };
+}
+
 /** 글 하나: 첫 언어가 원문이다. */
 export function entry(input: {
 	n: number;
@@ -125,6 +144,7 @@ export function entry(input: {
 		published_updated_at: published ? before(input.age + (input.locales[source] === "changed" ? 15 : 0)) : null,
 		created_at: before(input.age + 48),
 		updated_at: before(input.age),
+		...fixtureVersions(published),
 		locales: input.locales,
 		fields: input.fields,
 		...(input.body === undefined ? {} : { body: input.body }),

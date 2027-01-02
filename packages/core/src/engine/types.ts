@@ -158,6 +158,8 @@ export interface WriteContext<R extends ResourceTree = Record<never, never>> ext
 	 * 지키며, 커밋 뒤 공유 상태와 파일에 반영된다. 계산된 스키마는 사본으로 담는다.
 	 */
 	setSchema: (change: (previous: Schema) => Schema) => Promise<{ previous: Schema; next: Schema }>;
+	/** 전체 컬렉션의 정의를 사용하는 쓰기가 커밋까지 같은 단계의 정의 잠금을 유지한다. */
+	holdSchemaDefinition: () => Promise<void>;
 	/** 트랜잭션의 사이트 이름 사본을 바꾼다. 다른 스키마·설정 변경과 차례를 지키며, 커밋 뒤 공유 상태와 파일에 반영된다. */
 	setConfig: (config: Pick<MontiConfig, "name">) => Promise<void>;
 }

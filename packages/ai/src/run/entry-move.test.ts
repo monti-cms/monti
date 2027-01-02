@@ -85,8 +85,8 @@ async function createEntries(t: AiTest) {
 		await t.monti.entries.publish({
 			id: entry.id,
 			locale: "ko",
-			expected_updated_at: entry.updated_at.toISOString(),
-			expected_published: null,
+			expected_version: entry.version,
+			expected_published_version: entry.published_version,
 		});
 		await t.monti.entries.update({
 			id: entry.id,

@@ -20,8 +20,8 @@ const publicationInput = {
 	id: "e1",
 	locale: "ko",
 	published_at: "2026-03-01T12:30:00.000Z",
-	expected_updated_at: "2026-03-05T13:31:00.000Z",
-	expected_published: null,
+	expected_version: "v1:1:123",
+	expected_published_version: null,
 };
 
 const answers = (...approvals: [string, boolean][]) => ({
@@ -60,6 +60,21 @@ const enabled = () =>
 	[cardButton("거절"), cardButton("승인")].map((target) => !(target.element() as HTMLButtonElement).disabled);
 
 test("AI-ADM-25 승인이 필요한 도구를 승인하면 서버에 전달해 도구 완료 청크가 도착하는 시점에 해당 리소스 캐시를 한 번 무효화한다", async () => {
+	const oldInput = {
+		id: publicationInput.id,
+		locale: publicationInput.locale,
+		published_at: publicationInput.published_at,
+		expected_updated_at: "2026-03-05T13:31:00.000Z",
+		expected_published: null,
+	};
+	const oldAi = fakeAi({
+		conversations: [waiting(toolPart("entries_publish", "old", "approval-requested", oldInput))],
+	});
+	const old = open(pluginOf(oldAi), "agent");
+	await row("승인할 대화").click();
+	await cardButton("승인").findElement();
+	const oldText = cards()[0]?.textContent ?? "";
+	await old.endSession();
 	const ai = fakeAi();
 	const { invalidate } = await askedBy(ai, "entries_publish", "appr-1", publicationInput);
 	// AI-ADM-25.1
@@ -67,10 +82,13 @@ test("AI-ADM-25 승인이 필요한 도구를 승인하면 서버에 전달해 �
 	const text = cards()[0]?.textContent ?? "";
 	// AI-ADM-25.8
 	expect([
-		text.includes("expected_updated_at"),
-		text.includes("expected_published"),
-		text.includes(publicationInput.expected_updated_at),
-	]).toEqual([false, false, false]);
+		text.includes("expected_version"),
+		text.includes("expected_published_version"),
+		text.includes(publicationInput.expected_version),
+		oldText.includes("expected_updated_at"),
+		oldText.includes("expected_published"),
+		oldText.includes(oldInput.expected_updated_at),
+	]).toEqual([false, false, false, false, false, false]);
 	// AI-ADM-25.9
 	expect([
 		text.includes("한국어"),

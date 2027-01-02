@@ -17,6 +17,8 @@ export interface AiTest {
 	fake: FakeLlm;
 	/** `service` 서비스의 키를 `secret`으로 저장하고 그 `id`를 돌려준다. */
 	createKey(service: string, secret?: string): Promise<string>;
+	/** 같은 DB에서 개발 동기화로 바뀐 스키마를 적용하고 새 Core를 연다. */
+	reopen(schema: Schema): Promise<ReturnType<typeof startMonti>>;
 	/** `openai` 키를 저장하고 `model`과 함께 기본 설정으로 정한 뒤 그 키의 `id`를 돌려준다. */
 	useDefault(model?: string): Promise<string>;
 	close(): Promise<void>;
@@ -69,7 +71,16 @@ export async function startAiTest(plugins: Plugin[], schema?: Schema): Promise<A
 		await fake.close();
 		await testDb.drop();
 	}
-	return { db: testDb.db as Kysely<AiDatabase & Database>, monti, ai, fake, createKey, useDefault, close };
+	return {
+		db: testDb.db as Kysely<AiDatabase & Database>,
+		monti,
+		ai,
+		fake,
+		createKey,
+		useDefault,
+		close,
+		reopen: (schema) => startTestMonti(testDb, plugins, schema),
+	};
 }
 
 /** 스트림을 끝까지 읽어 청크들을 돌려준다. */

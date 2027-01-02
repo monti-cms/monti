@@ -1,4 +1,5 @@
 import { type RawBuilder, sql } from "kysely";
+import { publishedFromRevisionColumn, revisionColumn } from "../../db/revision-storage";
 import type { CollectionSchema } from "../../engine/types";
 import { containsPattern } from "../_shared/list";
 import type { CheckedWhere, ListInput, Target } from "./list-input";
@@ -7,14 +8,14 @@ import { slotsOf } from "./slots";
 type Condition = RawBuilder<boolean>;
 
 /**
- * 조회하는 행(`d`)의 발행 상태가 `states` 가운데 하나인지. 같은 글·언어의 발행본(`p`)이 없으면 `"draft"`, 작업본이 더 뒤에
- * 고쳐졌으면 `"changed"`, 아니면 `"published"`다. 발행본을 읽을 때는 `d`가 곧 `p`라 늘 `"published"`여서, 작업본의 상태가
+ * 조회하는 행(`d`)의 발행 상태가 `states` 가운데 하나인지. 같은 글·언어의 발행본(`p`)이 없으면 `"draft"`, 작업본 revision이 발행본이 동기화한 작업본 revision과 다르면 `"changed"`, 아니면 `"published"`다. 발행본을 읽을 때는 `d`가 곧 `p`라 늘 `"published"`여서, 작업본의 상태가
  * 드러나지 않는다.
  */
 function publicationIn(states: string[]): Condition {
 	return sql<boolean>`(case
 		when p.entry_id is null then 'draft'
-		when d.updated_at > p.updated_at then 'changed'
+		when d.status = 'published' then 'published'
+		when ${sql.ref(`d.${revisionColumn}`)} is distinct from ${sql.ref(`p.${publishedFromRevisionColumn}`)} then 'changed'
 		else 'published'
 	end) in (${sql.join(states)})`;
 }

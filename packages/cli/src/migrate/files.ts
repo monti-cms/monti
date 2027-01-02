@@ -77,6 +77,12 @@ async function readSnapshot(dir: string): Promise<SchemaSnapshot> {
 	return JSON.parse(await readFile(file, "utf8"));
 }
 
+/** 이미 생성된 컬렉션에 버전 저장 SQL을 아직 만들지 않았는지 확인한다. 수동 SQL에는 생성 스냅샷이 없다. */
+export async function needsVersionMigration(dir: string): Promise<boolean> {
+	const snapshot = await readSnapshot(dir);
+	return snapshot.versionStorage !== 1 && Object.keys(snapshot.collections).length > 0;
+}
+
 /**
  * 기존 `.sql` 파일의 가장 큰 번호 다음 번호를 4자리(`0001`)로 돌려준다. 번호로 시작하지 않는 파일(`manual.sql` 등)은 번호가
  * 없으므로(`NaN`) 세지 않는다.

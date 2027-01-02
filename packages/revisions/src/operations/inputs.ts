@@ -1,3 +1,4 @@
+import { entryVersionInput, withoutLegacyEntryGuards } from "@monti-cms/core";
 import { z } from "zod";
 
 /** PostgreSQL `integer`와 `offset`이 담을 수 있는 최대값. */
@@ -20,11 +21,10 @@ export const idInput = z.object({
 	id: uuidInput,
 });
 
-/** ISO 8601 타임존 포함 시각 입력. */
-const timestampInput = z.iso.datetime({ offset: true });
-
-/** `revisions.restore` 입력 스키마. */
-export const restoreInput = z.object({
-	id: uuidInput,
-	expected_updated_at: timestampInput.optional(),
-});
+/** `revisions.restore` 입력 스키마. 작업본 버전과 이전 보호 키 거절은 코어와 같은 규칙을 쓴다. */
+export const restoreInput = withoutLegacyEntryGuards(
+	z.object({
+		id: uuidInput,
+		expected_version: entryVersionInput.optional(),
+	}),
+);

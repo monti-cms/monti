@@ -18,9 +18,11 @@ import {
 	type MontiConfig,
 	MontiError,
 	type MontiEvent,
+	makeEntryVersion,
 	migrate,
 	migrateMonti,
 	type Plugin,
+	parseEntryVersion,
 	planSchemaDiff,
 	type ReadContext,
 	removeLooseFiles,
@@ -536,7 +538,16 @@ async function expectExistingConverted(prod: Stack, existing: Entry): Promise<En
 	const { id } = existing;
 	expect((await prod.monti.entries.get({ id, draft: true })).fields).toEqual(CONVERTED);
 	const published = await prod.monti.entries.get({ id });
-	expect(published).toEqual({ ...existing, fields: CONVERTED });
+	const previous = parseEntryVersion(existing.version);
+	if (previous === null) throw new Error("이전 발행본 버전이 잘못되었다");
+	const {
+		rows: [current],
+	} = await sql<{
+		epoch: string;
+	}>`select epoch::text from __monti_collection_versions where collection='posts'`.execute(prod.db);
+	expect(BigInt(current.epoch)).toBeGreaterThan(previous.epoch);
+	const version = makeEntryVersion(current.epoch, previous.revision);
+	expect(published).toEqual({ ...existing, fields: CONVERTED, version, published_version: version });
 	return published;
 }
 

@@ -1,12 +1,15 @@
 import { sql } from "kysely";
+import { collectionVersionsTable } from "../../db/revision-storage";
 import { MontiError } from "../../engine/errors";
 import type { ReadContext } from "../../engine/types";
+import { makeEntryVersion } from "../../entry-version";
 import { collectionNames, collectionOf } from "../_shared/collection";
+import { type CollectionVersionRow, withCollectionRead } from "../schema/guard";
 import { decodeData, everyTarget, type Stored } from "./decode";
-import { type ReadSnapshot, snapshotColumn } from "./read-snapshot";
+import { checkSnapshotVersions, type ReadSnapshot, snapshotColumn, versionMetadata } from "./read-snapshot";
 import { slotsOf } from "./slots";
 import { type Row, tablesOf } from "./tables";
-import type { Entry, EntryData, PublicationState, Status } from "./types";
+import type { Entry, PublicationState, Status } from "./types";
 
 /** 조회 입력의 `draft`가 고르는 사본: `true`면 작업본, 아니면(기본) 발행본. */
 export function copyStatus(draft: boolean | undefined): Status {
@@ -24,10 +27,12 @@ export function copyJoin(ctx: ReadContext, name: string, status: Status) {
 	return tablesOf(ctx.db)
 		.selectFrom(`${name} as e`)
 		.innerJoin(`${name}_data as d`, "d.entry_id", "e.id")
+		.innerJoin(`${collectionVersionsTable} as v`, (join) => join.on("v.collection", "=", name))
 		.leftJoin(`${name}_data as p`, (join) =>
 			join.onRef("p.entry_id", "=", "d.entry_id").onRef("p.locale", "=", "d.locale").on("p.status", "=", "published"),
 		)
 		.where("e.trashed_at", "is", null)
+		.where(sql<boolean>`v.tableoid = to_regclass(format('%I.%I', current_schema(), ${collectionVersionsTable}::text))`)
 		.where("d.status", "=", status);
 }
 
@@ -39,8 +44,8 @@ function selectCopies(query: ReturnType<typeof copyJoin>) {
 	return query
 		.selectAll("d")
 		.select([
-			"e.source_locale",
-			"e.folder_id",
+			"e.source_locale as entry.source_locale",
+			"e.folder_id as entry.folder_id",
 			"p.published_at as live.published_at",
 			"p.updated_at as live.updated_at",
 		]);
@@ -70,44 +75,23 @@ export async function storedOf(ctx: ReadContext, name: string, rows: Row[]): Pro
 	}));
 }
 
-/** 작업본과 발행본(없으면 undefined)의 `updated_at`으로 정하는 한 언어의 발행 상태. */
-function stateOf(draft: Date, published: Date | undefined): PublicationState {
-	if (published === undefined) return "draft";
-	return draft > published ? "changed" : "published";
-}
-
-/**
- * 글 `entryId`의 언어별 발행 상태. 발행본(`draft` 생략·`false`)을 읽을 때는 발행된 언어만 `"published"`로 담아, 발행하지
- * 않은 번역이나 고치는 중인 작업본을 드러내지 않는다.
- */
+/** 언어별 작업본 revision과 발행본이 마지막으로 동기화한 작업본 revision의 일치 여부로 상태를 정한다. */
 function localesOf(copies: Row[], entryId: string, status: Status): Record<string, PublicationState> {
 	const mine = copies.filter((copy) => copy.entry_id === entryId);
 	const published = new Map(
-		mine.filter((copy) => copy.status === "published").map((copy) => [String(copy.locale), copy.updated_at as Date]),
+		mine.filter((copy) => copy.status === "published").map((copy) => [String(copy.locale), copy]),
 	);
 	if (status === "published") return Object.fromEntries([...published.keys()].map((locale) => [locale, "published"]));
-	const drafts = mine.filter((copy) => copy.status === "draft");
 	return Object.fromEntries(
-		drafts.map((copy) => [String(copy.locale), stateOf(copy.updated_at as Date, published.get(String(copy.locale)))]),
+		mine
+			.filter((copy) => copy.status === "draft")
+			.map((draft) => {
+				const live = published.get(String(draft.locale));
+				const state: PublicationState =
+					live === undefined ? "draft" : draft.revision === live.from_revision ? "published" : "changed";
+				return [String(draft.locale), state];
+			}),
 	);
-}
-
-/** 같은 글의 언어별 상태와 저장된 내용에서 반환할 글 모양을 만든다. */
-function entryOf(name: string, row: Row, data: EntryData, copies: Row[]): Entry {
-	return {
-		id: String(row.entry_id),
-		collection: name,
-		locale: String(row.locale),
-		source_locale: String(row.source_locale),
-		folder_id: row.folder_id as string | null,
-		slug: row.slug as string | null,
-		...data,
-		published_at: row["live.published_at"] as Date | null,
-		published_updated_at: row["live.updated_at"] as Date | null,
-		created_at: row.created_at as Date,
-		updated_at: row.updated_at as Date,
-		locales: localesOf(copies, String(row.entry_id), row.status as Status),
-	};
 }
 
 /** JSON 투영이 담은 UTC 기준 밀리초를 기존 DB 조회와 같은 Date로 읽는다. */
@@ -124,10 +108,6 @@ export function entryFromSnapshot(ctx: ReadContext, value: ReadSnapshot): Entry 
 	const collection = collectionOf(ctx, value.collection);
 	const row: Row = {
 		...value.row,
-		source_locale: value.source_locale,
-		folder_id: value.folder_id,
-		"live.published_at": nullableDate(value.published_at),
-		"live.updated_at": nullableDate(value.published_updated_at),
 		created_at: readDate(value.row.created_at),
 		updated_at: readDate(value.row.updated_at),
 	};
@@ -140,30 +120,81 @@ export function entryFromSnapshot(ctx: ReadContext, value: ReadSnapshot): Entry 
 		{ row, rels: value.rels },
 		row.status === "published" ? (table, id) => active.get(table)?.has(id) === true : everyTarget,
 	);
-	const copies = value.copies.map((copy) => ({ ...copy, updated_at: readDate(copy.updated_at) }));
-	return entryOf(value.collection, row, data, copies);
+	return {
+		id: String(row.entry_id),
+		collection: value.collection,
+		locale: String(row.locale),
+		source_locale: value.source_locale,
+		folder_id: value.folder_id,
+		slug: row.slug as string | null,
+		...data,
+		published_at: nullableDate(value.published_at),
+		published_updated_at: nullableDate(value.published_updated_at),
+		created_at: row.created_at as Date,
+		updated_at: row.updated_at as Date,
+		version: makeEntryVersion(value.epoch, value.revision),
+		published_version:
+			value.published_revision === null ? null : makeEntryVersion(value.epoch, value.published_revision),
+		locales: localesOf(value.copies, String(row.entry_id), row.status as Status),
+	};
+}
+
+/** 조회할 키와 언어가 결정된 컬렉션 하나의 사본이다. */
+function findPart(ctx: ReadContext, name: string, index: number, key: EntryKey, status: Status) {
+	let query = copyJoin(ctx, name, status);
+	query = "id" in key ? query.where("e.id", "=", key.id) : query.where("d.slug", "=", key.slug);
+	query =
+		key.locale === undefined
+			? query.whereRef("d.locale", "=", "e.source_locale")
+			: query.where("d.locale", "=", key.locale);
+	return query.select([snapshotColumn(name, collectionOf(ctx, name), status), sql<number>`${index}::int`.as("rank")]);
+}
+
+/** 고른 사본이 없어도 같은 SQL의 메타데이터 행이 반드시 돌아온다. */
+async function readFound(ctx: ReadContext, names: string[], whole: boolean, key: EntryKey, status: Status) {
+	const parts = names.map((name, index) => findPart(ctx, name, index, key, status));
+	const db = tablesOf(ctx.db);
+	const metadata = versionMetadata(names, whole);
+	if (parts.length === 0)
+		return db.selectNoFrom([sql<ReadSnapshot | null>`null::json`.as("snapshot"), metadata]).executeTakeFirstOrThrow();
+	return db
+		.with("found", () =>
+			parts
+				.reduce((all, part) => all.unionAll(part))
+				.orderBy("rank")
+				.limit(1),
+		)
+		.selectFrom(sql<{ one: number }>`(select 1 as one)`.as("anchor"))
+		.leftJoin("found", (join) => join.onTrue())
+		.select(["found.snapshot", metadata])
+		.$castTo<{ snapshot: ReadSnapshot | null; version_metadata: CollectionVersionRow[] }>()
+		.executeTakeFirstOrThrow();
+}
+
+/** 고른 컬렉션들에서 한 사본과 독립 메타데이터를 같은 SQL 문으로 읽는다. */
+async function findIn(
+	ctx: ReadContext,
+	names: string[],
+	whole: boolean,
+	key: EntryKey,
+	status: Status,
+): Promise<Entry> {
+	const strict = status === "draft";
+	return withCollectionRead(ctx, names, whole, strict, async (preflight) => {
+		const result = await readFound(ctx, names, whole, key, status);
+		checkSnapshotVersions(ctx, names, whole, strict, result.version_metadata, preflight);
+		if (result.snapshot === null) throw new MontiError("NOT_FOUND", "글을 찾을 수 없다");
+		return entryFromSnapshot(ctx, result.snapshot);
+	});
 }
 
 /** `key`가 가리키는 글의 `status` 행. 없거나 휴지통에 있거나 그 언어가 없으면 거절한다. */
 export async function findEntry(ctx: ReadContext, key: EntryKey, status: Status): Promise<Entry> {
-	const names = collectionNames(ctx, "collection" in key ? key.collection : undefined);
-	const parts = names.map((name, index) => {
-		let query = copyJoin(ctx, name, status);
-		query = "id" in key ? query.where("e.id", "=", key.id) : query.where("d.slug", "=", key.slug);
-		query =
-			key.locale === undefined
-				? query.whereRef("d.locale", "=", "e.source_locale")
-				: query.where("d.locale", "=", key.locale);
-		return query.select([snapshotColumn(name, collectionOf(ctx, name), status), sql<number>`${index}::int`.as("rank")]);
-	});
-	const result =
-		parts.length === 0
-			? undefined
-			: await parts
-					.reduce((all, part) => all.unionAll(part))
-					.orderBy("rank")
-					.limit(1)
-					.executeTakeFirst();
-	if (result === undefined) throw new MontiError("NOT_FOUND", "글을 찾을 수 없다");
-	return entryFromSnapshot(ctx, result.snapshot);
+	const collection = "collection" in key ? key.collection : undefined;
+	return findIn(ctx, collectionNames(ctx, collection), collection === undefined, key, status);
+}
+
+/** 이미 고른 컬렉션의 사본만 읽는다. 다른 컬렉션의 스키마로 작업을 확장하지 않는다. */
+export async function findEntryIn(ctx: ReadContext, name: string, key: EntryKey, status: Status): Promise<Entry> {
+	return findIn(ctx, collectionNames(ctx, name), false, key, status);
 }

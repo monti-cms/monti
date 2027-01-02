@@ -1,40 +1,42 @@
+import { isDeepStrictEqual } from "node:util";
 import { z } from "zod";
+import { publishedFromRevisionColumn } from "../../db/revision-storage";
 import { MontiError } from "../../engine/errors";
 import type { FieldSchema, WriteContext } from "../../engine/types";
+import { parseEntryVersion } from "../../entry-version";
 import { collectionOf } from "../_shared/collection";
 import { timestampInput, uuidInput } from "../_shared/input";
-import { rejectStale } from "../_shared/updated-at";
 import { referencesOf, rejectInactive } from "./active";
 import { saveCopy } from "./copies";
+import { decodeData, everyTarget } from "./decode";
 import { findLockedEntry } from "./locks";
-import { findEntry } from "./read";
+import { copyQuery, findEntryIn, storedOf } from "./read";
 import type { ConditionalValue } from "./slots";
 import { tablesOf } from "./tables";
 import type { Entry } from "./types";
 import { rejectTakenSlug } from "./validate";
+import { entryVersionInput, rejectStaleVersion, withoutLegacyEntryGuards } from "./version-input";
 
-/** 명시한 언어의 작업본과 발행본을 검토한 시각. 발행본이 없으면 null을 반드시 전달한다. */
+/** 명시한 언어의 작업본과 발행본을 검토한 버전. 발행본이 없으면 null을 반드시 전달한다. */
 const guardedPublicationInput = z.object({
 	id: uuidInput,
 	locale: z.string().min(1),
-	expected_updated_at: timestampInput,
-	expected_published: z.object({ updated_at: timestampInput, published_at: timestampInput }).nullable(),
+	expected_version: entryVersionInput,
+	expected_published_version: entryVersionInput.nullable(),
 });
 
-export const publishInput = guardedPublicationInput.extend({ published_at: timestampInput.optional() });
-export const unpublishInput = guardedPublicationInput;
+export const publishInput = withoutLegacyEntryGuards(
+	guardedPublicationInput.extend({ published_at: timestampInput.optional() }),
+);
+export const unpublishInput = withoutLegacyEntryGuards(guardedPublicationInput);
 
 /** 대상 글을 잠근 뒤 작업본과 같은 언어의 발행본이 검토한 상태와 모두 일치하는지 확인한다. */
 async function reviewedDraft(input: z.infer<typeof guardedPublicationInput>, ctx: WriteContext): Promise<Entry> {
 	const entry = await findLockedEntry(ctx, { id: input.id, locale: input.locale }, "draft");
-	rejectStale(input.expected_updated_at, entry.updated_at);
-	const expected = input.expected_published;
-	const same =
-		expected === null
-			? entry.published_updated_at === null
-			: entry.published_updated_at?.getTime() === new Date(expected.updated_at).getTime() &&
-				entry.published_at?.getTime() === new Date(expected.published_at).getTime();
-	if (!same) throw new MontiError("CONFLICT", "검토한 뒤 발행본이 바뀌었다");
+	rejectStaleVersion(input.expected_version, entry.version);
+	if (input.expected_published_version !== entry.published_version) {
+		throw new MontiError("CONFLICT", "검토한 뒤 발행본이 바뀌었다");
+	}
 	return entry;
 }
 
@@ -71,6 +73,42 @@ async function rejectUnfilled(ctx: WriteContext, entry: Entry): Promise<void> {
 	await rejectInactive(ctx, referencesOf(collection, entry));
 }
 
+/** 발행본 조회에서 가려지는 휴지통 참조도 실제 저장 사본끼리 비교한다. */
+async function syncIdenticalPublication(
+	ctx: WriteContext,
+	entry: Entry,
+	date: Date | string,
+	from: string,
+): Promise<boolean> {
+	const { id, locale, collection: name, slug } = entry;
+	const rawLive = await copyQuery(ctx, name, "published")
+		.where("e.id", "=", id)
+		.where("d.locale", "=", locale)
+		.executeTakeFirst();
+	if (rawLive === undefined) return false;
+	const [stored] = await storedOf(ctx, name, [rawLive]);
+	const live = decodeData(collectionOf(ctx, name), stored, everyTarget);
+	const content = entry.body === undefined ? { fields: entry.fields } : { fields: entry.fields, body: entry.body };
+	const same =
+		rawLive.slug === slug &&
+		isDeepStrictEqual(live, content) &&
+		(rawLive.created_at as Date).getTime() === entry.created_at.getTime() &&
+		(rawLive.updated_at as Date).getTime() === entry.updated_at.getTime() &&
+		rawLive["live.published_at"] instanceof Date &&
+		rawLive["live.published_at"].getTime() === new Date(date).getTime();
+	if (!same) return false;
+	if (String(rawLive[publishedFromRevisionColumn]) !== from) {
+		await tablesOf(ctx.db)
+			.updateTable(`${name}_data`)
+			.set({ [publishedFromRevisionColumn]: from })
+			.where("entry_id", "=", id)
+			.where("locale", "=", locale)
+			.where("status", "=", "published")
+			.execute();
+	}
+	return true;
+}
+
 /**
  * 활성 글의 명시한 `locale`에서 검토한 작업본과 발행본이 현재와 일치할 때 작업본을 발행본으로 저장한다. `published_at`을 생략하면 처음
  * 발행은 지금, 다시 발행은 이미 발행된 시각이다. 발행본은 작업본의 `created_at`·`updated_at`을 그대로 받아, 그 언어가
@@ -84,8 +122,15 @@ export async function publishEntry(input: z.infer<typeof publishInput>, ctx: Wri
 	const published_at = input.published_at ?? entry.published_at ?? new Date();
 	const key = { entry_id: id, locale, status: "published" as const };
 	const stamps = { created_at: entry.created_at, updated_at: entry.updated_at };
-	await saveCopy(ctx, name, collectionOf(ctx, name), key, { slug, data: entry, published_at, stamps });
-	return findEntry(ctx, { id, locale }, "published");
+	const collection = collectionOf(ctx, name);
+	const working = parseEntryVersion(entry.version);
+	if (working === null) throw new Error("작업본 버전이 잘못되었다");
+	const from = working.revision.toString();
+	if (await syncIdenticalPublication(ctx, entry, published_at, from)) {
+		return findEntryIn(ctx, name, { id, locale }, "published");
+	}
+	await saveCopy(ctx, name, collection, key, { slug, data: entry, published_at, stamps, publishedFromRevision: from });
+	return findEntryIn(ctx, name, { id, locale }, "published");
 }
 
 /** 명시한 언어의 검토 버전이 현재와 일치하면 발행본이 있을 때만 지우고 그 뒤의 작업본을 돌려준다. */
@@ -97,5 +142,5 @@ export async function unpublishEntry(input: z.infer<typeof unpublishInput>, ctx:
 		.where("locale", "=", entry.locale)
 		.where("status", "=", "published")
 		.execute();
-	return findEntry(ctx, { id: entry.id, locale: entry.locale }, "draft");
+	return findEntryIn(ctx, entry.collection, { id: entry.id, locale: entry.locale }, "draft");
 }

@@ -98,8 +98,8 @@ export type PluginResource<T extends object> = {
 	[A in keyof T]: PluginMethod<T[A]>;
 };
 
-/** 편집 중인 글을 서버에서 바꾸는 쓰기. 앞선 저장이 끝난 뒤의 `updated_at`을 받아 바뀐 글을 돌려준다. */
-export type PluginEntryWrite = (expectedUpdatedAt: string) => Promise<Entry>;
+/** 편집 중인 글을 서버에서 바꾸는 쓰기. 앞선 저장이 끝난 뒤의 `version`을 받아 바뀐 글을 돌려준다. */
+export type PluginEntryWrite = (expectedVersion: string) => Promise<Entry>;
 
 /** 플러그인 팝업·페이지·`useBadge` 훅에 전달하는 데이터 · 이동 API. */
 export interface AdminPluginApi {

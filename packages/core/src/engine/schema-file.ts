@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { publishedFromRevisionColumn, revisionColumn } from "../db/revision-storage";
 import { COLLECTION_ICONS } from "../icons";
 import { MontiError } from "./errors";
 import type { FieldSchema, Schema, ValueFieldSchema } from "./types";
@@ -37,6 +38,8 @@ export const fixedDataColumns = [
 	"created_at",
 	"updated_at",
 	"translation_seen",
+	revisionColumn,
+	publishedFromRevisionColumn,
 ] as const;
 
 /** 필드(하위 필드 포함) 이름으로 쓸 수 없는 이름: 데이터 테이블의 고정 열과 본문 열 `body`. */
@@ -83,7 +86,7 @@ const reservedKeys = [
 
 /** `entry`와 고정 테이블 이름을 피하고 `_data`·`_rels`로 끝나지 않는 컬렉션 키인지. */
 export function isCollectionKey(key: string): boolean {
-	return !reservedKeys.includes(key) && !key.endsWith("_data") && !key.endsWith("_rels");
+	return !reservedKeys.includes(key) && !key.includes("__") && !key.endsWith("_data") && !key.endsWith("_rels");
 }
 
 function hasCollectionKeys(collections: Record<string, unknown>): boolean {

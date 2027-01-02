@@ -29,6 +29,7 @@ import {
 
 const AT_MS = Date.UTC(2026, 11, 10, 9, 0);
 const AT = new Date(AT_MS).toISOString();
+const versionAt = (at: number) => `v1:1:${at}`;
 const COLLECTION: Collection = { label: "글", body: false, fields: { title: { type: "text", label: "제목" } } };
 
 function entry(change: Partial<Entry> = {}): Entry {
@@ -43,6 +44,8 @@ function entry(change: Partial<Entry> = {}): Entry {
 		published_updated_at: null,
 		created_at: AT,
 		updated_at: AT,
+		version: versionAt(Date.parse(change.updated_at ?? AT)),
+		published_version: null,
 		locales: { ko: "draft" },
 		fields: { title: "제목", eventAt: "2026-12-14T10:30:00+09:00" },
 		...change,
@@ -92,10 +95,10 @@ describe("편집 세션 규칙", () => {
 		]);
 	});
 
-	it("CONFLICT 뒤 다시 읽은 작업본의 시각이 보낸 값과 같으면 주소 중복, 다르면 동시 수정이다", () => {
+	it("CONFLICT 뒤 다시 읽은 작업본의 버전이 보낸 값과 같으면 주소 중복, 다르면 동시 수정이다", () => {
 		expect([
-			conflictKind(AT, entry()),
-			conflictKind(AT, entry({ updated_at: new Date(AT_MS + 1).toISOString() })),
+			conflictKind(versionAt(AT_MS), entry()),
+			conflictKind(versionAt(AT_MS), entry({ version: versionAt(AT_MS + 1) })),
 		]).toEqual(["slug", "stale"]);
 	});
 
@@ -204,7 +207,7 @@ describe("편집 세션 상태", () => {
 		expect([isDirty(next), replaced(next, latest, false).docVersion]).toEqual([false, 2]);
 	});
 
-	it("새 글은 연 폴더에 만들고, 있는 글은 마지막 응답이나 넘겨받은 최신본의 시각으로 고치며, 본문은 본문이 있는 컬렉션만 보낸다", () => {
+	it("새 글은 연 폴더에 만들고, 있는 글은 마지막 응답이나 넘겨받은 최신본의 버전으로 고치며, 본문은 본문이 있는 컬렉션만 보낸다", () => {
 		const body = { blocks: [{ id: "b-1", type: "paragraph", content: [] }] };
 		const draft = { locale: "ko", slug: "post", fields: entry().fields };
 		const fresh = openSession(entry({ id: "new", folder_id: "f-1", body }), true);
@@ -212,10 +215,10 @@ describe("편집 세션 상태", () => {
 			create: { ...draft, collection: "posts", folder_id: "f-1", body },
 		});
 		const saved = openSession(entry({ body }), true);
-		const later = new Date(AT_MS + 5_000).toISOString();
+		const later = versionAt(AT_MS + 5_000);
 		expect([saveRequest(saved, "posts", true), saveRequest(saved, "posts", false, later)]).toEqual([
-			{ update: { ...draft, id: "e-1", body, expected_updated_at: AT } },
-			{ update: { ...draft, id: "e-1", expected_updated_at: later } },
+			{ update: { ...draft, id: "e-1", body, expected_version: versionAt(AT_MS) } },
+			{ update: { ...draft, id: "e-1", expected_version: later } },
 		]);
 	});
 

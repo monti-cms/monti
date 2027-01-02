@@ -21,7 +21,7 @@ import {
 	scrollToEnd,
 	waitForFailedBatch,
 } from "../../../fixtures/batches.ts";
-import { idOf } from "../../../fixtures/builders.ts";
+import { fixtureVersions, idOf } from "../../../fixtures/builders.ts";
 import { shortDoc } from "../../../fixtures/docs.ts";
 import { keyboardFocus, OUTLINED, TILE_RINGED, tileKeyboardFocus } from "../../../fixtures/keyboard-focus.ts";
 import { deployPlugin } from "../../../fixtures/plugins.tsx";
@@ -192,6 +192,7 @@ function makeEntry(
 		published_updated_at: Object.values(locales).some((st) => st !== "draft") ? at : null,
 		created_at: at,
 		updated_at: at,
+		...fixtureVersions(Object.values(locales).some((st) => st !== "draft")),
 		locales,
 		fields,
 	};
@@ -2903,7 +2904,7 @@ async function remoteDraftChange(id: string, locale = "ko") {
 		id,
 		locale,
 		fields: { ...row.fields, title: "최신 작업본" },
-		expected_updated_at: row.updated_at,
+		expected_version: row.version,
 	});
 	await guardQueries.invalidateQueries({ queryKey: entryQueries.all });
 }

@@ -1,4 +1,4 @@
-import type { QueryClient } from "@tanstack/react-query";
+import type { QueryClient, QueryKey } from "@tanstack/react-query";
 import type { Collection, Entry } from "../../../data/types.ts";
 import type { AdminClient } from "../../../shared/api/client.ts";
 import type { EditorDraft } from "../model/editor-model.ts";
@@ -48,7 +48,7 @@ export interface EditorSession extends SessionTasks {
 	losesWork: () => boolean;
 	edit: (update: (draft: EditorDraft) => EditorDraft) => void;
 	/** 무효화나 다른 탭에서 돌아왔을 때 다시 읽은 같은 글의 작업본. */
-	receive: (entry: Entry) => void;
+	receive: (entry: Entry, queryKey: QueryKey) => void;
 	/** `저장` 단추. */
 	save: () => Promise<Entry | null>;
 	/** 발행본 보기에 들어가면 자동 저장을 멈추고, 초안으로 돌아오면 다시 건다. */

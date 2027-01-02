@@ -14,9 +14,7 @@ export function useRevisionActions(api: AdminPluginApi) {
 	};
 	const restore = useMutation({
 		mutationFn: (id: string) =>
-			api.replaceEntry(
-				async (expected_updated_at) => (await revisionsOf(api).restore({ id, expected_updated_at })).entry,
-			),
+			api.replaceEntry(async (expected_version) => (await revisionsOf(api).restore({ id, expected_version })).entry),
 		onSettled: release,
 	});
 	const remove = useMutation({

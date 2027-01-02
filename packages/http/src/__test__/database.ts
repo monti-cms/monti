@@ -12,11 +12,8 @@ export function publicationInput(entry: Entry) {
 	return {
 		id: entry.id,
 		locale: entry.locale,
-		expected_updated_at: entry.updated_at.toISOString(),
-		expected_published:
-			entry.published_at === null || entry.published_updated_at === null
-				? null
-				: { published_at: entry.published_at.toISOString(), updated_at: entry.published_updated_at.toISOString() },
+		expected_version: entry.version,
+		expected_published_version: entry.published_version,
 	};
 }
 

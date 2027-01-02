@@ -10,6 +10,7 @@ import {
 	withCopy,
 	withoutSnapshot,
 } from "./entry-copy.ts";
+import { issueVersion } from "./entry-version.ts";
 import { found, type Handlers, omit, replaced } from "./store.ts";
 
 // `entries`의 언어 작업: 더하기 · 빼기 · 원문 언어 바꾸기.
@@ -30,6 +31,7 @@ export const addLocale: EntryHandlers["addLocale"] = (state, input) => {
 	const slug = input.slug === undefined ? entry.slug : input.slug;
 	rejectTakenSlug(state, { id, collection, locale, slug });
 	const now = new Date();
+	const issued = issueVersion(state, collection);
 	const emptyBody = state.schema.collections[collection]?.body ? { blocks: [] } : undefined;
 	const copy = {
 		slug,
@@ -39,8 +41,10 @@ export const addLocale: EntryHandlers["addLocale"] = (state, input) => {
 		published_updated_at: null,
 		created_at: now,
 		updated_at: now,
+		version: issued.version,
+		published_version: null,
 	};
-	return withCopy(state, entry, locale, copy, { locales: { ...entry.locales, [locale]: "draft" } });
+	return withCopy(issued.next, entry, locale, copy, { locales: { ...entry.locales, [locale]: "draft" } });
 };
 
 /** 번역 언어를 작업본 · 발행본 · 확인 기록과 함께 지운다. 원문 언어는 지울 수 없다. */
@@ -77,6 +81,7 @@ export const setSourceLocale: EntryHandlers["setSourceLocale"] = (state, { id, l
 			{ ...entry, ...snapshot, body: snapshot.body ?? undefined },
 			snapshot.published_at,
 			snapshot.updated_at,
+			snapshot.sourceRevision === undefined ? undefined : snapshot.sourceRevision,
 		);
 	const next = {
 		...state,

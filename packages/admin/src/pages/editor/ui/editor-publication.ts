@@ -71,6 +71,7 @@ export function sessionPublication(core: SessionCore, checks: PublicationChecks)
 					.get({ id: request.id, locale: request.locale, draft: true })
 					.catch(() => null);
 				if (latest) core.applyServerEntry(latest);
+				await core.syncPublicationQueries();
 				core.invalidate();
 				core.notify({ kind: "published" });
 				return published;
@@ -87,6 +88,7 @@ export function sessionPublication(core: SessionCore, checks: PublicationChecks)
 			try {
 				const next = await client.entries.unpublish(request);
 				core.applyServerEntry(next);
+				await core.syncPublicationQueries();
 				core.invalidate();
 				core.notify({ kind: "unpublished" });
 				return true;

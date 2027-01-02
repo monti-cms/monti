@@ -6,10 +6,7 @@ export async function reviewedPublication(monti: Monti, id: string, locale: stri
 	return {
 		id,
 		locale,
-		expected_updated_at: draft.updated_at.toISOString(),
-		expected_published:
-			draft.published_at === null || draft.published_updated_at === null
-				? null
-				: { updated_at: draft.published_updated_at.toISOString(), published_at: draft.published_at.toISOString() },
+		expected_version: draft.version,
+		expected_published_version: draft.published_version,
 	};
 }

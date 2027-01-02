@@ -80,6 +80,7 @@ export function useEditorController({
 		collection: data.collection,
 		hasBody: data.hasBody,
 		loadedEntry: data.loadedEntry,
+		detailQueryKey: data.detailQueryKey,
 		autosaveDelayMs,
 		handlers: {
 			created: (entry) => {

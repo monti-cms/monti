@@ -42,8 +42,9 @@ export function useEditorData({ collectionKey, entryId, locale, templateId, fold
 
 	const schemaQuery = useQuery(schemaQueries.get(client));
 
+	const detailOptions = useMemo(() => entryQueries.detail(client, entryId, locale), [client, entryId, locale]);
 	const detailQuery = useQuery({
-		...entryQueries.detail(client, entryId, locale),
+		...detailOptions,
 		enabled: !isNew,
 		retry: false,
 		refetchOnMount: "always",
@@ -130,6 +131,7 @@ export function useEditorData({ collectionKey, entryId, locale, templateId, fold
 		titleKey,
 		relationsByCollection,
 		loadedEntry,
+		detailQueryKey: detailOptions.queryKey,
 		/** 글은 있지만 `locale` 번역이 없을 때의 원문 작업본. */
 		untranslatedSource: isMissing ? sourceQuery.data : undefined,
 		// 발행본 값은 발행본 보기 안에서만 쓴다.

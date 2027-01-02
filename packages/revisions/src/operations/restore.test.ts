@@ -719,7 +719,7 @@ it("REV-RST-13 유지하려는 현재 작업본 본문 자체가 현재 규칙�
 	});
 });
 
-it("REV-RST-14 작업본이 그사이 수정되어 기대한 수정 시각과 다르면 복원을 거절한다", async () => {
+it("REV-RST-14 작업본이 그사이 수정되어 기대한 작업본 버전과 다르면 복원을 거절한다", async () => {
 	const { monti } = await setup();
 	const post = await monti.entries.create({
 		collection: "posts",
@@ -739,7 +739,7 @@ it("REV-RST-14 작업본이 그사이 수정되어 기대한 수정 시각과 �
 	});
 	const v1 = (await revisionsOf(monti).list({ entry_id: post.id, locale: "ko" })).items[0];
 
-	const code = await codeOf(revisionsOf(monti).restore({ id: v1.id, expected_updated_at: "2020-01-01T00:00:00.000Z" }));
+	const code = await codeOf(revisionsOf(monti).restore({ id: v1.id, expected_version: post.version }));
 	const draft = await monti.entries.get({ id: post.id, locale: "ko", draft: true });
 
 	// REV-RST-14.1
@@ -752,7 +752,7 @@ it("REV-RST-14 작업본이 그사이 수정되어 기대한 수정 시각과 �
 	});
 });
 
-it("REV-RST-15 같은 수정 시각을 기대하며 복원을 동시에 두 번 실행하면 하나만 성공하고 나머지는 충돌로 거절된다", async () => {
+it("REV-RST-15 같은 작업본 버전을 기대하며 복원을 동시에 두 번 실행하면 하나만 성공하고 나머지는 충돌로 거절된다", async () => {
 	const db1 = connectDb(testServer(testDb.name));
 	const db2 = connectDb(testServer(testDb.name));
 	try {
@@ -770,17 +770,18 @@ it("REV-RST-15 같은 수정 시각을 기대하며 복원을 동시에 두 번 
 		});
 		await setupMonti.entries.publish(await reviewedPublication(setupMonti, post.id, "ko"));
 		await setupMonti.entries.update({ id: post.id, locale: "ko", slug: "race-v2", fields: { title: "v2" } });
-		const current = await setupMonti.entries.publish(await reviewedPublication(setupMonti, post.id, "ko"));
+		await setupMonti.entries.publish(await reviewedPublication(setupMonti, post.id, "ko"));
+		const current = await setupMonti.entries.get({ id: post.id, locale: "ko", draft: true });
 		await setupMonti.flushEvents();
 		const list = await revisionsOf(setupMonti).list({ entry_id: post.id, locale: "ko", order: "asc" });
-		const expected = current.updated_at.toISOString();
+		const expected = current.version;
 
 		const held = gate();
 		const pausedDb1 = holdingAfter(db1, /for no key update/i, held.pass);
 		const monti1 = startMonti({ db: pausedDb1, schema: baseSchema, config: config1, schemaFile, configFile });
 		const monti2 = startMonti({ db: db2, schema: baseSchema, config: config2, schemaFile, configFile });
 
-		const first = revisionsOf(monti1).restore({ id: list.items[0].id, expected_updated_at: expected });
+		const first = revisionsOf(monti1).restore({ id: list.items[0].id, expected_version: expected });
 		let second: Promise<unknown> | undefined;
 		try {
 			const reached = await Promise.race([
@@ -791,7 +792,7 @@ it("REV-RST-15 같은 수정 시각을 기대하며 복원을 동시에 두 번 
 				),
 			]);
 			if (reached) {
-				second = revisionsOf(monti2).restore({ id: list.items[1].id, expected_updated_at: expected });
+				second = revisionsOf(monti2).restore({ id: list.items[1].id, expected_version: expected });
 				await waitForLockWaits(testDb.db, 1);
 			}
 			held.open();
@@ -906,17 +907,47 @@ it("REV-RST-18 원글·언어·컬렉션이 이미 사라진 고아 이력은 �
 	expect(codes).toEqual(["NOT_FOUND", "NOT_FOUND", "NOT_FOUND"]);
 });
 
-it("REV-RST-19 잘못된 이력 ID나 날짜 형식으로는 복원할 수 없다", async () => {
+it("REV-RST-19 잘못된 이력 ID·버전 형식이나 이전 비교 키로는 복원할 수 없다", async () => {
 	const { monti } = await setup();
-	const validId = randomUUID();
-
-	const codes = await Promise.all([
-		codeOf(revisionsOf(monti).restore({ id: "not-a-uuid" })),
-		codeOf(revisionsOf(monti).restore({ id: validId, expected_updated_at: "not-a-date" })),
-	]);
+	const post = await monti.entries.create({
+		collection: "posts",
+		locale: "ko",
+		slug: "invalid-restore",
+		fields: { title: "발행한 제목" },
+		body: paragraph("발행한 본문"),
+	});
+	await monti.entries.publish(await reviewedPublication(monti, post.id, "ko"));
+	await monti.flushEvents();
+	await monti.entries.update({ id: post.id, locale: "ko", fields: { title: "바뀐 초안" } });
+	const v1 = (await revisionsOf(monti).list({ entry_id: post.id, locale: "ko" })).items[0];
+	const current = await monti.entries.get({ id: post.id, locale: "ko", draft: true });
+	const legacy = current.updated_at.toISOString();
+	const inputs = [
+		{ id: "not-a-uuid" },
+		{ id: v1.id, expected_version: "not-a-version" },
+		{ id: v1.id, expected_updated_at: legacy },
+		{ id: v1.id, expected_updated_at: legacy, expected_version: "v1:1:1" },
+	];
+	const copies = () =>
+		testDb.db
+			.withTables<Record<string, Record<string, unknown>>>()
+			.selectFrom("posts_data")
+			.selectAll()
+			.where("entry_id", "=", post.id)
+			.orderBy("locale")
+			.orderBy("status")
+			.execute();
+	const observations = [];
+	for (const input of inputs) {
+		const before = await copies();
+		const code = await codeOf(revisionsOf(monti).restore(input));
+		observations.push({ before, code, after: await copies() });
+	}
 
 	// REV-RST-19.1
-	expect(codes).toEqual(["BAD_REQUEST", "BAD_REQUEST"]);
+	expect(observations.map(({ code }) => code)).toEqual(["BAD_REQUEST", "BAD_REQUEST", "BAD_REQUEST", "BAD_REQUEST"]);
+	// REV-RST-19.2
+	expect(observations.map(({ after }) => after)).toEqual(observations.map(({ before }) => before));
 });
 
 it("REV-RST-20 복원 작업이 명세에 쓰기 작업과 입력 JSON Schema로 노출된다", async () => {

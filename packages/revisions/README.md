@@ -41,28 +41,23 @@ const reviewed = await monti.entries.get({ id: postId, locale: "ko", draft: true
 await monti.entries.publish({
 	id: reviewed.id,
 	locale: reviewed.locale,
-	expected_updated_at: reviewed.updated_at.toISOString(),
-	expected_published:
-		reviewed.published_at === null || reviewed.published_updated_at === null
-			? null
-			: {
-					updated_at: reviewed.published_updated_at.toISOString(),
-					published_at: reviewed.published_at.toISOString(),
-				},
+	expected_version: reviewed.version,
+	expected_published_version: reviewed.published_version,
 });
 await monti.flushEvents();
 
 const { items, total } = await rev.list({ entry_id: postId, locale: "ko" });
 const detail = await rev.get({ id: items[0].id });
 
-// Preview restore inside a rolled-back transaction (with schema/reference/slug warnings)
-const preview = await monti.dryRun((tx) => revisionsOf(tx).restore({ id: detail.id }));
+// Read the current draft and use the same reviewed version for preview and restore.
+const currentDraft = await monti.entries.get({ id: detail.entry_id, locale: detail.locale, draft: true });
+const restoreInput = { id: detail.id, expected_version: currentDraft.version };
 
-// Restore into the current draft only (published copy stays untouched)
-const { entry, revision, warnings } = await rev.restore({
-	id: detail.id,
-	expected_updated_at: currentDraft.updated_at.toISOString(),
-});
+// Preview restore inside a rolled-back transaction (with schema/reference/slug warnings)
+const preview = await monti.dryRun((tx) => revisionsOf(tx).restore(restoreInput));
+
+// Restore into the current draft only (published copy stays untouched; do not replace the version on conflict)
+const { entry, revision, warnings } = await rev.restore(restoreInput);
 
 // Delete a single revision
 await rev.delete({ id: detail.id });

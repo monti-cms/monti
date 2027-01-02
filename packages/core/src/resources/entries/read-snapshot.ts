@@ -1,6 +1,9 @@
 import { type RawBuilder, sql } from "kysely";
-import type { CollectionSchema } from "../../engine/types";
+import { collectionVersionsTable, publishedFromRevisionColumn, revisionColumn } from "../../db/revision-storage";
+import { MontiError } from "../../engine/errors";
+import type { CollectionSchema, ReadContext } from "../../engine/types";
 import { dataColumns } from "../schema/columns";
+import { type CollectionVersion, type CollectionVersionRow, checkCollectionVersions } from "../schema/guard";
 import { isMany, type Slot, slotsOf, targetOf } from "./slots";
 import type { Row } from "./tables";
 import type { Status } from "./types";
@@ -13,9 +16,39 @@ export interface ReadSnapshot {
 	folder_id: string | null;
 	published_at: number | null;
 	published_updated_at: number | null;
+	epoch: string;
+	revision: string;
+	published_revision: string | null;
 	rels: Row[];
 	copies: Row[];
 	active_targets: Record<string, string[]>;
+}
+
+/** 전체 결과가 비어 있어도 같은 SQL 문의 컬렉션 메타데이터를 반환한다. */
+export function versionMetadata(names: readonly string[], whole: boolean) {
+	const where = whole ? sql`` : names.length === 0 ? sql`and false` : sql`and c.collection in (${sql.join(names)})`;
+	return sql<CollectionVersionRow[]>`(
+		select coalesce(json_agg(json_build_object('collection', c.collection, 'epoch', c.epoch::text, 'semantic', c.semantic)), '[]'::json)
+		from ${sql.table(collectionVersionsTable)} as c
+		where c.tableoid = to_regclass(format('%I.%I', current_schema(), ${collectionVersionsTable}::text)) ${where}
+	)`.as("version_metadata");
+}
+
+/** 같은 SQL 문의 메타데이터를 확인하고, 트랜잭션에서 미리 확인한 세대가 있다면 그것도 비교한다. */
+export function checkSnapshotVersions(
+	ctx: ReadContext,
+	names: readonly string[],
+	whole: boolean,
+	strict: boolean,
+	rows: readonly CollectionVersionRow[],
+	preflight: ReadonlyMap<string, CollectionVersion>,
+): void {
+	const current = checkCollectionVersions(ctx, names, whole, rows, strict);
+	for (const name of names) {
+		if (preflight.size > 0 && current.get(name)?.epoch !== preflight.get(name)?.epoch) {
+			throw new MontiError("CONFLICT", "글을 읽는 동안 스키마가 바뀌었다");
+		}
+	}
 }
 
 /** `copyJoin`이 고른 행의 다건 참조. 같은 언어·상태의 행만 읽는다. */
@@ -84,7 +117,9 @@ export function snapshotColumn(name: string, collection: CollectionSchema, statu
 		${matchingRels(name)})`;
 	const publishedOnly = status === "published" ? sql`and c.status = 'published'` : sql``;
 	const copies = sql`(select coalesce(json_agg(json_build_object(
-		'entry_id', c.entry_id, 'locale', c.locale, 'status', c.status, 'updated_at', ${dateMillis("c.updated_at")}
+		'entry_id', c.entry_id, 'locale', c.locale, 'status', c.status,
+		'revision', ${sql.ref(`c.${revisionColumn}`)}::text,
+		'from_revision', ${sql.ref(`c.${publishedFromRevisionColumn}`)}::text
 	)), '[]'::json) from ${sql.table(`${name}_data`)} as c where c.entry_id = e.id ${publishedOnly})`;
 	const active = status === "published" ? activeTargets(name, collection) : sql`'{}'::json`;
 	return sql<ReadSnapshot>`json_build_object(
@@ -94,6 +129,9 @@ export function snapshotColumn(name: string, collection: CollectionSchema, statu
 		'folder_id', e.folder_id,
 		'published_at', ${dateMillis("p.published_at")},
 		'published_updated_at', ${dateMillis("p.updated_at")},
+		'epoch', v.epoch::text,
+		'revision', ${sql.ref(`d.${revisionColumn}`)}::text,
+		'published_revision', ${sql.ref(`p.${revisionColumn}`)}::text,
 		'rels', ${rels},
 		'copies', ${copies},
 		'active_targets', ${active}

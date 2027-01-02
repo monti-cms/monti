@@ -4,6 +4,7 @@ import {
 	button,
 	dialog,
 	doc,
+	ENTRY_VERSION,
 	editorContext,
 	entry,
 	failure,
@@ -11,7 +12,6 @@ import {
 	openHistory,
 	revision,
 	row,
-	UPDATED_AT,
 } from "./__test__/harness.tsx";
 
 const RESTORE = "이 버전으로 복원";
@@ -75,7 +75,7 @@ test("REV-ADM-8 복원하면 빠지거나 유지되는 내용이 있을 때 시�
 	await expect.poll(() => button(RESTORE).element()).toBeEnabled();
 	// REV-ADM-8.1
 	expect(revisions.check.mock.calls).toEqual([
-		[{ id: "r1", expected_updated_at: UPDATED_AT }, expect.objectContaining({ dryRun: true })],
+		[{ id: "r1", expected_version: ENTRY_VERSION }, expect.objectContaining({ dryRun: true })],
 	]);
 	// REV-ADM-8.1
 	expect(document.querySelectorAll("[role=alert], [role=status], output")).toHaveLength(0);
@@ -95,7 +95,7 @@ test("REV-ADM-9 이 버전으로 복원은 확인 창을 거쳐 편집 세션의
 	// REV-ADM-9.3
 	await expect.poll(() => onClose.mock.calls.length).toBe(1);
 	// REV-ADM-9.1
-	expect(revisions.restore.mock.calls).toEqual([[{ id: "r1", expected_updated_at: UPDATED_AT }]]);
+	expect(revisions.restore.mock.calls).toEqual([[{ id: "r1", expected_version: ENTRY_VERSION }]]);
 	// REV-ADM-9.2
 	expect(replaceEntry.mock.settledResults).toEqual([{ type: "fulfilled", value: revisions.restored }]);
 });

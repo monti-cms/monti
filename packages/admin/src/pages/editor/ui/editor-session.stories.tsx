@@ -4,17 +4,9 @@ import type { Meta, StoryObj } from "@storybook/react-vite";
 import { StrictMode, useEffect, useState } from "react";
 import { expect, fn, screen, userEvent, waitFor, within } from "storybook/test";
 import type { Entry } from "../../../data/types.ts";
-import { type AdminClient, AdminClientError } from "../../../shared/api/client.ts";
+import type { AdminClient } from "../../../shared/api/client.ts";
 import { EditorPage } from "./editor-page.tsx";
-import {
-	BASE_TIME,
-	DRAFT_ID,
-	makeBaseSchema,
-	PUBLISHED_ID,
-	recordCalls,
-	seedFixtures,
-	TAG_ID,
-} from "./story-fixtures.ts";
+import { DRAFT_ID, makeBaseSchema, PUBLISHED_ID, recordCalls, seedFixtures, TAG_ID } from "./story-fixtures.ts";
 import { EditorHarness, EditorProviders, isSaved, press, pressSave, SideEditorHarness } from "./story-harness.tsx";
 import { useRelationCreate } from "./use-relation-create.ts";
 
@@ -187,21 +179,16 @@ const r5 = routedScene(() => {
 		...base,
 		entries: {
 			...base.entries,
-			update: async () => {
+			update: async (input) => {
 				await wait(400);
-				base.updateSnapshot((prev) => ({
-					...prev,
-					entries: prev.entries.map((entry) =>
-						entry.id === DRAFT_ID
-							? {
-									...entry,
-									fields: { ...entry.fields, title: "다른 곳의 제목" },
-									updated_at: new Date(BASE_TIME + 5_000),
-								}
-							: entry,
-					),
-				}));
-				throw new AdminClientError("CONFLICT", "충돌");
+				const other = await base.entries.get({ id: DRAFT_ID, locale: "ko", draft: true });
+				await base.entries.update({
+					id: DRAFT_ID,
+					locale: "ko",
+					expected_version: other.version,
+					fields: { ...other.fields, title: "다른 곳의 제목" },
+				});
+				return base.entries.update(input);
 			},
 		},
 	};

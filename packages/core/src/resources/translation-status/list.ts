@@ -24,7 +24,7 @@ interface StatusCount {
 /** 주어진 조건을 모두 만족하는 활성 글의 번역 언어마다 한 줄. */
 export async function listStatus(input: z.infer<typeof listInput>, ctx: ReadContext): Promise<StatusCount[]> {
 	const names = collectionNames(ctx, input.collection);
-	const rows = await translationRowsIn(ctx, names, input);
+	const rows = await translationRowsIn(ctx, names, input, input.collection === undefined);
 	return rows.map((row) => countOf(statusOf(ctx, row)));
 }
 

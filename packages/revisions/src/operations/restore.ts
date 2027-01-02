@@ -88,7 +88,7 @@ async function runRestore(input: z.infer<typeof restoreInput>, ctx: WriteContext
 		fields,
 		...(slug !== undefined ? { slug } : {}),
 		...(body !== undefined ? { body } : {}),
-		...(input.expected_updated_at !== undefined ? { expected_updated_at: input.expected_updated_at } : {}),
+		...(input.expected_version !== undefined ? { expected_version: input.expected_version } : {}),
 	})) as Entry;
 	return { entry, revision: summaryOf(rev), warnings };
 }

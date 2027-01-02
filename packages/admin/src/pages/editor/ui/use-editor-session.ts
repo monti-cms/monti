@@ -1,4 +1,4 @@
-import { useQueryClient } from "@tanstack/react-query";
+import { type QueryKey, useQueryClient } from "@tanstack/react-query";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import type { Collection, Entry } from "../../../data/types.ts";
 import { useAdminClient } from "../../../shared/api/provider.tsx";
@@ -30,6 +30,7 @@ interface UseEditorSessionInput {
 	hasBody: boolean;
 	/** 세션을 시작할 글 또는 조회가 갱신되어 받은 같은 작업본. */
 	loadedEntry: Entry | undefined;
+	detailQueryKey: QueryKey;
 	autosaveDelayMs: number;
 	handlers: SessionHandlers;
 }
@@ -42,6 +43,7 @@ export function useEditorSession({
 	collection,
 	hasBody,
 	loadedEntry,
+	detailQueryKey,
 	autosaveDelayMs,
 	handlers,
 }: UseEditorSessionInput): { session: EditorSession | null; state: SessionState | null } {
@@ -75,8 +77,8 @@ export function useEditorSession({
 	}, [session]);
 
 	useEffect(() => {
-		if (loadedEntry) session?.receive(loadedEntry);
-	}, [session, loadedEntry]);
+		if (loadedEntry) session?.receive(loadedEntry, detailQueryKey);
+	}, [session, loadedEntry, detailQueryKey]);
 
 	const state = useSyncExternalStore(session?.subscribe ?? noSubscription, () => session?.getState() ?? null);
 	return { session, state };

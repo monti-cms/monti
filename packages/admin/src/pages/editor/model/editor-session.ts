@@ -1,3 +1,4 @@
+import { compareEntryVersions } from "@monti-cms/core/entry-version";
 import type { Collection, Entry, In } from "../../../data/types.ts";
 import { NEW_ENTRY } from "../../../entities/entry/model/entry.ts";
 import { canonicalEqual } from "../../../shared/lib/canonical-equal.ts";
@@ -49,7 +50,7 @@ export interface SessionNotice {
 }
 
 export interface SessionState {
-	/** 서버가 마지막으로 돌려준 글. 새 글은 id가 `"new"`다. 발행 상태와 `expected_updated_at`이 여기서 나온다. */
+	/** 서버가 마지막으로 돌려준 글. 새 글은 id가 `"new"`다. 발행 상태와 `expected_version`이 여기서 나온다. */
 	entry: Entry;
 	/** 서버가 받아들인 초안. 응답에서 다시 만들지 않고 보낸 초안을 그대로 둔다(서버가 날짜 모양을 바꿔 돌려줘도 고친 것으로 보지 않게). */
 	saved: EditorDraft;
@@ -117,7 +118,7 @@ export function saveStep(s: SessionState, reason: SaveReason): "clean" | "send" 
 
 export type SaveRequest = { create: In<"entries", "create"> } | { update: In<"entries", "update"> };
 
-/** 지금 초안을 보낼 입력. 새 글은 만들고, 있는 글은 `expected`(없으면 마지막 응답의 `updated_at`)로 고친다. */
+/** 지금 초안을 보낼 입력. 새 글은 만들고, 있는 글은 `expected`(없으면 마지막 응답의 `version`)로 고친다. */
 export function saveRequest(s: SessionState, collectionKey: string, hasBody: boolean, expected?: string): SaveRequest {
 	const { entry, draft } = s;
 	const body = hasBody ? { body: draft.body } : {};
@@ -133,7 +134,7 @@ export function saveRequest(s: SessionState, collectionKey: string, hasBody: boo
 			},
 		};
 	}
-	const expected_updated_at = expected ?? entry.updated_at;
+	const expected_version = expected ?? entry.version;
 	return {
 		update: {
 			id: entry.id,
@@ -141,7 +142,7 @@ export function saveRequest(s: SessionState, collectionKey: string, hasBody: boo
 			slug: draft.slug,
 			fields: draft.fields,
 			...body,
-			expected_updated_at,
+			expected_version,
 		},
 	};
 }
@@ -155,9 +156,9 @@ export function afterSave(s: SessionState, sent: EditorDraft, entry: Entry): Ses
 	return { ...s, entry, saved: sent, slugTaken: false };
 }
 
-/** `CONFLICT` 뒤 다시 읽은 작업본의 `updated_at`이 보낸 값과 같으면 주소 중복, 다르면 동시 수정이다. */
+/** `CONFLICT` 뒤 다시 읽은 작업본의 `version`이 보낸 값과 같으면 주소 중복, 다르면 동시 수정이다. */
 export function conflictKind(expected: string, latest: Entry): "slug" | "stale" {
-	return Date.parse(latest.updated_at) === Date.parse(expected) ? "slug" : "stale";
+	return latest.version === expected ? "slug" : "stale";
 }
 
 export function staleConflict(s: SessionState, latest: Entry, collection: Collection, hasBody: boolean): SessionState {
@@ -194,6 +195,7 @@ export function publicationAcknowledged(s: SessionState, published: Entry): Sess
 			...s.entry,
 			published_at: published.published_at,
 			published_updated_at: published.published_updated_at,
+			published_version: published.published_version,
 			locales: { ...s.entry.locales, [published.locale]: "published" },
 		},
 	};
@@ -205,7 +207,15 @@ export function publicationAcknowledged(s: SessionState, published: Entry): Sess
 export function entryChanged(s: SessionState, entry: Entry, collection: Collection, hasBody: boolean): SessionState {
 	if (entry.id !== s.entry.id || entry.locale !== s.entry.locale) return s;
 	const known = s.conflict?.latestEntry ?? s.entry;
-	if (Date.parse(entry.updated_at) < Date.parse(known.updated_at)) return s;
+	const order = compareEntryVersions(entry.version, known.version);
+	if (order < 0) return s;
+	if (
+		order === 0 &&
+		entry.published_version !== null &&
+		known.published_version !== null &&
+		compareEntryVersions(entry.published_version, known.published_version) < 0
+	)
+		return s;
 	if (canonicalEqual(entry, known)) return s;
 	if (s.conflict) return staleConflict(s, entry, collection, hasBody);
 	if (!isDraftDirty(draftFromEntry(s.entry, hasBody), draftFromEntry(entry, hasBody))) return { ...s, entry };

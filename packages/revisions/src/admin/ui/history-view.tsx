@@ -33,7 +33,7 @@ export function HistoryView(props: AdminPluginEditorViewProps) {
 
 /** 고른 이력의 스냅샷과, 지금 작업본에 복원해 본 결과(시험 실행). */
 function useSelectedRevision(api: AdminPluginApi, context: AdminPluginContext, id: string | undefined) {
-	const updatedAt = context.entry?.updated_at;
+	const version = context.entry?.version;
 	const detail = useQuery({
 		queryKey: ["revisions", "detail", id],
 		queryFn: ({ signal }) => revisionsOf(api).get({ id: id as string }, { signal }),
@@ -41,10 +41,10 @@ function useSelectedRevision(api: AdminPluginApi, context: AdminPluginContext, i
 		staleTime: Number.POSITIVE_INFINITY,
 	});
 	const check = useQuery({
-		queryKey: ["revisions", "check", id, updatedAt],
+		queryKey: ["revisions", "check", id, version],
 		queryFn: ({ signal }) =>
-			revisionsOf(api).restore({ id: id as string, expected_updated_at: updatedAt }, { dryRun: true, signal }),
-		enabled: id !== undefined && updatedAt !== undefined,
+			revisionsOf(api).restore({ id: id as string, expected_version: version }, { dryRun: true, signal }),
+		enabled: id !== undefined && version !== undefined,
 	});
 	return { detail, check };
 }

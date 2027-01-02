@@ -17,6 +17,34 @@ import {
 } from "./__test__/database";
 import { createMemoryStorage } from "./__test__/memory-storage";
 import { codeOf, holdingAfter, overlap } from "./__test__/race";
+import {
+	changedPath,
+	compatibleVariants,
+	copyClocks,
+	copyRowsOf,
+	copyState,
+	displaySchema,
+	expectedSemantic,
+	generationAdvanced,
+	generationPreserved,
+	legacyVersionSchema,
+	logicalText,
+	noOld,
+	observedVersions,
+	prepareLegacyCopies,
+	rawVersions,
+	readDraft,
+	registryOf,
+	rejectedReviews,
+	relationRowsOf,
+	reviewActions,
+	reviewedOperation,
+	seedVersionCopies,
+	usesRowsOf,
+	validDistinct,
+	versionSchema,
+	withoutVersions,
+} from "./__test__/schema-versions";
 import { initial } from "./db/migrations/0001-initial";
 import type { Database, Migration, MigrationDb } from "./db/types";
 import { createMonti } from "./engine/engine";
@@ -36,7 +64,6 @@ import {
 	specOf,
 	startMonti,
 } from "./index";
-import { timestampInput } from "./resources/_shared/input";
 
 let testDb: TestDatabase;
 let db: Kysely<Database>;
@@ -214,7 +241,9 @@ async function createNotes(projectDb: MigrationDb): Promise<void> {
 
 /** 마이그레이션 CLI가 만든 파일처럼 DDL 문장들을 차례로 실행한다. */
 async function runStatements(statements: string[]): Promise<void> {
-	for (const statement of statements) await sql.raw(statement).execute(db);
+	await db.transaction().execute(async (tx) => {
+		for (const statement of statements) await sql.raw(statement).execute(tx);
+	});
 }
 
 it("START-1 코어와 플러그인의 내장 마이그레이션을 코어 먼저 실행한다", async () => {
@@ -225,6 +254,7 @@ it("START-1 코어와 플러그인의 내장 마이그레이션을 코어 먼저
 	// START-1.1
 	expect(await recordedMigrations(testDb.db)).toEqual([
 		["@monti-cms/core", initial.name],
+		["@monti-cms/core", "0002-entry-revisions"],
 		["albums", "photos"],
 	]);
 	// START-1.2
@@ -372,26 +402,37 @@ it("ENG-SPEC-2 글을 발행하거나 발행을 취소하는 도구의 명세에
 	const specs = start([])
 		.spec()
 		.filter((spec) => ["entries.publish", "entries.unpublish"].includes(spec.name));
-	const required = ["expected_published", "expected_updated_at", "id", "locale"];
-	const { $schema: _schema, ...timestamp } = z.toJSONSchema(timestampInput, { io: "input" });
+	const required = ["expected_published_version", "expected_version", "id", "locale"];
 	// ENG-SPEC-2.1
 	expect(specs.map((spec) => [...(spec.input.required as string[])].sort())).toEqual([required, required]);
+	const versionShape = (value: unknown) => {
+		const field = value as { type?: string; pattern?: string } | undefined;
+		const expression = typeof field?.pattern === "string" ? new RegExp(field.pattern) : undefined;
+		return {
+			type: field?.type,
+			valid: expression?.test("v1:1:9007199254740993"),
+			invalid: ["v2:1:1", "v1:01:1", "v1:1:01", "v1:-1:1", "not-version"].some((one) => expression?.test(one)),
+		};
+	};
 	// ENG-SPEC-2.2
-	expect(specs.map((spec) => spec.input.properties)).toEqual(
-		Array(2).fill(
-			expect.objectContaining({
-				expected_published: {
-					anyOf: [
-						{
-							type: "object",
-							properties: { updated_at: timestamp, published_at: timestamp },
-							required: ["updated_at", "published_at"],
-						},
-						{ type: "null" },
-					],
-				},
-			}),
-		),
+	expect(
+		specs.map(({ input }) => {
+			const props = input.properties as Record<string, unknown>;
+			const published = props.expected_published_version as { anyOf?: { type?: string }[] } | undefined;
+			return {
+				draft: versionShape(props.expected_version),
+				published: versionShape(published?.anyOf?.find((branch) => branch.type === "string")),
+				absent: published?.anyOf?.find((branch) => branch.type === "null"),
+				legacy: ["expected_updated_at", "expected_published"].filter((key) => Object.hasOwn(props, key)),
+			};
+		}),
+	).toEqual(
+		Array(2).fill({
+			draft: { type: "string", valid: true, invalid: false },
+			published: { type: "string", valid: true, invalid: false },
+			absent: { type: "null" },
+			legacy: [],
+		}),
 	);
 });
 
@@ -452,6 +493,8 @@ it("START-11 빈 스냅샷과 새 스키마의 차이를 SQL로 생성해 적용
 			created_at: "timestamp(3) with time zone",
 			updated_at: "timestamp(3) with time zone",
 			translation_seen: "jsonb",
+			__monti_revision: "bigint",
+			__monti_published_from_revision: "bigint",
 			body: "jsonb",
 			cover: "uuid references media",
 			author: "uuid references authors",
@@ -832,3 +875,350 @@ it("KEY-USE-5 저장된 키를 받아 쓰는 콜백이 키와 함께 저장된 A
 	// KEY-USE-5.1
 	expect(use.mock.calls).toEqual([[key.secret, { baseUrl: key.base_url }]]);
 });
+
+const versionConfig = { name: "Monti Blog", dev: true };
+async function syncVersions(shape: Schema) {
+	await writeFile(
+		schemaFile,
+		`export default ${JSON.stringify(shape)};
+`,
+	);
+	await migrateMonti({ db, schema: shape, config: versionConfig });
+}
+const allVersionCopies = () => Promise.all(Object.keys(versionSchema.collections).map((name) => copyRowsOf(db, name)));
+const allVersionComments = () =>
+	Promise.all(Object.keys(versionSchema.collections).map((name) => registryOf(db, name)));
+const versionMetadata = (shape: Schema, name = "posts") => expectedSemantic(shape, name);
+
+it("START-27 개발 서버 시작 동기화도 마지막으로 적용한 저장 의미를 기준으로 사본 버전을 갱신한다", async () => {
+	await syncVersions(versionSchema);
+	const results = [];
+	for (const variant of [noOld, logicalText, changedPath]) {
+		await syncVersions(versionSchema);
+		const ids = await seedVersionCopies(db);
+		const reviewed = await readDraft(start([], versionSchema), ids.published);
+		const before = await copyRowsOf(db, "posts"),
+			beforeMeta = await registryOf(db, "posts"),
+			notes = await copyRowsOf(db, "notes");
+		await syncVersions(variant);
+		const intermediate = await copyRowsOf(db, "posts");
+		const changedComment = await registryOf(db, "posts");
+		await syncVersions(versionSchema);
+		const after = await copyRowsOf(db, "posts");
+		const rejected = await rejectedReviews(db, start([], versionSchema), reviewed);
+		const allBefore = await allVersionCopies();
+		await syncVersions(displaySchema);
+		const displayed = await allVersionCopies();
+		await syncVersions(displaySchema);
+		results.push({
+			versionContracts: [
+				generationAdvanced(beforeMeta, changedComment, before, intermediate),
+				(variant === noOld ? generationPreserved : generationAdvanced)(
+					changedComment,
+					await registryOf(db, "posts"),
+					intermediate,
+					after,
+				),
+			],
+			clocks: [copyClocks(before), copyClocks(intermediate), copyClocks(after)],
+			states: [copyState(intermediate), copyState(after)],
+			oldState: copyState(before),
+			rejected,
+			unchanged: [await copyRowsOf(db, "notes"), displayed, await allVersionCopies()],
+			expectedUnchanged: [notes, allBefore, allBefore],
+			comments: [changedComment?.semantic, (await registryOf(db, "posts"))?.semantic],
+			expectedComments: [versionMetadata(variant), versionMetadata(versionSchema)],
+		});
+	}
+	const compatible = [];
+	for (const variant of compatibleVariants) {
+		await syncVersions(versionSchema);
+		await seedVersionCopies(db);
+		const before = await copyRowsOf(db, "posts"),
+			meta = await registryOf(db, "posts");
+		await syncVersions(variant);
+		const after = await copyRowsOf(db, "posts"),
+			next = await registryOf(db, "posts");
+		compatible.push({
+			actual: [next?.epoch, rawVersions(next, after), copyClocks(after), next?.semantic],
+			expected: [meta?.epoch, rawVersions(meta, before), copyClocks(before), expectedSemantic(variant, "posts")],
+		});
+	}
+	// START-27.1
+	expect(results.map(({ versionContracts, states, clocks }) => [versionContracts, states, clocks])).toEqual(
+		results.map(({ oldState, clocks }) => [
+			[true, true],
+			[oldState, oldState],
+			[clocks[0], clocks[0], clocks[0]],
+		]),
+	);
+	// START-27.2
+	expect(results.map(({ rejected }) => rejected.outcomes.map(({ code }) => code))).toEqual(
+		results.map(() => reviewActions.map(() => "CONFLICT")),
+	);
+	// START-27.3
+	expect(
+		results.flatMap(({ rejected }) => rejected.outcomes.map(({ copies, rels, uses }) => [copies, rels, uses])),
+	).toEqual(
+		results.flatMap(({ rejected }) =>
+			reviewActions.map(() => [rejected.before.copies, rejected.before.rels, rejected.before.uses]),
+		),
+	);
+	// START-27.4
+	expect(results.map(({ unchanged }) => unchanged)).toEqual(results.map(({ expectedUnchanged }) => expectedUnchanged));
+	// START-27.5
+	expect(results.map(({ comments }) => comments)).toEqual(results.map(({ expectedComments }) => expectedComments));
+	// START-27.6
+	expect(compatible.map(({ actual }) => actual)).toEqual(compatible.map(({ expected }) => expected));
+}, 60000);
+
+it("START-28 저장 의미를 알 수 없는 기존 DB에 처음 기준을 기록할 때만 기존 사본 버전을 갱신한다", async () => {
+	const names = Object.keys(legacyVersionSchema.collections);
+	const result = [];
+	for (const mode of ["startup", "admin"] as const) {
+		const fixture = await createTestDatabase();
+		const legacy = fixture.db as Kysely<Database>;
+		try {
+			const ids = await prepareLegacyCopies(legacy);
+			const copies = () => Promise.all(names.map((name) => copyRowsOf(legacy, name)));
+			const registry = () => Promise.all(names.map((name) => registryOf(legacy, name)));
+			const before = await copies(),
+				links = await relationRowsOf(legacy),
+				uses = await usesRowsOf(legacy);
+			const config = { name: "기존", dev: true };
+			const engine = () => startMonti({ db: legacy, schema: legacyVersionSchema, config, schemaFile, configFile });
+			await writeFile(
+				schemaFile,
+				`export default ${JSON.stringify(legacyVersionSchema)};
+`,
+			);
+			if (mode === "admin") await migrate(legacy, "@monti-cms/core", coreMigrations);
+			const apply = () =>
+				mode === "startup"
+					? migrateMonti({ db: legacy, schema: legacyVersionSchema, config })
+					: engine().schema.update(legacyVersionSchema);
+			await apply();
+			const first = await copies(),
+				meta = await registry();
+			const observed = await observedVersions(engine(), first[names.indexOf("posts")], ids.trashed);
+			const valid = first.every((rows, i) => validDistinct(meta[i], rows));
+			const expectedObserved = rawVersions(
+				meta[names.indexOf("posts")],
+				first[names.indexOf("posts")].filter((row) => row.entry_id !== ids.trashed),
+			);
+			const actual = [
+				first.map(withoutVersions),
+				await relationRowsOf(legacy),
+				await usesRowsOf(legacy),
+				first.map(copyState),
+			];
+			const expected = [before, links, uses, before.map(copyState)];
+			await apply();
+			result.push({
+				valid,
+				observed,
+				expectedObserved,
+				actual,
+				expected,
+				meta,
+				second: [await copies(), await registry()],
+				recorded: [first, meta],
+			});
+		} finally {
+			await fixture.drop();
+		}
+	}
+	// START-28.1
+	expect(result.map(({ valid, observed }) => [valid, observed])).toEqual(
+		result.map(({ expectedObserved }) => [true, expectedObserved]),
+	);
+	// START-28.2
+	expect(result.map(({ actual }) => actual)).toEqual(result.map(({ expected }) => expected));
+	// START-28.3
+	expect(result.map(({ meta }) => meta.map((x) => x?.semantic))).toEqual(
+		result.map(() => names.map((name) => expectedSemantic(legacyVersionSchema, name))),
+	);
+	// START-28.4
+	expect(result.map(({ second }) => second)).toEqual(result.map(({ recorded }) => recorded));
+}, 60000);
+
+it("START-29 시작 동기화가 실패하면 그 동기화의 사본·저장 의미 기록이 함께 원복된다", async () => {
+	await syncVersions(versionSchema);
+	await seedVersionCopies(db);
+	const before = {
+		columns: await columnDefinitionsOf(testDb.db, "posts_data"),
+		copies: await allVersionCopies(),
+		comments: await allVersionComments(),
+	};
+	const failed = await migrateMonti({
+		db: holdingAfter(db, /(insert into|update)\s+"?__monti_collection_versions"?/i, async () => {
+			throw new Error("커밋 전 실패");
+		}),
+		schema: noOld,
+		config: versionConfig,
+	}).then(
+		() => false,
+		() => true,
+	);
+	// START-29.1
+	expect(failed).toBe(true);
+	// START-29.2
+	expect([await columnDefinitionsOf(testDb.db, "posts_data"), await allVersionCopies()]).toEqual([
+		before.columns,
+		before.copies,
+	]);
+	// START-29.3
+	expect(await allVersionComments()).toEqual(before.comments);
+}, 60000);
+
+it("START-30 개발 시작 동기화에서 저장 의미가 먼저 바뀌면 잠금을 기다린 이전 요청은 거절된다", async () => {
+	await syncVersions(versionSchema);
+	const cases = [];
+	for (const action of reviewActions) {
+		await syncVersions(versionSchema);
+		const ids = await seedVersionCopies(db);
+		const reviewed = await readDraft(start([], versionSchema), ids.published);
+		const before = await copyRowsOf(db, "posts"),
+			rels = await relationRowsOf(db);
+		const [first, stale] = await overlap(
+			db,
+			(hold) =>
+				migrateMonti({
+					db: holdingAfter(db, /(insert into|update)\s+"?__monti_collection_versions"?/i, hold),
+					schema: logicalText,
+					config: versionConfig,
+				}),
+			() =>
+				reviewedOperation(start([], versionSchema), action, reviewed, { ...reviewed.fields, keep: "이전 화면 저장" }),
+			{ waits: true },
+		);
+		const after = await copyRowsOf(db, "posts");
+		cases.push({
+			first: first.code,
+			stale: stale.code,
+			actual: [after, await relationRowsOf(db), copyState(after)],
+			expected: [before, rels, copyState(before)],
+		});
+	}
+	// START-30.1
+	expect(cases.map(({ first }) => first)).toEqual(reviewActions.map(() => null));
+	// START-30.2
+	expect(cases.map(({ stale }) => stale)).toEqual(reviewActions.map(() => "CONFLICT"));
+	// START-30.3
+	expect(cases.map(({ actual }) => actual)).toEqual(cases.map(({ expected }) => expected));
+}, 60000);
+
+it("START-31 구버전 DB의 사본과 사용자 필드를 손상하지 않고 버전 저장을 도입한다", async () => {
+	const ids = await prepareLegacyCopies(db);
+	const before = await copyRowsOf(db, "posts"),
+		links = await relationRowsOf(db),
+		ledger = await recordedMigrations(testDb.db);
+	const config = { name: "기존", dev: true };
+	await migrateMonti({ db, schema: legacyVersionSchema, config });
+	const after = await copyRowsOf(db, "posts"),
+		meta = await registryOf(db, "posts"),
+		engine = start([], legacyVersionSchema, { dev: true });
+	const observed = await observedVersions(engine, after, ids.trashed);
+	const expectedObserved = rawVersions(
+		meta,
+		after.filter((row) => row.entry_id !== ids.trashed),
+	);
+	const fields = (await readDraft(engine, ids.published)).fields;
+	const first = [await copyRowsOf(db, "posts"), await registryOf(db, "posts")];
+	await migrateMonti({ db, schema: legacyVersionSchema, config });
+	const repeat = [await copyRowsOf(db, "posts"), await registryOf(db, "posts")];
+	const fresh = await createTestDatabase();
+	let freshEvidence: unknown;
+	try {
+		const freshDb = fresh.db as Kysely<Database>;
+		await migrateMonti({ db: freshDb, schema: legacyVersionSchema, config });
+		const client = startMonti({ db: freshDb, schema: legacyVersionSchema, config, schemaFile, configFile });
+		const created = await client.entries.create({
+			collection: "posts",
+			locale: "ko",
+			fields: { version: "새 필드", revision: "새 revision", schema_epoch: "새 epoch" },
+		});
+		const opened = await readDraft(client, created.id);
+		const updated = await codeOf(
+			reviewedOperation(client, "update", opened, { ...opened.fields, version: "수정 필드" }),
+		);
+		freshEvidence = {
+			created: opened.fields,
+			valid: typeof opened.version === "string",
+			updated,
+			stored: (await readDraft(client, created.id)).fields.version,
+		};
+	} finally {
+		await fresh.drop();
+	}
+	const collisions = [];
+	for (const ddl of ["create table __monti_revision_seq (value text)", "create sequence __monti_collection_versions"]) {
+		const fixture = await createTestDatabase();
+		const other = fixture.db as Kysely<Database>;
+		try {
+			await prepareLegacyCopies(other);
+			await sql.raw(ddl).execute(other);
+			const objects = async () =>
+				(
+					await sql`select relname,relkind from pg_class where relnamespace=current_schema()::regnamespace and relname like '__monti_%' order by relname`.execute(
+						other,
+					)
+				).rows;
+			const saved = [await objects(), await copyRowsOf(other, "posts"), await recordedMigrations(fixture.db)];
+			const failed = await migrateMonti({ db: other, schema: legacyVersionSchema, config }).then(
+				() => false,
+				() => true,
+			);
+			collisions.push({
+				failed,
+				actual: [await objects(), await copyRowsOf(other, "posts"), await recordedMigrations(fixture.db)],
+				saved,
+			});
+		} finally {
+			await fixture.drop();
+		}
+	}
+	// START-31.1
+	expect([
+		withoutVersions(after),
+		await relationRowsOf(db),
+		{ version: fields.version, revision: fields.revision, schema_epoch: fields.schema_epoch, layout: fields.layout },
+	]).toEqual([
+		before,
+		links,
+		{
+			version: "사용자 버전",
+			revision: "사용자 revision",
+			schema_epoch: "사용자 schema epoch",
+			layout: {
+				option: "one",
+				fields: {
+					text: "유지",
+					target: [ids.target],
+					version: "하위 버전",
+					revision: "하위 revision",
+					schema_epoch: "하위 schema epoch",
+				},
+			},
+		},
+	]);
+	// START-31.2
+	expect([copyClocks(after), copyState(after)]).toEqual([copyClocks(before), copyState(before)]);
+	// START-31.3
+	expect([validDistinct(meta, after), observed]).toEqual([true, expectedObserved]);
+	// START-31.4
+	expect((await recordedMigrations(testDb.db)).filter(([, name]) => name === "0001-initial")).toEqual(ledger);
+	// START-31.5
+	expect(repeat).toEqual(first);
+	// START-31.6
+	expect(freshEvidence).toEqual({
+		created: { version: "새 필드", revision: "새 revision", schema_epoch: "새 epoch" },
+		valid: true,
+		updated: null,
+		stored: "수정 필드",
+	});
+	// START-31.7
+	expect(collisions.map(({ failed, actual }) => [failed, actual])).toEqual(
+		collisions.map(({ saved }) => [true, saved]),
+	);
+}, 90000);
