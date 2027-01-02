@@ -73,7 +73,12 @@ describe("하이라이터", () => {
 			PLAIN,
 		]);
 		await colors.load("ts");
-		const longest = "a();\n".repeat(MAX_HIGHLIGHT_CHARS / 5);
+		// 첫 줄은 실제 문법 토큰, 나머지는 짧은 주석으로 전체 길이 경계만 채운다.
+		const padding = `//${"a".repeat(17)}\n`;
+		const longest = `a();\n${padding.repeat(Math.ceil(MAX_HIGHLIGHT_CHARS / padding.length))}`.slice(
+			0,
+			MAX_HIGHLIGHT_CHARS,
+		);
 		// BLK-CSH-5.2
 		expect([colors.lines(`${longest}a`, "ts")[0], colors.lines(longest, "ts")[0][0].light]).toEqual([
 			[{ text: "a();" }],

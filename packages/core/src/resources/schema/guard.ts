@@ -170,6 +170,12 @@ export async function guardWholeSchemaWrite(ctx: WriteContext): Promise<void> {
 	checkCollectionVersions(ctx, Object.keys(ctx.schema.collections), true, current.rows, true);
 }
 
+/** 컬렉션 자체에 속하는 고정 테이블의 새 자료는 적용된 범위가 커밋까지 존재해야 한다. */
+export async function guardRegisteredCollection(ctx: WriteContext, name: string): Promise<void> {
+	await ctx.holdSchemaDefinition();
+	if (!(await registeredCollections(ctx, [name])).has(name)) throw missingRegistration([name]);
+}
+
 export async function guardCollectionsWrite(
 	ctx: WriteContext,
 	names: readonly string[],
