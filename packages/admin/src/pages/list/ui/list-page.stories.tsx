@@ -27,6 +27,7 @@ import { keyboardFocus, OUTLINED, TILE_RINGED, tileKeyboardFocus } from "../../.
 import { deployPlugin } from "../../../fixtures/plugins.tsx";
 import type { Fixtures } from "../../../fixtures/scenarios.ts";
 import { mutatedOutside, shiftClick } from "../../../fixtures/selecting.ts";
+import { createBackgroundRefreshWitness } from "../../../fixtures/story-helpers.ts";
 import {
 	createMemoryClient,
 	type MemoryClient,
@@ -3047,72 +3048,38 @@ export const GuardBulkUnpublication: Story = {
 	},
 };
 
-const sceneRows = (title: string) => ({
-	entries: [makeEntry("p-refetch", title, { folderId: "f-refetch" })],
-	folders: [makeFolder("f-refetch", "갱신 폴더")],
+const listRefresh = createBackgroundRefreshWitness({
+	createClient: createStoryClient,
+	cases: [
+		{ operation: "entries.list", key: ["entries", "batches"] },
+		{ operation: "schema.get", key: ["schema", "get"] },
+		{ operation: "folders.list", key: ["folders", "list", "posts"] },
+	],
+	names: ["기존 글", "첫 갱신 글", "둘째 갱신 글", "셋째 갱신 글"],
+	folderName: "갱신 폴더",
+	errorMessage: "목록을 불러오지 못했어요",
+	sceneRows: (title) => ({
+		entries: [makeEntry("p-refetch", title, { folderId: "f-refetch" })],
+		folders: [makeFolder("f-refetch", "갱신 폴더")],
+	}),
 });
-const refreshCases = [
-	{ operation: "entries.list", key: ["entries", "batches"] },
-	{ operation: "schema.get", key: ["schema", "get"] },
-	{ operation: "folders.list", key: ["folders", "list", "posts"] },
-] as const;
-let refetchClient: MemoryClient;
-let refetchQueries: QueryClient;
-let refetchFailure: (typeof refreshCases)[number]["operation"] | null = null;
 
 export const BackgroundRefetchFailure: Story = {
 	name: "ADM-LST-51 백그라운드 목록 재조회에 실패해도 기존 목록을 유지한다",
 	render: () => {
 		localStorage.clear();
-		refetchFailure = null;
-		const options: MemoryClientOptions = {
-			failOn: {
-				"entries.list": () => (refetchFailure === "entries.list" ? "INTERNAL_ERROR" : undefined),
-				"schema.get": () => (refetchFailure === "schema.get" ? "INTERNAL_ERROR" : undefined),
-				"folders.list": () => (refetchFailure === "folders.list" ? "INTERNAL_ERROR" : undefined),
-			},
-		};
-		refetchClient = createStoryClient(() => sceneRows("기존 글"), options);
 		return (
 			<ListStoryHarness
-				client={refetchClient}
+				client={listRefresh.setup()}
 				initialSearch={{ folder: "f-refetch" }}
-				onQueryClient={(client) => {
-					refetchQueries = client;
-				}}
+				onQueryClient={listRefresh.onQueryClient}
 			/>
 		);
 	},
 	play: async ({ canvas }) => {
-		const names = ["기존 글", "첫 갱신 글", "둘째 갱신 글", "셋째 갱신 글"];
-		const failures = [];
-		const recoveries = [];
-		for (const [index, { operation, key }] of refreshCases.entries()) {
-			await canvas.findByRole("link", { name: names[index] });
-			refetchFailure = operation;
-			await refetchQueries.invalidateQueries();
-			// 조회의 완료와 브라우저에 그려진 화면을 모두 관찰한다.
-			await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
-			failures.push({
-				operation,
-				failed: refetchQueries
-					.getQueryCache()
-					.findAll({ queryKey: key })
-					.some((q) => q.state.status === "error"),
-				row: canvas.queryByRole("link", { name: names[index] })?.isConnected ?? false,
-				folder: canvas.queryByText("갱신 폴더")?.isConnected ?? false,
-				error: canvas.queryByText("목록을 불러오지 못했어요") !== null,
-			});
-			refetchFailure = null;
-			refetchClient.updateSnapshot((prev) => ({ ...prev, ...sceneRows(names[index + 1]) }));
-			await refetchQueries.invalidateQueries();
-			await canvas.findByRole("link", { name: names[index + 1] });
-			recoveries.push(canvas.queryByRole("link", { name: names[index] }) === null);
-		}
+		const { failures, recoveries } = await listRefresh.observe(canvas);
 		// ADM-LST-51.1
-		expect(failures).toEqual(
-			refreshCases.map(({ operation }) => ({ operation, failed: true, row: true, folder: true, error: false })),
-		);
+		expect(failures).toEqual(listRefresh.expectedFailures);
 		// ADM-LST-51.2
 		expect(recoveries).toEqual([true, true, true]);
 	},
