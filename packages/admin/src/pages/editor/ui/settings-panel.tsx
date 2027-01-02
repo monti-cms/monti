@@ -1,4 +1,4 @@
-import { FloatingPanel } from "@monti-cms/ui";
+import { FloatingPanel, ReadLoading } from "@monti-cms/ui";
 import type { ReactNode } from "react";
 import type { Collection, Entry, Schema } from "../../../data/types.ts";
 import { SchemaFields } from "../../../entities/field/ui/schema-fields.tsx";
@@ -87,7 +87,7 @@ export function SettingsPanel({ onClose, loading = false, ...formProps }: Settin
 	return (
 		<FloatingPanel width="md" title={m.editor.settings} closeLabel={m.editor.panel.close} onClose={onClose}>
 			{loading ? (
-				<output className="block py-8 text-center text-ink-soft text-type-body">{m.list.loading}</output>
+				<ReadLoading label={m.list.loading} layout="side" delayed={false} />
 			) : (
 				<EntryMetadataForm {...formProps} />
 			)}

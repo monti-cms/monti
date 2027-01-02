@@ -1,4 +1,13 @@
-import { Button, CompareRow, EditorShell, EditorTopbar, EmptyState, MontiMotion } from "@monti-cms/ui";
+import {
+	Button,
+	CompareRow,
+	EditorShell,
+	EditorTopbar,
+	EmptyState,
+	MontiMotion,
+	ReadFailure,
+	ReadLoading,
+} from "@monti-cms/ui";
 import { useMessages } from "../../../shared/i18n/i18n.tsx";
 import type { TemplateConflictDiff } from "../model/template-editor-model.ts";
 import { ConflictDialogShell } from "./conflict-dialog.tsx";
@@ -44,17 +53,9 @@ export function TemplateFallbackState({
 			<EditorTopbar onBack={onBack} backLabel={m.templates.backToList} />
 			<div className="flex min-h-80 flex-1 items-center justify-center p-6">
 				{kind === "loading" ? (
-					<output className="animate-delayed-reveal text-ink-soft text-type-menu">{m.list.loading}</output>
+					<ReadLoading label={m.list.loading} layout="inline" />
 				) : kind === "error" ? (
-					<EmptyState
-						illustration={<MontiMotion state="problem" size="xl" />}
-						title={m.templates.loadErrorTitle}
-						action={
-							<Button variant="primary" onClick={onRetry}>
-								{m.list.retry}
-							</Button>
-						}
-					/>
+					<ReadFailure title={m.templates.loadErrorTitle} retryLabel={m.list.retry} onRetry={onRetry} size="xl" />
 				) : kind === "notFound" ? (
 					<EmptyState
 						illustration={<MontiMotion state="dizzy" size="xl" />}

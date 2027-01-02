@@ -1267,7 +1267,7 @@ export const LoadingStateTransition: Story = {
 	play: async ({ canvas, canvasElement }) => {
 		await waitFor(() => {
 			// ADM-LST-13.1
-			expect(canvasElement.querySelector('[data-slot="list-loading"]')).not.toBeNull();
+			expect(canvasElement.querySelector('[data-slot="read-loading"]')).not.toBeNull();
 		});
 		// ADM-LST-13.2
 		expect(await canvas.findByRole("link", { name: "지연 로드 글" })).toBeVisible();

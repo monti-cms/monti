@@ -1,5 +1,5 @@
 import { isComposingKey } from "@monti-cms/admin";
-import { Button, EmptyState, LoadMore, MontiMotion, SearchInput, Skeleton } from "@monti-cms/ui";
+import { Button, EmptyState, LoadMore, MontiMotion, ReadFailure, SearchInput, Skeleton } from "@monti-cms/ui";
 import type { KeyboardEvent, ReactNode } from "react";
 import { useInboxUi } from "./inbox-context.tsx";
 import type { ItemsViewProps } from "./item-view.ts";
@@ -48,17 +48,9 @@ export function HeaderSearch({
 	);
 }
 
-function Notice({
-	state,
-	title,
-	action,
-}: {
-	state: "empty" | "search" | "problem";
-	title: string;
-	action?: ReactNode;
-}) {
+function Notice({ state, title, action }: { state: "empty" | "search"; title: string; action?: ReactNode }) {
 	return (
-		<div role={state === "problem" ? "alert" : "status"} className="flex flex-1 items-center justify-center py-10">
+		<div role="status" className="flex flex-1 items-center justify-center py-10">
 			<EmptyState illustration={<MontiMotion state={state} size="lg" />} title={title} action={action} />
 		</div>
 	);
@@ -89,11 +81,9 @@ export function InboxItems({
 	}
 	if (query.isLoadingError) {
 		return (
-			<Notice
-				state="problem"
-				title={m.listError}
-				action={<Button onClick={() => void query.refetch()}>{m.retry}</Button>}
-			/>
+			<div role="alert" className="flex flex-1 items-center justify-center py-10">
+				<ReadFailure title={m.listError} retryLabel={m.retry} primary={false} onRetry={() => void query.refetch()} />
+			</div>
 		);
 	}
 	if (items.length === 0) {

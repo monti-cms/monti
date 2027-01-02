@@ -1,4 +1,4 @@
-import { Button, EmptyState, MontiMotion, LoadErrorBanner as SharedLoadErrorBanner } from "@monti-cms/ui";
+import { ReadFailure, LoadErrorBanner as SharedLoadErrorBanner } from "@monti-cms/ui";
 import { useAi } from "./ai-context.tsx";
 
 interface LoadErrorProps {
@@ -11,15 +11,7 @@ export function LoadError({ title, onRetry }: LoadErrorProps) {
 	const { m } = useAi();
 	return (
 		<div role="alert" className="flex min-h-60 flex-1 items-center justify-center py-12">
-			<EmptyState
-				illustration={<MontiMotion state="problem" size="lg" />}
-				title={title}
-				action={
-					<Button variant="primary" onClick={onRetry}>
-						{m.retry}
-					</Button>
-				}
-			/>
+			<ReadFailure title={title} retryLabel={m.retry} onRetry={onRetry} />
 		</div>
 	);
 }

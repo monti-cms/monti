@@ -143,7 +143,8 @@ function MediaPageBody({ folder, file, onSearchChange, onOpenEntry }: MediaPageP
 			<MediaDetailPanel
 				detail={data.activeDetail}
 				usesLoading={data.detailQuery.isPlaceholderData}
-				detailError={data.detailQuery.isError && !data.isDetailNotFound}
+				detailError={data.detailQuery.isError && !data.isDetailNotFound && !data.detailStale}
+				detailStale={data.detailStale}
 				onRetryDetail={() => void data.detailQuery.refetch()}
 				pending={actions.pending}
 				onClose={handleCloseDetail}

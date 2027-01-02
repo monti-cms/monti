@@ -144,19 +144,21 @@ export function SettingsTab() {
 	}
 	const retryKeys = () => void keys.refetch();
 	if (keys.data.length === 0) {
-		if (keys.isError) return <LoadError title={m.settingsError} onRetry={retryKeys} />;
 		return (
-			<div className="flex min-h-60 flex-1 items-center justify-center py-12">
-				<EmptyState
-					illustration={<MontiMotion state="empty" size="lg" />}
-					title={m.settings.noKeysTitle}
-					action={
-						<ButtonLink variant="primary" href={api.href("/tools/keys")}>
-							{m.settings.noKeysLink}
-						</ButtonLink>
-					}
-				/>
-			</div>
+			<>
+				{keys.isRefetchError ? <LoadErrorBanner title={m.settings.keysError} onRetry={retryKeys} /> : null}
+				<div className="flex min-h-60 flex-1 items-center justify-center py-12">
+					<EmptyState
+						illustration={<MontiMotion state="empty" size="lg" />}
+						title={m.settings.noKeysTitle}
+						action={
+							<ButtonLink variant="primary" href={api.href("/tools/keys")}>
+								{m.settings.noKeysLink}
+							</ButtonLink>
+						}
+					/>
+				</div>
+			</>
 		);
 	}
 	return (

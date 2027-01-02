@@ -6,7 +6,10 @@ import {
 	EditorTopbar,
 	EmptyState,
 	Icon,
+	LoadErrorBanner,
 	MontiMotion,
+	ReadFailure,
+	ReadLoading,
 	ScrollArea,
 	SegmentedControl,
 	Tooltip,
@@ -56,45 +59,24 @@ function LoadFailure({ title, onRetry }: { title: string; onRetry: () => void })
 	const m = useMessages();
 	return (
 		<div role="alert" className="flex flex-1 items-center justify-center p-8">
-			<EmptyState
-				illustration={<MontiMotion state="problem" size="xl" />}
-				title={title}
-				action={
-					<Button variant="primary" onClick={onRetry}>
-						{m.retry}
-					</Button>
-				}
-			/>
+			<ReadFailure title={title} retryLabel={m.retry} size="xl" onRetry={onRetry} />
 		</div>
 	);
 }
 
 function Loading() {
 	const m = useMessages();
-	return (
-		<output className="flex flex-1 animate-delayed-reveal items-center justify-center text-ink-soft text-type-body">
-			{m.loading}
-		</output>
-	);
+	return <ReadLoading label={m.loading} layout="fill" />;
 }
 
 /** 복원해 보지 못한 까닭. 글이 다른 곳에서 바뀌었으면 다시 해 보아도 같으므로 `다시 시도`를 두지 않는다. */
 function CheckFailure({ error, onRetry }: { error: unknown; onRetry: () => void }) {
 	const m = useMessages();
 	const text = failureText(m, error, m.checkError);
-	return (
-		<Banner tone="error">
-			{text === m.conflict ? (
-				text
-			) : (
-				<div className="flex items-center justify-between gap-3">
-					<span>{text}</span>
-					<Button variant="secondary" size="sm" onClick={onRetry}>
-						{m.retry}
-					</Button>
-				</div>
-			)}
-		</Banner>
+	return text === m.conflict ? (
+		<Banner tone="error">{text}</Banner>
+	) : (
+		<LoadErrorBanner variant="standard" title={text} retryLabel={m.retry} onRetry={onRetry} />
 	);
 }
 
@@ -186,15 +168,27 @@ function History({ api, context, onClose }: AdminPluginEditorViewProps) {
 				</ScrollArea>
 			) : selected && detail.isError ? (
 				<LoadFailure title={m.detailError} onRetry={() => void detail.refetch()} />
-			) : !selected && query.isError ? (
+			) : !selected && query.isLoadingError ? (
 				<LoadFailure title={m.listError} onRetry={() => void query.refetch()} />
-			) : !selected && query.isSuccess ? (
-				<div className="flex flex-1 items-center justify-center p-8">
-					<EmptyState
-						illustration={<MontiMotion state="empty" size="xl" />}
-						title={m.emptyTitle}
-						description={m.emptyDescription}
-					/>
+			) : !selected && query.data !== undefined ? (
+				<div className="flex flex-1 flex-col">
+					{query.isRefetchError ? (
+						<div className="px-6 pt-4">
+							<LoadErrorBanner
+								title={m.listRefreshError}
+								retryLabel={m.retry}
+								retrying={query.isFetching}
+								onRetry={() => void query.refetch()}
+							/>
+						</div>
+					) : null}
+					<div className="flex flex-1 items-center justify-center p-8">
+						<EmptyState
+							illustration={<MontiMotion state="empty" size="xl" />}
+							title={m.emptyTitle}
+							description={m.emptyDescription}
+						/>
+					</div>
 				</div>
 			) : (
 				<Loading />

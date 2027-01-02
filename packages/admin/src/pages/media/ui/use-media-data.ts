@@ -87,6 +87,11 @@ export function useMediaData({ folder, file, onSearchChange }: UseMediaDataInput
 		onSearchChange({ folder, file: undefined }, { replace: true });
 	}, [file, folder, isDetailNotFound, onSearchChange]);
 
+	const detailStale =
+		detailQuery.isRefetchError &&
+		!detailQuery.isPlaceholderData &&
+		detailQuery.error instanceof AdminClientError &&
+		detailQuery.error.code === "INTERNAL_ERROR";
 	const isTransitioning = mediaQuery.isPlaceholderData;
 
 	// 상세를 못 읽었을 때도 패널 제목은 목록의 파일 이름으로 남긴다.
@@ -158,6 +163,7 @@ export function useMediaData({ folder, file, onSearchChange }: UseMediaDataInput
 		more,
 		isTransitioning,
 		activeDetail,
+		detailStale,
 		breadcrumbs,
 		/** 표 · 격자 위에 서는 폴더. 거르는 중에는 없다. */
 		folderListing,

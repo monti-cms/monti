@@ -238,7 +238,7 @@ it("INB-ADM-46 저장하지 않은 새 글에 연결한 자료는 첫 저장 때
 		stored({ id: "b", title: "남은 조각", created_at: new Date(Date.UTC(2026, 11, 31)) }),
 	]);
 	const context = newEntry();
-	const { api, move, openStatusBar } = openReferences(inbox, context);
+	const { api, move, openStatusBar, close } = openReferences(inbox, context);
 	await button("자료 연결하기").click();
 	await button("쓴 조각 연결").click();
 	await button("남은 조각 연결").click();
@@ -284,6 +284,39 @@ it("INB-ADM-46 저장하지 않은 새 글에 연결한 자료는 첫 저장 때
 	expect(sent().slice(2)).toMatchObject([first]);
 	// INB-ADM-46.5
 	expect(places()).toEqual(both);
+	close();
+
+	// 첫 서버 목록까지 읽지 못해도 아직 서버에 잇지 못한 로컬 자료는 남는다.
+	const pendingInbox = fakeInbox([stored({ title: "연결 대기 자료" })]);
+	const pendingContext = newEntry();
+	const pendingOpen = openReferences(pendingInbox, pendingContext);
+	await button("자료 연결하기").click();
+	await button("연결 대기 자료 연결").click();
+	await button("자료 목록으로").click();
+	await row("연결 대기 자료").findElement();
+	const pendingRead = pendingInbox.list.getMockImplementation();
+	if (!pendingRead) throw new Error("자료 목록 작업이 없다");
+	const savedId = "pending-made";
+	pendingInbox.list.mockImplementation(async (input) => {
+		if (input?.entry_id === savedId) throw failure("INTERNAL_ERROR");
+		return pendingRead(input);
+	});
+	pendingInbox.update.mockRejectedValue(failure("INTERNAL_ERROR"));
+	onEntryCreated(pendingOpen.api, {
+		collection: "posts",
+		entryId: savedId,
+		editorSessionId: pendingContext.editorSessionId ?? "",
+	});
+	pendingOpen.move({ ...pendingContext, entryId: savedId });
+	await page.getByText("이 글에 연결하지 못했어요").findElement();
+	await vi.waitUntil(() =>
+		pendingInbox.list.mock.calls.some(
+			([input], index) =>
+				input?.entry_id === savedId && pendingInbox.list.mock.settledResults[index]?.type === "rejected",
+		),
+	);
+	// INB-ADM-46.4
+	expect([shown(row("연결 대기 자료")), shown(page.getByText("이 글에 연결하지 못했어요"))]).toEqual([true, true]);
 });
 
 it("INB-ADM-48 키보드로 자료 줄을 사용함으로 표시하거나 연결을 풀어도 초점이 목록에 남는다", async () => {
@@ -606,4 +639,154 @@ it("INB-ADM-50 글에 연결한 자료가 200건을 넘어도 모두 꺼내 보�
 	await menuItem("연결 해제").click();
 	// INB-ADM-50.4
 	await expect.poll(title).toBe("자료 200");
+});
+
+it("INB-ADM-58 참고 자료를 다시 읽지 못해도 이전 결과를 유지한다", async () => {
+	const failureTitle = "최신 목록을 불러오지 못했어요. 이전 목록을 표시하고 있어요.";
+	const results = [];
+	const recoveries = [];
+	for (const finding of [false, true]) {
+		for (const populated of [false, true]) {
+			const entry = to("entry-1");
+			const rows = populated ? [stored({ title: "이전 자료", entries: finding ? [] : [entry] })] : [];
+			const inbox = fakeInbox(rows);
+			const opened = openReferences(inbox, editorContext("entry-1"));
+			if (finding) {
+				await button("자료 연결하기").click();
+			}
+			const emptyTitle = finding ? "찾는 조각이 없어요" : "연결한 자료가 없어요";
+			const prior = populated ? row("이전 자료") : page.getByText(emptyTitle, { exact: true });
+			await prior.findElement();
+			const read = inbox.list.getMockImplementation();
+			if (!read) throw new Error("자료 목록 작업이 없다");
+			const target = (input: Parameters<typeof inbox.list>[0]) =>
+				finding ? input?.entry_id === undefined : input?.entry_id === entry.entry_id;
+			inbox.list.mockImplementation(async (input) => {
+				if (target(input)) throw failure("INTERNAL_ERROR");
+				return read(input);
+			});
+			await opened.invalidate("inbox");
+			await page.getByText(failureTitle).findElement();
+			const retry = button("다시 시도");
+			await retry.findElement();
+			results.push([shown(prior), shown(retry), finding || populated || shown(button("자료 연결하기"))]);
+			const before = inbox.list.mock.calls.length;
+			const tagsBefore = inbox.tags.mock.calls.length;
+			const writesBefore = inbox.update.mock.calls.length;
+			rows.push(stored({ title: "갱신 자료", entries: finding ? [] : [entry] }));
+			inbox.list.mockImplementation(read);
+			await retry.click();
+			await row("갱신 자료").findElement();
+			await vi.waitUntil(() => page.getByText(failureTitle).query() === null);
+			recoveries.push([
+				inbox.list.mock.calls.slice(before).length,
+				inbox.list.mock.calls.slice(before).every(([input]) => target(input)),
+				inbox.tags.mock.calls.length - tagsBefore,
+				inbox.update.mock.calls.length - writesBefore,
+				shown(row("갱신 자료")),
+				page.getByText(failureTitle).query() === null,
+			]);
+			opened.close();
+		}
+	}
+	// INB-ADM-58.1
+	expect(results).toEqual(Array.from({ length: 4 }, () => [true, true, true]));
+	// INB-ADM-58.2
+	expect(recoveries).toEqual(Array.from({ length: 4 }, () => [1, true, 0, 0, true, true]));
+});
+
+it("INB-ADM-60 /인박스에서 자료 조회에 실패하면 실패한 목록만 다시 읽을 수 있다", async () => {
+	const firstError = "인박스를 불러오지 못했어요";
+	const staleError = "최신 목록을 불러오지 못했어요. 이전 목록을 표시하고 있어요.";
+	const noResult = page.getByText("찾는 조각이 없어요", { exact: true });
+	const option = (name: string) => page.getByRole("option", { name, exact: true });
+	type Scope = "linked" | "search";
+	const cases: { cached: boolean; empty?: boolean; failed: Scope[]; visible: boolean[] }[] = [
+		{ cached: false, failed: ["linked", "search"], visible: [false, false, false] },
+		{ cached: false, failed: ["linked"], visible: [true, true, false] },
+		{ cached: false, failed: ["search"], visible: [true, false, false] },
+		{ cached: true, failed: ["linked"], visible: [true, true, false] },
+		{ cached: true, failed: ["search"], visible: [true, true, false] },
+		{ cached: true, empty: true, failed: ["linked", "search"], visible: [false, false, true] },
+	];
+	const results = [];
+	const reads = [];
+	const recoveries = [];
+	const scopeOf = (input: Parameters<ReturnType<typeof fakeInbox>["list"]>[0]): Scope =>
+		input?.entry_id === undefined ? "search" : "linked";
+	for (const scenario of cases) {
+		const context = editorContext("entry-1");
+		const rows = scenario.empty
+			? []
+			: [stored({ title: "연결 자료", entries: [to("entry-1")] }), stored({ title: "검색 자료" })];
+		const inbox = fakeInbox(rows);
+		const read = inbox.list.getMockImplementation();
+		if (!read) throw new Error("자료 목록 작업이 없다");
+		let fail = !scenario.cached;
+		inbox.list.mockImplementation(async (input) => {
+			if (fail && scenario.failed.includes(scopeOf(input))) throw failure("INTERNAL_ERROR");
+			return read(input);
+		});
+		const opened = openSlashPicker(inbox, context);
+		if (scenario.cached) {
+			if (scenario.empty) await noResult.findElement();
+			else {
+				await option("연결 자료").findElement();
+				await option("검색 자료").findElement();
+			}
+			fail = true;
+			await opened.invalidate("inbox");
+		}
+		const message = page.getByText(scenario.cached ? staleError : firstError, { exact: true });
+		await message.findElement();
+		const retry = button("목록 다시 시도");
+		await retry.findElement();
+		await vi.waitUntil(() =>
+			scenario.failed.every((scope) =>
+				inbox.list.mock.calls.some(
+					([input], index) => scopeOf(input) === scope && inbox.list.mock.settledResults[index]?.type === "rejected",
+				),
+			),
+		);
+		if (scenario.visible[0]) await option("연결 자료").findElement();
+		if (scenario.visible[1]) await option("검색 자료").findElement();
+		results.push([
+			shown(option("연결 자료")),
+			shown(option("검색 자료")),
+			shown(noResult),
+			shown(message),
+			shown(retry),
+		]);
+		const before = inbox.list.mock.calls.length;
+		const added = scenario.failed.map((scope) => {
+			const title = scope === "linked" ? "갱신 연결 자료" : "갱신 검색 자료";
+			rows.push(stored({ title, entries: scope === "linked" ? [to("entry-1")] : [] }));
+			return option(title);
+		});
+		fail = false;
+		await retry.click();
+		await Promise.all(added.map((item) => item.findElement()));
+		await vi.waitUntil(
+			() => page.getByText(firstError).query() === null && page.getByText(staleError).query() === null,
+		);
+		reads.push({
+			scopes: inbox.list.mock.calls
+				.slice(before)
+				.map(([input]) => scopeOf(input))
+				.sort(),
+			inserts: opened.insert.mock.calls.length,
+			writes: inbox.update.mock.calls.length,
+			detailReads: inbox.get.mock.calls.length,
+		});
+		recoveries.push([added.every(shown), retry.query() === null]);
+		opened.close();
+	}
+	// INB-ADM-60.1
+	expect(results).toEqual(cases.map(({ visible }) => [...visible, true, true]));
+	// INB-ADM-60.2
+	expect(reads).toEqual(
+		cases.map(({ failed }) => ({ scopes: [...failed].sort(), inserts: 0, writes: 0, detailReads: 0 })),
+	);
+	// INB-ADM-60.3
+	expect(recoveries).toEqual(cases.map(() => [true, true]));
 });

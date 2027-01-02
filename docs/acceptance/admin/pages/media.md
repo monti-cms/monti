@@ -466,6 +466,17 @@
 </details>
 
 <details>
+<summary><strong><code>ADM-MED-47</code></strong> <code>[story]</code> 파일 상세를 다시 읽지 못해도 이전에 읽은 정보를 볼 수 있다</summary>
+
+- **전제**: 파일 상세를 읽어 이름, 미리보기, 정보가 표시된다
+- **행동**: media.get 재조회만 INTERNAL_ERROR로 실패한 뒤 안내의 다시 시도를 누른다
+- **결과**:
+  - `ADM-MED-47.1` 이전 상세의 이름·미리보기·정보와 이전 정보임을 알리는 안내 및 다시 시도가 표시되며 이름 저장·교체·휴지통 등 쓰기 조작은 막힌다
+  - `ADM-MED-47.2` 다시 시도는 media.get만 호출하며 성공 시 최신 상세와 기존 쓰기 조작이 복구되고 안내가 사라진다
+
+</details>
+
+<details>
 <summary><strong><code>ADM-MED-46</code></strong> <code>[story]</code> 변경에 성공했지만 목록을 다시 읽지 못하면 읽기만 다시 시도한다</summary>
 
 - **전제**: 파일 목록에 항목 두 개가 표시되어 있다

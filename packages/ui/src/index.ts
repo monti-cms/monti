@@ -197,6 +197,7 @@ export {
 	type ProposalItem,
 } from "./patterns/proposal-card.tsx";
 export { RailItem, type RailItemProps, RailLayout, type RailLayoutProps } from "./patterns/rail-layout.tsx";
+export { ReadFailure, ReadLoading } from "./patterns/read-state.tsx";
 export {
 	RemovedSourcePopover,
 	type RemovedSourcePopoverLabels,

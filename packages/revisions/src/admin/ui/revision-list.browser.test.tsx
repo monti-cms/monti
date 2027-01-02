@@ -121,3 +121,56 @@ test("REV-ADM-6 관리자 표시 언어가 영어이면 이력 목록과 문서 
 	// REV-ADM-6.3
 	await expect.poll(() => button("Delete revision").element()).toBeVisible();
 });
+
+test("REV-ADM-25 이력을 다시 읽지 못해도 이전 목록과 선택 문서를 유지한다", async () => {
+	const title = "최신 이력을 불러오지 못했어요. 이전 이력을 표시하고 있어요.";
+	const results = [];
+	const recoveries = [];
+	for (const populated of [false, true]) {
+		const rows = populated ? [revision(1)] : [];
+		const revisions = fakeRevisions(rows);
+		const opened = openHistory(revisions);
+		const prior = populated ? row(1) : page.getByText("아직 발행 이력이 없어요");
+		await prior.findElement();
+		if (populated) {
+			await row(1).click();
+			await page.getByText("원본 보기").click();
+			await page.getByRole("heading", { level: 1, name: "제목 1" }).findElement();
+		}
+		revisions.list.mockRejectedValueOnce(failure("INTERNAL_ERROR"));
+		await opened.queryClient.invalidateQueries({ queryKey: ["revisions", "list"] });
+		await page.getByText(title).findElement();
+		const retry = button("다시 시도");
+		await retry.findElement();
+		results.push([
+			prior.query() !== null,
+			!populated || page.getByRole("heading", { level: 1, name: "제목 1" }).query() !== null,
+			retry.query() !== null,
+		]);
+		const before = revisions.list.mock.calls.length;
+		const reads = [revisions.get.mock.calls.length, revisions.check.mock.calls.length];
+		rows.push(revision(2));
+		await retry.click();
+		await row(2).findElement();
+		await vi.waitUntil(() => page.getByText(title).query() === null);
+		recoveries.push([
+			revisions.list.mock.calls.length - before,
+			row(2).query() !== null,
+			page.getByText(title).query() === null,
+			!populated || (reads[0] === revisions.get.mock.calls.length && reads[1] === revisions.check.mock.calls.length),
+			revisions.restore.mock.calls.length,
+			revisions.delete.mock.calls.length,
+		]);
+		opened.close();
+	}
+	// REV-ADM-25.1
+	expect(results).toEqual([
+		[true, true, true],
+		[true, true, true],
+	]);
+	// REV-ADM-25.2
+	expect(recoveries).toEqual([
+		[1, true, true, true, 0, 0],
+		[1, true, true, true, 0, 0],
+	]);
+});

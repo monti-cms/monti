@@ -508,6 +508,7 @@ export const en: Messages = {
 				? `Uploaded ${succeeded}; failed to upload ${failedNames.join(", ")}`
 				: `Failed to upload ${failedNames.join(", ")}`,
 		loadErrorTitle: "Failed to load media",
+		detailRefreshError: "Couldn’t refresh file details. Showing previous information.",
 		newFolder: "New folder",
 		select: (name) => `Select ${name}`,
 		moved: "Moved to folder",

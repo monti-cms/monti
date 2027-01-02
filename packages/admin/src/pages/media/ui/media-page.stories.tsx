@@ -2296,3 +2296,103 @@ export const TouchGridActions: Story = {
 		});
 	},
 };
+
+let detailRefreshClient: MemoryClient;
+let detailRefreshQueryClient: QueryClient;
+let detailRefreshFails = false;
+const detailRefreshCalls = fn();
+const detailOtherReads = fn();
+
+export const DetailRefetchFailure: Story = {
+	name: "ADM-MED-47 파일 상세를 다시 읽지 못해도 이전에 읽은 정보를 볼 수 있다",
+	render: () => {
+		resetMediaPrefs();
+		detailRefreshFails = false;
+		detailRefreshCalls.mockClear();
+		detailOtherReads.mockClear();
+		detailRefreshClient = createStoryClient(() => ({ media: [makeMedia("m-detail", "hero.png")] }), {
+			failOn: {
+				"media.get": (input) => {
+					detailRefreshCalls(input);
+					return detailRefreshFails ? "INTERNAL_ERROR" : undefined;
+				},
+				"media.list": (input) => {
+					detailOtherReads(input);
+					return undefined;
+				},
+				"folders.list": (input) => {
+					detailOtherReads(input);
+					return undefined;
+				},
+				"config.get": (input) => {
+					detailOtherReads(input);
+					return undefined;
+				},
+			},
+		});
+		return (
+			<MediaStoryHarness
+				client={detailRefreshClient}
+				initialFile="m-detail"
+				onQueryClient={(qc) => {
+					detailRefreshQueryClient = qc;
+				}}
+			/>
+		);
+	},
+	play: async ({ canvas, canvasElement }) => {
+		const key = ["media", "detail", "m-detail"];
+		await canvas.findByRole("textbox", { name: "이름" });
+		await waitFor(() => {
+			if (!detailRefreshQueryClient.getQueryData(key)) throw new Error("상세 응답이 아직 도착하지 않았다");
+		});
+		detailRefreshFails = true;
+		await detailRefreshQueryClient.invalidateQueries({ queryKey: key, exact: true });
+		const notice = "최신 파일 정보를 불러오지 못했어요. 이전 정보를 표시하고 있어요.";
+		await canvas.findByText(notice);
+		const element = canvasElement.querySelector<HTMLElement>('[data-slot="floating-panel"]');
+		if (!element) throw new Error("상세 패널이 열리지 않았다");
+		const panel = within(element);
+		const name = panel.getByRole("textbox", { name: "이름" }) as HTMLInputElement;
+		const retry = panel.getByRole("button", { name: "다시 시도" });
+		// ADM-MED-47.1
+		expect({
+			name: name.value,
+			disabled: name.disabled,
+			preview: panel.queryByRole("img", { name: "hero.png" }) !== null,
+			info: panel.queryByText(/1600×900/) !== null,
+			mutationMenu: panel.queryByRole("button", { name: "더보기" }) !== null,
+			retry: retry !== null,
+		}).toEqual({ name: "hero", disabled: true, preview: true, info: true, mutationMenu: false, retry: true });
+		const before = [detailRefreshCalls.mock.calls.length, detailOtherReads.mock.calls.length];
+		detailRefreshFails = false;
+		detailRefreshClient.updateSnapshot((base) => ({
+			...base,
+			media: [makeMedia("m-detail", "updated.png", { width: 800, height: 600 })],
+		}));
+		await userEvent.click(retry);
+		await panel.findByRole("img", { name: "updated.png" });
+		await waitFor(() => {
+			if (name.value !== "updated" || name.disabled || panel.queryByText(notice))
+				throw new Error("상세가 아직 갱신되지 않았다");
+		});
+		// ADM-MED-47.2
+		expect({
+			detailReads: detailRefreshCalls.mock.calls.length - before[0],
+			otherReads: detailOtherReads.mock.calls.length - before[1],
+			name: name.value,
+			disabled: name.disabled,
+			info: panel.queryByText(/800×600/) !== null,
+			mutationMenu: panel.queryByRole("button", { name: "더보기" }) !== null,
+			notice: panel.queryByText(notice) !== null,
+		}).toEqual({
+			detailReads: 1,
+			otherReads: 0,
+			name: "updated",
+			disabled: false,
+			info: true,
+			mutationMenu: true,
+			notice: false,
+		});
+	},
+};

@@ -1,5 +1,6 @@
 import {
 	DocumentCanvas,
+	ReadLoading,
 	SourceDiff,
 	SourceFace,
 	SourceGutterSlot,
@@ -239,7 +240,7 @@ export function SourcePane({ translation: t }: { translation: EditorTranslation 
 		);
 	}
 	if (!source || !status) {
-		return <output className="py-12 text-center text-ink-soft text-type-body">{m.list.loading}</output>;
+		return <ReadLoading label={m.list.loading} layout="source" delayed={false} />;
 	}
 	return <SourceDocument t={t} source={source} status={status} units={units} />;
 }

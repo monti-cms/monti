@@ -495,6 +495,7 @@ export interface Messages {
 		uploadError: (filename: string) => string;
 		uploadPartialError: (succeeded: number, failedNames: readonly string[]) => string;
 		loadErrorTitle: string;
+		detailRefreshError: string;
 		newFolder: string;
 		select: (name: string) => string;
 		moved: string;
@@ -1287,6 +1288,7 @@ export const ko: Messages = {
 				? `${succeeded}개를 올렸고 ${failedNames.join(", ")} 파일을 올리지 못했어요`
 				: `${failedNames.join(", ")} 파일을 올리지 못했어요`,
 		loadErrorTitle: "미디어를 불러오지 못했어요",
+		detailRefreshError: "최신 파일 정보를 불러오지 못했어요. 이전 정보를 표시하고 있어요.",
 		newFolder: "새 폴더",
 		select: (name) => `${name} 고르기`,
 		moved: "폴더를 옮겼어요",

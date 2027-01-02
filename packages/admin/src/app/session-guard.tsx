@@ -1,4 +1,4 @@
-import { AuthShell, Button, EmptyState, MontiMotion } from "@monti-cms/ui";
+import { AuthShell, ReadFailure } from "@monti-cms/ui";
 import { useQuery } from "@tanstack/react-query";
 import { useLocation, useNavigate } from "@tanstack/react-router";
 import { type ReactNode, useEffect, useRef, useState } from "react";
@@ -74,15 +74,11 @@ export function SessionGuard({ children }: { children: ReactNode }) {
 	if (sessionQuery.isError) {
 		return (
 			<AuthShell title="Monti">
-				<EmptyState
-					illustration={<MontiMotion state="problem" size="lg" />}
+				<ReadFailure
 					title={m.signIn.sessionLoadError}
 					description={m.errors.unknown}
-					action={
-						<Button variant="primary" onClick={() => void sessionQuery.refetch()}>
-							{m.list.retry}
-						</Button>
-					}
+					retryLabel={m.list.retry}
+					onRetry={() => void sessionQuery.refetch()}
 				/>
 			</AuthShell>
 		);

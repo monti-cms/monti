@@ -30,18 +30,41 @@ export interface LoadErrorBannerProps {
 	title: string;
 	retryLabel: string;
 	onRetry: () => void;
+	variant?: "standard" | "compact" | "small" | "inline";
+	retrying?: boolean;
 }
 
-/** 이미 읽은 내용을 남기는 화면의 일부 조회 오류와 다시 시도. */
-export function LoadErrorBanner({ title, retryLabel, onRetry }: LoadErrorBannerProps) {
-	return (
-		<Banner tone="error">
-			<div className="flex items-center justify-between gap-2">
-				<span className="min-w-0">{title}</span>
-				<Button variant="quiet" size="xs" onClick={onRetry}>
-					{retryLabel}
-				</Button>
-			</div>
-		</Banner>
+/** 읽기 실패와 다시 시도: 화면의 폭과 기존 단추 크기에 맞는 공용 표시. */
+export function LoadErrorBanner({
+	title,
+	retryLabel,
+	onRetry,
+	variant = "compact",
+	retrying = false,
+}: LoadErrorBannerProps) {
+	const standard = variant === "standard";
+	const inline = variant === "inline";
+	const content = (
+		<div
+			role={inline ? "alert" : undefined}
+			className={
+				inline
+					? "flex max-w-60 items-center justify-between gap-2 px-1 py-1 text-type-menu"
+					: standard
+						? "flex items-center justify-between gap-3"
+						: "flex items-center justify-between gap-2"
+			}
+		>
+			<span className={inline ? "min-w-0 text-ink-soft" : "min-w-0"}>{title}</span>
+			<Button
+				variant={standard || variant === "small" ? "secondary" : "quiet"}
+				size={standard ? "sm" : "xs"}
+				loading={retrying}
+				onClick={onRetry}
+			>
+				{retryLabel}
+			</Button>
+		</div>
 	);
+	return inline ? content : <Banner tone="error">{content}</Banner>;
 }
