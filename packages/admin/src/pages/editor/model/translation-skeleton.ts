@@ -1,5 +1,6 @@
 import type { BlockDefinition } from "@monti-cms/core";
 import type { Block, Doc } from "../../../data/types.ts";
+import { cellText, plainText, rowsOf } from "../../../entities/entry/model/blocks.ts";
 import { type HoldsOf, holdsIn, unitsIn } from "../../../shared/lib/block-holds.ts";
 import { isBuiltInBlock } from "./block-registry.ts";
 import { comparableText } from "./source-doc.ts";
@@ -32,8 +33,6 @@ interface SkeletonOptions {
 	blocks?: readonly BlockDefinition[];
 }
 
-type Inline = NonNullable<Block["content"]>[number];
-
 interface Build {
 	fresh: () => string;
 	skipMedia: boolean;
@@ -41,16 +40,6 @@ interface Build {
 	immediateLinks: [string, string][];
 	pendingLinks: PendingLinks;
 }
-
-/** 글 조각들의 맨 글. 줄바꿈은 줄바꿈으로, 각주 표시 같은 나머지는 뺀다. */
-export const plainText = (inlines: readonly (Inline | null)[]): string =>
-	inlines.map((inline) => (inline?.type === "text" ? inline.text : inline?.type === "hardBreak" ? "\n" : "")).join("");
-
-/** 표의 줄들. 모양이 어긋난 줄이나 칸은 빈 칸으로 본다. */
-export const rowsOf = (block: Block): unknown[][] =>
-	Array.isArray(block.attrs?.rows) ? block.attrs.rows.map((row: unknown) => (Array.isArray(row) ? row : [])) : [];
-
-export const cellText = (cell: unknown): string => (Array.isArray(cell) ? plainText(cell as (Inline | null)[]) : "");
 
 /** 원문 블록과 겹치지 않는 새 `id`를 내는 함수. */
 function idIssuer(source: Doc, makeId: () => string): () => string {

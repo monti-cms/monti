@@ -23,8 +23,8 @@ describe("본문 블록 트리", () => {
 			type: "paragraph",
 			content: [...text("앞"), { type: "hardBreak" } as never, ...text("뒤")],
 		};
-		expect(blockText(block)).toBe("앞뒤");
-		expect(blockText({ id: "e", type: "divider" })).toBe("");
+		expect(blockText(block)).toEqual(["앞뒤"]);
+		expect(blockText({ id: "e", type: "divider" })).toEqual([]);
 	});
 
 	it("트리의 비어 있지 않은 줄을 읽는 차례로 모은다", () => {

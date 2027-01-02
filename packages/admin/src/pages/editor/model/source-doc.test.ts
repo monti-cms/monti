@@ -16,9 +16,11 @@ describe("비교할 원문 글", () => {
 	it("비교할 글은 줄바꿈과 표의 칸을 빈칸으로 잇는다", () => {
 		const paragraph: Block = { id: "p", type: "paragraph", content: [text("앞"), { type: "hardBreak" }, text("뒤")] };
 		const table: Block = { id: "t", type: "table", attrs: { rows: [[[text("가")], [text("나")]]] } };
-		expect([comparableText(paragraph), comparableText(table), comparableText({ id: "d", type: "divider" })]).toEqual([
+		const image: Block = { id: "i", type: "image", attrs: { caption: "캡션" } };
+		expect([paragraph, table, { id: "d", type: "divider" }, image].map(comparableText)).toEqual([
 			"앞 뒤",
 			"가 나",
+			"",
 			"",
 		]);
 	});
