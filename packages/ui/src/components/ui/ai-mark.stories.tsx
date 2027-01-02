@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, waitFor } from "storybook/test";
 import loop from "../../assets/monti-loop.json";
+import { withMotion } from "../../stories/reduced-motion.ts";
 import { AiMark, loopInk } from "./ai-mark.tsx";
 
 const meta = {
@@ -14,6 +15,7 @@ type Story = StoryObj<typeof meta>;
 /** 나타날 때 0.7초에 걸쳐 한 번 그어지고, 다 그으면 원래 그림과 같다. */
 export const Default: Story = {
 	name: "기본",
+	beforeEach: withMotion,
 	play: async ({ canvasElement }) => {
 		const path = canvasElement.querySelector('[data-slot="ai-mark"] path');
 		await waitFor(() => expect(path).toHaveAttribute("d", loop.d), { timeout: 3000 });

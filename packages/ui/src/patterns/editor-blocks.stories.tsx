@@ -4,6 +4,7 @@ import { expect, screen, waitFor, within } from "storybook/test";
 import { Icon } from "../primitives/icon.tsx";
 import { hitSize } from "../stories/editor-demo.tsx";
 import { MediaDemo, MediaStates, ReadOnlyImage } from "../stories/media-demo.tsx";
+import { prefersReducedMotion, withMotion } from "../stories/reduced-motion.ts";
 import { BlockBarPlace, BlockBox, BlockImage } from "./block-box.tsx";
 import { FileBlockCard, FloatingCard } from "./editor-blocks.tsx";
 import { FloatingBar, FloatingBarButton } from "./floating-bar.tsx";
@@ -18,6 +19,7 @@ type Story = StoryObj<typeof meta>;
 
 export const MediaAndFileBlocks: Story = {
 	name: "이미지 · 파일 블록",
+	beforeEach: withMotion,
 	render: () => (
 		<div className="flex flex-col gap-4">
 			<MediaDemo />
@@ -31,8 +33,8 @@ export const MediaAndFileBlocks: Story = {
 		// 이미지 바꾸기 버튼은 아이콘만 두고 가리킬 때 말풍선으로 이름을 알린다.
 		const change = canvas.getByRole("button", { name: "이미지 바꾸기" });
 		await expect(change.textContent?.trim()).toBe("");
-		// 올림과 누름은 서서히 바뀐다.
-		await expect(getComputedStyle(change).transitionProperty).toContain("--state-layer");
+		// 올림과 누름은 서서히 바뀐다. 움직임 줄이기에서는 곧바로 바뀐다.
+		if (!prefersReducedMotion()) await expect(getComputedStyle(change).transitionProperty).toContain("--state-layer");
 		// 막대는 이미지 안에 겹쳐 앞 문단과의 사이를 벌리지 않는다.
 		await expect(bar.getBoundingClientRect().top).toBeGreaterThan(image.getBoundingClientRect().top);
 		await expect(bar.getBoundingClientRect().right).toBeLessThan(image.getBoundingClientRect().right);

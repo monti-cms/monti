@@ -23,7 +23,8 @@ export default defineConfig({
 					browser: {
 						enabled: true,
 						headless: true,
-						provider: playwright(),
+						// 여닫는 애니메이션 도중에 재거나 눌러 흔들리지 않게 움직임 줄이기를 켠다.
+						provider: playwright({ contextOptions: { reducedMotion: "reduce" } }),
 						instances: [{ browser: "chromium" }],
 						screenshotFailures: true,
 					},

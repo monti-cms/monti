@@ -3,6 +3,7 @@ import { useRef, useState } from "react";
 import { expect, fn, screen, userEvent, waitFor } from "storybook/test";
 import loop from "../assets/monti-loop.json";
 import { DiffRemoved, Field, Textarea } from "../foundation.ts";
+import { prefersReducedMotion, withMotion } from "../stories/reduced-motion.ts";
 import { ChatItem, ChatMessage } from "./chat-thread.tsx";
 import { SuggestedText, SuggestionCard } from "./suggestion.tsx";
 
@@ -214,14 +215,15 @@ function SettingsDemo() {
 /** 글 설정: 칸 이름 옆의 고리를 누르면 같은 창이 패널 왼쪽에 떠서 아래 칸들을 가리지 않는다. */
 export const Settings: Story = {
 	name: "글 설정의 제안 창",
+	beforeEach: withMotion,
 	render: () => <SettingsDemo />,
 	play: async ({ canvas }) => {
 		const mark = canvas.getByRole("button", { name: "요약 제안 보기" });
 		const ink = mark.querySelector("path");
 		await waitFor(() => expect(ink).toHaveAttribute("d", loop.d), { timeout: 3000 });
-		// 올리면 고리가 처음부터 다시 그어진다.
+		// 올리면 고리가 처음부터 다시 그어진다. 움직임 줄이기에서는 다 그은 채로 있다.
 		await userEvent.hover(mark);
-		await expect(ink).not.toHaveAttribute("d", loop.d);
+		if (!prefersReducedMotion()) await expect(ink).not.toHaveAttribute("d", loop.d);
 		await waitFor(() => expect(ink).toHaveAttribute("d", loop.d), { timeout: 3000 });
 		await userEvent.click(mark);
 		await expect(await screen.findByRole("dialog", { name: "제안 3 / 5" })).toBeInTheDocument();

@@ -62,7 +62,7 @@ export function ChatPicker({
 					<ComboboxPrimitive.Popup
 						data-slot="chat-picker"
 						data-monti-surface="popover"
-						className="data-open:fade-in-0 data-open:zoom-in-95 data-closed:fade-out-0 data-closed:zoom-out-95 flex max-h-[min(22rem,var(--available-height))] w-72 origin-(--transform-origin) flex-col overflow-hidden rounded-around-1.5 bg-popover p-1.5 font-sans text-type-menu shadow-float outline-none duration-100 ease-out data-closed:animate-out data-open:animate-in motion-reduce:animate-none"
+						className="data-open:fade-in-0 data-open:zoom-in-95 data-closed:fade-out-0 data-closed:zoom-out-95 flex max-h-[min(22rem,var(--available-height))] w-72 origin-(--transform-origin) flex-col overflow-hidden rounded-around-1.5 bg-popover p-1.5 font-sans text-type-menu shadow-float outline-none ease-out motion-safe:duration-100 motion-safe:data-closed:animate-out motion-safe:data-open:animate-in"
 					>
 						<div className="flex h-8.5 shrink-0 items-center gap-2.5 px-2.5 text-ink-soft">
 							<Icon icon={Search} size="sm" />

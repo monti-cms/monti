@@ -2,6 +2,7 @@ import type { Meta, StoryObj } from "@storybook/react-vite";
 import { useState } from "react";
 import { fn } from "storybook/test";
 import { Button } from "../components/ui/button.tsx";
+import { withMotion } from "../stories/reduced-motion.ts";
 import type { MontiEyesState } from "./brand.tsx";
 import { MontiMotion, type MontiMotionState, ThinkingIndicator } from "./monti-motion.tsx";
 
@@ -12,6 +13,7 @@ const SCREENS: MontiMotionState[] = ["empty", "search", "dizzy", "puddle"];
 
 const meta = {
 	title: "Foundations/MontiMotion",
+	beforeEach: withMotion,
 	component: MontiMotion,
 	subcomponents: { ThinkingIndicator },
 	args: { state: "idle", variant: "logo", size: "lg", label: "Monti", onComplete: fn() },

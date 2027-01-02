@@ -137,7 +137,7 @@ export function SuggestionCard({
 						data-slot="suggestion-card"
 						data-monti-surface="frame"
 						initialFocus={false}
-						className="data-open:fade-in-0 data-closed:fade-out-0 flex max-h-(--available-height) w-96 flex-col rounded-around-3 bg-frame p-3 font-sans text-ink shadow-float outline-hidden duration-100 data-closed:animate-out data-open:animate-in"
+						className="data-open:fade-in-0 data-closed:fade-out-0 flex max-h-(--available-height) w-96 flex-col rounded-around-3 bg-frame p-3 font-sans text-ink shadow-float outline-hidden motion-safe:duration-100 motion-safe:data-closed:animate-out motion-safe:data-open:animate-in"
 					>
 						<PopoverPrimitive.Title className="sr-only">
 							제안 {index} / {total}
