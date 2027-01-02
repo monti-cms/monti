@@ -5,7 +5,7 @@
 | 기능 | 하는 일 | 주요 거절 |
 |---|---|---|
 | 세션 인증·쿠키 (`auth.ts`) | 최초 관리자 생성(동시에 요청해도 관리자가 하나만 생기는 것은 core의 `ADM-CRT-4`가 보장)·로그인 시 `HttpOnly` 쿠키를 발급하고 토큰을 본문에서 숨기며, `GET /session` 조회, `DELETE /session`·`PATCH /admin` 쿠키 만료 삭제, 그 외 모든 요청의 세션 검증을 수행한다 | 쿠키 없음·만료·위조 토큰 시 `401`(DB 미변경), 중복 관리자 시 `409`(`set-cookie` 없음), 잘못된 로그인 시 `401`(`set-cookie` 없음), 계정 변경 실패 시 쿠키 유지 |
-| 요청 파이프라인 (`handler.ts`, `index.ts`) | 경로 매칭→인증→입력 해석→실행 순서로 표준 CRUD·쿼리 필터·다건 수정·단일 리소스·플러그인 Operation·`?dryRun=true`·공개 옵션(`basePath`, `cookie`)을 처리하고 오류를 HTTP 응답으로 매핑한다 | 경로 오류 `404`/`405`(+`Allow`), 코어 오류 5종 → `400`·`401`·`403`·`404`·`409`, 본문 1 MiB 초과(공개 요청 포함) → `413` `PAYLOAD_TOO_LARGE`, 내부 예외 → 상세 숨김 `500` |
+| 요청 파이프라인 (`handler.ts`, `index.ts`) | 경로 매칭→인증→입력 해석→실행 순서로 표준 CRUD·쿼리 필터·다건 수정·단일 리소스·플러그인 Operation·`?dryRun=true`·공개 옵션(`basePath`, `cookie`, `onError`)을 처리하고 오류를 HTTP 응답으로 매핑한다 | 경로 오류 `404`/`405`(+`Allow`), 코어 오류 5종 → `400`·`401`·`403`·`404`·`409`, 본문 1 MiB 초과(공개 요청 포함) → `413` `PAYLOAD_TOO_LARGE`, 내부 예외 → 상세 숨김 `500`, 안전한 서버 오류 기록 |
 
 ---
 
@@ -220,11 +220,12 @@
 <details>
 <summary><strong><code>HTTP-HDL-17</code></strong> 작업 실행 중 예기치 않은 내부 오류가 나면 내부 상세를 숨기고 서버 오류(`500`)를 돌려준다</summary>
 
-- **전제**: 실행 시 `new Error("secret internal failure")`를 던지는 테스트용 플러그인 액션이 등록되어 있고 로그인된 세션 쿠키가 있다
+- **전제**: 실행 시 `new Error("secret internal failure")`를 던지는 테스트용 플러그인 액션이 등록되어 있고 로그인된 세션 쿠키가 있다. 요청 본문과 헤더에는 비밀값이 있다
 - **행동**: 해당 플러그인 액션을 `POST /api/<resource>/<action>`으로 호출한다
 - **결과**:
   - `HTTP-HDL-17.1` 상태 코드가 `500`이고 본문의 `error.code`가 `"INTERNAL_ERROR"`이다
   - `HTTP-HDL-17.2` 응답 본문에 `"secret internal failure"`가 포함되지 않는다
+  - `HTTP-HDL-17.3` 기본 `console.error`가 실패한 작업의 등록 이름과 `INTERNAL_ERROR`를 담은 안전한 서버 오류 기록을 한 번 남긴다. 원본 오류·스택·요청 URL·헤더·본문·비밀값은 전달하지 않는다.
 
 </details>
 
@@ -271,5 +272,27 @@
 - **결과**:
   - `HTTP-HDL-24.1` `spyFn`이 호출되지 않는다
   - `HTTP-HDL-24.2` 응답이 상태 `200`이고 본문 JSON에 `previewCollections: ["post", "toJSON"]`이 포함되며 `preview` 키는 제외된다
+
+</details>
+
+<details>
+<summary><strong><code>HTTP-HDL-25</code></strong> 호스트가 서버 오류 기록 방식을 지정해도 기존 오류 응답은 유지된다</summary>
+
+- **전제**: 내부 오류를 내는 핸들러에 <code>onError</code> 기록 콜백을 지정한다. 정상 기록, 동기 예외, 비동기 거절을 각각 내는 콜백이 있다.
+- **행동**: 각 핸들러로 내부 오류를 내는 작업을 호출한다.
+- **결과**:
+  - `HTTP-HDL-25.1` 각 콜백이 기본 기록과 동일한 안전한 서버 오류 기록을 한 번 받으며 기본 `console.error`는 호출하지 않는다.
+  - `HTTP-HDL-25.2` 각 응답은 기존과 같은 상세 숨김 `500 INTERNAL_ERROR` JSON이고 콜백 오류가 요청 밖으로 전파되지 않는다.
+
+</details>
+
+<details>
+<summary><strong><code>HTTP-HDL-26</code></strong> 정상적으로 거절된 요청은 내부 서버 오류로 기록하지 않는다</summary>
+
+- **전제**: 기본 기록을 쓰는 핸들러와 `onError`를 지정한 핸들러가 있다.
+- **행동**: 각 핸들러에 정상적인 도메인 오류, 없는 경로, 허용되지 않은 메서드, 본문 크기 초과로 거절될 요청을 보낸다.
+- **결과**:
+  - `HTTP-HDL-26.1` 기존의 대응하는 `4xx` 오류 응답을 반환한다.
+  - `HTTP-HDL-26.2` 기본 `console.error`와 `onError`에 내부 오류 기록을 남기지 않는다.
 
 </details>

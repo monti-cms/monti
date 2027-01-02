@@ -25,6 +25,8 @@ export interface HttpHandlerOptions {
 	 * 생성 시 오류를 던진다.
 	 */
 	cookie?: CookieOptions;
+	/** 내부 오류의 안전한 서버 기록 콜백. 생략하면 console.error로 기록한다. */
+	onError?: (event: { handler: "http"; code: "INTERNAL_ERROR"; operation: string | null }) => void | Promise<void>;
 }
 
 export type HttpHandler = (request: Request) => Promise<Response>;

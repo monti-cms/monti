@@ -33,6 +33,13 @@ const schema: Schema = {
 /** 템플릿 본문으로 쓰는 문단 하나짜리 문서. */
 const PLAIN = { blocks: [{ id: "p1", type: "paragraph", content: [{ type: "text", text: "안녕" }] }] };
 
+const explodingNote = defineWrite({
+	input: z.object({ text: z.string().optional() }),
+	run: async ({ text }) => {
+		throw new Error("secret internal failure", { cause: { text } });
+	},
+});
+
 /** 목록·생성·고유 액션과, 실행하면 내부 오류를 던지는 액션을 가진 `notes` 리소스를 더하는 테스트용 플러그인. */
 const notesPlugin: Plugin = {
 	name: "notes-plugin",
@@ -44,12 +51,8 @@ const notesPlugin: Plugin = {
 				run: async (input) => ({ id: "n2", title: input.title }),
 			}),
 			archive: defineWrite({ input: z.object({ id: z.string() }), run: async (input) => ({ archived: input.id }) }),
-			explode: defineWrite({
-				input: z.object({}),
-				run: async () => {
-					throw new Error("secret internal failure");
-				},
-			}),
+			explode: explodingNote,
+			"explode\nforged": explodingNote,
 		},
 	},
 };
@@ -65,6 +68,7 @@ const storage: StorageAdapter = {
 const cleanups: (() => Promise<void>)[] = [];
 
 afterEach(async () => {
+	vi.restoreAllMocks();
 	for (const cleanup of cleanups.splice(0).reverse()) await cleanup();
 });
 
@@ -478,12 +482,33 @@ it("HTTP-HDL-16 검증 실패·잘못된 로그인·권한 없음·없는 대상
 
 it("HTTP-HDL-17 작업 실행 중 예기치 않은 내부 오류가 나면 내부 상세를 숨기고 서버 오류(`500`)를 돌려준다", async () => {
 	const { handler, session: cookie } = await setup({ config: { plugins: [notesPlugin] } });
-	const response = await send(handler, "POST", "/api/notes/explode", { cookie });
-	const text = await response.text();
+	const logged = vi.spyOn(console, "error").mockImplementation(() => {});
+	const responses = await Promise.all([
+		handler(
+			new Request("http://localhost/api/notes/explode", {
+				method: "POST",
+				headers: { cookie, authorization: "Bearer request-secret", "content-type": "application/json" },
+				body: JSON.stringify({ text: "private note body" }),
+			}),
+		),
+		send(handler, "POST", "/api/notes/explode%0Aforged", { cookie, json: { text: "private body" } }),
+	]);
+	const texts = await Promise.all(responses.map((response) => response.text()));
 	// HTTP-HDL-17.1
-	expect([response.status, JSON.parse(text).error.code]).toEqual([500, "INTERNAL_ERROR"]);
+	expect(responses.map((response, index) => [response.status, JSON.parse(texts[index]).error.code])).toEqual([
+		[500, "INTERNAL_ERROR"],
+		[500, "INTERNAL_ERROR"],
+	]);
 	// HTTP-HDL-17.2
-	expect(text).not.toContain("secret internal failure");
+	expect(texts.join("\n")).not.toContain("secret internal failure");
+	// HTTP-HDL-17.3
+	expect({ count: logged.mock.calls.length, calls: logged.mock.calls }).toEqual({
+		count: 2,
+		calls: expect.arrayContaining([
+			[{ handler: "http", code: "INTERNAL_ERROR", operation: "notes.explode" }],
+			[{ handler: "http", code: "INTERNAL_ERROR", operation: null }],
+		]),
+	});
 });
 
 it("HTTP-HDL-18 현재 비밀번호가 틀려 관리자 계정 변경에 실패하면 세션 쿠키를 지우지 않는다", async () => {
@@ -560,4 +585,86 @@ it("HTTP-HDL-24 GET /api/config 응답 직렬화 시 preview에 toJSON 컬렉션
 		collections: ["post", "toJSON"],
 		preview: false,
 	});
+});
+
+it("HTTP-HDL-25 호스트가 서버 오류 기록 방식을 지정해도 기존 오류 응답은 유지된다", async () => {
+	const { monti, session: cookie } = await setup({ config: { plugins: [notesPlugin] } });
+	const logged = vi.spyOn(console, "error").mockImplementation(() => {});
+	let release = () => {};
+	const pending = new Promise<void>((resolve) => {
+		release = resolve;
+	});
+	const callbacks = [
+		vi.fn(() => pending),
+		vi.fn(() => {
+			throw new Error("logger secret");
+		}),
+		vi.fn(async () => {
+			throw new Error("logger secret");
+		}),
+	];
+	try {
+		const responses = await Promise.all(
+			callbacks.map((onError) => send(createHttpHandler(monti, { onError }), "POST", "/api/notes/explode", { cookie })),
+		);
+		// HTTP-HDL-25.1
+		expect({ callbacks: callbacks.map((callback) => callback.mock.calls), defaultLog: logged.mock.calls }).toEqual({
+			callbacks: callbacks.map(() => [[{ handler: "http", code: "INTERNAL_ERROR", operation: "notes.explode" }]]),
+			defaultLog: [],
+		});
+		// HTTP-HDL-25.2
+		expect(
+			await Promise.all(
+				responses.map(async (response) => ({
+					status: response.status,
+					cache: response.headers.get("cache-control"),
+					body: await response.json(),
+				})),
+			),
+		).toEqual(
+			callbacks.map(() => ({
+				status: 500,
+				cache: "no-store",
+				body: { error: { code: "INTERNAL_ERROR", message: "서버 내부 오류가 발생했다" } },
+			})),
+		);
+	} finally {
+		release();
+	}
+});
+
+it("HTTP-HDL-26 정상적으로 거절된 요청은 내부 서버 오류로 기록하지 않는다", async () => {
+	const { handler, monti, session: cookie } = await setup({ config: { plugins: [notesPlugin] } });
+	const logged = vi.spyOn(console, "error").mockImplementation(() => {});
+	const onError = vi.fn();
+	const results = [];
+	for (const current of [handler, createHttpHandler(monti, { onError })]) {
+		const requests = [
+			send(current, "POST", "/api/notes/explode", { json: { text: "private" } }),
+			send(current, "POST", "/api/notes", { cookie, json: {} }),
+			send(current, "GET", "/api/notes/private-id", { cookie }),
+			send(current, "PUT", "/api/notes", { cookie }),
+			send(current, "POST", "/api/session", { raw: paddedJson(login, 1_048_577) }),
+		];
+		results.push(
+			await Promise.all(
+				requests.map(async (request) => {
+					const response = await request;
+					return [response.status, (await bodyOf(response)).error.code];
+				}),
+			),
+		);
+	}
+	// HTTP-HDL-26.1
+	expect(results).toEqual(
+		Array(2).fill([
+			[401, "UNAUTHORIZED"],
+			[400, "BAD_REQUEST"],
+			[404, "NOT_FOUND"],
+			[405, "METHOD_NOT_ALLOWED"],
+			[413, "PAYLOAD_TOO_LARGE"],
+		]),
+	);
+	// HTTP-HDL-26.2
+	expect([logged.mock.calls, onError.mock.calls]).toEqual([[], []]);
 });

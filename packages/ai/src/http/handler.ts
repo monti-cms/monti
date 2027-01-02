@@ -37,23 +37,29 @@ export function createAiHttpHandler(options: AiHttpHandlerOptions): AiHttpHandle
 		basePath: normalizeBasePath(options.basePath),
 		cookieName: resolveCookieName(options.cookie),
 	};
+	const onError: NonNullable<AiHttpHandlerOptions["onError"]> = options.onError ?? ((event) => console.error(event));
 	return async function handle(request: Request): Promise<Response> {
+		let operation: RouteName | null = null;
 		try {
-			return await respond(context, request);
+			const url = new URL(request.url);
+			const matched = matchRoute(context.basePath, request.method, url.pathname);
+			if (matched.kind === "not_found") throw new MontiError("NOT_FOUND", "찾을 수 없는 경로입니다");
+			if (matched.kind === "method_not_allowed") return methodNotAllowedResponse(matched.allow);
+			operation = matched.name;
+			await authenticate(context, request);
+			return await dispatch(context.ai, matched.name, matched.id, url.searchParams, request);
 		} catch (error) {
-			return errorResponse(error);
+			const response = errorResponse(error);
+			if (response.status === 500) {
+				// 고정 라우트 이름만 기록해 공급자 오류·대화 내용을 숨긴다. 기록 실패나 지연은 응답과 분리한다.
+				const failedOperation = operation;
+				void Promise.resolve()
+					.then(() => onError({ handler: "ai-http", code: "INTERNAL_ERROR", operation: failedOperation }))
+					.catch(() => undefined);
+			}
+			return response;
 		}
 	};
-}
-
-/** 경로 매칭 → 세션 쿠키 인증 → 입력 검증 및 실행 순서로 요청을 처리한다. */
-async function respond(context: HandlerContext, request: Request): Promise<Response> {
-	const url = new URL(request.url);
-	const matched = matchRoute(context.basePath, request.method, url.pathname);
-	if (matched.kind === "not_found") throw new MontiError("NOT_FOUND", "찾을 수 없는 경로입니다");
-	if (matched.kind === "method_not_allowed") return methodNotAllowedResponse(matched.allow);
-	await authenticate(context, request);
-	return dispatch(context.ai, matched.name, matched.id, url.searchParams, request);
 }
 
 /** 세션 쿠키 토큰을 `monti.session.get`으로 확인한다. 없거나 유효하지 않으면 `401`이다. */
