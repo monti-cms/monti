@@ -4,7 +4,7 @@ import { MontiError } from "../../engine/errors";
 import { defineRead, defineWrite } from "../../engine/operation";
 import type { RegisteredKeyService } from "../../engine/plugins";
 import type { KeyServiceInfo, ReadContext, WriteContext } from "../../engine/types";
-import { normalizeBaseUrl } from "./base-url";
+import { normalizeKeyBaseUrl } from "../../rules";
 import { decryptSecret, encryptSecret } from "./secret";
 
 /** 키 저장소가 보여 주는 키: 비밀값은 절대 보여 주지 않는다. */
@@ -36,7 +36,7 @@ function takesBaseUrl(registered: RegisteredKeyService | undefined): boolean {
 function checkedBaseUrl(registered: RegisteredKeyService | undefined, value: string | undefined): string | undefined {
 	if (value === undefined) return undefined;
 	if (!takesBaseUrl(registered)) throw new MontiError("BAD_REQUEST", "이 서비스의 키에는 `base_url`을 줄 수 없습니다");
-	const baseUrl = normalizeBaseUrl(value);
+	const baseUrl = normalizeKeyBaseUrl(value);
 	if (baseUrl === undefined) {
 		throw new MontiError(
 			"BAD_REQUEST",

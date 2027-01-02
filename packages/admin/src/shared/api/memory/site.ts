@@ -1,4 +1,5 @@
 import { COLLECTION_ICONS } from "@monti-cms/core/icons";
+import { normalizeKeyBaseUrl } from "@monti-cms/core/rules";
 import { invalidatesEpoch, semanticOf } from "@monti-cms/core/schema-semantic";
 import { z } from "zod";
 import type {
@@ -13,7 +14,6 @@ import type {
 	CoreTemplate as Template,
 } from "../../../data/types.ts";
 import type { Fixtures } from "../../../fixtures/scenarios.ts";
-import { normalizeBaseUrl } from "../../lib/base-url.ts";
 import { AdminClientError } from "../client.ts";
 import { advanceEpoch } from "./entry-version.ts";
 import { found, type Handlers, replaced } from "./store.ts";
@@ -147,7 +147,7 @@ export const config: Handlers<"config"> = {
  */
 function checkedBaseUrl(info: KeyServiceInfo | undefined, value: string | undefined): string | undefined {
 	if (value === undefined) return undefined;
-	const baseUrl = info?.baseUrl === true ? normalizeBaseUrl(value) : undefined;
+	const baseUrl = info?.baseUrl === true ? normalizeKeyBaseUrl(value) : undefined;
 	if (baseUrl === undefined) throw new AdminClientError("BAD_REQUEST", "이 키에 쓸 수 없는 base_url이다");
 	return baseUrl;
 }

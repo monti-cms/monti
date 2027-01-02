@@ -1,8 +1,8 @@
 {
 	"$schema": "https://unpkg.com/knip@6/schema.json",
-	// The public entry is `src/index.ts`; the tests are entries through the Vitest plugin. Every other file and export must
+	// The public entries are `src/index.ts` and `src/rules.ts`; the tests are entries through the Vitest plugin. Every other file and export must
 	// be used by another file or a test.
-	"entry": ["src/index.ts"],
+	"entry": ["src/index.ts", "src/rules.ts"],
 	"project": ["src/**/*.ts"],
 	// 코드만 본다: 쓰지 않는 파일 · export · 타입 · enum 멤버와 두 번 적은 export. 의존성은 보지 않는다.
 	"include": ["files", "exports", "nsExports", "types", "nsTypes", "enumMembers", "duplicates"]
