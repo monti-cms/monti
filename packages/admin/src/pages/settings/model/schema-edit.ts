@@ -43,6 +43,18 @@ export function pathIn(branch: string | undefined, key: string): string {
 	return branch === undefined ? key : `${branch}.${key}`;
 }
 
+/** 모든 필드(조건부 하위 필드 포함)의 자리. */
+export function fieldPlaces(collection: string, fields: Readonly<Fields>, branch?: string): FieldPlace[] {
+	return Object.entries(fields).flatMap(([key, field]) => {
+		const path = pathIn(branch, key);
+		const inner = field.type === "conditional" ? Object.entries(field.options) : [];
+		return [
+			{ collection, path },
+			...inner.flatMap(([name, { fields: subfields }]) => fieldPlaces(collection, subfields, pathIn(path, name))),
+		];
+	});
+}
+
 /** 제 것인 값. 물려받은 이름(`constructor`)은 없는 것으로 본다. */
 export function own<T>(record: Readonly<Record<string, T>> | undefined, key: string): T | undefined {
 	return record !== undefined && Object.hasOwn(record, key) ? record[key] : undefined;

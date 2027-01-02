@@ -1,5 +1,6 @@
 import type { CollectionIcon } from "@monti-cms/core/icons";
 import type { Collection, Field } from "../../../data/types.ts";
+import { fieldAttributes } from "./field-attributes.ts";
 import type { FieldType } from "./schema-edit.ts";
 import { type KeyProblem, validateBranchName } from "./schema-keys.ts";
 
@@ -32,7 +33,7 @@ export interface FieldDraft {
 }
 
 /** 여러 개를 고를 수 있는 종류. */
-export const hasMany = (type: FieldType): boolean => type === "select" || type === "media" || type === "relation";
+export const hasMany = fieldAttributes.many.applies;
 
 export const EMPTY_COLLECTION_DRAFT: CollectionDraft = { label: "", key: "", description: "", body: true };
 
@@ -45,22 +46,17 @@ export function emptyFieldDraft(to: string): FieldDraft {
 	return { ...blank, type: "text", required: false, many: false, to, options: [] };
 }
 
-function optionNamesOf(field: Field): readonly string[] {
-	if (field.type === "select") return field.options;
-	return field.type === "conditional" ? Object.keys(field.options) : [];
-}
-
 export function fieldDraftOf(key: string, field: Field): FieldDraft {
 	return {
 		type: field.type,
-		label: field.label ?? "",
+		label: fieldAttributes.label.value(field),
 		key,
-		description: field.description ?? "",
-		required: field.required === true,
-		many: "many" in field && field.many === true,
-		to: field.type === "relation" ? field.to : "",
-		max: field.type === "text" && field.max !== undefined ? String(field.max) : "",
-		options: optionNamesOf(field),
+		description: fieldAttributes.description.value(field),
+		required: fieldAttributes.required.value(field),
+		many: fieldAttributes.many.value(field),
+		to: fieldAttributes.to.value(field) ?? "",
+		max: String(fieldAttributes.max.value(field) ?? ""),
+		options: fieldAttributes.options.value(field),
 		pending: "",
 	};
 }
@@ -102,7 +98,8 @@ export function fieldFromDraft(draft: FieldDraft, saved?: Field): Field {
 	if (type === "select") return { ...meta, type, ...many, options: [...draft.options] };
 	if (type === "media") return { ...meta, type, ...many };
 	if (type === "relation") return { ...meta, type, to: draft.to, ...many };
-	if (type !== "conditional") return { ...meta, type };
+	if (type === "number" || type === "boolean" || type === "date") return { ...meta, type };
+	if (type !== "conditional") throw new Error(`지원하지 않는 필드 종류: ${type satisfies never}`);
 	const branches = saved?.type === "conditional" ? saved.options : {};
 	const options = draft.options.map((name) => [name, Object.hasOwn(branches, name) ? branches[name] : { fields: {} }]);
 	return { ...meta, type, options: Object.fromEntries(options) };

@@ -12,6 +12,7 @@ import {
 import { type ReactNode, useId } from "react";
 import type { Field as SchemaField } from "../../../../data/types.ts";
 import { useMessages } from "../../../../shared/i18n/i18n.tsx";
+import { fieldAttributes } from "../../model/field-attributes.ts";
 import { emptyFieldDraft, type FieldDraft, hasMany, withType } from "../../model/schema-draft.ts";
 import {
 	type Collections,
@@ -48,10 +49,12 @@ function FixedDetails({
 			<DetailItem label={m.key} mono>
 				{fieldKey}
 			</DetailItem>
-			<DetailItem label={m.type}>{m.types[field.type]}</DetailItem>
-			{field.type === "relation" ? <DetailItem label={m.target}>{nameOf(collections, field.to)}</DetailItem> : null}
+			<DetailItem label={m[fieldAttributes.type.labelKey]}>{m.types[field.type]}</DetailItem>
+			{field.type === "relation" ? (
+				<DetailItem label={m[fieldAttributes.to.labelKey]}>{nameOf(collections, field.to)}</DetailItem>
+			) : null}
 			{hasMany(field.type) ? (
-				<DetailItem label={m.many}>{"many" in field && field.many ? m.yes : m.no}</DetailItem>
+				<DetailItem label={m[fieldAttributes.many.labelKey]}>{"many" in field && field.many ? m.yes : m.no}</DetailItem>
 			) : null}
 		</DetailList>
 	);
@@ -62,7 +65,7 @@ function RequiredSwitch({ editor: { draft, pending, change } }: { editor: FormEd
 	return (
 		<Switch
 			layout="row"
-			label={m.required}
+			label={m[fieldAttributes.required.labelKey]}
 			checked={draft.required}
 			disabled={pending}
 			onCheckedChange={(required) => change({ required })}
@@ -82,7 +85,7 @@ function MaxField({ editor: { draft, errors, pending, change } }: { editor: Form
 	const m = useMessages().settings.collections;
 	if (draft.type !== "text") return null;
 	return (
-		<Field label={m.max} error={errors.max && m.problems.max}>
+		<Field label={m[fieldAttributes.max.labelKey]} error={errors.max && m.problems.max}>
 			<Input
 				inputMode="numeric"
 				value={draft.max}
@@ -167,7 +170,7 @@ export function FieldCreatePanel({
 			}
 		>
 			<EditorForm editor={editor} id={formId} hasTargetField onSubmit={submit}>
-				<Field label={m.type}>
+				<Field label={m[fieldAttributes.type.labelKey]}>
 					<Select
 						value={draft.type}
 						disabled={pending}
@@ -177,7 +180,7 @@ export function FieldCreatePanel({
 				</Field>
 				<IdentityFields editor={editor} withKey />
 				{draft.type === "relation" ? (
-					<Field label={m.target} error={errors.to && m.problems.target}>
+					<Field label={m[fieldAttributes.to.labelKey]} error={errors.to && m.problems.target}>
 						<Select
 							value={draft.to}
 							disabled={pending}
@@ -192,7 +195,7 @@ export function FieldCreatePanel({
 				{hasMany(draft.type) ? (
 					<Switch
 						layout="row"
-						label={m.many}
+						label={m[fieldAttributes.many.labelKey]}
 						checked={draft.many}
 						disabled={pending}
 						onCheckedChange={(many) => change({ many })}
@@ -222,13 +225,17 @@ export function FieldReadPanel({
 				<StackSection>
 					{field.description ? <p className="m-0 text-type-control">{field.description}</p> : null}
 					<DetailList>
-						<DetailItem label={m.required}>{field.required ? m.yes : m.no}</DetailItem>
+						<DetailItem label={m[fieldAttributes.required.labelKey]}>{field.required ? m.yes : m.no}</DetailItem>
 						{field.type === "text" && field.max !== undefined ? (
-							<DetailItem label={m.max}>{m.maxChars(field.max)}</DetailItem>
+							<DetailItem label={m[fieldAttributes.max.labelKey]}>{m.maxChars(field.max)}</DetailItem>
 						) : null}
-						{field.type === "select" ? <DetailItem label={m.option.list}>{field.options.join(", ")}</DetailItem> : null}
+						{field.type === "select" ? (
+							<DetailItem label={m[fieldAttributes.options.labelKey].list}>{field.options.join(", ")}</DetailItem>
+						) : null}
 						{field.type === "conditional" ? (
-							<DetailItem label={m.branch.list}>{Object.keys(field.options).join(", ")}</DetailItem>
+							<DetailItem label={m[fieldAttributes.options.branchLabelKey].list}>
+								{Object.keys(field.options).join(", ")}
+							</DetailItem>
 						) : null}
 					</DetailList>
 				</StackSection>
