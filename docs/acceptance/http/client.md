@@ -183,6 +183,18 @@
 </details>
 
 <details>
+<summary><strong><code>HTTP-CLI-37</code></strong> 식별자가 필요한 코어 <code>get</code>은 문자열 <code>id</code> 없이 호출하면 요청 전에 거절한다</summary>
+
+- **전제**: 실제 PostgreSQL과 `startMonti`·`createHttpHandler`를 호출 횟수를 세는 메모리 `fetch`로 연결하고 로그인했다. 서로 다른 발행 글 두 개, 번역 하나, 활성 미디어·템플릿·휴지통 항목 각 하나와 단일 조회 플러그인이 있다
+- **행동**: JavaScript에서 `entries.get`·`media.get`·`templates.get`·`trash.get`·`translationStatus.get`을 각각 인자 없이, 빈 객체, 숫자 또는 `null`인 `id`로 호출하고, `entries.get({ collection, locale, slug })`도 호출한다. 이어서 각 리소스의 정상 ID 조회·목록 조회와 `schema.get()`·`config.get()`·`session.get()`·플러그인의 단일 조회를 실행한다
+- **결과**:
+  - `HTTP-CLI-37.1` 잘못된 입력은 모두 `status: 400`, `code: "BAD_REQUEST"`인 `HttpClientError`로 거절된다
+  - `HTTP-CLI-37.2` 잘못된 호출 동안 `fetch`는 한 번도 호출되지 않는다
+  - `HTTP-CLI-37.3` 각 정상 ID 조회는 지정한 항목, 목록 조회는 해당 리소스의 목록을 돌려주고, 코어와 플러그인의 단일 조회는 정상 값을 그대로 돌려준다
+
+</details>
+
+<details>
 <summary><strong><code>HTTP-CLI-14</code></strong> 목록 조회 조건에 빈 배열이나 객체·<code>null</code>이 섞인 배열이 있으면 요청을 보내기 전에 막는다</summary>
 
 - **전제**: 호출 횟수를 세는 커스텀 `fetch`로 `createHttpClient()`를 만들었다

@@ -90,6 +90,16 @@ type HttpResources<M> = {
 	[R in Exclude<keyof M, EngineMethodKey>]: HttpResource<R, M[R]>;
 };
 
+/** 코어 HTTP 조회 가운데 입력에 문자열 `id`가 반드시 필요한 리소스 이름들. */
+type CoreHttpResources = HttpResources<Monti>;
+export type CoreIdGetResource = {
+	[R in keyof CoreHttpResources]: CoreHttpResources[R] extends { get: (input: infer I, ...args: never[]) => unknown }
+		? [I] extends [{ id: string }]
+			? R
+			: never
+		: never;
+}[keyof CoreHttpResources];
+
 /** `M["dryRun"]` 콜백이 받는 쓰기 전용 클라이언트 타입을 추출한다. */
 type DryRunTarget<M> = M extends {
 	dryRun<T>(fn: (tx: infer W, ...args: unknown[]) => Promise<T>): Promise<T>;
