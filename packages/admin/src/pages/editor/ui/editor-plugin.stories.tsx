@@ -14,6 +14,7 @@ import {
 	type PluginEntryWrite,
 } from "../../../entities/plugin/plugin.ts";
 import { PluginsProvider } from "../../../entities/plugin/ui/plugins-provider.tsx";
+import { prefersReducedMotion, withMotion } from "../../../fixtures/motion.ts";
 import type { AdminClient } from "../../../shared/api/client.ts";
 import { BASE_TIME, ENTRY_ID, PUBLISHED_ID, seedFixtures } from "./story-fixtures.ts";
 import { EditorHarness, findBody, isSaved, line, press, pressSave, putCaret } from "./story-harness.tsx";
@@ -274,6 +275,7 @@ export const EditorViewFocus: Story = {
 	parameters: {
 		viewport: { options: { desktop: { name: "1440×900", styles: { width: "1440px", height: "900px" } } } },
 	},
+	beforeEach: withMotion,
 	render: editor([statusHistory], ENTRY_ID),
 	play: async () => {
 		await titleBox();
@@ -284,7 +286,10 @@ export const EditorViewFocus: Story = {
 		const menu = screen.getByRole("menu");
 		const opened = placeOf(menu);
 		await userEvent.click(item);
-		expect(await watchClosing(menu)).toEqual({ places: [opened], isViewEarly: false });
+		const { places, isViewEarly } = await watchClosing(menu);
+		// 움직임 줄이기에서는 메뉴가 곧바로 사라져 잰 자리가 없을 수 있다.
+		const expected = prefersReducedMotion() && places.length === 0 ? [] : [opened];
+		expect({ places, isViewEarly }).toEqual({ places: expected, isViewEarly: false });
 		const back = await screen.findByRole("button", { name: "초안으로 돌아가기" });
 		expect(back).toHaveFocus();
 		await userEvent.keyboard("{Enter}");
