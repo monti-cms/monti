@@ -112,7 +112,7 @@ it("INB-ADM-4 관리자 언어가 영어면 상태와 보기 방식도 영어다
 	await expect
 		.poll(() =>
 			page
-				.getByRole("menuitem")
+				.getByRole("menuitemradio")
 				.elements()
 				.map((item) => item.textContent),
 		)

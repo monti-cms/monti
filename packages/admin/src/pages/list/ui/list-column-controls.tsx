@@ -1,5 +1,5 @@
 import { Button, CountBadge, Divider, Icon, Popover, PopoverItem } from "@monti-cms/ui";
-import { ArrowDown, ArrowUp, Check, ChevronDown } from "lucide-react";
+import { ArrowDown, ArrowUp, ChevronDown } from "lucide-react";
 import { useState } from "react";
 import { useMessages } from "../../../shared/i18n/i18n.tsx";
 import type { ActiveFilterChip } from "../../../shared/ui/data-table.tsx";
@@ -123,19 +123,17 @@ export function ColumnFilterPopover({
 				{showSort ? (
 					<div className="flex flex-col gap-1.5">
 						<div className="flex flex-col gap-0.5">
-							<PopoverItem selected={isSorted && sortOrder === "asc"} onClick={() => pickSort("asc")}>
+							<PopoverItem selected={isSorted && sortOrder === "asc"} indicator="check" onClick={() => pickSort("asc")}>
 								<Icon icon={ArrowUp} size="sm" />
 								<span className="flex-1 text-start">{m.list.sortAsc}</span>
-								<span className="inline-flex w-4 shrink-0 justify-end">
-									{isSorted && sortOrder === "asc" ? <Icon icon={Check} size="sm" /> : null}
-								</span>
 							</PopoverItem>
-							<PopoverItem selected={isSorted && sortOrder === "desc"} onClick={() => pickSort("desc")}>
+							<PopoverItem
+								selected={isSorted && sortOrder === "desc"}
+								indicator="check"
+								onClick={() => pickSort("desc")}
+							>
 								<Icon icon={ArrowDown} size="sm" />
 								<span className="flex-1 text-start">{m.list.sortDesc}</span>
-								<span className="inline-flex w-4 shrink-0 justify-end">
-									{isSorted && sortOrder === "desc" ? <Icon icon={Check} size="sm" /> : null}
-								</span>
 							</PopoverItem>
 						</div>
 						<Divider />

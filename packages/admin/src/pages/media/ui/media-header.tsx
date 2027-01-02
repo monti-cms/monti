@@ -1,5 +1,5 @@
-import { Button, Icon, Menu, MenuItem, PageHeader, SegmentedControl } from "@monti-cms/ui";
-import { Check, ChevronDown, LayoutGrid, List as ListIcon, Upload } from "lucide-react";
+import { Button, Icon, Menu, MenuRadioGroup, MenuRadioItem, PageHeader, SegmentedControl } from "@monti-cms/ui";
+import { ChevronDown, LayoutGrid, List as ListIcon, Upload } from "lucide-react";
 import { useRef } from "react";
 import type { Folder } from "../../../data/types.ts";
 import { FolderHeaderTitle } from "../../../entities/folder/ui/folder-header-title.tsx";
@@ -61,6 +61,12 @@ export function MediaHeader({
 		return dir === "asc" ? m.media.sortOldestOption : m.media.sortNewestOption;
 	};
 
+	const sortOptions = [
+		{ value: "created_at:desc", sort: "created_at", order: "desc", label: m.media.sortNewestOption },
+		{ value: "filename:asc", sort: "filename", order: "asc", label: m.media.sortNameOption },
+		{ value: "size:desc", sort: "size", order: "desc", label: m.media.sortSizeOption },
+	] as const;
+
 	return (
 		<PageHeader
 			title={
@@ -94,24 +100,19 @@ export function MediaHeader({
 									</Button>
 								}
 							>
-								<MenuItem onClick={() => onSelectSort("created_at", "desc")}>
-									<span className="flex-1">{m.media.sortNewestOption}</span>
-									<span className="inline-flex w-4 shrink-0 justify-end">
-										{sort === "created_at" && order === "desc" ? <Icon icon={Check} size="sm" /> : null}
-									</span>
-								</MenuItem>
-								<MenuItem onClick={() => onSelectSort("filename", "asc")}>
-									<span className="flex-1">{m.media.sortNameOption}</span>
-									<span className="inline-flex w-4 shrink-0 justify-end">
-										{sort === "filename" && order === "asc" ? <Icon icon={Check} size="sm" /> : null}
-									</span>
-								</MenuItem>
-								<MenuItem onClick={() => onSelectSort("size", "desc")}>
-									<span className="flex-1">{m.media.sortSizeOption}</span>
-									<span className="inline-flex w-4 shrink-0 justify-end">
-										{sort === "size" && order === "desc" ? <Icon icon={Check} size="sm" /> : null}
-									</span>
-								</MenuItem>
+								<MenuRadioGroup
+									value={`${sort}:${order}`}
+									onValueChange={(value: string) => {
+										const selected = sortOptions.find((option) => option.value === value);
+										if (selected) onSelectSort(selected.sort, selected.order);
+									}}
+								>
+									{sortOptions.map((option) => (
+										<MenuRadioItem key={option.value} value={option.value}>
+											{option.label}
+										</MenuRadioItem>
+									))}
+								</MenuRadioGroup>
 							</Menu>
 						</>
 					) : null}

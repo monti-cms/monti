@@ -1,9 +1,16 @@
 import { Button as ButtonPrimitive } from "@base-ui/react/button";
-import { Menu as MenuPrimitive } from "@base-ui/react/menu";
-import { Check, ChevronDown } from "lucide-react";
+import { ChevronDown } from "lucide-react";
 import { buttonVariants } from "../components/ui/button.tsx";
-import { DropdownMenu, DropdownMenuContent, DropdownMenuTrigger, MENU_ITEM } from "../components/ui/dropdown-menu.tsx";
-import { Icon, MenuItem, MenuSeparator, type PublishStatus, Submenu } from "../foundation.ts";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuTrigger } from "../components/ui/dropdown-menu.tsx";
+import {
+	Icon,
+	MenuItem,
+	MenuRadioGroup,
+	MenuRadioItem,
+	MenuSeparator,
+	type PublishStatus,
+	Submenu,
+} from "../foundation.ts";
 import { countLabel } from "../lib/translation.ts";
 import { cn } from "../lib/utils.ts";
 import { STATUS_LABELS, StatusGlyph } from "../primitives/status-dot.tsx";
@@ -102,7 +109,7 @@ export function LocaleMenu({
 				}
 			/>
 			<DropdownMenuContent align="start">
-				<MenuPrimitive.RadioGroup value={value} onValueChange={(code: string) => onValueChange(code)}>
+				<MenuRadioGroup value={value} onValueChange={(code: string) => onValueChange(code)}>
 					{present.map((locale) => (
 						<LocaleRow
 							key={locale.code}
@@ -111,7 +118,7 @@ export function LocaleMenu({
 							statusSlot={!site}
 						/>
 					))}
-				</MenuPrimitive.RadioGroup>
+				</MenuRadioGroup>
 				{onAdd && missing.length > 0 ? (
 					<>
 						<MenuSeparator />
@@ -156,7 +163,7 @@ function LocaleRow({
 }) {
 	const outdated = locale.outdated ?? 0;
 	return (
-		<MenuPrimitive.RadioItem value={locale.code} closeOnClick data-slot="locale-menu-item" className={MENU_ITEM}>
+		<MenuRadioItem value={locale.code} data-slot="locale-menu-item">
 			{statusSlot ? (
 				<span data-slot="locale-menu-status" className="flex w-3 flex-none items-center justify-center">
 					{locale.status ? (
@@ -179,9 +186,6 @@ function LocaleRow({
 					{countLabel(outdated)}
 				</span>
 			) : null}
-			<MenuPrimitive.RadioItemIndicator className="ms-auto flex size-4 flex-none items-center justify-center">
-				<Check className="size-4" strokeWidth={1.75} aria-hidden="true" />
-			</MenuPrimitive.RadioItemIndicator>
-		</MenuPrimitive.RadioItem>
+		</MenuRadioItem>
 	);
 }

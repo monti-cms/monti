@@ -1,4 +1,5 @@
 import { Popover as PopoverPrimitive } from "@base-ui/react/popover";
+import { Check } from "lucide-react";
 import { type ComponentProps, type ReactElement, type ReactNode, useRef } from "react";
 import { useOverlayHost } from "../../lib/overlay-host.tsx";
 import { POPUP_POSITIONER } from "../../lib/popup.ts";
@@ -7,17 +8,20 @@ import { cn, focusRing } from "../../lib/utils.ts";
 // shadcn/ui(base-nova) popover(PopoverTrigger · PopoverContent · PopoverTitle)를 한 부품으로 묶었다.
 
 export interface PopoverItemProps extends Omit<ComponentProps<"button">, "className" | "style"> {
-	/** 현재 선택된 항목 강조. */
+	/** 선택 상태를 강조하고 버튼의 눌림 상태로 알린다. */
 	selected?: boolean;
+	/** 현재 선택된 항목의 오른쪽 체크 표시. */
+	indicator?: "check";
 }
 
 /** 둥근 사각 팝오버 안에서 쓰는 메뉴형 선택 항목(`rounded-control`, MenuItem과 같은 모서리). */
-export function PopoverItem({ selected, type = "button", children, ...props }: PopoverItemProps) {
+export function PopoverItem({ selected, indicator, type = "button", children, ...props }: PopoverItemProps) {
 	return (
 		<button
 			type={type}
 			data-slot="popover-item"
 			data-selected={selected || undefined}
+			aria-pressed={selected}
 			className={cn(
 				"state-layer flex h-8.5 w-full shrink-0 cursor-pointer select-none items-center gap-2 rounded-control px-2.5 text-start font-sans text-ink text-type-menu outline-none disabled:pointer-events-none disabled:opacity-40 data-[selected]:bg-fill data-[selected]:font-semibold",
 				focusRing,
@@ -25,6 +29,11 @@ export function PopoverItem({ selected, type = "button", children, ...props }: P
 			{...props}
 		>
 			{children}
+			{indicator === "check" ? (
+				<span aria-hidden="true" className="ms-auto inline-flex w-4 shrink-0 justify-end">
+					{selected ? <Check className="size-3.5" strokeWidth={1.75} aria-hidden="true" /> : null}
+				</span>
+			) : null}
 		</button>
 	);
 }

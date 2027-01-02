@@ -297,7 +297,7 @@ export const FolderNavigation: Story = {
 			expect(canvas.queryByRole("link", { name: "root.png" })).not.toBeInTheDocument();
 		});
 		await userEvent.click(canvas.getByRole("button", { name: "표지" }));
-		await userEvent.click(await within(document.body).findByRole("menuitem", { name: "문서" }));
+		await userEvent.click(await within(document.body).findByRole("menuitemradio", { name: "문서" }));
 		await waitForMenuClosed();
 		await waitFor(() => {
 			// ADM-MED-2.2
@@ -449,7 +449,7 @@ export const FilterByKind: Story = {
 		const canvas = within(canvasElement);
 		await canvas.findByRole("link", { name: "data.csv" });
 		await userEvent.click(canvas.getByRole("button", { name: "종류" }));
-		await userEvent.click(await within(document.body).findByRole("menuitem", { name: "이미지" }));
+		await userEvent.click(await within(document.body).findByRole("menuitemradio", { name: "이미지" }));
 		await waitForMenuClosed();
 		await waitFor(() => {
 			// ADM-MED-6.1
@@ -532,7 +532,7 @@ export const SortFiles: Story = {
 		const canvas = within(canvasElement);
 		await canvas.findByRole("link", { name: "big.png" });
 		await userEvent.click(canvas.getByRole("button", { name: "정렬 기준" }));
-		await userEvent.click(await within(document.body).findByRole("menuitem", { name: "크기 · 큰 순" }));
+		await userEvent.click(await within(document.body).findByRole("menuitemradio", { name: "크기 · 큰 순" }));
 		await waitForMenuClosed();
 		await waitFor(() => {
 			// ADM-MED-8.1
@@ -1106,7 +1106,7 @@ export const RegressionSortClearsSelection: Story = {
 		// 화면 밖의 타일은 그려지지 않으므로, 불러온 파일 전체를 세는 일괄 작업 막대로 본다.
 		await canvas.findByText("1개 선택");
 		await userEvent.click(canvas.getByRole("button", { name: "정렬 기준" }));
-		await userEvent.click(await within(document.body).findByRole("menuitem", { name: "크기 · 큰 순" }));
+		await userEvent.click(await within(document.body).findByRole("menuitemradio", { name: "크기 · 큰 순" }));
 		// 타일이 많아 소프트웨어로 그리는 시험용 브라우저에서는 메뉴가 닫히는 움직임이 1초를 넘긴다.
 		await waitFor(() => expect(document.querySelector('[role="menu"]')).toBeNull(), { timeout: 5000 });
 		await scrollToEnd();

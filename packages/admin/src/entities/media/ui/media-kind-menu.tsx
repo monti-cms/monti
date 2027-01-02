@@ -1,5 +1,5 @@
-import { Button, Icon, Menu, MenuItem } from "@monti-cms/ui";
-import { Check, ChevronDown } from "lucide-react";
+import { Button, Icon, Menu, MenuRadioGroup, MenuRadioItem } from "@monti-cms/ui";
+import { ChevronDown } from "lucide-react";
 import { useMessages } from "../../../shared/i18n/i18n.tsx";
 import type { MediaKind } from "../model/media-file.ts";
 import { MEDIA_KIND_OPTIONS, mediaKindOptionLabel } from "../model/media-kind.ts";
@@ -23,14 +23,13 @@ export function MediaKindMenu({ kind, size = "md", onSelectKind }: MediaKindMenu
 				</Button>
 			}
 		>
-			{MEDIA_KIND_OPTIONS.map((option) => (
-				<MenuItem key={option} onClick={() => onSelectKind(option)}>
-					<span className="flex-1">{mediaKindOptionLabel(m, option)}</span>
-					<span className="inline-flex w-4 shrink-0 justify-end">
-						{option === kind ? <Icon icon={Check} size="sm" /> : null}
-					</span>
-				</MenuItem>
-			))}
+			<MenuRadioGroup value={kind} onValueChange={(option: MediaKind | "all") => onSelectKind(option)}>
+				{MEDIA_KIND_OPTIONS.map((option) => (
+					<MenuRadioItem key={option} value={option}>
+						{mediaKindOptionLabel(m, option)}
+					</MenuRadioItem>
+				))}
+			</MenuRadioGroup>
 		</Menu>
 	);
 }

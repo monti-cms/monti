@@ -1,5 +1,5 @@
 import { Menu as MenuPrimitive } from "@base-ui/react/menu";
-import { ChevronRight } from "lucide-react";
+import { Check, ChevronRight } from "lucide-react";
 import {
 	type ComponentProps,
 	createContext,
@@ -129,6 +129,35 @@ export function MenuItem({ danger, trail, onAfterClose, onClick, children, ...pr
 				</span>
 			) : null}
 		</MenuPrimitive.Item>
+	);
+}
+
+export type MenuRadioGroupProps = Omit<MenuPrimitive.RadioGroup.Props, "className" | "style">;
+
+/** 메뉴 안에서 하나를 고르는 항목 묶음. */
+export function MenuRadioGroup(props: MenuRadioGroupProps) {
+	return <MenuPrimitive.RadioGroup data-slot="dropdown-menu-radio-group" {...props} />;
+}
+
+export type MenuRadioItemProps = Omit<MenuPrimitive.RadioItem.Props, "className" | "style">;
+
+/** 현재 선택을 보조기기에도 알리고, 체크 자리를 모든 항목의 오른쪽 끝에 둔다. */
+export function MenuRadioItem({ closeOnClick = true, children, ...props }: MenuRadioItemProps) {
+	return (
+		<MenuPrimitive.RadioItem
+			data-slot="dropdown-menu-radio-item"
+			className={MENU_ITEM}
+			closeOnClick={closeOnClick}
+			{...props}
+		>
+			{menuLabel(children)}
+			<MenuPrimitive.RadioItemIndicator
+				keepMounted
+				className="ms-auto flex size-4 flex-none items-center justify-center data-unchecked:invisible"
+			>
+				<Check className="size-4" strokeWidth={1.75} aria-hidden="true" />
+			</MenuPrimitive.RadioItemIndicator>
+		</MenuPrimitive.RadioItem>
 	);
 }
 

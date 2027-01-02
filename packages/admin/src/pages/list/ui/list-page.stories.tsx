@@ -493,7 +493,7 @@ export const FolderNavigationAndJump: Story = {
 		expect(canvas.getByRole("button", { name: "안내" })).toBeVisible();
 
 		await userEvent.click(canvas.getByRole("button", { name: "안내" }));
-		await userEvent.click(await within(document.body).findByRole("menuitem", { name: "소식" }));
+		await userEvent.click(await within(document.body).findByRole("menuitemradio", { name: "소식" }));
 		// ADM-LST-4.2
 		expect(await canvas.findByRole("link", { name: "소식 글" })).toBeVisible();
 		// ADM-LST-4.2

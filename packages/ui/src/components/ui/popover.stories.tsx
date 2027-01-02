@@ -1,4 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
+import { useState } from "react";
 import { expect, screen, waitFor } from "storybook/test";
 import { Button } from "./button.tsx";
 import { Checkbox } from "./checkbox.tsx";
@@ -111,5 +112,32 @@ export const Items: Story = {
 
 		await userEvent.keyboard("{Enter}");
 		await waitFor(() => expect(screen.getByRole("button", { name: "형광펜" })).toHaveFocus());
+	},
+};
+
+function ToggleChoices() {
+	const [checked, setChecked] = useState(false);
+	return (
+		<Popover trigger={<Button>조건 고르기</Button>} label="조건">
+			<PopoverItem selected={checked} indicator="check" onClick={() => setChecked((value) => !value)}>
+				조건 선택
+			</PopoverItem>
+		</Popover>
+	);
+}
+
+export const ToggleSelection: Story = {
+	name: "선택 항목: 키보드로 고르고 해제한다",
+	render: () => <ToggleChoices />,
+	play: async ({ canvas, userEvent }) => {
+		const trigger = canvas.getByRole("button", { name: "조건 고르기" });
+		trigger.focus();
+		await userEvent.keyboard("{Enter}");
+		const item = await screen.findByRole("button", { name: "조건 선택", pressed: false });
+		await waitFor(() => expect(item).toHaveFocus());
+		await userEvent.keyboard("[Space]");
+		await expect(screen.getByRole("button", { name: "조건 선택", pressed: true })).toBeVisible();
+		await userEvent.keyboard("[Space]");
+		await expect(screen.getByRole("button", { name: "조건 선택", pressed: false })).toBeVisible();
 	},
 };
