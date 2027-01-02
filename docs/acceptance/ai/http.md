@@ -6,7 +6,7 @@
 |---|---|---|
 | 경로 매칭·옵션 (`input.ts`, `protocol.ts`) | `basePath`(기본 `"/api/ai"`, 루트 `""`·`"/"`, 끝 슬래시 제거), 퍼센트 디코딩, 8개 고정 라우트와 HTTP 메서드 대소문자 무관(`"patch"` 포함) 매칭을 처리한다 | 잘못된 `cookie.name`·`basePath`(`?`·`#`) 생성 거절, 없는 경로·접두 경계 위반 `404`, 메서드 불일치 `405` + `Allow`, 잘못된 퍼센트 인코딩 `400` |
 | 세션 인증 (`handler.ts`) | 모든 AI 요청에서 `Cookie` 헤더의 세션 쿠키를 `monti.session.get`으로 검증한다 | 쿠키 없음·만료·위조 토큰 시 `ai.*` 호출 없이 `401 UNAUTHORIZED` |
-| 입력 검증·실행·SSE (`handler.ts`, `input.ts`) | `settings`, `models?keyId=...`, `conversations`, `run`(저장형·승인 재개·임시 대화 AI SDK SSE 스트림)을 실행하고 `request.signal`을 전달하며 모든 응답에 `Cache-Control: no-store`를 붙인다 | 비-JSON `Content-Type`·깨진/비객체 JSON·엄격 스키마 위반(모르는 키·분기 혼합)·허용되지 않은 쿼리 `400`, 1 MiB 초과 본문 `413 PAYLOAD_TOO_LARGE`, 동시 실행 등 스트림 전 `MontiError` → `400`~`409` JSON, 내부 예외 → 상세 숨김 `500` |
+| 입력 검증·실행·SSE (`handler.ts`, `input.ts`) | `settings`, `models?keyId=...`, `conversations`, `run`(저장형·승인 재개·임시 대화 AI SDK SSE 스트림)을 실행하고 `request.signal`을 전달하며 모든 응답에 `Cache-Control: no-store`를 붙인다 | 비-JSON `Content-Type`·깨진/비객체 JSON·엄격 스키마 위반(모르는 키·분기 혼합)·허용되지 않은 쿼리 `400`, 1 MiB 초과 본문 `413 PAYLOAD_TOO_LARGE`, 동시 실행 등 스트림 전 `MontiError` → `400`~`409` JSON, 내부 예외 → 상세 숨김 `500`, 안전한 서버 오류 기록 |
 
 > **공통 계약**: `http/`는 `@monti-cms/ai` 본체의 `db/`·`providers/`·`tools/`를 직접 import하지 않으며 `.dependency-cruiser.cjs`로 자동 검증한다. 모든 응답(성공 JSON·`204`·SSE·오류)은 `Cache-Control: no-store` 헤더를 포함한다.
 
@@ -310,12 +310,35 @@
 <details>
 <summary><strong><code>AI-HTTP-27</code></strong> 예기치 않은 내부 오류가 나면 원문과 비밀값을 숨기고 내부 오류 JSON을 돌려준다</summary>
 
-- **전제**: `ai.settings.get`이 `"db-secret-token leak"` 메시지의 일반 `Error`를 던지도록 만든 핸들러와 유효한 세션 쿠키가 있다
-- **행동**: 세션 쿠키를 실어 `GET /api/ai/settings`를 호출한다
+- **전제**: `ai.settings.get`이 `"db-secret-token leak"` 메시지의 일반 `Error`를 던지도록 만든 핸들러와 유효한 세션 쿠키가 있다. 비밀값을 담은 쿼리나 본문을 받는 AI 작업도 예기치 않은 오류를 던진다
+- **행동**: 세션 쿠키를 실어 각 실패하는 AI 작업을 호출한다
 - **결과**:
   - `AI-HTTP-27.1` 상태 코드가 `500`이다
   - `AI-HTTP-27.2` `cache-control`이 `"no-store"`이다
   - `AI-HTTP-27.3` 응답 본문의 `error.code`가 `"INTERNAL_ERROR"`이다
   - `AI-HTTP-27.4` 응답 본문에 `"db-secret-token"`이 포함되지 않는다
+  - `AI-HTTP-27.5` 기본 `console.error`가 각 실패한 AI 작업의 등록 이름과 `INTERNAL_ERROR`를 담은 안전한 서버 오류 기록을 한 번씩 남긴다. 원본 오류·스택·요청 URL·헤더·본문·비밀값은 전달하지 않는다.
+
+</details>
+
+<details>
+<summary><strong><code>AI-HTTP-28</code></strong> 호스트가 서버 오류 기록 방식을 지정해도 기존 오류 응답은 유지된다</summary>
+
+- **전제**: 스트림을 열기 전에 내부 오류를 내는 핸들러에 `onError` 기록 콜백을 지정한다. 정상 기록, 동기 예외, 비동기 거절을 각각 내는 콜백이 있다.
+- **행동**: 각 핸들러로 내부 오류를 내는 AI 작업을 호출한다.
+- **결과**:
+  - `AI-HTTP-28.1` 각 콜백이 기본 기록과 동일한 안전한 서버 오류 기록을 한 번 받으며 기본 `console.error`는 호출하지 않는다.
+  - `AI-HTTP-28.2` 각 응답은 기존과 같은 상세 숨김 `500 INTERNAL_ERROR` JSON이고 콜백 오류가 요청 밖으로 전파되지 않는다.
+
+</details>
+
+<details>
+<summary><strong><code>AI-HTTP-29</code></strong> 정상적으로 거절된 요청은 내부 서버 오류로 기록하지 않는다</summary>
+
+- **전제**: 기본 기록을 쓰는 핸들러와 `onError`를 지정한 핸들러가 있다.
+- **행동**: 각 핸들러에 정상적인 도메인 오류, 없는 경로, 허용되지 않은 메서드, 본문 크기 초과로 거절될 요청을 보낸다.
+- **결과**:
+  - `AI-HTTP-29.1` 기존의 대응하는 `4xx` 오류 응답을 반환한다.
+  - `AI-HTTP-29.2` 기본 `console.error`와 `onError`에 내부 오류 기록을 남기지 않는다.
 
 </details>

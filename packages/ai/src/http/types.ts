@@ -13,6 +13,8 @@ export interface AiHttpHandlerOptions {
 	basePath?: string;
 	/** 세션 쿠키 설정 (`@monti-cms/http`와 동일한 기본 이름 `"monti_session"`). */
 	cookie?: AiHttpCookieOptions;
+	/** 내부 오류의 안전한 서버 기록 콜백. 생략하면 console.error로 기록한다. */
+	onError?: (event: { handler: "ai-http"; code: "INTERNAL_ERROR"; operation: string | null }) => void | Promise<void>;
 }
 
 export type AiHttpHandler = (request: Request) => Promise<Response>;

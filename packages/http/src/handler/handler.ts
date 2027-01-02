@@ -24,21 +24,29 @@ export function createHttpHandler(monti: Monti, options: HttpHandlerOptions = {}
 		table: createRouteTable(monti.spec(), options.basePath ?? "/api"),
 		cookie: resolveCookie(options.cookie),
 	};
+	const onError: NonNullable<HttpHandlerOptions["onError"]> = options.onError ?? ((event) => console.error(event));
 	return async function handle(request: Request): Promise<Response> {
+		let operation: string | null = null;
 		try {
-			return await respond(context, request);
+			const result = matchRoute(context.table, request.method, new URL(request.url).pathname);
+			if (result.kind === "not_found") throw new MontiError("NOT_FOUND", "찾을 수 없는 경로다");
+			if (result.kind === "method_not_allowed") return methodNotAllowedResponse(result.allow);
+			operation = result.operation.name;
+			return await run(context, result, request);
 		} catch (error) {
-			return errorResponse(error);
+			const response = errorResponse(error);
+			if (response.status === 500) {
+				// 등록 이름만 쓴다. 플러그인 이름의 제어 문자나 지나치게 긴 이름도 기록하지 않는다.
+				const safeOperation =
+					operation !== null && /^[A-Za-z0-9_-]{1,64}\.[A-Za-z0-9_-]{1,64}$/.test(operation) ? operation : null;
+				// 기록 실패나 지연은 이미 만들어진 오류 응답에 영향을 주지 않는다.
+				void Promise.resolve()
+					.then(() => onError({ handler: "http", code: "INTERNAL_ERROR", operation: safeOperation }))
+					.catch(() => undefined);
+			}
+			return response;
 		}
 	};
-}
-
-/** 경로를 매칭해(`404`, `405`) 맞는 Operation을 실행한다. */
-async function respond(context: HandlerContext, request: Request): Promise<Response> {
-	const result = matchRoute(context.table, request.method, new URL(request.url).pathname);
-	if (result.kind === "not_found") throw new MontiError("NOT_FOUND", "찾을 수 없는 경로다");
-	if (result.kind === "method_not_allowed") return methodNotAllowedResponse(result.allow);
-	return run(context, result, request);
 }
 
 /** 세션 인증 → 입력 해석 → 실행 → 쿠키 후처리 순서로 매칭된 Operation을 처리한다. */

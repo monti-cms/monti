@@ -174,6 +174,8 @@ export interface AiHttpHandlerOptions {
 	basePath?: string;
 	/** 세션 쿠키 설정 (`@monti-cms/http`와 동일한 기본 이름 `"monti_session"`). */
 	cookie?: AiHttpCookieOptions;
+	/** 내부 오류의 안전한 서버 기록 콜백. 생략하면 console.error로 기록한다. */
+	onError?: (event: { handler: "ai-http"; code: "INTERNAL_ERROR"; operation: string | null }) => void | Promise<void>;
 }
 
 export type AiHttpHandler = (request: Request) => Promise<Response>;
@@ -211,6 +213,7 @@ export function createAiHttpHandler(options: AiHttpHandlerOptions): AiHttpHandle
      - 모든 응답(JSON·`204`·SSE·오류)에 `Cache-Control: no-store`를 포함한다.
      - `POST /run`은 `ai.run(...)`이 스트림을 반환하면 AI SDK `createUIMessageStreamResponse({ stream, headers: { "cache-control": "no-store" } })`로 응답하고, 스트림 시작 전 거절(동시 실행 `CONFLICT`, 미존재 대화 `NOT_FOUND` 등)은 표준 오류 JSON으로 응답한다.
      - 오류 응답 본문은 `@monti-cms/http`와 동일한 `{ error: { code, message, details? } }` 형식이다(`MontiError` 5종 → `400`·`401`·`403`·`404`·`409`, 본문 초과 → `413 PAYLOAD_TOO_LARGE`, 예기치 않은 예외 → 원문·스택·API 키를 숨긴 `500 INTERNAL_ERROR`).
+     - 스트림을 열기 전 내부 오류 응답(`500 INTERNAL_ERROR`)마다 호스트의 `onError` 또는 기본 `console.error`에 HTTP 핸들러와 같은 안전한 기록을 한 번 전달한다. 핸들러 이름(`ai-http`), 고정 오류 코드, 등록된 AI 작업 이름(없으면 `null`)만 담으며 원본 오류·요청 정보·비밀값·개인 데이터를 전달하지 않는다. 정상 `4xx` 거절은 내부 오류로 기록하지 않고, 기록 콜백 실패가 응답을 바꾸지 않는다. 이미 열린 AI 스트림의 오류 처리는 변경하지 않는다.
 
 ### 5.2 브라우저 클라이언트 (`@monti-cms/ai/client`)
 

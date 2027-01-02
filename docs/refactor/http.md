@@ -46,6 +46,8 @@ export interface HttpHandlerOptions {
 	basePath?: string;
 	/** 세션 쿠키 설정. `HttpOnly`는 항상 강제되며 끌 수 없다. `sameSite: "none"`과 `secure: false`를 함께 지정하면 핸들러 생성 시 오류를 던진다. */
 	cookie?: CookieOptions;
+	/** 내부 오류의 안전한 서버 기록 콜백. 생략하면 console.error로 기록한다. */
+	onError?: (event: { handler: "http"; code: "INTERNAL_ERROR"; operation: string | null }) => void | Promise<void>;
 }
 
 export type HttpHandler = (request: Request) => Promise<Response>;
@@ -181,6 +183,7 @@ export function createHttpHandler(monti: Monti, options?: HttpHandlerOptions): H
 | 요청 본문 크기 상한(1 MiB) 초과 | `413` | `"PAYLOAD_TOO_LARGE"` |
 | 그 외 예기치 않은 오류 | `500` | `"INTERNAL_ERROR"` (내부 스택·상세 숨김) |
 
+- 내부 오류 응답(`500 INTERNAL_ERROR`)마다 호스트의 `onError` 또는 기본 `console.error`에 안전한 기록을 한 번 전달한다. 기록은 핸들러 이름, 고정 오류 코드, 서버에 등록된 작업 이름(매칭하지 못했거나 안전한 이름이 아니면 `null`)만 담는다. 원본 예외·스택·요청 URL·쿼리·헤더·본문·비밀값·개인 데이터는 전달하지 않는다. 정상 도메인 거절 등 `4xx`는 내부 오류로 기록하지 않는다. 기록 콜백의 예외나 비동기 거절은 기존 오류 응답에 영향을 주지 않는다.
 - 오류 응답 매핑은 코어 `ErrorCode` 5종(`BAD_REQUEST`, `UNAUTHORIZED`, `FORBIDDEN`, `NOT_FOUND`, `CONFLICT`)과 HTTP 본문 크기 초과 코드(`PAYLOAD_TOO_LARGE` → `413`)를 판별한다.
 
 ## 6. 브라우저·공용 HTTP 클라이언트 (`@monti-cms/http/client`)
@@ -311,5 +314,4 @@ packages/http/src/
 
 - `entries.get`의 `{ collection, locale, slug }` 조회를 HTTP 경로로 별도 노출할지(현재 사이트 서버 코드는 JS에서 `monti.entries.get`을 직접 호출하고, 관리 화면은 `:id`를 사용한다).
 - `Origin` 검증, 빈 본문 `POST`의 `Content-Type` 필수 여부, 별도 CSRF 토큰 헤더(기본은 `HttpOnly; SameSite=Lax` 쿠키 + 본문 `Content-Type: application/json` 요구로 방어).
-- `500` 내부 오류를 호스트에 통지하는 로깅 콜백(`onError`).
 - 다중 Operation 트랜잭션 배치 엔드포인트(`/batch`).

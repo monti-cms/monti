@@ -653,7 +653,7 @@ it("AI-HTTP-26 없는 대화를 조회하면 찾을 수 없음 JSON 오류를 �
 });
 
 it("AI-HTTP-27 예기치 않은 내부 오류가 나면 원문과 비밀값을 숨기고 내부 오류 JSON을 돌려준다", async () => {
-	const plainError = new Error("db-secret-token leak");
+	const plainError = new Error("db-secret-token leak", { cause: { key: "provider-key-secret" } });
 	const codedError = Object.assign(new Error("db-secret-token conflict"), {
 		code: "CONFLICT",
 		details: { secret: "db-secret-token" },
@@ -668,19 +668,135 @@ it("AI-HTTP-27 예기치 않은 내부 오류가 나면 원문과 비밀값을 �
 				throw step === 1 ? plainError : codedError;
 			},
 		},
+		models: {
+			...t.ai.models,
+			list: async () => {
+				throw plainError;
+			},
+		},
+		run: async () => {
+			throw plainError;
+		},
 	};
 	const handler = createAiHttpHandler({ ai: failingAi, monti: t.monti });
-	const r1 = await handler(req("GET", "/api/ai/settings", { cookie: `monti_session=${token}` }));
-	const r2 = await handler(req("GET", "/api/ai/settings", { cookie: `monti_session=${token}` }));
-	const [t1, t2] = await Promise.all([r1.text(), r2.text()]);
-	const [b1, b2] = [JSON.parse(t1), JSON.parse(t2)];
-
+	const logged = vi.spyOn(console, "error").mockImplementation(() => {});
+	const cookie = `monti_session=${token}`;
+	const responses = await Promise.all([
+		handler(req("GET", "/api/ai/settings", { cookie })),
+		handler(req("GET", "/api/ai/settings", { cookie })),
+		handler(req("GET", "/api/ai/models?keyId=private-query-secret", { cookie })),
+		handler(jsonReq("POST", "/api/ai/run", { conversationId: "private-conversation", message: "private prompt" })),
+	]);
+	const texts = await Promise.all(responses.map((response) => response.text()));
 	// AI-HTTP-27.1
-	expect([r1.status, r2.status]).toEqual([500, 500]);
+	expect(responses.map((response) => response.status)).toEqual(Array(4).fill(500));
 	// AI-HTTP-27.2
-	expect([r1.headers.get("cache-control"), r2.headers.get("cache-control")]).toEqual(["no-store", "no-store"]);
+	expect(responses.map((response) => response.headers.get("cache-control"))).toEqual(Array(4).fill("no-store"));
 	// AI-HTTP-27.3
-	expect([b1.error.code, b2.error.code]).toEqual(["INTERNAL_ERROR", "INTERNAL_ERROR"]);
+	expect(texts.map((text) => JSON.parse(text).error.code)).toEqual(Array(4).fill("INTERNAL_ERROR"));
 	// AI-HTTP-27.4
-	expect(`${t1}\n${t2}`).not.toContain("db-secret-token");
+	expect(texts.join("\n")).not.toContain("db-secret-token");
+	// AI-HTTP-27.5
+	expect(logged.mock.calls.toSorted((a, b) => JSON.stringify(a).localeCompare(JSON.stringify(b)))).toEqual(
+		["models.list", "run", "settings.get", "settings.get"].map((operation) => [
+			{ handler: "ai-http", code: "INTERNAL_ERROR", operation },
+		]),
+	);
+});
+
+it("AI-HTTP-28 호스트가 서버 오류 기록 방식을 지정해도 기존 오류 응답은 유지된다", async () => {
+	const failingAi: MontiAi = {
+		...t.ai,
+		settings: {
+			...t.ai.settings,
+			get: async () => {
+				throw new Error("provider secret");
+			},
+		},
+	};
+	const logged = vi.spyOn(console, "error").mockImplementation(() => {});
+	let release = () => {};
+	const pending = new Promise<void>((resolve) => {
+		release = resolve;
+	});
+	const callbacks = [
+		vi.fn(() => pending),
+		vi.fn(() => {
+			throw new Error("logger secret");
+		}),
+		vi.fn(async () => {
+			throw new Error("logger secret");
+		}),
+	];
+	try {
+		const responses = await Promise.all(
+			callbacks.map((onError) =>
+				createAiHttpHandler({ ai: failingAi, monti: t.monti, onError })(
+					req("GET", "/api/ai/settings", { cookie: `monti_session=${token}` }),
+				),
+			),
+		);
+		// AI-HTTP-28.1
+		expect({ callbacks: callbacks.map((callback) => callback.mock.calls), defaultLog: logged.mock.calls }).toEqual({
+			callbacks: callbacks.map(() => [[{ handler: "ai-http", code: "INTERNAL_ERROR", operation: "settings.get" }]]),
+			defaultLog: [],
+		});
+		// AI-HTTP-28.2
+		expect(
+			await Promise.all(
+				responses.map(async (response) => ({
+					status: response.status,
+					cache: response.headers.get("cache-control"),
+					body: await response.json(),
+				})),
+			),
+		).toEqual(
+			callbacks.map(() => ({
+				status: 500,
+				cache: "no-store",
+				body: { error: { code: "INTERNAL_ERROR", message: "서버 내부 오류가 발생했습니다" } },
+			})),
+		);
+	} finally {
+		release();
+	}
+});
+
+it("AI-HTTP-29 정상적으로 거절된 요청은 내부 서버 오류로 기록하지 않는다", async () => {
+	const logged = vi.spyOn(console, "error").mockImplementation(() => {});
+	const onError = vi.fn();
+	const results = [];
+	const cookie = `monti_session=${token}`;
+	for (const handler of [
+		createAiHttpHandler({ ai: t.ai, monti: t.monti }),
+		createAiHttpHandler({ ai: t.ai, monti: t.monti, onError }),
+	]) {
+		const requests = [
+			req("POST", "/api/ai/conversations", { body: "private prompt" }),
+			req("GET", "/api/ai/models?keyId=", { cookie }),
+			req("GET", "/api/ai/private-route", { cookie }),
+			req("PUT", "/api/ai/settings", { cookie }),
+			jsonReq("POST", "/api/ai/run", { conversationId: "private", message: "x".repeat(1_048_576) }),
+		];
+		results.push(
+			await Promise.all(
+				requests.map(async (request) => {
+					const response = await handler(request);
+					return [response.status, (await errorBodyOf(response)).error.code];
+				}),
+			),
+		);
+	}
+	// AI-HTTP-29.1
+	expect(results).toEqual(
+		Array(2).fill([
+			[401, "UNAUTHORIZED"],
+			[400, "BAD_REQUEST"],
+			[404, "NOT_FOUND"],
+			[405, "METHOD_NOT_ALLOWED"],
+			[413, "PAYLOAD_TOO_LARGE"],
+		]),
+	);
+	// AI-HTTP-29.2
+	expect([logged.mock.calls, onError.mock.calls]).toEqual([[], []]);
 });
