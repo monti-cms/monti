@@ -51,12 +51,13 @@ function isPublicHost(hostname: string): boolean {
 
 /**
  * 키와 함께 저장하는 API 주소. 앞뒤 공백과 끝의 `/`를 뗀 주소를 돌려주고, 자격 증명 · 쿼리 · 해시가 없는 공개 호스트의 `https:` 주소가
- * 아니면 `undefined`다.
+ * 아니거나, 포트가 `0`이거나, 정리한 주소가 너무 길면 `undefined`다.
  */
 export function normalizeBaseUrl(value: string): string | undefined {
 	const text = value.trim();
 	if (text.length > MAX_URL_LENGTH || /[\s?#]/.test(text) || !URL.canParse(text)) return undefined;
 	const url = new URL(text);
 	if (url.protocol !== "https:" || url.username + url.password !== "" || !isPublicHost(url.hostname)) return undefined;
-	return url.href.replace(/\/+$/, "");
+	const normalized = url.href.replace(/\/+$/, "");
+	return url.port === "0" || normalized.length > MAX_URL_LENGTH ? undefined : normalized;
 }

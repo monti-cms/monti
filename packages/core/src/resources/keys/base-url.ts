@@ -1,6 +1,6 @@
 import { BlockList, isIP } from "node:net";
 
-/** 주소에 담을 수 있는 최대 글자 수. */
+/** 주소에 담을 수 있는 최대 글자 수. 한글 경로처럼 정리하면서 길어지는 주소가 있어, 정리한 주소도 이 길이를 넘을 수 없다. */
 const MAX_URL_LENGTH = 2048;
 
 /** 공개 인터넷의 서버가 쓰지 않는 IPv4 대역(IANA 특수 목적 주소): 사설망·루프백·링크 로컬·CGNAT·문서용·멀티캐스트·예약. */
@@ -58,12 +58,14 @@ function isPublicHost(hostname: string): boolean {
 
 /**
  * 키와 함께 저장하는 API 주소. 앞뒤 공백과 끝의 `/`를 뗀 주소를 돌려주고, 자격 증명·쿼리·해시가 없는 공개 호스트의 `https:`
- * 주소가 아니면 `undefined`다. 호스트는 URL 파서가 풀어 쓴 값(`0x7f.1` → `127.0.0.1`)으로 본다.
+ * 주소가 아니거나 포트가 `0`이면 `undefined`다. 호스트는 URL 파서가 풀어 쓴 값(`0x7f.1` → `127.0.0.1`)으로 본다. 돌려준 주소를
+ * 다시 넣으면 그대로 나온다.
  */
 export function normalizeBaseUrl(value: string): string | undefined {
 	const text = value.trim();
 	if (text.length > MAX_URL_LENGTH || /[\s?#]/.test(text) || !URL.canParse(text)) return undefined;
 	const url = new URL(text);
 	if (url.protocol !== "https:" || url.username + url.password !== "" || !isPublicHost(url.hostname)) return undefined;
-	return url.href.replace(/\/+$/, "");
+	const normalized = url.href.replace(/\/+$/, "");
+	return url.port === "0" || normalized.length > MAX_URL_LENGTH ? undefined : normalized;
 }

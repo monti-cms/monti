@@ -9,6 +9,10 @@ const ACCEPTED = {
 	"https://8.8.8.8/v1": "https://8.8.8.8/v1",
 	"https://[2606:4700:4700::1111]/v1": "https://[2606:4700:4700::1111]/v1",
 	"https://notlocal/v1": "https://notlocal/v1",
+	"https://api.moonshot.ai:/v1": "https://api.moonshot.ai/v1",
+	"https://api.moonshot.ai:65535/한글": "https://api.moonshot.ai:65535/%ED%95%9C%EA%B8%80",
+	// 정리한 주소가 꼭 2,048자다.
+	[`https://api.moonshot.ai/${"가".repeat(224)}${"a".repeat(8)}`]: `https://api.moonshot.ai/${"%EA%B0%80".repeat(224)}${"a".repeat(8)}`,
 };
 
 const PRIVATE_HOSTS = [
@@ -26,6 +30,8 @@ const REJECTED = [
 	...["https://user@api.moonshot.ai", "https://:pass@api.moonshot.ai"],
 	...["https://api.moonshot.ai/v1?key=1", "https://api.moonshot.ai/v1?", "https://api.moonshot.ai/v1#"],
 	...["https://api.moonshot.ai/v 1", "https://api.moonshot.ai/\nv1", `https://api.moonshot.ai/${"a".repeat(2048)}`],
+	...["https://api.moonshot.ai:0/v1", "https://api.moonshot.ai:000", "https://api.moonshot.ai:65536/v1"],
+	...[`https://api.moonshot.ai/${"가".repeat(260)}`, `https://api.moonshot.ai/${"가".repeat(224)}${"a".repeat(9)}`],
 	...PRIVATE_HOSTS.map((host) => `https://${host}/v1`),
 ];
 
@@ -37,6 +43,10 @@ const EDGES = ["100.63.255.255", "100.128.0.0", "172.15.255.255", "172.32.0.0", 
 
 it("공개 https 주소는 앞뒤 공백과 끝의 /를 떼어 돌려준다", () => {
 	expect(Object.keys(ACCEPTED).map(normalizeBaseUrl)).toEqual(Object.values(ACCEPTED));
+});
+
+it("돌려준 주소를 다시 넣으면 그대로 돌려준다", () => {
+	expect(Object.values(ACCEPTED).map(normalizeBaseUrl)).toEqual(Object.values(ACCEPTED));
 });
 
 it("https가 아니거나 자격 증명 · 쿼리 · 해시 · 로컬 호스트가 들어 있는 주소는 거절한다", () => {

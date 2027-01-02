@@ -432,6 +432,8 @@ const UNSAFE_URLS = [
 		"https://:pass@api.moonshot.ai/v1",
 	],
 	...["https://api.moonshot.ai/v1?a=1", "https://api.moonshot.ai/v1?", "https://api.moonshot.ai/v1#a"],
+	// 마지막 주소는 적은 글자 수는 짧지만 정리하면 한글이 `%` 표기로 늘어나 2,048자를 넘는다.
+	...["https://api.moonshot.ai:0/v1", `https://api.moonshot.ai/${"가".repeat(260)}`],
 	...["127.0.0.1", "0x7f.1", "0.0.0.0", "10.0.0.1", "172.16.0.1", "192.168.0.1", "169.254.169.254", "100.64.0.1"]
 		.concat(["224.0.0.1", "[::]", "[::1]", "[::ffff:127.0.0.1]", "[::ffff:8.8.8.8]", "[fd00::1]", "[fe80::1]"])
 		.concat(["[ff02::1]", "localhost", "localhost.", "api.localhost", "printer.local"])
