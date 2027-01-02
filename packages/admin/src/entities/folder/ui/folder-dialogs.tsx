@@ -12,17 +12,12 @@ import {
 	PopoverItem,
 } from "@monti-cms/ui";
 import { Folder as FolderIcon, FolderRoot } from "lucide-react";
-import { type FormEvent, type KeyboardEvent, type ReactNode, useId, useState } from "react";
+import { type FormEvent, type KeyboardEvent, type ReactNode, useId, useMemo, useState } from "react";
 import type { Folder } from "../../../data/types.ts";
 import { useMessages } from "../../../shared/i18n/i18n.tsx";
 import { isComposingKey } from "../../../shared/lib/keyboard.ts";
 import type { MoveRequest } from "../model/mixed-selection.ts";
-import {
-	collectSelfAndDescendantIds,
-	FOLDER_TREE_OFFSET,
-	type FolderTreeRow as FolderTreeRowData,
-	flattenFolderTree,
-} from "../model/tree.ts";
+import { FOLDER_TREE_OFFSET, type FolderTreeRow as FolderTreeRowData, indexFolderTree } from "../model/tree.ts";
 
 /** 열린 폴더 창. 새 폴더는 창을 연 순간의 상위 폴더를 담는다. */
 export type FolderDialogState = { mode: "create"; parentId: string | null } | { mode: "rename"; folder: Folder };
@@ -176,7 +171,7 @@ export interface FolderTreeMenuItemsProps {
 /** `Menu` 안에서 최상위와 계층형 폴더 트리를 그려 주는 공용 항목 묶음. */
 export function FolderTreeMenuItems({ folders, selectedFolderId, onSelect }: FolderTreeMenuItemsProps) {
 	const m = useMessages();
-	const orderedFolders = flattenFolderTree(folders);
+	const orderedFolders = useMemo(() => indexFolderTree(folders).rows(), [folders]);
 	const rootValue = "";
 	const showCheck = selectedFolderId !== undefined;
 	const item = (folderId: string | null, label: ReactNode) =>
@@ -225,8 +220,6 @@ export interface MoveFolderDialogProps {
 /** 항목 · 폴더의 이동 대상을 고르는 공통 대화상자(단건 · 일괄). */
 export function MoveFolderDialog({ folders, request, pending, onClose, onSelect }: MoveFolderDialogProps) {
 	const m = useMessages();
-	const blockedIds = collectSelfAndDescendantIds(folders, request?.folderIds ?? []);
-	const orderedFolders = flattenFolderTree(folders);
 	return (
 		<Dialog
 			open={request !== null}
@@ -240,22 +233,34 @@ export function MoveFolderDialog({ folders, request, pending, onClose, onSelect 
 				</Button>
 			}
 		>
-			<div className="flex flex-col gap-0.5">
-				<PopoverItem disabled={pending || request?.from === null} onClick={() => onSelect(null)}>
-					<span className="shrink-0 text-ink-soft">
-						<Icon icon={FolderRoot} size="sm" />
-					</span>
-					<span className="min-w-0 flex-1 truncate">{m.list.folderRoot}</span>
-				</PopoverItem>
-				{orderedFolders.map((row) => {
-					const isDisabled = pending || request?.from === row.folder.id || blockedIds.has(row.folder.id);
-					return (
-						<PopoverItem key={row.folder.id} disabled={isDisabled} onClick={() => onSelect(row.folder.id)}>
-							<FolderTreeLabel row={row} fill />
-						</PopoverItem>
-					);
-				})}
-			</div>
+			<MoveFolderTargets folders={folders} request={request} pending={pending} onSelect={onSelect} />
 		</Dialog>
+	);
+}
+
+/** 닫힌 창의 목록 갱신에는 트리를 만들지 않는다. 실제 대화상자 본문이 붙을 때만 이동 대상을 계산한다. */
+function MoveFolderTargets({ folders, request, pending, onSelect }: Omit<MoveFolderDialogProps, "onClose">) {
+	const m = useMessages();
+	const tree = useMemo(() => indexFolderTree(folders), [folders]);
+	const orderedFolders = useMemo(() => tree.rows(), [tree]);
+	const selected = request?.folderIds;
+	const blockedIds = useMemo(() => tree.blockedIds(selected ?? []), [tree, selected]);
+	return (
+		<div className="flex flex-col gap-0.5">
+			<PopoverItem disabled={pending || request?.from === null} onClick={() => onSelect(null)}>
+				<span className="shrink-0 text-ink-soft">
+					<Icon icon={FolderRoot} size="sm" />
+				</span>
+				<span className="min-w-0 flex-1 truncate">{m.list.folderRoot}</span>
+			</PopoverItem>
+			{orderedFolders.map((row) => {
+				const isDisabled = pending || request?.from === row.folder.id || blockedIds.has(row.folder.id);
+				return (
+					<PopoverItem key={row.folder.id} disabled={isDisabled} onClick={() => onSelect(row.folder.id)}>
+						<FolderTreeLabel row={row} fill />
+					</PopoverItem>
+				);
+			})}
+		</div>
 	);
 }
