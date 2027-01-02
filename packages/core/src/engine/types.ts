@@ -321,10 +321,24 @@ export interface OperationSpec {
 	input: Record<string, unknown>;
 }
 
-/** An external service whose keys the key store keeps: `check` resolves when `secret` connects and rejects when not. */
+/**
+ * 플러그인이 키를 필요로 하는 외부 서비스. `service`는 저장된 키와 짝짓는 식별자이고, `label`과 `description`은 관리자 화면이
+ * 보여 주는 이름과 설명이다. `check`는 `secret`으로 연결되면 끝나고, 아니면 거절한다.
+ */
 export interface KeyServiceDefinition {
 	service: string;
+	label?: string;
+	description?: string;
 	check(secret: string): Promise<void>;
+}
+
+/** `keys.services`가 돌려주는 등록된 키 서비스 하나: 정의에서 `check`를 빼고, 등록한 플러그인의 이름(`plugin`)을 더한다. */
+export interface KeyServiceInfo {
+	service: string;
+	/** 정의에 이름이 없으면 `service`다. */
+	label: string;
+	description?: string;
+	plugin: string;
 }
 
 /**

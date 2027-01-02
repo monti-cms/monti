@@ -159,8 +159,10 @@ it("CLI-BOOT-8 `MONTI_SECRET`이 있으면 암호화 키 작업에 전달된다"
 	const { url, db } = await database();
 	await migrateMonti({ db, schema, config });
 	const env = { DATABASE_URL: url, MONTI_SECRET: "test-master-secret" };
+	const example: Plugin = { name: "example", keyServices: [{ service: "example", check: async () => {} }] };
+	const withPlugin = { ...project(), config: { ...config, plugins: [example] } };
 
-	await withMonti({ project: project(), env }, async ({ monti }) => {
+	await withMonti({ project: withPlugin, env }, async ({ monti }) => {
 		await monti.keys.create({ service: "example", name: "기본 키", secret: "example-key-1234" });
 	});
 

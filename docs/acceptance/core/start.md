@@ -4,8 +4,8 @@
 
 | 함수 / 객체 | 하는 일 | 주요 거절 |
 |---|---|---|
-| `startMonti` | DB를 변경하지 않고 스키마 검사·코어/플러그인 리소스 조립만 수행해 `monti`를 반환한다(`secret`은 `keys` 내부 격리, `sensitive: true` 코어 작업은 `onEvent` 미통지, 서버 전용 `monti.withStoredKey`는 명세와 플러그인 `onEvent`가 받는 `monti`에 없음) | 잘못된 스키마 `BAD_REQUEST`, 중복 플러그인 경로·`monti` 최상위 메서드 이름 `CONFLICT`(`engine.md`의 `ENG-PLG-2`·`ENG-PLG-3`) |
-| `migrateMonti` | 스키마 검사 → 코어(`"@monti-cms/core"`)·플러그인 내장 마이그레이션 순차 실행 → 개발 서버(`dev: true`)만 현재 DB 스키마의 컬렉션 테이블 동기화(동시 실행 안전) | 잘못된 스키마·예약 출처 플러그인 이름 `BAD_REQUEST`, 플러그인 이름 중복 `CONFLICT` |
+| `startMonti` | DB를 변경하지 않고 스키마 검사·코어/플러그인 리소스 조립만 수행해 `monti`를 반환한다(`secret`은 `keys` 내부 격리, `sensitive: true` 코어 작업은 `onEvent` 미통지, 서버 전용 `monti.withStoredKey`는 명세와 플러그인 `onEvent`가 받는 `monti`에 없음) | 잘못된 스키마·빈 키 서비스 식별자 `BAD_REQUEST`, 중복 플러그인 경로·`monti` 최상위 메서드 이름(`engine.md`의 `ENG-PLG-2`·`ENG-PLG-3`)·키 서비스 중복 `CONFLICT` |
+| `migrateMonti` | 스키마 검사 → 코어(`"@monti-cms/core"`)·플러그인 내장 마이그레이션 순차 실행 → 개발 서버(`dev: true`)만 현재 DB 스키마의 컬렉션 테이블 동기화(동시 실행 안전) | 잘못된 스키마·예약 출처 플러그인 이름·빈 키 서비스 식별자 `BAD_REQUEST`, 플러그인 이름·키 서비스 중복 `CONFLICT` |
 | `monti.spec()` · `specOf` | DB 연결 유무와 무관하게 코어 전체 및 플러그인 Operation의 이름·종류·민감 여부·입력 JSON Schema 명세를 돌려준다 | 중복 플러그인 경로·`monti` 최상위 메서드 이름 `CONFLICT`(`engine.md`의 `ENG-PLG-2`·`ENG-PLG-3`) |
 | `migrate` · `coreMigrations` | 지정한 출처(`source`)의 마이그레이션 단계를 순서대로 실행해 `migrations` 테이블에 기록하고, 코어 내장 마이그레이션 목록(`coreMigrations`)을 공개한다 | 실패한 단계 롤백, 배열 내 중복 단계 이름 거절 |
 | `snapshotOf` · `planSchemaDiff` | 스키마의 DB 테이블·열 스냅샷을 만들고, 이전 스냅샷과 새 스키마의 차이를 개발 서버 동기화와 동일한 PostgreSQL DDL 문장 목록으로 생성한다 | 잘못된 스키마, 쓸 수 없는 SQL 식별자나 예약된 컬렉션 키가 든 이전 스냅샷 `BAD_REQUEST` |
@@ -93,10 +93,10 @@
 <summary><strong><code>START-8</code></strong> 비밀값이 오가는 코어 작업은 이벤트 구독자에게 통지하지 않고 명세에 민감으로 표시된다</summary>
 
 - **전제**: 마이그레이션이 적용된 DB에서 `storage`와 암호화 비밀값(`secret`)을 설정해 `startMonti`로 시작했고 `onEvent` 구독자가 등록되어 있다
-- **행동**: `admin.create`, `session.create`, `keys.create`, `media.startUpload`를 실행하고 `monti.spec()`을 조회한다
+- **행동**: `admin.create`, `session.create`, `keys.services`, `keys.create`, `media.startUpload`를 실행하고 `monti.spec()`을 조회한다
 - **결과**:
   - `START-8.1` `onEvent` 구독자가 한 번도 호출되지 않는다
-  - `START-8.2` `monti.spec()`에서 `admin.create`·`admin.update`·`session.get`·`session.create`·`session.delete`·`keys.create`·`keys.update`·`keys.check`·`media.startUpload`만 `sensitive: true`이고, `media.startUpload`의 `kind`는 `"effect"`이다
+  - `START-8.2` `monti.spec()`에서 `admin.create`·`admin.update`·`session.get`·`session.create`·`session.delete`·`keys.services`·`keys.create`·`keys.update`·`keys.check`·`media.startUpload`만 `sensitive: true`이고, `media.startUpload`의 `kind`는 `"effect"`이다
 
 </details>
 
@@ -242,5 +242,28 @@
 - **결과**:
   - `START-24.1` `startMonti`와 `migrateMonti` 호출 모두 `BAD_REQUEST` 오류를 던진다
   - `START-24.2` DB에 `migrations` 테이블이 만들어지지 않는다
+
+</details>
+
+<details>
+<summary><strong><code>START-25</code></strong> 서비스 식별자가 빈 키 서비스를 등록한 플러그인으로는 시작하거나 마이그레이션할 수 없다</summary>
+
+- **전제**: 비어 있는 DB와, `service`가 빈 문자열이거나 공백뿐인 `keyServices`를 가진 플러그인이 있다
+- **행동**: 그 플러그인으로 `startMonti` 또는 `migrateMonti`를 실행한다
+- **결과**:
+  - `START-25.1` `startMonti`와 `migrateMonti` 호출 모두 `BAD_REQUEST` 오류를 던진다
+  - `START-25.2` DB에 `migrations` 테이블이 만들어지지 않는다
+
+</details>
+
+<details>
+<summary><strong><code>START-26</code></strong> 같은 키 서비스를 둘 이상 등록한 플러그인으로는 시작하거나 마이그레이션할 수 없다</summary>
+
+- **전제**: 비어 있는 DB와, `service`가 같은 `keyServices` 둘이 한 플러그인 안에, 또는 서로 다른 두 플러그인에 있다
+- **행동**: 그 플러그인들로 `startMonti` 또는 `migrateMonti`를 실행한다
+- **결과**:
+  - `START-26.1` 한 플러그인 안에서 겹치면 `startMonti`와 `migrateMonti` 호출 모두 `CONFLICT` 오류를 던진다
+  - `START-26.2` 서로 다른 플러그인 사이에서 겹쳐도 `startMonti`와 `migrateMonti` 호출 모두 `CONFLICT` 오류를 던진다
+  - `START-26.3` DB에 `migrations` 테이블이 만들어지지 않는다
 
 </details>

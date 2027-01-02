@@ -1,10 +1,12 @@
 import type { BlockDefinition } from "@monti-cms/core";
+import type { KeyServiceInfo } from "../../data/types.ts";
+import { AI_KEY_SERVICES } from "../../fixtures/key-services.ts";
 import { type Fixtures, fixturesOf, type Scenario } from "../../fixtures/scenarios.ts";
 import { type AdminCall, type AdminCallOptions, type AdminCallTarget, abortReasonOf } from "./call.ts";
 import { type AdminClient, AdminClientError, type AdminErrorCode, type AdminOperationKey } from "./client.ts";
 import { entries } from "./memory/entries.ts";
 import { folders, mediaHandlers } from "./memory/library.ts";
-import { config, keys, schema, sessionHandlers, templates } from "./memory/site.ts";
+import { config, keyHandlers, schema, sessionHandlers, templates } from "./memory/site.ts";
 import { createFixtureStore, type Handlers, type Step } from "./memory/store.ts";
 import { translationStatusHandlers } from "./memory/translation-status.ts";
 import { trash } from "./memory/trash.ts";
@@ -50,6 +52,8 @@ export interface MemoryClientOptions {
 	pluginHandlers?: MemoryPluginHandlers;
 	/** 사이트가 등록한 맞춤 블록 정의. 번역 상태를 갖는 블록을 가른다. */
 	blocks?: readonly BlockDefinition[];
+	/** 플러그인들이 등록한 키 서비스. 생략하면 AI 플러그인의 4종이다. */
+	keyServices?: readonly KeyServiceInfo[];
 }
 
 /** 메모리 클라이언트: `AdminClient` 구현, 통합 `AdminCall`, 메모리 저장소 스냅샷 조회/구독 도우미. */
@@ -90,7 +94,7 @@ const BUILTIN_KINDS: { [R in keyof AdminClient]: { [A in keyof AdminClient[R]]: 
 	trash: { move: "write", list: "read", get: "read", restore: "write", delete: "write" },
 	schema: { get: "read", update: "write" },
 	config: { get: "read", update: "write" },
-	keys: { list: "read", create: "write", update: "write", delete: "write", check: "read" },
+	keys: { list: "read", services: "read", create: "write", update: "write", delete: "write", check: "read" },
 	templates: { list: "read", get: "read", create: "write", update: "write", delete: "write" },
 	translationStatus: { get: "read", list: "read", update: "write" },
 	session: { get: "read", create: "write", delete: "write" },
@@ -192,7 +196,7 @@ export function createMemoryClient(options: MemoryClientOptions = {}): MemoryCli
 		trash,
 		schema,
 		config,
-		keys,
+		keys: keyHandlers(options.keyServices ?? AI_KEY_SERVICES),
 		templates,
 		translationStatus: translationStatusHandlers(options.blocks),
 		session: sessionHandlers(options.signedIn),

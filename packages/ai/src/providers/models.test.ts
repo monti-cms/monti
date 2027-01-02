@@ -3,6 +3,7 @@ import path from "node:path";
 import { coreMigrations, type Database, migrate, startMonti } from "@monti-cms/core";
 import type { Kysely } from "kysely";
 import { afterEach, beforeEach, expect, it } from "vitest";
+import { keyServicesPlugin } from "../__test__/ai";
 import { codeOf, createTestDatabase, type TestDatabase } from "../__test__/database";
 import { exposes, type FakeLlm, modelListBody, secretOf, sentOf, startFakeLlm } from "../__test__/fake-llm";
 import { listModels } from "./models";
@@ -20,7 +21,7 @@ beforeEach(async () => {
 	monti = startMonti({
 		db,
 		schema: { locales: ["ko"], collections: {} },
-		config: { name: "테스트 사이트" },
+		config: { name: "테스트 사이트", plugins: [keyServicesPlugin] },
 		schemaFile: path.join(dir, "monti.schema.ts"),
 		configFile: path.join(dir, "monti.config.ts"),
 		secret: "테스트 암호화 비밀값",

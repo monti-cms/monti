@@ -193,7 +193,7 @@
 <summary><strong><code>HTTP-HDL-15</code></strong> 로그인하지 않았거나 만료·위조된 세션 쿠키로 보호된 API를 호출하면 거절하고(`401`) DB를 바꾸지 않는다</summary>
 
 - **전제**: 관리자가 생성되어 있고, 만료된 세션 쿠키와 위조 토큰 쿠키가 준비되어 있다
-- **행동**: 쿠키 없이, 또는 만료·위조 쿠키로 템플릿 조회와 생성 API를 호출한다
+- **행동**: 쿠키 없이, 또는 만료·위조 쿠키로 템플릿 조회와 생성 API, 키 서비스 목록 API(`POST /api/keys/services`)를 호출한다
 - **결과**:
   - `HTTP-HDL-15.1` 모든 요청이 상태 `401`이고 본문의 `error.code`가 `"UNAUTHORIZED"`이다
   - `HTTP-HDL-15.2` DB `templates` 테이블에 행이 저장되지 않는다

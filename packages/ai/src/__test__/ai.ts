@@ -22,6 +22,18 @@ export interface AiTest {
 	close(): Promise<void>;
 }
 
+/** AI 공급자가 아닌 키 서비스 `mail`을 등록하는 플러그인. */
+export const mailPlugin: Plugin = { name: "mail", keyServices: [{ service: "mail", check: async () => {} }] };
+
+/** 엔진 없이 DB와 공급자만 보는 테스트가 쓰는 플러그인: 내장 공급자 4종과 `mail`을 확인 없이 등록한다. */
+export const keyServicesPlugin: Plugin = {
+	name: "key-services",
+	keyServices: ["openai", "anthropic", "google", "openrouter", "mail"].map((service) => ({
+		service,
+		check: async () => {},
+	})),
+};
+
 /** 테스트 DB에 코어와 `plugins`의 마이그레이션을 적용하고 시작한 `monti`. */
 export async function startTestMonti(testDb: TestDatabase, plugins: Plugin[]) {
 	const db = testDb.db as Kysely<Database>;

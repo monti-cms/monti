@@ -18,6 +18,14 @@ const BASE_URLS: Record<AiProviderId, string> = {
 	openrouter: "https://openrouter.ai/api/v1",
 };
 
+/** 관리자 화면에 보여 주는 공급자 이름. */
+const LABELS: Record<AiProviderId, string> = {
+	openai: "OpenAI",
+	anthropic: "Anthropic",
+	google: "Google",
+	openrouter: "OpenRouter",
+};
+
 /** 키 연결 확인에 쓰는 경로: 키가 맞을 때만 `2xx`로 답하는 가벼운 `GET` 경로. */
 const CHECK_PATHS: Record<AiProviderId, string> = {
 	openai: "/models",
@@ -93,12 +101,14 @@ export async function requestProvider(
 	});
 }
 
-/** 내장 AI 공급자 4종의 키 서비스: 공급자의 확인 경로에 비밀값으로 요청해, 키가 맞으면 끝나고 아니면 오류를 던진다. */
+/**
+ * 내장 AI 공급자 4종의 키 서비스. `check`는 공급자의 확인 경로에 비밀값으로 요청해, 키가 맞으면 끝나고 아니면 오류를 던진다.
+ */
 export function createAiKeyServices(send?: typeof fetch): KeyServiceDefinition[] {
 	return AI_PROVIDERS.map((service) => {
 		async function check(secret: string): Promise<void> {
 			await requestProvider(service, secret, CHECK_PATHS[service], { fetch: send });
 		}
-		return { service, check };
+		return { service, label: LABELS[service], check };
 	});
 }

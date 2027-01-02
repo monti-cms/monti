@@ -55,7 +55,7 @@
 - **행동**: 고유 액션 경로와 쓰기 `list` 리소스의 `GET` 경로를 매칭한다
 - **결과**:
   - `HTTP-RUT-4.1` 코어 고유 액션은 이름 대소문자 그대로 `POST /<resource>/<action>`으로 매칭된다
-  - `HTTP-RUT-4.2` 읽기 고유 액션도 `POST /<resource>/<action>`으로 매칭된다
+  - `HTTP-RUT-4.2` 읽기 고유 액션(`keys.check`, `keys.services`)도 `POST /<resource>/<action>`으로 매칭된다
   - `HTTP-RUT-4.3` 플러그인 고유 액션도 같은 방식으로 매칭된다
   - `HTTP-RUT-4.4` 쓰기 Operation이 `list` 이름으로 등록된 리소스는 `GET` 경로로 열리지 않는다(`not_found`)
 

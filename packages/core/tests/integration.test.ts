@@ -683,7 +683,8 @@ it(
 	"시나리오 3: 묶은 쓰기는 실패하면 모두 되돌리고, 시험 실행은 아무것도 남기지 않으며, 커밋된 쓰기만 파일에 반영한 뒤 순서대로 통지한다",
 	SCENARIO,
 	async () => {
-		const stack = await boot(BLOG, { dev: true }, SECRET);
+		const mail = { name: "mail", keyServices: [{ service: "mail", check: async () => {} }] };
+		const stack = await boot(BLOG, { dev: true, plugins: [mail] }, SECRET);
 		const notices = recordEvents(stack);
 		await expectRolledBack(stack, notices);
 		await expectDryRun(stack, notices);

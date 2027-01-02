@@ -64,7 +64,7 @@ function byName(a: { name: string }, b: { name: string }): number {
 }
 
 it("KEY-CRT-1 encrypts and stores a key and returns its last four characters", async () => {
-	const monti = montiOf([]);
+	const monti = montiOf([mailPlugin]);
 
 	const before = new Date();
 	const output = await monti.keys.create(mailKey);
@@ -86,7 +86,7 @@ it("KEY-CRT-1 encrypts and stores a key and returns its last four characters", a
 });
 
 it("KEY-CRT-2 rejects keys.create with CONFLICT for a name already taken", async () => {
-	const monti = montiOf([]);
+	const monti = montiOf([mailPlugin]);
 	await monti.keys.create(mailKey);
 
 	// KEY-CRT-2.1
@@ -96,7 +96,7 @@ it("KEY-CRT-2 rejects keys.create with CONFLICT for a name already taken", async
 });
 
 it("KEY-CRT-3 암호화 비밀값이 없으면 키를 저장할 수 없다", async () => {
-	const monti = montiOf([], null);
+	const monti = montiOf([mailPlugin], null);
 
 	// KEY-CRT-3.1
 	await expect(monti.keys.create(mailKey)).rejects.toMatchObject({ code: "BAD_REQUEST" });
@@ -105,7 +105,7 @@ it("KEY-CRT-3 암호화 비밀값이 없으면 키를 저장할 수 없다", asy
 });
 
 it("KEY-CRT-4 서비스·이름·비밀값 중 하나라도 빈 문자열이면 키를 저장할 수 없다", async () => {
-	const monti = montiOf([]);
+	const monti = montiOf([mailPlugin]);
 
 	const codes = [
 		await codeOf(monti.keys.create({ ...mailKey, service: "" })),
@@ -119,8 +119,17 @@ it("KEY-CRT-4 서비스·이름·비밀값 중 하나라도 빈 문자열이면 
 	expect(await keyRows()).toEqual([]);
 });
 
+it("KEY-CRT-6 플러그인이 등록하지 않은 서비스의 키는 저장할 수 없다", async () => {
+	const monti = montiOf([mailPlugin]);
+
+	// KEY-CRT-6.1
+	await expect(monti.keys.create({ ...mailKey, service: "telegram" })).rejects.toMatchObject({ code: "BAD_REQUEST" });
+	// KEY-CRT-6.2
+	expect(await keyRows()).toEqual([]);
+});
+
 it("KEY-LST-1 저장된 키들의 원문 비밀값을 제외한 목록을 돌려준다", async () => {
-	const monti = montiOf([]);
+	const monti = montiOf([mailPlugin]);
 	const mail = await monti.keys.create(mailKey);
 	const storage = await monti.keys.create(storageKey);
 
@@ -133,6 +142,22 @@ it("KEY-LST-1 저장된 키들의 원문 비밀값을 제외한 목록을 돌려
 	]);
 	// KEY-LST-1.2
 	expect(output.filter((item) => "secret" in item)).toEqual([]);
+});
+
+it("KEY-LST-2 서비스를 등록한 플러그인을 빼도 저장된 키를 보고 이름을 바꾸고 지울 수 있다", async () => {
+	const { id } = await montiOf([mailPlugin]).keys.create(mailKey);
+	const monti = montiOf([]);
+
+	const listed = await monti.keys.list({});
+	const renamed = await monti.keys.update({ id, name: "Old mail" });
+	await monti.keys.delete({ id });
+
+	// KEY-LST-2.1
+	expect(listed.map((key) => [key.id, key.service])).toEqual([[id, "mail"]]);
+	// KEY-LST-2.2
+	expect(renamed.name).toBe("Old mail");
+	// KEY-LST-2.3
+	expect(await keyRows()).toEqual([]);
 });
 
 it("KEY-UPD-1 changes both the name and the secret when keys.update gets a new secret", async () => {
@@ -172,7 +197,7 @@ it("KEY-UPD-2 changes only the name and keeps the secret when keys.update gets n
 });
 
 it("KEY-UPD-3 rejects keys.update with CONFLICT for a name another key has", async () => {
-	const monti = montiOf([]);
+	const monti = montiOf([mailPlugin]);
 	await monti.keys.create(mailKey);
 	const second = await monti.keys.create(storageKey);
 
@@ -191,9 +216,9 @@ it("KEY-UPD-4 rejects keys.update with NOT_FOUND for an id that does not exist",
 });
 
 it("KEY-UPD-5 암호화 비밀값이 없으면 저장된 키의 비밀값을 바꿀 수 없다", async () => {
-	const stored = await montiOf([]).keys.create(mailKey);
+	const stored = await montiOf([mailPlugin]).keys.create(mailKey);
 	const before = await keyRows();
-	const monti = montiOf([], null);
+	const monti = montiOf([mailPlugin], null);
 
 	// KEY-UPD-5.1
 	await expect(
@@ -204,7 +229,7 @@ it("KEY-UPD-5 암호화 비밀값이 없으면 저장된 키의 비밀값을 바
 });
 
 it("KEY-UPD-6 이름이나 비밀값을 빈 문자열로 바꿀 수 없다", async () => {
-	const monti = montiOf([]);
+	const monti = montiOf([mailPlugin]);
 	const { id } = await monti.keys.create(mailKey);
 	const before = await keyRows();
 
@@ -220,7 +245,7 @@ it("KEY-UPD-6 이름이나 비밀값을 빈 문자열로 바꿀 수 없다", asy
 });
 
 it("KEY-DEL-1 deletes only the key of the given id", async () => {
-	const monti = montiOf([]);
+	const monti = montiOf([mailPlugin]);
 	const first = await monti.keys.create(mailKey);
 	const second = await monti.keys.create(storageKey);
 
@@ -294,7 +319,7 @@ it("KEY-CHK-6 암호화 비밀값이 없으면 저장된 키 ID로 연결을 확
 });
 
 it("KEY-CRT-5 같은 이름으로 키를 동시에 두 번 만들면 한 건만 성공하고 나머지는 거절된다", async () => {
-	const monti = montiOf([]);
+	const monti = montiOf([mailPlugin]);
 
 	// 첫 생성을 커밋 직전에 멈춰 두고 두 번째 생성을 시작한다.
 	const [first, second] = await overlap(
@@ -331,4 +356,49 @@ it("KEY-CHK-7 저장할 때와 다른 암호화 비밀값으로는 저장된 키
 	expect(passing).not.toHaveBeenCalled();
 	// KEY-CHK-7.3
 	expect([mailKey.secret, firstSecret, secondSecret].filter((secret) => shown.includes(secret))).toEqual([]);
+});
+
+it("KEY-SRV-1 플러그인들이 등록한 키 서비스의 이름과 설명, 등록한 플러그인을 등록 순서대로 돌려준다", async () => {
+	const aiPlugin: Plugin = {
+		name: "ai-plugin",
+		keyServices: [{ service: "openai", label: "OpenAI", description: "글쓰기에 쓴다", check: passing }],
+	};
+	const monti = montiOf([aiPlugin, servicelessPlugin, mailPlugin]);
+
+	const output = await monti.keys.services({});
+
+	// KEY-SRV-1.1
+	expect(output).toEqual([
+		{ service: "openai", label: "OpenAI", description: "글쓰기에 쓴다", plugin: "ai-plugin" },
+		{ service: "storage", label: "storage", plugin: "mail-plugin" },
+		{ service: "mail", label: "mail", plugin: "mail-plugin" },
+	]);
+	// KEY-SRV-1.2
+	expect(output.filter((item) => "check" in item)).toEqual([]);
+});
+
+it("KEY-SRV-2 표시 이름과 설명이 공백뿐이면 서비스 식별자를 이름으로 쓰고 설명은 넣지 않는다", async () => {
+	const blank: Plugin = {
+		name: "blank-plugin",
+		keyServices: [{ service: "mail", label: "  ", description: " ", check: passing }],
+	};
+
+	const output = await montiOf([blank]).keys.services({});
+
+	// KEY-SRV-2.1
+	expect(output).toStrictEqual([{ service: "mail", label: "mail", plugin: "blank-plugin" }]);
+});
+
+it("KEY-SRV-3 돌려받은 서비스 목록을 고쳐도 등록된 서비스는 바뀌지 않는다", async () => {
+	const monti = montiOf([mailPlugin]);
+	const before = await monti.keys.services({});
+	const received = await monti.keys.services({});
+
+	for (const item of received) item.service = "changed";
+	received.pop();
+
+	// KEY-SRV-3.1
+	expect(await monti.keys.services({})).toEqual(before);
+	// KEY-SRV-3.2
+	expect(await monti.keys.check({ service: "mail", secret: "typed-secret" })).toEqual({ ok: true });
 });

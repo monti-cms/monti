@@ -5,13 +5,14 @@
 | 영역 | 하는 일 | 주요 경계 · 거절 |
 |---|---|---|
 | 탭 · 플러그인 도구 탭 | 상단 `도구` 헤더와 탭 줄(`API 키` · `템플릿` · 등록된 플러그인 `toolsTabs`)을 표시하고, 플러그인 도구 탭에 `AdminPluginApi`를 전달한다 | 등록되지 않은 플러그인 탭이면 탭 줄을 유지한 채 `페이지를 찾을 수 없어요` 표시, 플러그인 탭 본문 오류 시 다른 탭 유지 및 `다시 시도` 복구 |
-| API 키 (`keys`) | `keys.list`로 저장된 키 목록(`이름` · `서비스` · `••••<last4>` · `등록일`)을 정렬해 보여 주고, `새 키` 대화창 등록(`keys.create`), 저장 전·저장된 키 연결 확인(`keys.check`), 이름·선택 비밀 키 수정(`keys.update`), 확인 후 삭제(`keys.delete`)를 제공한다 | `SecretInput` 기본 마스킹 및 오류 안내에 비밀 키 원문 미노출, 필수값 누락·이름 중복(`CONFLICT`) 인라인 안내, 수정 시 서비스 읽기 전용·빈 비밀값 생략, 쓰기 중 중복 클릭 차단, 빈 목록·조회 실패 재시도, 연결 확인 실패(`BAD_REQUEST` · `NOT_FOUND`) 안내 및 삭제 실패 뒤 목록 재조회 |
+| API 키 (`keys`) | 플러그인이 등록한 키 서비스(`keys.services`)를 플러그인별로 묶어 보여 주고, 서비스마다 저장된 키(`keys.list`: 이름 · `••••<last4>` · 등록일)를 최근 등록순으로 둔다. 서비스 줄의 `키 등록` · `+ 키 추가`로 그 서비스에 고정된 등록 대화창(`keys.create`)을 열고, 저장 전·저장된 키 연결 확인(`keys.check`), 이름·선택 비밀 키 수정(`keys.update`), 확인 후 삭제(`keys.delete`)를 제공한다 | `SecretInput` 기본 마스킹 및 오류 안내에 비밀 키 원문 미노출, 필수값 누락·이름 중복(`CONFLICT`) 인라인 안내, 서비스 변경 불가·수정 시 빈 비밀값 생략, 쓰기 중 중복 클릭 차단, 등록된 서비스가 없는 키는 따로 모아 수정·삭제만 제공, 필요한 플러그인도 키도 없을 때의 안내, 서비스·키 조회 실패 재시도, 연결 확인 실패(`BAD_REQUEST` · `NOT_FOUND`) 안내 및 삭제 실패 뒤 목록 재조회 |
 | 템플릿 (`templates`) | `templates.list`로 템플릿 목록(`이름` · `컬렉션` · `수정일`)을 보여 주고 컬렉션 필터·이름 검색·정렬을 제공하며, 새 템플릿 만들기·편집 이동과 확인 후 즉시 삭제(`templates.delete`)를 제공한다 | 관리자 생성 규칙으로 본문 있는 컬렉션(`body: true`)이 없으면 `새 템플릿` 비활성, 휴지통 없이 즉시 삭제 안내·취소 유지·확인 삭제(`templates` · `media` 캐시 무효화), 빈 목록·검색 결과 없음 구분, 조회 실패 재시도 및 삭제 실패 뒤 목록 재조회 |
 
 > **공통 계약**:
 > - **탭과 주소**: 기본 내장 탭은 `keys`(`API 키`)와 `templates`(`템플릿`) 둘이다. 데이터 내보내기·가져오기 등은 플러그인(`toolsTabs`, `#/tools/$plugin/$tab`)으로 꽂힌다. 탭 식별과 오류 경계 키에는 인코딩된 경로 쌍(`routeKey`)을 써서 콜론(`:`)이 포함된 이름끼리도 충돌하지 않는다.
-> - **표 · 메뉴 일관성**: `API 키`와 `템플릿` 표 모두 `useResizableColumns` + `<Table layout="fixed" bleed>` + `<TableHead interactive>`를 쓰며(열 너비는 `localStorage`의 `monti.admin.toolsView`에 저장), 행 우클릭(`ContextMenu`)과 우측 `…`(`Menu`)은 같은 메뉴 항목 컴포넌트를 공유한다. 상단 주 버튼(`새 키` · `새 템플릿`)은 `brand` 변형을, 대화창 확인은 `primary` 또는 `danger` 변형을 쓴다.
-> - **API 키 보안 · 입력 규칙**: 저장된 키는 코어가 돌려주는 끝 4자리(`last4`)만 `••••<last4>` 형식으로 표시한다(코어 계약상 4자 이하로 저장된 키는 코어가 돌려준 `last4`가 그대로 보인다). 입력 칸은 `SecretInput`으로 기본 마스킹해 사용자가 직접 보기 버튼을 누를 때만 방금 입력한 값을 확인한다. `서비스`·`이름`·`비밀 키`는 앞뒤 공백을 정리해 검증·전송하며(`keys.create`·`keys.update`·저장 전 `keys.check`에 같은 정리 규칙 적용), 수정 시 `서비스`는 읽기 전용이고 `비밀 키`가 비어 있으면 `secret`을 생략해 기존 키를 유지한다. 어떤 오류 안내에도 입력한 비밀 키 원문을 포함하지 않는다.
+> - **표 · 메뉴 일관성**: `템플릿` 표는 `useResizableColumns` + `<Table layout="fixed" bleed>` + `<TableHead interactive>`를 쓴다(열 너비는 `localStorage`의 `monti.admin.toolsView`에 저장). `API 키`는 표가 아니라 설정 화면과 같은 `PageSection layout="split"` 구역이다. 두 탭 모두 줄 우클릭(`ContextMenu`)과 우측 `…`(`Menu`)이 같은 메뉴 항목 컴포넌트를 공유한다. 상단 주 버튼(`새 템플릿`)은 `brand` 변형을, 대화창 확인은 `primary` 또는 `danger` 변형을 쓴다.
+> - **키 서비스 출처**: 서비스 이름과 목록은 관리자 코드에 두지 않고 `keys.services`에서만 읽는다. 플러그인 구역의 제목은 같은 이름(`@monti-cms/` 범위는 빼고 견준다)의 관리자 플러그인이 떠 있으면 그 탭 라벨이고, 없으면 패키지 이름이다.
+> - **API 키 보안 · 입력 규칙**: 저장된 키는 코어가 돌려주는 끝 4자리(`last4`)만 `••••<last4>` 형식으로 표시한다(코어 계약상 4자 이하로 저장된 키는 코어가 돌려준 `last4`가 그대로 보인다). 입력 칸은 `SecretInput`으로 기본 마스킹해 사용자가 직접 보기 버튼을 누를 때만 방금 입력한 값을 확인한다. `이름`·`비밀 키`는 앞뒤 공백을 정리해 검증·전송하며(`keys.create`·`keys.update`·저장 전 `keys.check`에 같은 정리 규칙 적용), 서비스는 대화창을 연 줄의 것으로 고정되어 바꿀 수 없고, 수정 시 `비밀 키`가 비어 있으면 `secret`을 생략해 기존 키를 유지한다. 어떤 오류 안내에도 입력한 비밀 키 원문을 포함하지 않는다.
 > - **연결 확인 오류 안내**: 코어에서 `BAD_REQUEST`는 공급자 거절·복호화 실패 등, `NOT_FOUND`는 미등록 서비스·이미 삭제된 키 등에 쓰이므로 코드만으로 원인을 단정하지 않는 안내를 표시한다. 저장된 키 확인에서 `NOT_FOUND`가 오면 다른 탭에서 삭제됐을 수 있으므로 `keys` 목록을 무효화한다.
 > - **템플릿 생성 · 삭제 규칙**: 코어 `templates.create`는 스키마 존재만 확인하지만, 관리자 화면은 본문이 없는 컬렉션에 템플릿을 만들지 않도록 `body: true` 컬렉션이 있을 때만 생성을 연다. `templates.delete`는 휴지통을 거치지 않고 즉시 영구 삭제하며 연결된 `media_uses`를 지우므로 확인 대화창에 즉시 삭제 안내를 표시하고, 삭제 성공 뒤 `templates`와 `media` 쿼리를 무효화한다. 키·템플릿 삭제가 실패한 뒤에도 해당 목록 쿼리를 무효화해 이미 사라진 항목을 정리한다.
 > - **시각 · 촉감 검증**: 여백·크기·색·모션 감각은 이 문서에 적지 않고 [`docs/refactor/admin.md`](../../../refactor/admin.md) 6절의 브라우저 3단계 검수와 오너 `agentation` 리뷰에서 확인한다.
@@ -21,9 +22,9 @@
 ## 화면 구성
 
 - **메인 영역 (`PageShell`, `width="full"`, `flushBottom`)**:
-  - **상단 헤더 (`PageHeader`)**: 왼쪽 `도구` 제목(현재 탭에 따라 목록 개수 보조 표시), 오른쪽 현재 탭의 주 도구(`API 키`: `새 키` 버튼, `템플릿`: 검색 입력 + `새 템플릿` 버튼, 플러그인 탭: 비움).
+  - **상단 헤더 (`PageHeader`)**: 왼쪽 `도구` 제목(현재 탭에 따라 목록 개수 보조 표시), 오른쪽 현재 탭의 주 도구(`API 키`: 비움, `템플릿`: 검색 입력 + `새 템플릿` 버튼, 플러그인 탭: 비움).
   - **탭 줄 (`Tabs` · `TabList`)**: `API 키` · `템플릿` 뒤에 등록된 플러그인 `toolsTabs`를 등록 순서대로 배치한다.
-  - **본문**: 선택된 탭의 표(활성 필터 시 `DataTableActiveFilters` 포함) 또는 `PluginErrorBoundary`로 감싼 플러그인 탭 본문.
+  - **본문**: `API 키`의 플러그인 구역들과 `연결되지 않은 키` 구역, `템플릿`의 표(활성 필터 시 `DataTableActiveFilters` 포함), 또는 `PluginErrorBoundary`로 감싼 플러그인 탭 본문.
   - **상태 줄 (`StatusBarScope`)**: 앱 공통 하단 상태 줄에 연결된다(`{ screen: "other" }`).
 
 ---
@@ -33,36 +34,36 @@
 ### 핵심 요구사항
 
 <details>
-<summary><strong><code>ADM-TLS-1</code></strong> <code>[story]</code> 기본 도구 화면에서 저장된 API 키 목록을 마스킹해 보여 주고 등록된 도구 탭을 표시한다</summary>
+<summary><strong><code>ADM-TLS-1</code></strong> <code>[story]</code> 기본 도구 화면에서 저장된 API 키를 서비스별로 묶어 마스킹해 보여 주고 등록된 도구 탭을 표시한다</summary>
 
-- **전제**: 서로 다른 시각에 등록된 API 키 둘(`openai` · `anthropic`)과 플러그인 도구 탭 `데이터`(`transfer:data`)가 등록되어 있다
+- **전제**: `anthropic` 키 둘과 `openai` 키 하나가 서로 다른 시각에 등록되어 있고 플러그인 도구 탭 `데이터`(`transfer:data`)가 있다
 - **행동**: 도구 화면의 `API 키` 탭을 연다
 - **결과**:
   - `ADM-TLS-1.1` 탭 줄에 `API 키`, `템플릿`, `데이터` 탭이 순서대로 표시된다
   - `ADM-TLS-1.2` `API 키` 탭이 활성 상태(`aria-selected="true"`)다
-  - `ADM-TLS-1.3` 두 키가 최근 등록순으로 표시되며 각 행에 이름, 서비스, `••••<last4>` 형식의 마스킹된 키, 등록일이 나타난다
-  - `ADM-TLS-1.4` 헤더에 키 개수(`2개`)와 `새 키` 버튼이 표시된다
+  - `ADM-TLS-1.3` `Anthropic` 서비스 아래에 그 키 둘이 최근 등록순으로 이름, `••••<last4>` 형식의 마스킹된 키, 등록일과 함께 나타난다
+  - `ADM-TLS-1.4` 헤더에 키 개수(`키 3개`)만 표시되고 `새 키` 버튼은 없다
 
 </details>
 
 <details>
-<summary><strong><code>ADM-TLS-2</code></strong> <code>[story]</code> 새 키 대화창에서 서비스와 이름과 비밀 키를 입력해 API 키를 등록한다</summary>
+<summary><strong><code>ADM-TLS-2</code></strong> <code>[story]</code> 서비스의 키 등록 버튼으로 이름과 비밀 키만 입력해 API 키를 등록한다</summary>
 
 - **전제**: API 키가 1개 있는 도구 화면의 `API 키` 탭이 열려 있다
-- **행동**: `새 키` 버튼을 눌러 서비스(`google`), 이름(`번역용 Gemini`), 비밀 키(`gk-test-9876`)를 입력하고 저장한다
+- **행동**: `Google` 서비스의 `키 등록` 버튼을 눌러 이름(`번역용 Gemini`), 비밀 키(`gk-test-9876`)를 입력하고 `등록`을 누른다
 - **결과**:
   - `ADM-TLS-2.1` `keys.create`가 `{ service: "google", name: "번역용 Gemini", secret: "gk-test-9876" }`로 호출된다
-  - `ADM-TLS-2.2` 새 키 대화창이 닫힌다
-  - `ADM-TLS-2.3` 새 키(`번역용 Gemini`, `••••9876`)가 목록에 표시된다
-  - `ADM-TLS-2.4` 키 추가 완료 토스트가 표시된다
+  - `ADM-TLS-2.2` 대화창이 닫힌다
+  - `ADM-TLS-2.3` `Google` 서비스 아래에 새 키(`번역용 Gemini`, `••••9876`)가 표시된다
+  - `ADM-TLS-2.4` 키 등록 완료 토스트가 표시된다
 
 </details>
 
 <details>
-<summary><strong><code>ADM-TLS-3</code></strong> <code>[story]</code> 새 키 대화창에서 저장하기 전에 입력한 키의 연결을 미리 확인한다</summary>
+<summary><strong><code>ADM-TLS-3</code></strong> <code>[story]</code> 키 등록 대화창에서 저장하기 전에 입력한 키의 연결을 미리 확인한다</summary>
 
-- **전제**: `keys.check`가 `{ ok: true }`를 돌려주는 클라이언트로 연 도구 화면에서 `새 키` 대화창이 열려 있다
-- **행동**: 서비스(` openai `), 비밀 키(` sk-check-1234 `)를 입력하고 `연결 확인` 버튼을 클릭한다
+- **전제**: `keys.check`가 `{ ok: true }`를 돌려주는 클라이언트로 연 도구 화면에서 `OpenAI 키 등록` 대화창이 열려 있다
+- **행동**: 비밀 키(` sk-check-1234 `)를 입력하고 `연결 확인` 버튼을 클릭한다
 - **결과**:
   - `ADM-TLS-3.1` `keys.check`가 앞뒤 공백이 정리된 `{ service: "openai", secret: "sk-check-1234" }`로 호출된다
   - `ADM-TLS-3.2` 대화창 안에 연결 확인 성공 안내가 표시된다
@@ -87,7 +88,7 @@
 - **전제**: `openai` 서비스의 키(`작업용 OpenAI`, 끝 4자리 `a1F9`)가 있는 `API 키` 탭이 열려 있다
 - **행동**: 해당 키 행의 `…` 메뉴에서 `수정`을 열어 이름을 `운영용 OpenAI`로 바꾸고 비밀 키는 비운 채 저장한다
 - **결과**:
-  - `ADM-TLS-5.1` 수정 대화창에서 서비스 입력칸이 수정 불가 상태로 표시된다
+  - `ADM-TLS-5.1` 수정 대화창 제목에 서비스 코드(`openai`)가 보이고, 서비스를 적거나 고르는 입력칸은 없다
   - `ADM-TLS-5.2` `keys.update`가 `{ id, name: "운영용 OpenAI" }`로 호출되고 `secret`은 전달되지 않는다
   - `ADM-TLS-5.3` 목록에 이름이 `운영용 OpenAI`로 바뀐다
   - `ADM-TLS-5.4` 끝 4자리(`••••a1F9`)가 그대로 유지된다
@@ -187,16 +188,52 @@
 
 </details>
 
+<details>
+<summary><strong><code>ADM-TLS-33</code></strong> <code>[story]</code> 한 서비스에 API 키를 여러 개 등록할 수 있다</summary>
+
+- **전제**: `OpenAI`에 키가 하나 있고 `Google`에는 키가 없는 `API 키` 탭이 열려 있다
+- **행동**: `OpenAI`의 `+ 키 추가`로 이름과 비밀 키를 입력해 등록한다
+- **결과**:
+  - `ADM-TLS-33.1` 키가 없는 `Google`은 이름·코드(`google`)와 `등록된 키 없음`, `키 등록` 버튼이 있는 한 줄로 표시된다
+  - `ADM-TLS-33.2` `OpenAI` 아래에 새 키와 기존 키가 최근 등록순으로 함께 표시된다
+  - `ADM-TLS-33.3` 등록한 뒤에도 `OpenAI`에 `+ 키 추가` 버튼이 남아 있다
+
+</details>
+
+<details>
+<summary><strong><code>ADM-TLS-34</code></strong> <code>[story]</code> API 키가 필요한 서비스를 요구한 플러그인마다 묶어 보여 준다</summary>
+
+- **전제**: 설정 탭 라벨이 `AI`인 관리자 플러그인 `ai`가 떠 있고, `keys.services`가 `@monti-cms/ai`의 서비스 둘과 관리자 화면이 없는 플러그인 `newsletter`의 서비스 하나(설명 있음)를 섞어 돌려준다
+- **행동**: `API 키` 탭을 연다
+- **결과**:
+  - `ADM-TLS-34.1` 구역 제목이 등록 순서대로 `AI`(코드 `@monti-cms/ai`), `newsletter`로 표시된다
+  - `ADM-TLS-34.2` 같은 플러그인의 서비스는 등록 순서대로 한 구역에 모인다
+  - `ADM-TLS-34.3` 서비스에 설명(`description`)이 있으면 서비스 이름 아래에 표시된다
+
+</details>
+
+<details>
+<summary><strong><code>ADM-TLS-35</code></strong> <code>[story]</code> 요구하는 플러그인이 없는 저장된 키는 맨 아래에 따로 모여 수정과 삭제만 할 수 있다</summary>
+
+- **전제**: 등록된 서비스의 키 하나와 등록되지 않은 서비스(`resend`)의 키 하나가 저장되어 있다
+- **행동**: `연결되지 않은 키` 구역에서 그 키의 `…` 메뉴를 열고 `수정`을 누른다
+- **결과**:
+  - `ADM-TLS-35.1` 구역에 등록되지 않은 서비스의 키만 이름, 서비스 코드(`resend`), `••••<last4>`, 등록일과 함께 표시된다
+  - `ADM-TLS-35.2` 메뉴에 `수정`과 `삭제`만 있다
+  - `ADM-TLS-35.3` 수정 대화창에 `연결 확인` 버튼이 없다
+
+</details>
+
 ### 경계 · 방어 검증
 
 <details>
-<summary><strong><code>ADM-TLS-14</code></strong> <code>[story]</code> 저장된 API 키가 없으면 빈 상태 안내와 새 키 버튼을 보여 준다</summary>
+<summary><strong><code>ADM-TLS-14</code></strong> <code>[story]</code> API 키가 필요한 플러그인도 저장된 키도 없으면 등록 버튼 없이 안내만 보여 준다</summary>
 
-- **전제**: 저장된 API 키가 0개인 클라이언트로 도구 화면을 준비한다
-- **행동**: 도구 화면의 `API 키` 탭을 연다
+- **전제**: `keys.services`와 `keys.list`가 모두 빈 배열을 돌려주는 도구 화면이 있다
+- **행동**: `API 키` 탭을 연다
 - **결과**:
-  - `ADM-TLS-14.1` 빈 상태 안내 문구가 표시된다
-  - `ADM-TLS-14.2` 헤더와 빈 상태에서 `새 키` 버튼을 눌러 등록 대화창을 열 수 있다
+  - `ADM-TLS-14.1` `API 키가 필요한 플러그인이 없어요` 안내가 표시된다
+  - `ADM-TLS-14.2` 화면에 키를 등록하는 버튼이 없다
 
 </details>
 
@@ -212,21 +249,33 @@
 </details>
 
 <details>
-<summary><strong><code>ADM-TLS-16</code></strong> <code>[story]</code> 새 키 대화창에 필수 값이 비어 있으면 저장하지 않고 오류를 안내한다</summary>
+<summary><strong><code>ADM-TLS-36</code></strong> <code>[story]</code> API 키가 필요한 서비스를 불러오지 못하면 오류 안내를 보여 주고 다시 시도로 키와 함께 복구한다</summary>
 
-- **전제**: `API 키` 탭에서 `새 키` 대화창이 열려 있다
-- **행동**: 서비스·이름·비밀 키가 빈 상태로 저장 버튼을 클릭한다
+- **전제**: `keys.services` 첫 조회만 `INTERNAL_ERROR`로 실패하고 `openai` 키가 하나 저장된 도구 화면이 열려 있다
+- **행동**: `다시 시도` 버튼을 클릭한다
+- **결과**:
+  - `ADM-TLS-36.1` 클릭하기 전 조회 오류 안내가 표시된다
+  - `ADM-TLS-36.2` 클릭한 뒤 `OpenAI` 서비스 아래에 저장된 키가 표시된다
+  - `ADM-TLS-36.3` `keys.list`도 다시 조회된다
+
+</details>
+
+<details>
+<summary><strong><code>ADM-TLS-16</code></strong> <code>[story]</code> 키 등록 대화창에 필수 값이 비어 있으면 저장하지 않고 오류를 안내한다</summary>
+
+- **전제**: `API 키` 탭에서 `OpenAI 키 등록` 대화창이 열려 있다
+- **행동**: 이름과 비밀 키가 빈 상태로 `등록` 버튼을 클릭한다
 - **결과**:
   - `ADM-TLS-16.1` `keys.create`가 호출되지 않는다
-  - `ADM-TLS-16.2` 필수 입력 오류가 표시되고 대화창이 열려 있다
+  - `ADM-TLS-16.2` 이름과 비밀 키 칸에 필수 입력 오류가 하나씩 표시되고 대화창이 열려 있다
 
 </details>
 
 <details>
 <summary><strong><code>ADM-TLS-17</code></strong> <code>[story]</code> 이미 있는 이름으로 API 키를 등록하면 이름 중복 오류를 안내하고 비밀 키 원문은 노출하지 않는다</summary>
 
-- **전제**: `keys.create`가 `CONFLICT`를 돌려주는 클라이언트로 연 `API 키` 탭에서 `새 키` 대화창이 열려 있다
-- **행동**: 서비스(`openai`), 중복 이름(`작업용 OpenAI`), 비밀 키(`sk-secret-do-not-leak`)를 입력하고 저장 버튼을 클릭한다
+- **전제**: `openai` 키가 하나 있고 `keys.create`가 `CONFLICT`를 돌려주는 클라이언트로 연 `API 키` 탭에서 `OpenAI`의 `+ 키 추가`로 대화창을 열었다
+- **행동**: 중복 이름(`작업용 OpenAI`), 비밀 키(`sk-secret-do-not-leak`)를 입력하고 `등록` 버튼을 클릭한다
 - **결과**:
   - `ADM-TLS-17.1` 이름 중복 오류가 표시되고 대화창이 닫히지 않는다
   - `ADM-TLS-17.2` 오류 문구에 입력한 비밀 키 원문(`sk-secret-do-not-leak`)이 포함되지 않는다
@@ -236,8 +285,8 @@
 <details>
 <summary><strong><code>ADM-TLS-18</code></strong> <code>[story]</code> API 키를 저장하는 동안 버튼을 다시 눌러도 중복 요청이 보내지지 않는다</summary>
 
-- **전제**: `keys.create` 응답이 보류되는 클라이언트로 연 `API 키` 탭에서 `새 키` 대화창에 유효한 값이 입력되어 있다
-- **행동**: 저장 버튼을 연속으로 두 번 클릭한 뒤 보류된 요청을 완료한다
+- **전제**: `keys.create` 응답이 보류되는 클라이언트로 연 `API 키` 탭에서 `OpenAI 키 등록` 대화창에 유효한 값이 입력되어 있다
+- **행동**: `등록` 버튼을 연속으로 두 번 클릭한 뒤 보류된 요청을 완료한다
 - **결과**:
   - `ADM-TLS-18.1` 진행 중에는 저장 버튼이 비활성화된다
   - `ADM-TLS-18.2` `keys.create`가 정확히 1회만 호출된다
@@ -247,8 +296,8 @@
 <details>
 <summary><strong><code>ADM-TLS-19</code></strong> <code>[story]</code> API 키 연결 확인이 실패하면 원인 범위에 맞는 오류를 안내하고 비밀 키 원문은 노출하지 않는다</summary>
 
-- **전제**: `keys.check`가 `BAD_REQUEST`를 돌려주는 클라이언트로 연 `API 키` 탭에서 `새 키` 대화창이 열려 있다
-- **행동**: 서비스(`openai`), 비밀 키(`sk-bad-secret-9999`)를 입력하고 `연결 확인` 버튼을 클릭한다
+- **전제**: `keys.check`가 `BAD_REQUEST`를 돌려주는 클라이언트로 연 `API 키` 탭에서 `OpenAI 키 등록` 대화창이 열려 있다
+- **행동**: 비밀 키(`sk-bad-secret-9999`)를 입력하고 `연결 확인` 버튼을 클릭한다
 - **결과**:
   - `ADM-TLS-19.1` 대화창 안에 키 확인 실패 안내가 표시된다
   - `ADM-TLS-19.2` 오류 안내에 입력한 비밀 키 원문(`sk-bad-secret-9999`)이 포함되지 않는다
@@ -351,13 +400,13 @@
 ### 핵심 요구사항
 
 <details>
-<summary><strong><code>ADM-TLS-27</code></strong> <code>[unit]</code> API 키 목록을 이름·서비스·등록일 기준으로 정렬한다</summary>
+<summary><strong><code>ADM-TLS-27</code></strong> <code>[unit]</code> 저장된 API 키를 플러그인과 서비스별로 묶고 최근 등록순으로 정렬한다</summary>
 
-- **전제**: 이름·서비스·등록일이 서로 다른 API 키 셋이 있다
-- **행동**: `sortApiKeys`를 `created_at` 내림차순과 `name`·`service` 오름차순으로 호출한다
+- **전제**: 두 플러그인이 등록한 서비스 셋과, 등록된 서비스의 키 둘·등록되지 않은 서비스의 키 둘이 있다
+- **행동**: `groupKeys(services, keys)`를 호출한다
 - **결과**:
-  - `ADM-TLS-27.1` `created_at` 내림차순은 최근 등록된 키가 앞에 온다
-  - `ADM-TLS-27.2` `name` 오름차순과 `service` 오름차순은 해당 문자열 순으로 정렬된다
+  - `ADM-TLS-27.1` 플러그인과 서비스가 등록 순서대로 묶이고(키가 없는 서비스 포함), 각 서비스의 키는 최근 등록된 것이 앞에 온다
+  - `ADM-TLS-27.2` 등록되지 않은 서비스의 키는 따로 모이고 최근 등록된 것이 앞에 온다
 
 </details>
 
@@ -396,11 +445,11 @@
 <details>
 <summary><strong><code>ADM-TLS-31</code></strong> <code>[unit]</code> API 키 입력값을 검증하고 수정 시 빈 비밀 키는 요청에서 생략한다</summary>
 
-- **전제**: 추가 모드와 수정 모드의 공백 포함 정상 입력과 빈 문자열·공백만 있는 입력들이 있다
-- **행동**: `validateKeyForm`으로 추가·수정 입력을 검증한다
+- **전제**: 등록 모드와 수정 모드의 공백 포함 정상 입력과 빈 문자열·공백만 있는 입력들이 있다
+- **행동**: `validateKeyForm`으로 등록·수정 입력을 검증한다
 - **결과**:
-  - `ADM-TLS-31.1` 추가 모드에서 `service`·`name`·`secret` 중 하나라도 비거나 공백뿐이면 필드 오류를 돌려준다
-  - `ADM-TLS-31.2` 추가 모드 정상 입력은 `service`·`name`·`secret`의 앞뒤 공백을 정리한 요청 객체를 돌려준다
+  - `ADM-TLS-31.1` 등록 모드에서 `name`·`secret` 중 하나라도 비거나 공백뿐이면 필드 오류를 돌려준다
+  - `ADM-TLS-31.2` 등록 모드 정상 입력은 `name`·`secret`의 앞뒤 공백을 정리한 요청 객체를 돌려준다
   - `ADM-TLS-31.3` 수정 모드에서 `secret`이 비어 있으면 `secret` 속성이 없는 `{ name }` 요청 객체를 돌려준다
   - `ADM-TLS-31.4` 수정 모드에서 `secret`에 공백 외 문자가 있으면 정리한 `{ name, secret }` 요청 객체를 돌려준다
 

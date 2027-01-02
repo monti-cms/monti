@@ -157,7 +157,10 @@ it("HTTP-RUT-4 표준 동사 외의 고유 액션과 플러그인 액션을 이�
 		{ name: "media.startUpload", kind: "effect", id: undefined },
 	]);
 	// HTTP-RUT-4.2
-	expect(route(withPlugin, "POST", "/api/keys/check")).toEqual({ name: "keys.check", kind: "read", id: undefined });
+	expect([route(withPlugin, "POST", "/api/keys/check"), route(withPlugin, "POST", "/api/keys/services")]).toEqual([
+		{ name: "keys.check", kind: "read", id: undefined },
+		{ name: "keys.services", kind: "read", id: undefined },
+	]);
 	// HTTP-RUT-4.3
 	expect(route(withPlugin, "POST", "/api/jobs/run")).toEqual({ name: "jobs.run", kind: "write", id: undefined });
 	// HTTP-RUT-4.4

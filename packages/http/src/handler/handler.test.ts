@@ -378,10 +378,12 @@ it("HTTP-HDL-15 로그인하지 않았거나 만료·위조된 세션 쿠키로 
 			});
 			results.push([response.status, (await bodyOf(response)).error.code]);
 		}
+		const services = await send(handler, "POST", "/api/keys/services", { cookie, json: {} });
+		results.push([services.status, (await bodyOf(services)).error.code]);
 	}
 	const rows = await db.selectFrom("templates").selectAll().execute();
 	// HTTP-HDL-15.1
-	expect(results).toEqual(Array(6).fill([401, "UNAUTHORIZED"]));
+	expect(results).toEqual(Array(9).fill([401, "UNAUTHORIZED"]));
 	// HTTP-HDL-15.2
 	expect(rows).toEqual([]);
 });

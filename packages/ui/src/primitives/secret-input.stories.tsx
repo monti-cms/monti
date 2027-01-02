@@ -17,8 +17,18 @@ export const Default: Story = {
 	play: async ({ canvas, userEvent }) => {
 		const toggle = canvas.getByRole("button", { name: "값 보기" });
 		await userEvent.click(toggle);
-		await expect(toggle).toHaveAttribute("aria-pressed", "true");
+		await expect(toggle).toHaveAccessibleName("값 숨기기");
 		await expect(canvas.getByRole("textbox", { name: "API 키" })).toHaveValue("sk-monti-1234");
+	},
+};
+
+export const Labels: Story = {
+	name: "보기 버튼 이름 바꾸기",
+	args: { showLabel: "Show value", hideLabel: "Hide value" },
+	play: async ({ canvas, userEvent }) => {
+		const toggle = canvas.getByRole("button", { name: "Show value" });
+		await userEvent.click(toggle);
+		await expect(toggle).toHaveAccessibleName("Hide value");
 	},
 };
 

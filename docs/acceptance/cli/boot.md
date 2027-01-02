@@ -103,8 +103,8 @@
 <details>
 <summary><strong><code>CLI-BOOT-8</code></strong> `MONTI_SECRET`이 있으면 암호화 키 작업에 전달된다</summary>
 
-- **전제**: 코어 마이그레이션이 적용된 실제 PostgreSQL의 `DATABASE_URL`과 `MONTI_SECRET`이 모두 설정된 `env`와 유효한 프로젝트(`project`)가 있다
-- **행동**: `withMonti({ project, env }, async ({ monti }) => ...)` 안에서 `keys.create`를 실행한다
+- **전제**: 코어 마이그레이션이 적용된 실제 PostgreSQL의 `DATABASE_URL`과 `MONTI_SECRET`이 모두 설정된 `env`와, 키 서비스를 등록한 플러그인이 있는 프로젝트(`project`)가 있다
+- **행동**: `withMonti({ project, env }, async ({ monti }) => ...)` 안에서 그 서비스의 키로 `keys.create`를 실행한다
 - **결과**:
   - `CLI-BOOT-8.1` `keys.create`가 성공해 `api_keys` 테이블에 행이 생긴다
 

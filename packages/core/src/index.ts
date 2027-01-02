@@ -60,6 +60,7 @@ export type {
 	ErrorCode,
 	FieldSchema,
 	KeyServiceDefinition,
+	KeyServiceInfo,
 	MontiClient,
 	MontiEvent,
 	MontiReadClient,
@@ -217,21 +218,22 @@ export function startMonti(options: StartOptions): Monti & ServerMethods {
 
 /**
  * DB를 준비한다: 스키마를 검사하고, core 마이그레이션과 각 플러그인의 마이그레이션을 `config.plugins` 순서로 실행한다.
- * 개발 서버(`config.dev: true`)이면 스키마의 컬렉션 테이블을 DB에 맞춘다. 스키마와 플러그인 이름이 올바르다고 확인되기
- * 전에는 DB를 건드리지 않는다.
+ * 개발 서버(`config.dev: true`)이면 스키마의 컬렉션 테이블을 DB에 맞춘다. 스키마, 플러그인 이름, 키 서비스가 올바르다고
+ * 확인되기 전에는 DB를 건드리지 않는다.
  */
 export async function migrateMonti(options: MigrateOptions): Promise<void> {
 	const { db } = options;
 	const plugins = options.config.plugins ?? [];
 	const checked = validSchema(options.schema);
 	checkPluginNames(plugins);
+	keyServicesOf(plugins);
 	await migrateAll(db, plugins);
 	if (options.config.dev === true) await db.transaction().execute((tx) => syncSchemaTables(tx, checked));
 }
 
 /**
  * DB 없이 core 리소스와 `plugins`의 Operation을 모은 명세를 돌려준다. 같은 플러그인으로 시작한 `monti.spec()`과 같다.
- * 경로가 겹치는 플러그인 Operation은 `startMonti`처럼 `CONFLICT`로 거절한다.
+ * 경로가 겹치는 플러그인 Operation과 잘못된 키 서비스는 `startMonti`처럼 거절한다.
  */
 export function specOf(plugins: Plugin[] = []): OperationSpec[] {
 	return specsOf(withPlugins(coreParts(plugins, undefined).resources, plugins));

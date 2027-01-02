@@ -150,8 +150,10 @@ function defaultFixtures(): Fixtures {
 		translationSeen: english.translationSeen,
 		keys: [
 			key(1, "openai", "작업용 OpenAI", "a1F9", 300),
-			key(2, "anthropic", "Claude", "Zq07", 200),
-			key(3, "openrouter", "예전 키", "0000", 900),
+			key(2, "anthropic", "Claude 기본", "Zq07", 200),
+			key(3, "anthropic", "번역 전용", "8k2M", 30),
+			// 키를 쓰던 플러그인을 뺀 뒤 남은 키.
+			key(4, "resend", "예전 메일 키", "0000", 900),
 		],
 		templates: [
 			{

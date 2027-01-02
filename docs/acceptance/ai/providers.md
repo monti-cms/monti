@@ -6,7 +6,7 @@
 |---|---|---|
 | `settings.get` | 단일 `ai.settings` 행을 조회한다(`key_id`가 `null`이면 `model`도 `null`로 정규화) | 없음 |
 | `settings.update` | 트랜잭션 안에서 기본 키·모델을 저장·부분 수정한다(키를 비우거나 다른 키로 바꾸며 `model`을 생략하면 `model`도 `null`로 비움) | 결과 `keyId`가 `null`인 상태로 `model` 지정·없는 키·비-AI 서비스 키·수정 중 키 동시 삭제(`23503`) `BAD_REQUEST` |
-| `keyServices` · 어댑터 | 내장 공급자 4종(`openai`, `anthropic`, `google`, `openrouter`)의 키 연결을 공식 경로·인증 헤더로 확인하고, 공식 `baseURL`과 전달한 키로 모델을 생성한다 | 환경 변수 URL·키 무시 검증, 공급자 오류 응답 실패(키 원문 미노출), `3xx` 리다이렉트 차단 |
+| `keyServices` · 어댑터 | 내장 공급자 4종(`openai`, `anthropic`, `google`, `openrouter`)의 표시 이름을 등록하고 키 연결을 공식 경로·인증 헤더로 확인하며, 공식 `baseURL`과 전달한 키로 모델을 생성한다 | 환경 변수 URL·키 무시 검증, 공급자 오류 응답 실패(키 원문 미노출), `3xx` 리다이렉트 차단 |
 | `models.list` | `monti.withStoredKey`로 키 원문을 꺼내 해당 공급자 API에서 모델 목록을 매 호출마다 직접 조회한다(`signal` 취소 지원) | 없는 키 `NOT_FOUND`, 비-AI 서비스 키 `BAD_REQUEST`, `3xx` 리다이렉트·공급자 오류 실패(키 원문 미노출), `signal` 취소 중단 |
 
 ---
@@ -139,6 +139,16 @@
 - **결과**:
   - `AI-PRV-1.1` 4종 모두 오류 없이 완료된다
   - `AI-PRV-1.2` 각 요청이 공급자별 공식 주소·경로(`openai`·`anthropic`·`google`은 `/models`, `openrouter`는 `/key`)와 인증 헤더(`Authorization: Bearer`, `x-api-key`·`anthropic-version`, `x-goog-api-key`)로 전송된다
+
+</details>
+
+<details>
+<summary><strong><code>AI-PRV-5</code></strong> 내장 공급자 4종의 키 서비스에 화면에 보여 줄 공급자 이름이 들어 있다</summary>
+
+- **전제**: 없음
+- **행동**: `createAiKeyServices`를 실행한다
+- **결과**:
+  - `AI-PRV-5.1` `openai`·`anthropic`·`google`·`openrouter`의 `label`이 차례로 `OpenAI`·`Anthropic`·`Google`·`OpenRouter`이다
 
 </details>
 

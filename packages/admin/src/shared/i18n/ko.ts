@@ -654,10 +654,16 @@ export interface Messages {
 	};
 	keys: {
 		count: (count: number) => string;
-		create: string;
-		createTitle: string;
+		register: string;
+		/** 표시 이름이 같은 서비스가 또 있을 때, 식별자까지 붙여 부르는 이름. */
+		serviceName: (label: string, service: string) => string;
+		registerFor: (service: string) => string;
+		add: string;
+		addFor: (service: string) => string;
+		noKeys: string;
 		editTitle: string;
-		columns: { name: string; service: string; key: string; created: string };
+		close: string;
+		service: string;
 		more: (name: string) => string;
 		check: string;
 		checking: string;
@@ -669,26 +675,25 @@ export interface Messages {
 		edit: string;
 		updated: string;
 		remove: string;
-		removeTitle: (name: string) => string;
+		removeTitle: string;
 		removeNote: string;
 		removed: string;
 		added: string;
 		duplicateError: string;
 		loadErrorTitle: string;
 		form: {
-			service: string;
-			servicePlaceholder: string;
-			customService: string;
-			customServicePlaceholder: string;
 			name: string;
 			namePlaceholder: string;
 			secret: string;
 			secretPlaceholder: string;
 			secretEditPlaceholder: string;
+			showSecret: string;
+			hideSecret: string;
 			submit: string;
 			save: string;
 			required: string;
 		};
+		orphans: { title: string; description: string };
 		empty: { title: string; description: string };
 	};
 	tools: {
@@ -1478,11 +1483,16 @@ export const ko: Messages = {
 		},
 	},
 	keys: {
-		count: (count) => `${count.toLocaleString("ko")}개`,
-		create: "새 키",
-		createTitle: "새 API 키",
+		count: (count) => `키 ${count.toLocaleString("ko")}개`,
+		register: "키 등록",
+		serviceName: (label, service) => `${label} (${service})`,
+		registerFor: (service) => `${service} 키 등록`,
+		add: "키 추가",
+		addFor: (service) => `${service} 키 추가`,
+		noKeys: "등록된 키 없음",
 		editTitle: "API 키 수정",
-		columns: { name: "이름", service: "서비스", key: "키", created: "등록일" },
+		close: "닫기",
+		service: "서비스",
 		more: (name) => `${name} 더 보기`,
 		check: "연결 확인",
 		checking: "확인 중…",
@@ -1494,27 +1504,32 @@ export const ko: Messages = {
 		edit: "수정",
 		updated: "키를 수정했어요",
 		remove: "삭제",
-		removeTitle: (name) => `"${name}" 키를 삭제할까요?`,
+		removeTitle: "API 키를 삭제할까요?",
 		removeNote: "이 키를 쓰는 기능이 멈출 수 있어요.",
 		removed: "키를 삭제했어요",
-		added: "키를 추가했어요",
+		added: "키를 등록했어요",
 		duplicateError: "같은 이름의 키가 이미 있어요.",
 		loadErrorTitle: "API 키 목록을 불러오지 못했어요",
 		form: {
-			service: "서비스",
-			servicePlaceholder: "서비스 선택",
-			customService: "직접 입력",
-			customServicePlaceholder: "예: openai",
 			name: "이름",
-			namePlaceholder: "예: 작업용 OpenAI",
+			namePlaceholder: "예: 번역용",
 			secret: "비밀 키",
 			secretPlaceholder: "비밀 키 입력",
 			secretEditPlaceholder: "바꿀 때만 입력",
-			submit: "추가",
+			showSecret: "값 보기",
+			hideSecret: "값 숨기기",
+			submit: "등록",
 			save: "저장",
 			required: "채워 주세요.",
 		},
-		empty: { title: "아직 API 키가 없어요", description: "외부 서비스 키를 추가하면 여기에 모여요." },
+		orphans: {
+			title: "연결되지 않은 키",
+			description: "현재 요구하는 플러그인이 없는 저장된 키입니다.",
+		},
+		empty: {
+			title: "API 키가 필요한 플러그인이 없어요",
+			description: "AI 같은 플러그인을 연결하면 필요한 서비스가 여기에 나타납니다.",
+		},
 	},
 	tools: {
 		tabs: { keys: "API 키", templates: "템플릿" },

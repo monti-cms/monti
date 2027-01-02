@@ -1,4 +1,4 @@
-import { Banner, Button, ConfirmDialog, EmptyState, MontiMotion, PageCanvas } from "@monti-cms/ui";
+import { Banner, Button, EmptyState, MontiMotion } from "@monti-cms/ui";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
 import type { ApiKey } from "../../../data/types.ts";
@@ -7,34 +7,31 @@ import { AdminClientError } from "../../../shared/api/client.ts";
 import { useAdminClient } from "../../../shared/api/provider.tsx";
 import { errorMessage, useMessages } from "../../../shared/i18n/i18n.tsx";
 import { useWriteLock } from "../../../shared/lib/use-write-lock.ts";
-import { usePref } from "../../../shared/settings/prefs.ts";
-import { type ApiKeySortKey, type SortOrder, sortApiKeys, toggleToolsSort } from "../model/tools-model.ts";
+import { groupKeys, pluginLabel } from "../model/key-groups.ts";
+import { KeyDeleteDialog } from "./key-delete-dialog.tsx";
 import { KeyDialog, type KeyDialogState } from "./key-dialog.tsx";
-import { KeysTable } from "./keys-table.tsx";
+import { KeySections } from "./key-sections.tsx";
 
 export interface KeysTabProps {
-	dialogState: KeyDialogState;
-	onDialogChange: (next: KeyDialogState) => void;
+	/** 떠 있는 관리자 플러그인의 탭들. 플러그인 구역의 제목을 정한다. */
+	pluginTabs: readonly { plugin: string; label: string }[];
 	onNotify: (message: string) => void;
 }
 
 /** 도구 화면의 `API 키` 탭 본문. */
-export function KeysTab({ dialogState, onDialogChange, onNotify }: KeysTabProps) {
+export function KeysTab({ pluginTabs, onNotify }: KeysTabProps) {
 	const client = useAdminClient();
 	const queryClient = useQueryClient();
 	const m = useMessages();
 	const lock = useWriteLock();
-	const [toolsView, setToolsView] = usePref("toolsView");
-	const [sortState, setSortState] = useState<{ sort: ApiKeySortKey; order: SortOrder }>({
-		sort: "created_at",
-		order: "desc",
-	});
+	const [dialog, setDialog] = useState<KeyDialogState>(null);
 	const [deleteTarget, setDeleteTarget] = useState<ApiKey | null>(null);
 
 	const keysQuery = useQuery(keyQueries.list(client));
-	const sorted = useMemo(
-		() => sortApiKeys(keysQuery.data ?? [], sortState.sort, sortState.order),
-		[keysQuery.data, sortState.order, sortState.sort],
+	const servicesQuery = useQuery(keyQueries.services(client));
+	const groups = useMemo(
+		() => groupKeys(servicesQuery.data ?? [], keysQuery.data ?? []),
+		[keysQuery.data, servicesQuery.data],
 	);
 
 	const invalidateKeys = () => queryClient.invalidateQueries({ queryKey: keyQueries.all });
@@ -43,7 +40,7 @@ export function KeysTab({ dialogState, onDialogChange, onNotify }: KeysTabProps)
 		await lock.run(async () => {
 			await client.keys.create(input);
 			await invalidateKeys();
-			onDialogChange(null);
+			setDialog(null);
 			onNotify(m.keys.added);
 		});
 	};
@@ -52,7 +49,7 @@ export function KeysTab({ dialogState, onDialogChange, onNotify }: KeysTabProps)
 		await lock.run(async () => {
 			await client.keys.update(input);
 			await invalidateKeys();
-			onDialogChange(null);
+			setDialog(null);
 			onNotify(m.keys.updated);
 		});
 	};
@@ -93,20 +90,13 @@ export function KeysTab({ dialogState, onDialogChange, onNotify }: KeysTabProps)
 	};
 
 	const renderBody = () => {
-		if (keysQuery.isPending) {
-			return (
-				<output className="flex animate-delayed-reveal items-center justify-center py-20 text-ink-soft text-type-menu">
-					{m.list.loading}
-				</output>
-			);
-		}
-		if (keysQuery.isError) {
+		if (keysQuery.isError || servicesQuery.isError) {
 			return (
 				<div className="py-6">
 					<Banner tone="error">
 						<div className="flex items-center justify-between gap-3">
 							<span>{m.keys.loadErrorTitle}</span>
-							<Button variant="secondary" size="sm" onClick={() => void keysQuery.refetch()}>
+							<Button variant="secondary" size="sm" onClick={() => void invalidateKeys()}>
 								{m.list.retry}
 							</Button>
 						</div>
@@ -114,39 +104,35 @@ export function KeysTab({ dialogState, onDialogChange, onNotify }: KeysTabProps)
 				</div>
 			);
 		}
-		if (sorted.length === 0) {
+		if (keysQuery.isPending || servicesQuery.isPending) {
 			return (
-				<PageCanvas>
-					<div className="flex min-h-60 flex-1 items-center justify-center py-20">
-						<EmptyState
-							illustration={<MontiMotion state="empty" size="xl" />}
-							title={m.keys.empty.title}
-							description={m.keys.empty.description}
-							action={
-								<Button variant="brand" onClick={() => onDialogChange({ kind: "create" })}>
-									{m.keys.create}
-								</Button>
-							}
-						/>
-					</div>
-				</PageCanvas>
+				<output className="flex animate-delayed-reveal items-center justify-center py-20 text-ink-soft text-type-menu">
+					{m.list.loading}
+				</output>
+			);
+		}
+		if (groups.plugins.length === 0 && groups.orphans.length === 0) {
+			return (
+				<div className="flex min-h-60 flex-1 items-center justify-center py-20">
+					<EmptyState
+						illustration={<MontiMotion state="empty" size="xl" />}
+						title={m.keys.empty.title}
+						description={m.keys.empty.description}
+					/>
+				</div>
 			);
 		}
 		return (
-			<KeysTable
-				items={sorted}
-				sort={sortState.sort}
-				order={sortState.order}
-				columnWidths={toolsView.keysColumnWidths}
+			<KeySections
+				groups={groups}
+				labelOf={(plugin) => pluginLabel(plugin, pluginTabs)}
 				pending={lock.pending}
 				actions={{
 					onCheck: handleCheckStored,
-					onEdit: (item) => onDialogChange({ kind: "edit", item }),
+					onEdit: (item) => setDialog({ kind: "edit", item, checkable: !groups.orphans.includes(item) }),
 					onDelete: (item) => setDeleteTarget(item),
 				}}
-				onSelectSort={(key) => setSortState((prev) => toggleToolsSort(prev, key, "created_at"))}
-				onResizeColumns={(widths) => setToolsView({ ...toolsView, keysColumnWidths: widths })}
-				onResetColumnWidths={() => setToolsView({ ...toolsView, keysColumnWidths: undefined })}
+				onCreate={(service) => setDialog({ kind: "create", service })}
 			/>
 		);
 	};
@@ -155,9 +141,9 @@ export function KeysTab({ dialogState, onDialogChange, onNotify }: KeysTabProps)
 		<>
 			{renderBody()}
 			<KeyDialog
-				state={dialogState}
+				state={dialog}
 				pending={lock.pending}
-				onClose={() => onDialogChange(null)}
+				onClose={() => setDialog(null)}
 				onCreate={handleCreate}
 				onUpdate={handleUpdate}
 				onCheck={async (input) => {
@@ -171,16 +157,11 @@ export function KeysTab({ dialogState, onDialogChange, onNotify }: KeysTabProps)
 					}
 				}}
 			/>
-			<ConfirmDialog
-				open={deleteTarget !== null}
-				onOpenChange={(open) => {
-					if (!open && !lock.pending) setDeleteTarget(null);
-				}}
-				title={deleteTarget ? m.keys.removeTitle(deleteTarget.name) : ""}
-				description={m.keys.removeNote}
-				confirmLabel={m.keys.remove}
-				cancelLabel={m.cancel}
-				danger
+			<KeyDeleteDialog
+				target={deleteTarget}
+				services={servicesQuery.data ?? []}
+				pending={lock.pending}
+				onClose={() => setDeleteTarget(null)}
 				onConfirm={handleConfirmDelete}
 			/>
 		</>

@@ -1,26 +1,18 @@
-import { Banner, Button, Dialog, Field, Input, SecretInput, Select } from "@monti-cms/ui";
-import { useEffect, useState } from "react";
-import type { ApiKey } from "../../../data/types.ts";
+import { Banner, Button, Dialog, Field, Input, SecretInput } from "@monti-cms/ui";
+import { useEffect, useId, useRef, useState } from "react";
+import type { ApiKey, KeyServiceInfo } from "../../../data/types.ts";
 import { AdminClientError } from "../../../shared/api/client.ts";
 import { errorMessage, useMessages } from "../../../shared/i18n/i18n.tsx";
 import type { Messages } from "../../../shared/i18n/ko.ts";
-import {
-	KEY_SERVICE_PRESETS,
-	type KeyFormErrors,
-	validateKeyCheckInput,
-	validateKeyForm,
-} from "../model/tools-model.ts";
+import { isComposingKey } from "../../../shared/lib/keyboard.ts";
+import { type KeyFormErrors, validateKeyForm } from "../model/tools-model.ts";
+import { CodeName } from "./key-row.tsx";
 
-const CUSTOM_SERVICE_VALUE = "__custom__";
-
-const SERVICE_LABELS: Record<(typeof KEY_SERVICE_PRESETS)[number], string> = {
-	openai: "OpenAI",
-	anthropic: "Anthropic",
-	google: "Google",
-	openrouter: "OpenRouter",
-};
-
-export type KeyDialogState = { kind: "create" } | { kind: "edit"; item: ApiKey } | null;
+/** `checkable`은 키의 서비스를 등록한 플러그인이 있어 연결을 확인할 수 있는지다. */
+export type KeyDialogState =
+	| { kind: "create"; service: KeyServiceInfo }
+	| { kind: "edit"; item: ApiKey; checkable: boolean }
+	| null;
 
 export interface KeyDialogProps {
 	state: KeyDialogState;
@@ -39,14 +31,38 @@ function keyCheckErrorMessage(m: Messages, error: unknown, stored: boolean): str
 	return m.keys.checkError;
 }
 
-/** API 키 추가·수정 대화창. 저장 전 연결 확인과 인라인 검증·중복 오류를 함께 처리한다. */
-export function KeyDialog({ state, pending, onClose, onCreate, onUpdate, onCheck }: KeyDialogProps) {
+type FocusTarget = "name" | "secret" | "check" | "submit";
+
+/**
+ * 요청하는 동안 꺼진 칸과 버튼은 초점을 잃는다. 돌려주는 `setTarget`에 초점을 둘 곳을 정하면, `busy`가 풀려 다시 켜진 뒤
+ * 그곳으로 초점을 옮긴다.
+ */
+function useFocusWhenIdle(busy: boolean) {
+	const [target, setTarget] = useState<FocusTarget | null>(null);
+	const controls = {
+		name: useRef<HTMLInputElement>(null),
+		secret: useRef<HTMLInputElement>(null),
+		check: useRef<HTMLButtonElement>(null),
+		submit: useRef<HTMLButtonElement>(null),
+	};
+	const control = target === null ? null : controls[target];
+	useEffect(() => {
+		if (busy || control === null) return;
+		control.current?.focus();
+		setTarget(null);
+	}, [busy, control]);
+	return { controls, setTarget };
+}
+
+/** 서비스가 정해진 API 키 등록·수정 대화창. 저장 전 연결 확인과 인라인 검증·중복 오류를 함께 처리한다. */
+export function KeyDialog({ state: openState, pending, onClose, onCreate, onUpdate, onCheck }: KeyDialogProps) {
 	const m = useMessages();
+	// 닫히는 동안에도 마지막 제목과 버튼을 그대로 보인다.
+	const [state, setState] = useState(openState);
+	if (openState !== null && openState !== state) setState(openState);
 	const isEdit = state?.kind === "edit";
 	const editingItem = state?.kind === "edit" ? state.item : null;
 
-	const [servicePick, setServicePick] = useState<string>("");
-	const [customService, setCustomService] = useState("");
 	const [name, setName] = useState("");
 	const [secret, setSecret] = useState("");
 	const [errors, setErrors] = useState<KeyFormErrors>({});
@@ -56,143 +72,128 @@ export function KeyDialog({ state, pending, onClose, onCreate, onUpdate, onCheck
 	const [checkFeedback, setCheckFeedback] = useState<{ tone: "info" | "error"; message: string } | null>(null);
 
 	useEffect(() => {
-		if (state === null) return;
-		setServicePick(state.kind === "edit" ? state.item.service : "");
-		setCustomService("");
-		setName(state.kind === "edit" ? state.item.name : "");
+		if (openState === null) return;
+		setName(openState.kind === "edit" ? openState.item.name : "");
 		setSecret("");
 		setErrors({});
 		setDuplicateError(null);
 		setSubmitError(null);
 		setChecking(false);
 		setCheckFeedback(null);
-	}, [state]);
+	}, [openState]);
 
-	const resolvedService = servicePick === CUSTOM_SERVICE_VALUE ? customService : servicePick;
+	const service = state?.kind === "edit" ? state.item.service : (state?.service.service ?? "");
 	const busy = pending || checking;
+	const formId = useId();
+	const { controls, setTarget: focusWhenIdle } = useFocusWhenIdle(busy);
 
 	const handleCheck = async () => {
-		if (busy) return;
-		const checkingStored = isEdit && editingItem !== null && secret.trim().length === 0;
-		const request = checkingStored
-			? { ok: true as const, data: { id: editingItem.id } }
-			: validateKeyCheckInput({ service: isEdit ? (editingItem?.service ?? "") : resolvedService, secret });
-		if (!request.ok) {
-			setErrors((prev) => ({ ...prev, ...request.errors }));
+		if (busy || openState === null) return;
+		const typedSecret = secret.trim();
+		const checkingStored = editingItem !== null && typedSecret.length === 0;
+		if (!checkingStored && typedSecret.length === 0) {
+			setErrors((prev) => ({ ...prev, secret: true }));
+			focusWhenIdle("secret");
 			return;
 		}
-		setErrors((prev) => ({ ...prev, service: undefined, secret: undefined }));
+		setErrors((prev) => ({ ...prev, secret: undefined }));
 		setCheckFeedback(null);
 		setChecking(true);
 		try {
-			await onCheck(request.data);
+			await onCheck(checkingStored ? { id: editingItem.id } : { service, secret: typedSecret });
 			setCheckFeedback({ tone: "info", message: m.keys.checkOk });
 		} catch (error) {
 			setCheckFeedback({ tone: "error", message: keyCheckErrorMessage(m, error, checkingStored) });
 		} finally {
 			setChecking(false);
+			focusWhenIdle("check");
 		}
 	};
 
 	const handleSubmit = async () => {
-		if (busy || state === null) return;
+		if (busy || openState === null || state === null) return;
 		setDuplicateError(null);
 		setSubmitError(null);
-		const validated = validateKeyForm(state.kind, {
-			service: isEdit ? (editingItem?.service ?? "") : resolvedService,
-			name,
-			secret,
-		});
+		const validated = validateKeyForm(state.kind, { name, secret });
 		if (!validated.ok) {
 			setErrors(validated.errors);
+			focusWhenIdle(validated.errors.name ? "name" : "secret");
 			return;
 		}
 		setErrors({});
 		try {
-			if (validated.mode === "create") await onCreate(validated.data);
+			if (validated.mode === "create") await onCreate({ service, ...validated.data });
 			else if (editingItem !== null) await onUpdate({ id: editingItem.id, ...validated.data });
 		} catch (error) {
 			if (error instanceof AdminClientError && error.code === "CONFLICT") {
 				setDuplicateError(m.keys.duplicateError);
+				focusWhenIdle("name");
 			} else {
 				setSubmitError(errorMessage(m, error));
+				focusWhenIdle("submit");
 			}
 		}
 	};
 
-	const serviceOptions = [
-		...KEY_SERVICE_PRESETS.map((value) => ({ value, label: SERVICE_LABELS[value] })),
-		{ value: CUSTOM_SERVICE_VALUE, label: m.keys.form.customService },
-	];
-
 	return (
 		<Dialog
-			open={state !== null}
+			open={openState !== null}
 			onOpenChange={(open) => {
 				if (!open && !busy) onClose();
 			}}
-			title={isEdit ? m.keys.editTitle : m.keys.createTitle}
+			title={
+				// 비밀 키를 넣기 전에 어느 서비스인지 끝까지 읽을 수 있게, 길면 줄이지 않고 줄을 바꾼다.
+				<span className="flex flex-wrap items-baseline gap-x-2 whitespace-normal">
+					<span className="wrap-anywhere min-w-0">
+						{state?.kind === "create" ? m.keys.registerFor(state.service.label) : m.keys.editTitle}
+					</span>
+					<CodeName>{service}</CodeName>
+				</span>
+			}
+			closeLabel={m.keys.close}
 			actions={
 				<>
 					<Button variant="quiet" size="md" disabled={busy} onClick={onClose}>
 						{m.cancel}
 					</Button>
-					<Button variant="secondary" size="md" disabled={busy} onClick={() => void handleCheck()}>
-						{checking ? m.keys.checking : m.keys.check}
-					</Button>
-					<Button variant="primary" size="md" disabled={busy} onClick={() => void handleSubmit()}>
+					{state?.kind === "edit" && !state.checkable ? null : (
+						<Button
+							ref={controls.check}
+							variant="secondary"
+							size="md"
+							disabled={busy}
+							onClick={() => void handleCheck()}
+						>
+							{checking ? m.keys.checking : m.keys.check}
+						</Button>
+					)}
+					<Button ref={controls.submit} type="submit" form={formId} variant="primary" size="md" disabled={busy}>
 						{isEdit ? m.keys.form.save : m.keys.form.submit}
 					</Button>
 				</>
 			}
 		>
 			<form
+				id={formId}
 				noValidate
 				className="flex flex-col gap-4"
 				onSubmit={(event) => {
 					event.preventDefault();
 					void handleSubmit();
 				}}
+				onKeyDown={(event) => {
+					// 한글 조합을 끝내는 Enter로 등록되지 않도록 칸의 Enter를 직접 받는다. 보기 버튼의 Enter는 그대로 둔다.
+					if (event.key !== "Enter" || !(event.target instanceof HTMLInputElement)) return;
+					event.preventDefault();
+					if (!isComposingKey(event)) void handleSubmit();
+				}}
 			>
 				{submitError ? <Banner tone="error">{submitError}</Banner> : null}
 				{checkFeedback ? <Banner tone={checkFeedback.tone}>{checkFeedback.message}</Banner> : null}
 
-				<Field label={m.keys.form.service} error={errors.service ? m.keys.form.required : undefined}>
-					{isEdit ? (
-						<Input value={editingItem?.service ?? ""} readOnly disabled />
-					) : (
-						<div className="flex flex-col gap-2">
-							<Select
-								aria-label={m.keys.form.service}
-								value={servicePick || null}
-								placeholder={m.keys.form.servicePlaceholder}
-								options={serviceOptions}
-								disabled={busy}
-								onValueChange={(value) => {
-									setServicePick(value ?? "");
-									setErrors((prev) => ({ ...prev, service: undefined }));
-									setCheckFeedback(null);
-								}}
-							/>
-							{servicePick === CUSTOM_SERVICE_VALUE ? (
-								<Input
-									aria-label={m.keys.form.customService}
-									placeholder={m.keys.form.customServicePlaceholder}
-									value={customService}
-									disabled={busy}
-									onChange={(event) => {
-										setCustomService(event.target.value);
-										setErrors((prev) => ({ ...prev, service: undefined }));
-										setCheckFeedback(null);
-									}}
-								/>
-							) : null}
-						</div>
-					)}
-				</Field>
-
 				<Field label={m.keys.form.name} error={duplicateError ?? (errors.name ? m.keys.form.required : undefined)}>
 					<Input
+						ref={controls.name}
 						placeholder={m.keys.form.namePlaceholder}
 						value={name}
 						disabled={busy}
@@ -206,6 +207,9 @@ export function KeyDialog({ state, pending, onClose, onCreate, onUpdate, onCheck
 
 				<Field label={m.keys.form.secret} error={errors.secret ? m.keys.form.required : undefined}>
 					<SecretInput
+						ref={controls.secret}
+						showLabel={m.keys.form.showSecret}
+						hideLabel={m.keys.form.hideSecret}
 						placeholder={isEdit ? m.keys.form.secretEditPlaceholder : m.keys.form.secretPlaceholder}
 						value={secret}
 						disabled={busy}

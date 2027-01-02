@@ -1,19 +1,25 @@
 import { describe, expect, it } from "vitest";
-import type { ApiKey, Schema, Template } from "../../../data/types.ts";
+import type { ApiKey, KeyServiceInfo, Schema, Template } from "../../../data/types.ts";
+import { groupKeys, pluginLabel } from "./key-groups.ts";
 import {
 	bodyCollectionsOf,
 	filterAndSortTemplates,
 	maskKeyLast4,
-	sortApiKeys,
 	toggleToolsSort,
-	validateKeyCheckInput,
 	validateKeyForm,
 } from "./tools-model.ts";
 
+const SERVICES: readonly KeyServiceInfo[] = [
+	{ service: "openai", label: "OpenAI", plugin: "@monti-cms/ai" },
+	{ service: "resend", label: "Resend", plugin: "newsletter" },
+	{ service: "google", label: "Google", plugin: "@monti-cms/ai" },
+];
+
 const KEYS: readonly ApiKey[] = [
-	{ id: "k1", service: "openai", name: "나중 이름", last4: "1111", created_at: "2026-12-01T00:00:00.000Z" },
-	{ id: "k2", service: "anthropic", name: "가운데 이름", last4: "2222", created_at: "2026-12-03T00:00:00.000Z" },
-	{ id: "k3", service: "google", name: "다름 이름", last4: "3333", created_at: "2026-12-02T00:00:00.000Z" },
+	{ id: "k1", service: "openai", name: "옛 키", last4: "1111", created_at: "2026-12-01T00:00:00.000Z" },
+	{ id: "k2", service: "telegram", name: "옛 봇", last4: "2222", created_at: "2026-12-02T00:00:00.000Z" },
+	{ id: "k3", service: "openai", name: "새 키", last4: "3333", created_at: "2026-12-03T00:00:00.000Z" },
+	{ id: "k4", service: "slack", name: "새 봇", last4: "4444", created_at: "2026-12-04T00:00:00.000Z" },
 ];
 
 const SCHEMA: Schema = {
@@ -53,17 +59,45 @@ const TEMPLATES: readonly Template[] = [
 ];
 
 describe("도구 화면 순수 계산", () => {
-	it("ADM-TLS-27 API 키 목록을 이름·서비스·등록일 기준으로 정렬한다", () => {
-		// ADM-TLS-27.1
-		expect(sortApiKeys(KEYS, "created_at", "desc").map((item) => item.id)).toEqual(["k2", "k3", "k1"]);
-		// ADM-TLS-27.2
-		expect([
-			sortApiKeys(KEYS, "name", "asc").map((item) => item.id),
-			sortApiKeys(KEYS, "service", "asc").map((item) => item.id),
-		]).toEqual([
-			["k2", "k1", "k3"],
-			["k2", "k3", "k1"],
+	it("ADM-TLS-27 저장된 API 키를 플러그인과 서비스별로 묶고 최근 등록순으로 정렬한다", () => {
+		const groups = groupKeys(SERVICES, KEYS);
+		const shown = groups.plugins.map(({ plugin, services }) => [
+			plugin,
+			services.map(({ info, keys }) => [info.service, keys.map((key) => key.id)]),
 		]);
+		// ADM-TLS-27.1
+		expect(shown).toEqual([
+			[
+				"@monti-cms/ai",
+				[
+					["openai", ["k3", "k1"]],
+					["google", []],
+				],
+			],
+			["newsletter", [["resend", []]]],
+		]);
+		// ADM-TLS-27.2
+		expect(groups.orphans.map((key) => key.id)).toEqual(["k4", "k2"]);
+	});
+
+	it("플러그인 구역의 제목은 떠 있는 관리자 플러그인의 탭 라벨이고 없으면 패키지 이름이다", () => {
+		const mounted = [
+			{ plugin: "newsletter", label: "뉴스레터" },
+			{ plugin: "ai", label: "AI" },
+			{ plugin: "ai", label: "에이전트" },
+		];
+		const plugins = ["@monti-cms/ai", "newsletter", "@monti-cms/mail", "@other/ai"];
+		expect(plugins.map((plugin) => pluginLabel(plugin, mounted))).toEqual([
+			"AI",
+			"뉴스레터",
+			"@monti-cms/mail",
+			"@other/ai",
+		]);
+	});
+
+	it("등록 시각이 같은 키는 id 차례로 선다", () => {
+		const same = ["b", "a"].map((id) => ({ ...KEYS[0], id })) as ApiKey[];
+		expect(groupKeys([], same).orphans.map((key) => key.id)).toEqual(["a", "b"]);
 	});
 
 	it("ADM-TLS-28 저장된 API 키의 끝 네 자리를 가림 기호 뒤에 붙인다", () => {
@@ -90,49 +124,29 @@ describe("도구 화면 순수 계산", () => {
 
 	it("ADM-TLS-31 API 키 입력값을 검증하고 수정 시 빈 비밀 키는 요청에서 생략한다", () => {
 		// ADM-TLS-31.1
-		expect(validateKeyForm("create", { service: " ", name: "", secret: "   " })).toEqual({
+		expect(validateKeyForm("create", { name: "", secret: "   " })).toEqual({
 			ok: false,
-			errors: { service: true, name: true, secret: true },
+			errors: { name: true, secret: true },
 		});
 		// ADM-TLS-31.2
-		expect(validateKeyForm("create", { service: " openai ", name: " 작업용 ", secret: " sk-1234 " })).toEqual({
+		expect(validateKeyForm("create", { name: " 작업용 ", secret: " sk-1234 " })).toEqual({
 			ok: true,
 			mode: "create",
-			data: { service: "openai", name: "작업용", secret: "sk-1234" },
+			data: { name: "작업용", secret: "sk-1234" },
 		});
-		const editWithoutSecret = validateKeyForm("edit", { service: "", name: " 바꾼 이름 ", secret: "   " });
+		const editWithoutSecret = validateKeyForm("edit", { name: " 바꾼 이름 ", secret: "   " });
 		// ADM-TLS-31.3
 		expect(editWithoutSecret).toStrictEqual({ ok: true, mode: "edit", data: { name: "바꾼 이름" } });
 		// ADM-TLS-31.4
-		expect(validateKeyForm("edit", { service: "", name: " 바꾼 이름 ", secret: " sk-9999 " })).toEqual({
+		expect(validateKeyForm("edit", { name: " 바꾼 이름 ", secret: " sk-9999 " })).toEqual({
 			ok: true,
 			mode: "edit",
 			data: { name: "바꾼 이름", secret: "sk-9999" },
 		});
 	});
 
-	it("보조 정렬 토글과 저장 전 연결 확인 입력 검증이 일관되게 동작한다", () => {
+	it("보조 정렬 토글과 입력 검증이 일관되게 동작한다", () => {
 		expect(bodyCollectionsOf(undefined)).toEqual([]);
-		expect(
-			sortApiKeys(
-				[
-					{ id: "b", service: "openai", name: "키 10", last4: "0001", created_at: "2026-12-01T00:00:00.000Z" },
-					{ id: "a", service: "openai", name: "키 2", last4: "0002", created_at: "2026-12-01T00:00:00.000Z" },
-				],
-				"created_at",
-				"asc",
-			).map((item) => item.id),
-		).toEqual(["a", "b"]);
-		expect(
-			sortApiKeys(
-				[
-					{ id: "b", service: "openai", name: "키 10", last4: "0001", created_at: "2026-12-01T00:00:00.000Z" },
-					{ id: "a", service: "openai", name: "키 2", last4: "0002", created_at: "2026-12-01T00:00:00.000Z" },
-				],
-				"name",
-				"asc",
-			).map((item) => item.id),
-		).toEqual(["a", "b"]);
 		expect(
 			filterAndSortTemplates(TEMPLATES, {
 				collection: null,
@@ -176,33 +190,8 @@ describe("도구 화면 순수 계산", () => {
 			sort: "created_at",
 			order: "desc",
 		});
-		expect(validateKeyForm("create", { service: "", name: "n", secret: "s" })).toEqual({
-			ok: false,
-			errors: { service: true },
-		});
-		expect(validateKeyForm("create", { service: "openai", name: "", secret: "s" })).toEqual({
-			ok: false,
-			errors: { name: true },
-		});
-		expect(validateKeyForm("create", { service: "openai", name: "n", secret: "" })).toEqual({
-			ok: false,
-			errors: { secret: true },
-		});
-		expect(validateKeyForm("edit", { service: "", name: "", secret: "" })).toEqual({
-			ok: false,
-			errors: { name: true },
-		});
-		expect(validateKeyCheckInput({ service: " ", secret: "sk-1" })).toEqual({
-			ok: false,
-			errors: { service: true },
-		});
-		expect(validateKeyCheckInput({ service: "openai", secret: " " })).toEqual({
-			ok: false,
-			errors: { secret: true },
-		});
-		expect(validateKeyCheckInput({ service: " openai ", secret: " sk-1 " })).toEqual({
-			ok: true,
-			data: { service: "openai", secret: "sk-1" },
-		});
+		expect(validateKeyForm("create", { name: "", secret: "s" })).toEqual({ ok: false, errors: { name: true } });
+		expect(validateKeyForm("create", { name: "n", secret: "" })).toEqual({ ok: false, errors: { secret: true } });
+		expect(validateKeyForm("edit", { name: "", secret: "" })).toEqual({ ok: false, errors: { name: true } });
 	});
 });
