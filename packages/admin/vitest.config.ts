@@ -3,7 +3,7 @@ import { fileURLToPath } from "node:url";
 import { storybookTest } from "@storybook/addon-vitest/vitest-plugin";
 import { playwright } from "@vitest/browser-playwright";
 import { defineConfig } from "vitest/config";
-import { gestureInput } from "./.storybook/gesture-input.ts";
+import { gestureInput } from "../ui/.storybook/gesture-input.ts";
 
 const dirname = path.dirname(fileURLToPath(import.meta.url));
 

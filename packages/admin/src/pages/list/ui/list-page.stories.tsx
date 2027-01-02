@@ -25,8 +25,9 @@ import { fixtureVersions, idOf } from "../../../fixtures/builders.ts";
 import { shortDoc } from "../../../fixtures/docs.ts";
 import { keyboardFocus, OUTLINED, TILE_RINGED, tileKeyboardFocus } from "../../../fixtures/keyboard-focus.ts";
 import { deployPlugin } from "../../../fixtures/plugins.tsx";
+import { overlayTextLayout, withTouchOnly } from "../../../fixtures/pointer-gesture.ts";
 import type { Fixtures } from "../../../fixtures/scenarios.ts";
-import { mutatedOutside, shiftClick } from "../../../fixtures/selecting.ts";
+import { mutatedOutside, shiftClick, touchTileActions } from "../../../fixtures/selecting.ts";
 import { createBackgroundRefreshWitness, createMutationRefreshWitness } from "../../../fixtures/story-helpers.ts";
 import {
 	createMemoryClient,
@@ -3160,5 +3161,47 @@ export const MutationRefetchFailure: Story = {
 		expect(failure).toEqual({ writes: 1, changed: true, old: true, kept: true, feedback: true, stale: true });
 		// ADM-LST-53.2
 		expect(recovery).toEqual({ writes: 1, changed: true, old: false, kept: true, stale: false, retryOnly: true });
+	},
+};
+
+const openFromTouch = fn();
+
+export const TouchSheetActions: Story = {
+	name: "ADM-LST-52 터치 화면에서도 글 시트의 폴더·글을 고르고 메뉴를 열 수 있다",
+	render: () => {
+		localStorage.clear();
+		localStorage.setItem("monti.admin.listView", JSON.stringify({ view: "sheet" }));
+		openFromTouch.mockReset();
+		const client = createStoryClient(() => ({
+			folders: [makeFolder("f-guide", "안내")],
+			entries: [...makeTagAndSeries(), makeEntry("p-1", "첫 글", { locales: { ko: "draft" } })],
+		}));
+		return <ListStoryHarness client={client} onOpenEntry={openFromTouch} />;
+	},
+	play: async ({ canvas }) => {
+		await withTouchOnly(async () => {
+			const tiles = await touchTileActions(canvas, "안내", "첫 글");
+			// ADM-LST-52.1
+			expect(tiles.shown()).toEqual([true, true, true, true]);
+			const preview = await canvas.findByText("첫 글 요약 문장입니다.");
+			const tile = preview.closest("article") as HTMLElement;
+			const textLayout = () =>
+				overlayTextLayout(preview, tile, [...tile.querySelectorAll('[role="checkbox"], button[aria-label$="더보기"]')]);
+			const before = textLayout();
+			await tiles.select();
+			// ADM-LST-52.2
+			await waitFor(() =>
+				expect({
+					...tiles.selection(),
+					opened: openFromTouch.mock.calls,
+				}).toEqual({ picked: ["true", "true"], count: "2개 선택", folder: true, opened: [] }),
+			);
+			const after = textLayout();
+			// ADM-LST-52.4
+			expect([before.clear, after.clear, after.positions]).toEqual([true, true, before.positions]);
+			await tiles.openItemMenu();
+			// ADM-LST-52.3
+			expect(await within(document.body).findByRole("menuitem", { name: "복제" })).toBeVisible();
+		});
 	},
 };

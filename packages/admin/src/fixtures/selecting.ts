@@ -1,4 +1,6 @@
-import { type UserEventObject, waitFor } from "storybook/test";
+import { type UserEventObject, waitFor, within } from "storybook/test";
+
+import { controlShown, tap } from "./pointer-gesture.ts";
 
 // 고르기 스토리의 도우미.
 
@@ -29,5 +31,26 @@ export async function mutatedOutside(root: HTMLElement, own: HTMLElement, act: (
 			const label = target instanceof Element ? target.outerHTML.slice(0, 80) : target.textContent;
 			return `${type} ${attributeName ?? ""} ${label}`;
 		}),
+	};
+}
+
+/** 실제 터치로 폴더와 항목 타일의 공통 동작을 확인한다. */
+export async function touchTileActions(canvas: ReturnType<typeof within>, folder: string, item: string) {
+	const choices = await Promise.all(
+		[folder, item].map((name) => canvas.findByRole("checkbox", { name: `${name} 고르기` })),
+	);
+	const menu = (choice: HTMLElement) =>
+		within(choice.closest("article") as HTMLElement).getByRole("button", { name: /더보기/ });
+	return {
+		shown: () => choices.flatMap((choice) => [choice, menu(choice)]).map(controlShown),
+		select: async () => {
+			for (const choice of choices) await tap(choice);
+		},
+		selection: () => ({
+			picked: choices.map((choice) => choice.getAttribute("aria-checked")),
+			count: canvas.getByText("2개 선택").textContent,
+			folder: canvas.queryByRole("link", { name: folder }) !== null,
+		}),
+		openItemMenu: () => tap(menu(choices[1])),
 	};
 }

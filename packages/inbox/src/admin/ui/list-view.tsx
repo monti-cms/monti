@@ -83,7 +83,7 @@ function Row({
 						</ItemLink>
 					</span>
 					{picks.picking ? null : (
-						<span className="inline-flex shrink-0 items-center opacity-0 transition-opacity focus-within:opacity-100 group-hover/row:opacity-100">
+						<span className="interaction-reveal interaction-opacity-motion inline-flex shrink-0 items-center focus-within:opacity-100 group-hover/row:opacity-100">
 							<SourceButton item={item} />
 						</span>
 					)}

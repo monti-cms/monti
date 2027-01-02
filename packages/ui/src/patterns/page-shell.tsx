@@ -80,7 +80,7 @@ export function FloatingDock({ children, offsetFloatingBar = false }: FloatingDo
 			data-slot="workspace-floating"
 			data-offset-floating-bar={offsetFloatingBar || undefined}
 			className={cn(
-				"pointer-events-none absolute end-5 z-40 flex max-w-[calc(100%-2.5rem)] flex-col justify-end duration-150 ease-out *:pointer-events-auto motion-safe:transition-[bottom,height]",
+				"pointer-events-none absolute end-5 z-40 flex max-w-[calc(100%-2.5rem)] flex-col justify-end ease-out *:pointer-events-auto motion-safe:transition-[bottom,height] motion-safe:duration-150",
 				offsetFloatingBar ? "bottom-27 h-[min(640px,calc(100%-9.5rem))]" : "bottom-11 h-[min(640px,calc(100%-5.5rem))]",
 			)}
 		>

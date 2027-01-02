@@ -82,7 +82,7 @@ const EntrySheetTile = memo(function EntrySheetTile({
 				coverUrl ? (
 					<img src={coverUrl} alt="" draggable={false} className="h-full w-full object-cover" />
 				) : previewLines.length > 0 ? (
-					<div className="fade-bottom-8 flex h-full w-full flex-col gap-1.5 overflow-hidden p-3.5 text-start">
+					<div className="fade-bottom-8 interaction-overlay-clearance flex h-full w-full flex-col gap-1.5 overflow-hidden p-3.5 text-start">
 						{withOccurrenceKeys(previewLines).map(({ key, line }) => (
 							<p key={key} className="m-0 line-clamp-2 break-keep text-ink-soft text-type-caption">
 								{line}

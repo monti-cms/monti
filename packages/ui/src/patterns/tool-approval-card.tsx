@@ -157,7 +157,7 @@ export function ToolApprovalCard({
 							{row}
 							<span
 								aria-hidden="true"
-								className="flex text-ink-soft transition-transform group-aria-expanded/trigger:rotate-180"
+								className="flex text-ink-soft group-aria-expanded/trigger:rotate-180 motion-safe:transition-transform"
 							>
 								<Icon icon={ChevronDown} size="sm" />
 							</span>
@@ -167,7 +167,7 @@ export function ToolApprovalCard({
 					)}
 					{open}
 				</div>
-				<Collapsible.Panel className="h-(--collapsible-panel-height) overflow-hidden transition-[height] duration-200 data-ending-style:h-0 data-starting-style:h-0">
+				<Collapsible.Panel className="collapse-height-motion h-(--collapsible-panel-height) overflow-hidden data-ending-style:h-0 data-starting-style:h-0">
 					{body}
 					{aside ? <Footer aside={aside} divider={divider} answered /> : null}
 				</Collapsible.Panel>

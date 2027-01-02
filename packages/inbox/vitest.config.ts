@@ -1,6 +1,7 @@
 import tailwindcss from "@tailwindcss/vite";
 import { playwright } from "@vitest/browser-playwright";
 import { defineConfig } from "vitest/config";
+import { gestureInput, tapTestPopup } from "../ui/.storybook/gesture-input.ts";
 
 export default defineConfig({
 	test: {
@@ -23,6 +24,7 @@ export default defineConfig({
 					passWithNoTests: true,
 					browser: {
 						enabled: true,
+						commands: { gestureInput, tapTestPopup },
 						headless: true,
 						// 여닫는 애니메이션 도중에 재거나 눌러 흔들리지 않게 움직임 줄이기를 켠다.
 						provider: playwright({ contextOptions: { reducedMotion: "reduce" } }),

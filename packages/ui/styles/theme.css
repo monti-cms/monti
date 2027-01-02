@@ -770,3 +770,37 @@
 		animation: monti-delayed-reveal 1ms step-end 150ms both;
 	}
 }
+
+/* 팝업의 공통 진입·퇴장 모션. 앵커 방향·크기·순수 페이드와 기존 길이는 구분한다. */
+@utility popup-fade-motion {
+	@apply data-open:fade-in-0 data-closed:fade-out-0 motion-safe:data-open:animate-in motion-safe:data-closed:animate-out;
+}
+@utility popup-scale-motion {
+	@apply popup-fade-motion data-open:zoom-in-95 data-closed:zoom-out-95;
+}
+@utility popup-side-motion {
+	@apply popup-scale-motion data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2;
+}
+@utility popup-quick-motion {
+	@apply motion-safe:duration-100 ease-out;
+}
+/* 조작부는 가리킬 수 없는 터치 환경에서 늘 보인다. 초점·열린 메뉴·선택 상태는 부품이 정한다. */
+@utility interaction-reveal {
+	@apply opacity-0 [@media(hover:none)]:opacity-100 pointer-coarse:opacity-100;
+}
+@utility interaction-yield {
+	@apply opacity-100 [@media(hover:none)]:opacity-0 pointer-coarse:opacity-0;
+}
+/* 글 위로 조작부가 늘 드러나는 터치 카드: 가장 큰 도구 막대와 여백만큼 첫 줄을 아래에 둔다. */
+@utility interaction-overlay-clearance {
+	@apply [@media(hover:none)]:pt-12 pointer-coarse:pt-12;
+}
+@utility interaction-opacity-motion {
+	@apply motion-safe:transition-opacity motion-safe:duration-150;
+}
+@utility tile-control-reveal {
+	@apply interaction-reveal group-focus-within/tile:opacity-100 group-hover/tile:opacity-100 group-data-[popup-open]/tile:opacity-100;
+}
+@utility collapse-height-motion {
+	@apply motion-safe:transition-[height] motion-safe:duration-200;
+}

@@ -34,8 +34,7 @@ const FRAME_STATE = {
 } as const;
 
 /** 카드 위 24px 단추(고르기 표시 · `…`)가 드러나는 때: 카드를 가리키거나, 초점이 안에 있거나, 메뉴가 열렸을 때. */
-const OVERLAY =
-	"absolute top-2 z-10 inline-flex transition-opacity duration-150 motion-reduce:transition-none opacity-0 group-focus-within/tile:opacity-100 group-hover/tile:opacity-100 group-data-[popup-open]/tile:opacity-100";
+const OVERLAY = "absolute top-2 z-10 inline-flex interaction-opacity-motion tile-control-reveal";
 
 const stopPointer = (event: { stopPropagation: () => void }) => event.stopPropagation();
 
@@ -210,8 +209,8 @@ export function PickTile({ slot, preview, title, meta, pick, checked }: PickTile
 			</div>
 			<span
 				className={cn(
-					"absolute start-2 top-2 z-10 inline-flex transition-opacity duration-150 motion-reduce:transition-none",
-					checked ? "opacity-100" : "opacity-0 group-focus-within/tile:opacity-100 group-hover/tile:opacity-100",
+					"interaction-opacity-motion absolute start-2 top-2 z-10 inline-flex",
+					checked ? "opacity-100" : "tile-control-reveal",
 				)}
 			>
 				{pick.many ? (

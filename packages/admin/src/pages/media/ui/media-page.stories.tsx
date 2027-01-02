@@ -21,8 +21,9 @@ import {
 import { fixtureVersions } from "../../../fixtures/builders.ts";
 import { shortDoc } from "../../../fixtures/docs.ts";
 import { keyboardFocus, OUTLINED } from "../../../fixtures/keyboard-focus.ts";
+import { withTouchOnly } from "../../../fixtures/pointer-gesture.ts";
 import type { Fixtures } from "../../../fixtures/scenarios.ts";
-import { shiftClick } from "../../../fixtures/selecting.ts";
+import { shiftClick, touchTileActions } from "../../../fixtures/selecting.ts";
 import {
 	createBackgroundRefreshWitness,
 	createMutationRefreshWitness,
@@ -2251,5 +2252,35 @@ export const MutationRefetchFailure: Story = {
 		expect(failure).toEqual({ writes: 1, changed: true, old: true, kept: true, feedback: true, stale: true });
 		// ADM-MED-46.2
 		expect(recovery).toEqual({ writes: 1, changed: true, old: false, kept: true, stale: false, retryOnly: true });
+	},
+};
+
+export const TouchGridActions: Story = {
+	name: "ADM-MED-45 터치 화면에서도 미디어 그리드의 폴더·파일을 고르고 메뉴를 열 수 있다",
+	render: () => {
+		resetMediaPrefs();
+		const client = createStoryClient(() => ({
+			folders: [makeMediaFolder("f-docs", "문서")],
+			media: [makeMedia("m-1", "hero.png")],
+		}));
+		return <MediaStoryHarness client={client} />;
+	},
+	play: async ({ canvas }) => {
+		await withTouchOnly(async () => {
+			const tiles = await touchTileActions(canvas, "문서", "hero.png");
+			// ADM-MED-45.1
+			expect(tiles.shown()).toEqual([true, true, true, true]);
+			await tiles.select();
+			// ADM-MED-45.2
+			await waitFor(() =>
+				expect({
+					...tiles.selection(),
+					detail: canvas.queryByRole("button", { name: "파일 상세 닫기" }),
+				}).toEqual({ picked: ["true", "true"], count: "2개 선택", folder: true, detail: null }),
+			);
+			await tiles.openItemMenu();
+			// ADM-MED-45.3
+			expect(await within(document.body).findByRole("menuitem", { name: "폴더로 옮기기" })).toBeVisible();
+		});
 	},
 };
