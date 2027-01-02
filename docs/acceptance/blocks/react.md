@@ -7,6 +7,7 @@
 | 열 너비 계산 (`BLK-COL`) | 쉼표 구분 열 너비 비율(`"60,40"` 등)을 숫자 배열과 CSS 그리드 템플릿(`minmax(0, Nfr)`)으로 변환한다 | 빈 문자열, 개수 불일치, 0·음수·`NaN`·`Infinity`, CSS 주입 문자열, `count <= 0`, 잘못된 배열은 안전 폴백 |
 | 진입점 계약 (`BLK-EXP`) | `./react`는 순수 블로그 `blocks`·`marks`·`components`·개별 컴포넌트·헬퍼를, `./admin`은 이에 더해 `@monti-cms/ui` 기반 `editorComponents`·`editorMarks`를 내보낸다 | 루트·`./react` 순수성 유지, 공개 export 실존 및 `RenderComponentsFor`·`EditorBlockComponentsFor`·`EditorMarkConfigsFor` 타입 충족 |
 | 블로그 렌더링 (`BLK-BLG`) | 확정 디자인(`callout` D안, `collapsible` 위아래 선만, `tabs` 글자 밑줄 탭, `columns` 다단 그리드, `tooltip`, `color` 라이트·다크 토큰)을 렌더링한다 | 허용 밖 `tone`·`color`·`background`·프로토타입 키 무시/폴백, 빈 `tabs`·빈 `columns` 무예외, HTML 평문 렌더 |
+| 공개 블록 문구 (`BLK-LBL`) | 공개 문서의 블록·마크가 사이트별 문구로 표시된다 | 한국어 기본값, 문서 데이터·기존 동작 유지, 페이지 간 문구 격리 |
 | 어드민 블록 편집기 (`BLK-EDT`) | `@monti-cms/ui` 기반 `callout`·`collapsible`·`tabs`+`tab`·`columns`+`column`의 인플레이스 편집이 실제 `<MontiAdmin />`에서 동작한다 | 제목 IME 조합 `Enter` 차단, `발행본 보기`(`readOnly`) 쓰기 차단 |
 | 어드민 마크 편집기 (`BLK-MRK`) | `TooltipEditor`(고정 2줄 `<Textarea>` + `<Button>`)와 `ColorEditor`(2줄 동심원 스와치)가 실제 `<MontiAdmin />`에서 동작한다 | 공백·빈 툴팁 `role="alert"` 거절, IME 조합 차단, 혼합 선택 색 비우기 시 남은 조각 보존 + 1회 되돌리기 |
 
@@ -267,5 +268,34 @@
 - **결과**:
   - `BLK-MRK-4.1` `""`과 `"   "` 제출 시 `role="alert"` 오류가 표시되고 마크가 적용되지 않는다
   - `BLK-MRK-4.2` IME 조합 중 `Enter`는 제출하지 않는다
+
+</details>
+
+
+---
+
+## 6. 공개 블록 문구 (`unit`, `browser`, 공개 `<MontiDoc />`)
+
+<details>
+<summary><strong><code>BLK-LBL-1</code></strong> 공개 문서의 블록과 마크에 사이트의 문구를 적용하고 기존 결과를 유지한다</summary>
+
+- **전제**: 제목 없는 접기, 이름 없는 탭과 이름을 지정한 탭, 코드 블록·코드 접기·주석·파일 탐색기, 차트 4종·빈 차트·오류 차트가 포함된 문서와 한국어 기본 구성, 자체 영어 문구 및 일부만 지정한 구성이 있다
+- **행동**: `createComponents({ labels })`를 사용해 각 문서를 서버 렌더링하고 `createCodeBlock`과 기본 컴포넌트도 그린다
+- **결과**:
+  - `BLK-LBL-1.1` 지정한 문구가 접기 제목, 탭 이름, 코드 복사·접기·주석·파일 탐색기 접근 가능한 이름과 제목, 차트 종류 접근 가능한 이름·빈 상태·줄 번호별 오류에 표시되며 문구의 마크업은 평문이다
+  - `BLK-LBL-1.2` 문구를 지정하지 않거나 일부만 지정한 구성에서는 기존 한국어 기본값이 유지되고, 서로 다른 언어 구성이 서로의 문구를 바꾸지 않는다
+  - `BLK-LBL-1.3` 작성자가 지정한 제목·탭 이름·주석·코드·차트 데이터와 기존 `defaultValue`에 따른 선택 탭은 문구 변경 전과 동일하다
+
+</details>
+
+<details>
+<summary><strong><code>BLK-LBL-2</code></strong> 공개 문서의 상호작용 뒤에 나오는 문구도 사이트의 구성에 따른다</summary>
+
+- **전제**: 자체 문구를 지정한 실제 `<MontiDoc />`에 코드 블록, 코드 접기, 파일 탐색기, 코드 연결, 그릴 수 없는 Mermaid가 있다
+- **행동**: 복사를 성공·실패시키고, 숨긴 글자와 파일 트리를 여닫으며, 코드 연결의 포인터 미리보기와 터치 시트에서 전체 코드 보기·닫기·복귀를 수행하고 Mermaid의 오류/길이 제한을 발생시킨다
+- **결과**:
+  - `BLK-LBL-2.1` 복사 성공·실패 상태와 접기/펼치기 버튼의 이름과 제목이 지정한 문구로 표시되고 기존 상호작용이 동작한다
+  - `BLK-LBL-2.2` 코드 연결 미리보기의 접근 가능한 이름과 전체 코드 보기·닫기·복귀 문구가 지정한 문구로 표시되며 기존 이동·복귀가 동작한다
+  - `BLK-LBL-2.3` Mermaid 줄 번호·실패·길이 제한 안내는 지정한 문구를 사용하고 Mermaid 자체의 오류 원문은 그대로 표시한다
 
 </details>

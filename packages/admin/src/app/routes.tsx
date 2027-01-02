@@ -96,7 +96,7 @@ function CollectionListRoute() {
 		<ListPage
 			collection={collection}
 			{...listConditions}
-			sidePanel={(captureOwnSave) =>
+			sidePanel={(captureOwnSave, capturePublicationDeselect) =>
 				isFieldOnly && openEntry ? (
 					<EntrySideEditor
 						collection={collection}
@@ -105,6 +105,7 @@ function CollectionListRoute() {
 						folder={search.folder}
 						leaveGuard={navGuard.guard}
 						captureOwnSave={captureOwnSave}
+						capturePublicationDeselect={capturePublicationDeselect}
 						onClose={() => navigate({ search: listConditions })}
 						onOpenEntry={({ id: nextId, locale: nextLocale, replace }) =>
 							navigate({

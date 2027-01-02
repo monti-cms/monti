@@ -5,7 +5,7 @@ import { afterEach, beforeEach, expect, it } from "vitest";
 import { codeOf, codesOf } from "../__test__/database";
 import { openSite, type Site } from "../__test__/site";
 import { html, openTlsWeb, openWeb, PUBLIC_IP, PUBLIC_IPV6, redirect, routes, type Web } from "../__test__/web";
-import { fetchPreview, type Network } from "../link/fetch";
+import { fetchPreview } from "../link/fetch";
 import { inboxOf } from "../plugin";
 
 let site: Site;
@@ -188,7 +188,11 @@ it("INB-LNK-5 허용되지 않은 스킴·자격 증명 포함·제어 문자·�
 
 it("INB-LNK-6 루프백·사설망·링크 로컬·CGNAT·미지정·멀티캐스트·예약 IP와 사설 IP가 섞인 DNS 응답은 연결 전에 차단한다", async () => {
 	const web = await opened(openWeb(html(page("<title>내부</title>"))));
-	const mixed: Network = { ...web.network, resolve: async () => [PUBLIC_IP, "10.0.0.1"] };
+	const unsafeAnswers = [
+		[PUBLIC_IP, "10.0.0.1"],
+		["2606:4700:abcd:abcd:abcd:abcd:12.12.12.12%scope0"],
+		["2606:4700:abcd:abcd:abcd:abcd:123.123.123.123%scope0"],
+	];
 	const local = [`http://localhost:${web.port}/`, "http://localhost/"];
 	const urls = [
 		`http://127.0.0.1:${web.port}/`,
@@ -212,7 +216,9 @@ it("INB-LNK-6 루프백·사설망·링크 로컬·CGNAT·미지정·멀티캐�
 		...[...urls, ...local].map((url) => () => site.inbox.fetchLink({ url })),
 		// IP 주소들을 연결을 세는 커넥터로도 조회해, 연결에 실패해서가 아니라 연결하기 전에 거절하는지 본다.
 		...urls.map((url) => () => fetchPreview(url, web.network)),
-		() => fetchPreview("http://mixed.test/", mixed),
+		...unsafeAnswers.map(
+			(addresses) => () => fetchPreview("http://mixed.test/", { ...web.network, resolve: async () => addresses }),
+		),
 	]);
 
 	// INB-LNK-6.1
@@ -223,7 +229,12 @@ it("INB-LNK-6 루프백·사설망·링크 로컬·CGNAT·미지정·멀티캐�
 
 it("INB-LNK-7 사설망 리다이렉트와 DNS 재바인딩을 막고 각 홉에서 검증된 IP로 원래 Host와 TLS SNI를 유지해 연결한다", async () => {
 	const inward = await opened(openWeb(redirect("http://127.0.0.1/?secret=tok")));
-	const answers = [[PUBLIC_IPV6], ["127.0.0.1"]];
+	const publicIps = [
+		PUBLIC_IPV6,
+		"2606:4700:abcd:abcd:abcd:abcd:123.123.123.123",
+		"2606:4700:abcd:abcd:abcd:abcd:1.12.12.12%scope0",
+	];
+	let answers: string[][] = [];
 	const hosts: (string | undefined)[] = [];
 	const rebinding = await opened(
 		openWeb(
@@ -243,7 +254,11 @@ it("INB-LNK-7 사설망 리다이렉트와 DNS 재바인딩을 막고 각 홉에
 	);
 
 	const refused = await failureOf(fetchPreview("http://start.test/", inward.network));
-	const pinned = await fetchPreview("http://rebind.test:8080/", rebinding.network);
+	const pinned = [];
+	for (const address of publicIps) {
+		answers = [[address], ["127.0.0.1"]];
+		pinned.push(await fetchPreview("http://rebind.test:8080/", rebinding.network));
+	}
 	const untrusted = await codeOf(fetchPreview("https://secure.test/", secure.network));
 
 	// INB-LNK-7.1
@@ -253,10 +268,10 @@ it("INB-LNK-7 사설망 리다이렉트와 DNS 재바인딩을 막고 각 홉에
 		leaked: ["127.0.0.1", "secret=tok"].filter((secret) => shown(refused).includes(secret)),
 	}).toEqual({ code: "BAD_REQUEST", connected: [`${PUBLIC_IP} 80`], leaked: [] });
 	// INB-LNK-7.2
-	expect({ title: pinned.title, connected: rebinding.connected, hosts }).toEqual({
-		title: "공개 글",
-		connected: [`${PUBLIC_IPV6} 8080`],
-		hosts: ["rebind.test:8080"],
+	expect({ titles: pinned.map((link) => link.title), connected: rebinding.connected, hosts }).toEqual({
+		titles: publicIps.map(() => "공개 글"),
+		connected: publicIps.map((address) => `${address} 8080`),
+		hosts: publicIps.map(() => "rebind.test:8080"),
 	});
 	// INB-LNK-7.3
 	expect({ untrusted, connected: secure.connected, names: secure.names, served }).toEqual({

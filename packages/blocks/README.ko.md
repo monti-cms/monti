@@ -79,7 +79,48 @@ const components = createComponents({ code });
 
 `createComponents`는 한 페이지에 있는 여러 문서의 코드 연결을 가르는 이름 `scope`와, 원문 블록의 `id`를 번역본 블록의 `id`로 잇는 `blockLinks`도 받습니다. `createCodeBlock(code, scope)`는 코드 블록만 만듭니다.
 
-### 4. 정의 확장
+### 4. 공개 문구를 언어별로 지정하기
+
+사이트가 페이지 언어에 맞는 컴포넌트 묶음을 고릅니다. 문구는 함수가 아닌 문자열이고 생략한 값은 기존 한국어 문구를 사용합니다. 작성자가 입력한 제목·탭 이름·설명·코드는 번역하지 않습니다.
+
+```tsx
+import { createComponents, type BlockLabels } from "@monti-cms/blocks/react";
+import { MontiDoc } from "@monti-cms/render";
+
+const en: BlockLabels = {
+	copy: "Copy code",
+	copied: "Copied",
+	copyFailed: "Copy failed",
+	collapsibleTitle: "Expand",
+	tab: "Tab {number}",
+	fileTree: "Files",
+	expandFileTree: "Show file tree",
+	collapseFileTree: "Hide file tree",
+	codeNotes: "Code notes",
+	expandFold: "Expand folded text",
+	collapseFold: "Collapse text",
+	linkedCode: "Linked code",
+	viewCode: "View full code",
+	closePreview: "Close",
+	returnToReading: "Return to reading",
+	barChart: "Bar chart",
+	lineChart: "Line chart",
+	areaChart: "Area chart",
+	pieChart: "Pie chart",
+	emptyChart: "No data to display",
+	lineProblem: "Line {line}: {message}",
+	chartErrors: { first_line: "Expected chart type" },
+	mermaidFailed: "Unable to render diagram",
+	mermaidTooLong: "Diagram exceeds 50,000 characters",
+};
+const localized = { ko: createComponents(), en: createComponents({ labels: en }) };
+
+<MontiDoc doc={doc} components={localized[locale === "en" ? "en" : "ko"]} />;
+```
+
+`chartErrors`는 Chart DSL 오류 코드별 기존 값 자리표시자(예: `{type}`)를 사용할 수 있습니다. 지정하지 않은 오류는 한국어 기본 문구를 표시하며 Mermaid 자체의 오류 원문은 그대로 둡니다. `createCodeBlock(code, scope, labels)`에도 같은 문구를 넘길 수 있습니다.
+
+### 5. 정의 확장
 
 정의는 동결되어 있으므로 복사해서 바꿉니다:
 
@@ -211,7 +252,7 @@ month | visits | signups
 `@monti-cms/blocks/react`와 `@monti-cms/blocks/admin`에 있는 것:
 
 - `components`: 블록 10종과 마크 5종, 그리고 `codeBlock`의 컴포넌트. 하나씩도 내보냅니다: `Callout`, `Tabs`, `Tab`, `Columns`, `Column`, `Collapsible`, `CodeExplorer`, `MathBlock`, `MermaidBlock`, `ChartBlock`, `TooltipMark`, `ColorMark`, `CodeBlock`, `CodeRef`.
-- `createComponents({ code?, blockLinks?, scope? })` / `createCodeBlock(code?, scope?)`: 하이라이터를 넣은 같은 컴포넌트들, 또는 코드 블록만.
+- `createComponents({ code?, blockLinks?, scope?, labels? })` / `createCodeBlock(code?, scope?, labels?)`: 하이라이터를 넣은 같은 컴포넌트들, 또는 코드 블록만.
 - `parseColumnWidths(value, count)`: `columns`의 `widths`에 적힌 비율(`"60,40"` → `[60, 40]`). 0보다 큰 수가 `count`개가 아니면 `null`입니다.
 - `columnsGridTemplate(widths, count)`: 그 비율의 `grid-template-columns` 값. 비율을 쓸 수 없으면 같은 너비의 `count`열입니다.
 - `parsePath`, `normalizePath`, `buildTree`, `filesOf`, `ancestorsOf`: 코드 탐색기의 경로와 파일 트리.

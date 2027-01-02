@@ -79,7 +79,49 @@ const components = createComponents({ code });
 
 `createComponents` also takes `scope`, a name that keeps the code links of several documents on one page apart, and `blockLinks`, which maps a source block's `id` to its translated block's `id`. `createCodeBlock(code, scope)` makes only the code block.
 
-### 4. Extend a definition
+### 4. Localize public labels
+
+Select a component set for each page language. Labels are strings, not callbacks; unspecified labels keep the previous Korean defaults. This does not translate authored titles, tab names, notes or code.
+
+```tsx
+import { createComponents, type BlockLabels } from "@monti-cms/blocks/react";
+import { MontiDoc } from "@monti-cms/render";
+
+const en: BlockLabels = {
+	copy: "Copy code",
+	copied: "Copied",
+	copyFailed: "Copy failed",
+	collapsibleTitle: "Expand",
+	tab: "Tab {number}",
+	fileTree: "Files",
+	expandFileTree: "Show file tree",
+	collapseFileTree: "Hide file tree",
+	codeNotes: "Code notes",
+	expandFold: "Expand folded text",
+	collapseFold: "Collapse text",
+	linkedCode: "Linked code",
+	viewCode: "View full code",
+	closePreview: "Close",
+	returnToReading: "Return to reading",
+	barChart: "Bar chart",
+	lineChart: "Line chart",
+	areaChart: "Area chart",
+	pieChart: "Pie chart",
+	emptyChart: "No data to display",
+	lineProblem: "Line {line}: {message}",
+	chartErrors: { first_line: "Expected chart type" },
+	mermaidFailed: "Unable to render diagram",
+	mermaidTooLong: "Diagram exceeds 50,000 characters",
+};
+const localized = { ko: createComponents(), en: createComponents({ labels: en }) };
+
+// locale comes from the page, not from a global browser setting.
+<MontiDoc doc={doc} components={localized[locale === "en" ? "en" : "ko"]} />;
+```
+
+`chartErrors` can override each Chart DSL error code using the error's existing value placeholders (for example `{type}`). Unspecified error codes retain their Korean messages. The diagram library's own error details are not translated. `createCodeBlock(code, scope, labels)` also accepts the same labels.
+
+### 5. Extend a definition
 
 Definitions are frozen, so copy one to change it:
 
@@ -211,7 +253,7 @@ In `@monti-cms/blocks/code`:
 In `@monti-cms/blocks/react` and `@monti-cms/blocks/admin`:
 
 - `components`: a component for each of the 10 blocks, 5 marks, and for `codeBlock`. Also one by one: `Callout`, `Tabs`, `Tab`, `Columns`, `Column`, `Collapsible`, `CodeExplorer`, `MathBlock`, `MermaidBlock`, `ChartBlock`, `TooltipMark`, `ColorMark`, `CodeBlock`, `CodeRef`.
-- `createComponents({ code?, blockLinks?, scope? })` / `createCodeBlock(code?, scope?)`: the same components with a highlighter, or only the code block.
+- `createComponents({ code?, blockLinks?, scope?, labels? })` / `createCodeBlock(code?, scope?, labels?)`: the same components with a highlighter, or only the code block.
 - `parseColumnWidths(value, count)`: the ratios in `columns`' `widths` (`"60,40"` → `[60, 40]`), or `null` unless it has `count` positive numbers.
 - `columnsGridTemplate(widths, count)`: the `grid-template-columns` value of those ratios, or `count` equal columns when they cannot be used.
 - `parsePath`, `normalizePath`, `buildTree`, `filesOf`, `ancestorsOf`: the code explorer's paths and file tree.

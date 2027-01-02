@@ -7,6 +7,7 @@ import type { z } from "zod";
 import type { codeExplorer } from "../../blocks";
 import { resolveCodeBlock } from "../../code/notation/resolve";
 import { codeOf } from "../../code/shape";
+import { type LabelProps, labelOf } from "../labels";
 import { type BuiltTree, buildTree, filesOf, normalizePath, type TreeFile } from "../model/file-tree";
 import { CopyButton } from "./copy-button";
 import { FileTree } from "./file-tree";
@@ -47,8 +48,8 @@ export function useTreeToggle() {
 }
 
 /** 파일 트리를 여닫는 단추. */
-function TreeToggle({ isExpanded, controls, onClick }: ExplorerToggleProps) {
-	const label = isExpanded ? "파일 트리 접기" : "파일 트리 펼치기";
+function TreeToggle({ isExpanded, controls, onClick, labels }: ExplorerToggleProps) {
+	const label = labelOf(labels, isExpanded ? "collapseFileTree" : "expandFileTree");
 	return (
 		<button
 			type="button"
@@ -64,7 +65,7 @@ function TreeToggle({ isExpanded, controls, onClick }: ExplorerToggleProps) {
 	);
 }
 
-interface ExplorerToggleProps {
+interface ExplorerToggleProps extends LabelProps {
 	isExpanded: boolean;
 	/** 여닫는 트리의 `id`. */
 	controls: string;
@@ -72,7 +73,7 @@ interface ExplorerToggleProps {
 }
 
 /** 여러 파일의 코드. 트리에 넣지 못한 파일은 탐색기 아래에 그대로 보인다. */
-export function CodeExplorer({ attrs, block, children }: BlockRenderProps<CodeExplorerAttrs>) {
+export function CodeExplorer({ attrs, block, children, labels }: BlockRenderProps<CodeExplorerAttrs> & LabelProps) {
 	const id = useId();
 	const { nodes, rejected } = explorerTree(block);
 	const files = filesOf(nodes).filter(({ selectable }) => selectable);
@@ -88,9 +89,11 @@ export function CodeExplorer({ attrs, block, children }: BlockRenderProps<CodeEx
 			{nodes.length > 0 ? (
 				<div className="monti-block-explorer-frame">
 					<div className="monti-block-explorer-bar">
-						<TreeToggle isExpanded={isExpanded} controls={`${id}tree`} onClick={toggle} />
+						<TreeToggle isExpanded={isExpanded} controls={`${id}tree`} onClick={toggle} labels={labels} />
 						<span className="monti-block-explorer-path">{shown?.path}</span>
-						{shownBlock ? <CopyButton key={shown.index} code={resolveCodeBlock(shownBlock).code} /> : null}
+						{shownBlock ? (
+							<CopyButton key={shown.index} code={resolveCodeBlock(shownBlock).code} labels={labels} />
+						) : null}
 					</div>
 					<FileTree
 						id={`${id}tree`}
@@ -99,6 +102,7 @@ export function CodeExplorer({ attrs, block, children }: BlockRenderProps<CodeEx
 						onOpen={setPicked}
 						hidden={!isExpanded}
 						isAuto={isAuto}
+						labels={labels}
 					/>
 					<div className="monti-block-explorer-main">
 						{files.map(({ path, index }) => (

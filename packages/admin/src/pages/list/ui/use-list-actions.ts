@@ -10,7 +10,11 @@ import { usePublishCopy } from "../../../entities/schema/ui/publish-copy.tsx";
 import { trashQueries } from "../../../entities/trash/api/queries.ts";
 import { AdminClientError } from "../../../shared/api/client.ts";
 import { useAdminClient } from "../../../shared/api/provider.tsx";
-import { matchesPublicationReview, type PublicationReview } from "../../../shared/api/publication-review.ts";
+import {
+	type CapturePublicationDeselect,
+	matchesPublicationReview,
+	type PublicationReview,
+} from "../../../shared/api/publication-review.ts";
 import { errorMessage, useMessages } from "../../../shared/i18n/i18n.tsx";
 import { runPerEntry } from "../../../shared/lib/run-per-entry.ts";
 import type { NoticeState } from "../../../shared/lib/use-notice.ts";
@@ -30,7 +34,7 @@ export interface UseListActionsInput {
 	notice: ListNotice;
 	onClearSelection: () => void;
 	onDeselect: (ids: readonly string[]) => void;
-	onCaptureDeselect: (id: string) => () => void;
+	onCaptureDeselect: CapturePublicationDeselect;
 }
 
 /** 목록에서 고른 폴더와 글. */

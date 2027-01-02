@@ -39,11 +39,16 @@ async function createItems(db: MigrationDb): Promise<void> {
 
 /** 목록 정렬(고정한 조각 먼저, 그다음 만든 순·고친 순)과 태그 필터의 색인. */
 async function createItemIndexes(db: MigrationDb): Promise<void> {
-	for (const column of ["created_at", "updated_at"]) {
+	for (const column of ["created_at", "updated_at"] as const) {
 		await db.schema
 			.createIndex(`items_status_${column}_idx`)
 			.on("inbox.items")
-			.columns(["status", sql`pinned_at desc nulls last`, `${column} desc`, "id desc"])
+			.columns<"status" | `${"created_at" | "updated_at" | "id"} desc`>([
+				"status",
+				sql`pinned_at desc nulls last`,
+				`${column} desc`,
+				"id desc",
+			])
 			.execute();
 	}
 	await db.schema.createIndex("items_tags_idx").on("inbox.items").using("gin").column("tags").execute();

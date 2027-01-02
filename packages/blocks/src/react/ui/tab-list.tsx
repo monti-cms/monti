@@ -2,17 +2,20 @@
 
 import type { Block } from "@monti-cms/core";
 import { type KeyboardEvent, useId, useRef } from "react";
+import { type BlockLabels, formatLabel, labelOf } from "../labels";
 
 export interface TabItem {
 	key: string;
 	label: string;
+	value: string;
 }
 
 /** `tabs` 블록의 탭들. 이름이 비면 차례로 부른다. */
-export const tabItems = (block: Block): TabItem[] =>
+export const tabItems = (block: Block, labels?: BlockLabels): TabItem[] =>
 	(block.children ?? []).map(({ id, attrs }, index) => ({
 		key: id || String(index),
-		label: String(attrs?.label || `탭 ${index + 1}`),
+		label: String(attrs?.label || formatLabel(labelOf(labels, "tab"), { number: index + 1 })),
+		value: String(attrs?.label || formatLabel(labelOf(undefined, "tab"), { number: index + 1 })),
 	}));
 
 /** 탭 막대 하나에서 탭과 패널에 붙일 `id`를 만드는 함수. */
@@ -25,7 +28,7 @@ export function useTabIds(): TabListProps["idOf"] {
 export const defaultTab = (items: readonly TabItem[], defaultValue: string | undefined) =>
 	Math.max(
 		0,
-		items.findIndex(({ label }) => label === defaultValue),
+		items.findIndex(({ value }) => value === defaultValue),
 	);
 
 /** 키를 눌러 옮겨 갈 탭의 차례. 탭을 옮기는 키가 아니면 `undefined`다. */
