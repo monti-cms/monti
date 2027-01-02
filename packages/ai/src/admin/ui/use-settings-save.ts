@@ -1,8 +1,12 @@
 import { skipToken, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect } from "react";
-import type { AiSettings } from "../../run/types.ts";
+import { AiClientError } from "../../client/error.ts";
+import type { AiKeyTarget, AiSettings } from "../../run/types.ts";
+import { sameKeyTarget } from "../model/keys.ts";
 import { useAi } from "./ai-context.tsx";
-import { settingsKey } from "./queries.ts";
+import { type AiKeyOption, aiKeysKey, settingsKey } from "./queries.ts";
+
+export type ReviewedSettings = AiSettings & { expectedKeyTarget?: AiKeyTarget };
 
 interface SettingsSaveState {
 	/** 저장 요청의 답을 기다리는 중인지. */
@@ -11,7 +15,7 @@ interface SettingsSaveState {
 	saved: boolean;
 	error: unknown;
 	/** 보냈지만 아직 저장되지 않은 값. 실패해도 남는다. */
-	input: AiSettings | null;
+	input: ReviewedSettings | null;
 }
 
 const IDLE: SettingsSaveState = { saving: false, saved: false, error: null, input: null };
@@ -44,7 +48,7 @@ export function useSettingsSave() {
 	}
 
 	/** `input`을 저장한다. 앞선 저장이 끝나지 않았으면 보내지 않는다. */
-	async function save(input: AiSettings): Promise<void> {
+	async function save(input: ReviewedSettings): Promise<void> {
 		const entry = find();
 		if (entry === undefined || entry.state.data?.saving) return;
 		const isCurrent = () => find() === entry;
@@ -52,13 +56,25 @@ export function useSettingsSave() {
 		try {
 			const saved = await client.settings.update(input);
 			if (!isCurrent()) return;
-			// 저장보다 먼저 떠난 조회가 옛 설정으로 덮지 않게 멈춘다.
-			await queryClient.cancelQueries({ queryKey: settingsKey(id) });
+			// 이미 키의 연결 대상이 바뀌었다면 새 대상에서 조회한 설정을 옛 저장 응답으로 덮지 않는다.
+			const keys = queryClient.getQueryData<AiKeyOption[]>(aiKeysKey);
+			const target = keys?.find((key) => key.id === input.keyId)?.target;
+			if (keys && input.expectedKeyTarget && !sameKeyTarget(input.expectedKeyTarget, target)) {
+				await queryClient.invalidateQueries({ queryKey: settingsKey(id), exact: true });
+			} else {
+				// 저장보다 먼저 떠난 조회가 옛 설정으로 덮지 않게 멈춘다.
+				await queryClient.cancelQueries({ queryKey: settingsKey(id) });
+				if (!isCurrent()) return;
+				queryClient.setQueryData(settingsKey(id), saved);
+			}
 			if (!isCurrent()) return;
-			queryClient.setQueryData(settingsKey(id), saved);
 			entry.setData({ ...IDLE, saved: true });
 		} catch (error) {
-			if (isCurrent()) entry.setData({ ...IDLE, error, input });
+			if (isCurrent()) {
+				entry.setData({ ...IDLE, error, input });
+				if (error instanceof AiClientError && error.code === "CONFLICT")
+					void queryClient.invalidateQueries({ queryKey: aiKeysKey });
+			}
 		}
 	}
 

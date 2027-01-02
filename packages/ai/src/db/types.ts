@@ -13,6 +13,8 @@ interface SettingsTable {
 	/** 코어 `public.api_keys(id)`를 가리킨다. 그 키가 지워지면 null이 된다. */
 	key_id: Nullable<string>;
 	model: Nullable<string>;
+	model_service: Nullable<string>;
+	model_base_url: Nullable<string>;
 }
 
 interface ConversationsTable {
@@ -51,4 +53,22 @@ export interface ConversationSummary {
 /** 대화 하나와 그 `UIMessage`들, `position` 순. */
 export interface ConversationDetail extends ConversationSummary {
 	messages: UIMessage[];
+}
+
+/** 모델을 고른 키의 연결 대상. 비밀값과 이름은 포함하지 않는다. */
+export interface AiKeyTarget {
+	service: string;
+	baseUrl: string | null;
+}
+
+export interface AiSettings {
+	keyId: string | null;
+	model: string | null;
+}
+
+export interface UpdateAiSettingsInput {
+	keyId?: string | null;
+	model?: string | null;
+	/** 화면이 모델을 고를 때 확인한 연결 대상. 이 값이 현재와 다르면 충돌이다. */
+	expectedKeyTarget?: AiKeyTarget;
 }

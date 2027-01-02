@@ -93,6 +93,18 @@
 </details>
 
 <details>
+<summary><strong><code>AI-HTTP-30</code></strong> 기본 모델의 확인한 연결 대상을 선택적으로 보내 설정을 수정한다</summary>
+
+- **전제**: 유효한 세션 쿠키와 실제 DB에 저장된 AI 키가 있다
+- **행동**: `PATCH /api/ai/settings`에 현재 대상과 같은 `expectedKeyTarget: { service, baseUrl }` 및 모델을 보낸다. 키의 연결 대상을 바꾸고 옛 확인값을 보낸 뒤 잘못된 모양의 확인값도 보낸다
+- **결과**:
+  - `AI-HTTP-30.1` 일치하는 요청은 `200`과 기존 `{ keyId, model }` 응답을 돌려준다
+  - `AI-HTTP-30.2` 옛 확인값 요청은 `409 CONFLICT`이며 설정을 새 대상에 옮기지 않고 오류 본문에 비교한 대상 값이나 키 원문을 노출하지 않는다
+  - `AI-HTTP-30.3` 잘못된 확인값 모양(빠진 필드·알 수 없는 필드·잘못된 값 타입)은 `400 BAD_REQUEST`이고 설정은 그대로다
+
+</details>
+
+<details>
 <summary><strong><code>AI-HTTP-7</code></strong> <code>GET /api/ai/models?keyId=...</code>로 저장된 키의 모델 목록을 조회한다</summary>
 
 - **전제**: 로컬 `node:http` 대역 서버가 모델 목록을 반환하도록 준비되어 있고, `openai` API 키와 유효한 세션 쿠키가 있다

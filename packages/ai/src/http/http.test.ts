@@ -684,3 +684,43 @@ it("AI-HTTP-27 예기치 않은 내부 오류가 나면 원문과 비밀값을 �
 	// AI-HTTP-27.4
 	expect(`${t1}\n${t2}`).not.toContain("db-secret-token");
 });
+
+it("AI-HTTP-30 기본 모델의 확인한 연결 대상을 선택적으로 보내 설정을 수정한다", async () => {
+	const key = await t.monti.keys.create({
+		service: "openai-compatible",
+		name: "호환",
+		secret: "old-secret",
+		base_url: "https://8.8.8.8/v1",
+	});
+	const handler = createAiHttpHandler({ ai: t.ai, monti: t.monti });
+	const patch = (body: unknown) => handler(jsonReq("PATCH", "/api/ai/settings", body));
+	const input = {
+		keyId: key.id,
+		model: "old-model",
+		expectedKeyTarget: { service: "openai-compatible", baseUrl: "https://8.8.8.8/v1" },
+	};
+	const success = await patch(input);
+	await t.monti.keys.update({ id: key.id, name: "다른 주소", base_url: "https://1.1.1.1/v1", secret: "new-secret" });
+	const conflict = await patch({ ...input, model: "wrong" });
+	const conflictText = await conflict.text();
+	const after = await t.ai.settings.get();
+	const bad = await Promise.all(
+		[{ service: "openai-compatible" }, { ...input.expectedKeyTarget, extra: true }, { service: 1, baseUrl: null }].map(
+			(expectedKeyTarget) => patch({ ...input, expectedKeyTarget }),
+		),
+	);
+	const badCodes = await Promise.all(
+		bad.map(async (response) => [response.status, (await errorBodyOf(response)).error.code]),
+	);
+	// AI-HTTP-30.1
+	expect([success.status, await success.json()]).toEqual([200, { keyId: key.id, model: "old-model" }]);
+	// AI-HTTP-30.2
+	expect([
+		conflict.status,
+		JSON.parse(conflictText).error.code,
+		/8\.8\.8\.8|1\.1\.1\.1|old-secret|new-secret/.test(conflictText),
+		after,
+	]).toEqual([409, "CONFLICT", false, { keyId: key.id, model: null }]);
+	// AI-HTTP-30.3
+	expect([badCodes, await t.ai.settings.get()]).toEqual([Array(3).fill([400, "BAD_REQUEST"]), after]);
+});

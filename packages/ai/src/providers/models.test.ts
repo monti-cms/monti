@@ -9,6 +9,10 @@ import { keyServicesPlugin } from "../__test__/ai";
 import { codeOf, createTestDatabase, type TestDatabase } from "../__test__/database";
 import { exposes, type FakeLlm, modelListBody, secretOf, sentOf, startFakeLlm } from "../__test__/fake-llm";
 import { openTlsWeb } from "../__test__/tls-web";
+import { initial } from "../db/migrations/0001-initial";
+import { modelTarget } from "../db/migrations/0002-model-target";
+import { getModelSelection, updateSettings } from "../db/settings";
+import type { AiDatabase } from "../db/types";
 import { createAiKeyServices } from "./adapters";
 import { listModels, storedModel } from "./models";
 
@@ -255,4 +259,50 @@ it("AI-PRV-13 공급자가 응답을 끝내지 않으면 연결 확인과 모델
 	expect(elapsed.map((ms) => ms >= timeoutMs - 50)).toEqual([true, true, true, true]);
 	// AI-PRV-13.2
 	expect(await Promise.all(closed)).toEqual([false, false, false, false]);
+});
+
+it("AI-MDL-8 기본 모델을 만들기 직전에 키 연결 대상이 달라져도 이전 모델로 요청하지 않는다", async () => {
+	await migrate(testDb.db, "@monti-cms/ai", [initial, modelTarget]);
+	const settingsDb = db as Kysely<Database & AiDatabase>;
+	const provider = await createKey("openai");
+	const compatible = await monti.keys.create({
+		service: "openai-compatible",
+		name: "호환",
+		secret: "old-key",
+		base_url: "https://8.8.8.8/v1",
+	});
+	const connectionChanges = [
+		{ id: provider, service: "anthropic", name: "새 공급자", secret: "new-provider-key" },
+		{ id: compatible.id, base_url: "https://1.1.1.1/v1", name: "새 주소", secret: "new-address-key" },
+	];
+	const codes = [];
+	for (const change of connectionChanges) {
+		await updateSettings(settingsDb, { keyId: change.id, model: "old-model" });
+		const { target } = await getModelSelection(settingsDb);
+		if (target === null) throw new Error("missing fixture target");
+		const racing: Pick<ReturnType<typeof startMonti>, "withStoredKey"> = {
+			withStoredKey: async (ref, use) => {
+				await monti.keys.update(change);
+				return monti.withStoredKey(ref, use);
+			},
+		};
+		const network = { resolve: async () => ["93.184.216.34"], connect: () => new Socket() };
+		codes.push(
+			await codeOf(
+				storedModel({
+					db,
+					monti: racing,
+					keyId: change.id,
+					model: "old-model",
+					target,
+					fetch: fake.fetch,
+					network,
+				}).then((model) => generateText({ model, prompt: "test" })),
+			),
+		);
+	}
+	// AI-MDL-8.1
+	expect(codes).toEqual(["BAD_REQUEST", "BAD_REQUEST"]);
+	// AI-MDL-8.2
+	expect(fake.requests).toEqual([]);
 });

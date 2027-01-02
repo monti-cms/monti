@@ -207,6 +207,17 @@
 </details>
 
 <details>
+<summary><strong><code>AI-RUN-25</code></strong> 기본 모델의 연결 대상이 바뀌면 실행 전에 다시 모델을 선택하게 한다</summary>
+
+- **전제**: 실제 DB에 기본 키·모델이 있고 그 키의 공급자 또는 저장 API 주소가 고를 때와 달라졌다. 응답을 기록하는 로컬 LLM 대역이 준비되어 있다
+- **행동**: `keyId`와 `model`을 생략하여 저장형 및 임시 대화를 실행한다
+- **결과**:
+  - `AI-RUN-25.1` 두 실행 모두 기본 모델이 설정되지 않은 `BAD_REQUEST`로 거절된다
+  - `AI-RUN-25.2` 이전 모델로 공급자 요청을 보내지 않으며 새 사용자·응답 메시지를 저장하지 않는다
+
+</details>
+
+<details>
 <summary><strong><code>AI-RUN-9</code></strong> 기본 키·모델이 비어 있으면 실행을 거절한다</summary>
 
 - **전제**: `ai.settings`의 `key_id` 또는 `model`이 `null`이고 대화가 하나 있다

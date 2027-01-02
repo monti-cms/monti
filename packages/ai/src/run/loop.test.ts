@@ -952,3 +952,36 @@ it("AI-RUN-22 예전 방식으로 저장된 승인 요청에 확인한 글 버�
 	// AI-RUN-22.5
 	expect(spies.publish.mock.calls.length + spies.unpublish.mock.calls.length).toBe(parts.length);
 });
+
+it("AI-RUN-25 기본 모델의 연결 대상이 바뀌면 실행 전에 다시 모델을 선택하게 한다", async () => {
+	const keyId = await t.useDefault();
+	const conversation = await t.ai.conversations.create();
+	await t.monti.keys.update({ id: keyId, name: "다른 공급자", service: "anthropic", secret: "new-target-key" });
+	t.fake.reply(() => streamReply(anthropicText("이전 모델로 실행하면 안 된다")));
+	const inputs = [
+		{ conversationId: conversation.id, message: "안녕" },
+		{ messages: [{ id: "user", role: "user", parts: [{ type: "text", text: "안녕" }] }] as UIMessage[] },
+	];
+	const codes = [];
+	for (const input of inputs) codes.push(await codeOf(t.ai.run(input).then(readAll)));
+	const compatible = await t.monti.keys.create({
+		service: "openai-compatible",
+		name: "호환",
+		secret: "old-key",
+		base_url: "https://8.8.8.8/v1",
+	});
+	await t.ai.settings.update({ keyId: compatible.id, model: "old-model" });
+	await t.monti.keys.update({ id: compatible.id, name: "새 주소", base_url: "https://1.1.1.1/v1", secret: "new-key" });
+	// 회귀하더라도 실제 외부 호환 서버로 요청하지 않도록 키를 읽으려는 지점에서 시험을 중단한다.
+	const withStoredKey = vi.fn(async () => {
+		throw new Error("invalid default reached key lookup");
+	});
+	const guarded = await startAi({ db: t.db, monti: { ...t.monti, withStoredKey } });
+	for (const input of inputs) codes.push(await codeOf(guarded.run(input).then(readAll)));
+	// AI-RUN-25.1
+	expect(codes).toEqual(Array(4).fill("BAD_REQUEST"));
+	// AI-RUN-25.2
+	expect([t.fake.requests.length, withStoredKey.mock.calls.length, await countRows(t.db, "ai.messages")]).toEqual([
+		0, 0, 0,
+	]);
+});

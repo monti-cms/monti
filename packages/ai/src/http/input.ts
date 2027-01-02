@@ -27,6 +27,7 @@ const emptyBodySchema = z.strictObject({});
 const updateSettingsSchema = z.strictObject({
 	keyId: z.string().nullable().optional(),
 	model: z.string().nullable().optional(),
+	expectedKeyTarget: z.strictObject({ service: z.string(), baseUrl: z.string().nullable() }).optional(),
 });
 
 const createConversationSchema = z.strictObject({

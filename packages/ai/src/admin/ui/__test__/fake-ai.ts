@@ -164,7 +164,10 @@ export function fakeAi({
 		if (route === "run") return runRoute(init);
 		if (route === "conversations") return conversationRoute(init.method ?? "GET", id, init);
 		if (route.startsWith("models")) return Response.json([{ id: "gpt-5" }, { id: "gpt-5-mini" }]);
-		if (init.method === "PATCH") current = JSON.parse(String(init.body));
+		if (init.method === "PATCH") {
+			const { keyId, model } = JSON.parse(String(init.body));
+			current = { keyId, model };
+		}
 		return Response.json(current);
 	});
 	const client = createAiClient({ fetch });

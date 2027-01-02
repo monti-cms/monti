@@ -6,7 +6,7 @@ Monti's server-side AI assistant package: turns your site's `Operation` tree int
 
 ## Setup
 
-Register `ai()` in `monti.config.ts`, apply its migration alongside core migrations, and start the assistant alongside `startMonti`:
+Register `ai()` in `monti.config.ts`, apply its migrations alongside core migrations, and start the assistant alongside `startMonti`:
 
 ```ts
 // monti.config.ts
@@ -53,14 +53,22 @@ await monti.keys.create({
 const models = await assistant.models.list({ keyId: key.id });
 
 // 3. Configure the site default key + model pair
-await assistant.settings.update({ keyId: key.id, model: models[0].id });
+await assistant.settings.update({
+  keyId: key.id,
+  model: models[0].id,
+  expectedKeyTarget: { service: key.service, baseUrl: key.base_url },
+});
 ```
+
+The default model belongs to the key's provider and normalized API address. Changing either leaves the default model unset until another is selected; returning to the original target restores its model if no new selection replaced it. Renaming or rotating a key does not unset the model. `expectedKeyTarget` is optional: pass the target reviewed when selecting the model to reject stale settings saves with `CONFLICT`; omitting it selects for the current target.
+
+On upgrade, apply all migrations as above. `0002-model-target` preserves existing valid defaults by associating them with the currently stored target; it cannot determine whether an old model was already stale before the upgrade.
 
 ## API
 
 | Method | Description |
 |---|---|
-| `ai(options?)` | Core plugin registering the `ai` schema migration (`settings`, `conversations`, `messages`), 5 built-in `keyServices`, and optional `exclude` list (`<resource>.<action>` or `<resource>.*`) |
+| `ai(options?)` | Core plugin registering the `ai` schema migrations (`settings`, `conversations`, `messages`), 5 built-in `keyServices`, and optional `exclude` list (`<resource>.<action>` or `<resource>.*`) |
 | `startAi({ db, monti })` | Validates plugin registration and `exclude`, builds AI SDK tools from `monti.spec()`, and returns `MontiAi` |
 | `settings.get()` / `settings.update(input)` | Gets or partially updates the site default `{ keyId, model }` pair |
 | `models.list({ keyId, signal? })` | Fetches models directly from the stored key's provider API |

@@ -1,6 +1,13 @@
-import { useQuery } from "@tanstack/react-query";
-import type { AiSettings } from "../../run/types.ts";
-import { aiKeyDetail, aiKeyLabel, filterAiKeys, type KeyService, type StoredKey } from "../model/keys.ts";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import type { AiKeyTarget, AiSettings } from "../../run/types.ts";
+import {
+	aiKeyDetail,
+	aiKeyLabel,
+	filterAiKeys,
+	type KeyService,
+	type StoredKey,
+	sameKeyTarget,
+} from "../model/keys.ts";
 import { useAi } from "./ai-context.tsx";
 
 interface KeysResource {
@@ -12,11 +19,13 @@ interface KeysResource {
 export interface AiKeyOption {
 	id: string;
 	label: string;
+	target: AiKeyTarget;
 	/** 고른 뒤 칸 아래에 끝까지 적는 글. */
 	detail: string;
 }
 
-export const settingsKey = (id: string) => ["ai", id, "settings"] as const;
+export const aiKeysKey = ["keys", "ai"] as const;
+export const settingsKey = (id: string) => [...aiKeysKey, id, "settings"] as const;
 
 /** 기본 키 · 모델. 설정 탭과 대화 화면이 같은 쿼리를 읽어, 저장하면 대화 화면도 바로 열린다. */
 export function useAiSettings() {
@@ -29,26 +38,43 @@ export function useAiSettings() {
  * `keys`로 시작하는 키라 API 키 화면에서 고치면 함께 다시 읽는다.
  */
 export function useAiKeys() {
-	const { api } = useAi();
+	const { api, id } = useAi();
+	const queryClient = useQueryClient();
 	async function load({ signal }: { signal: AbortSignal }): Promise<AiKeyOption[]> {
 		const keys = api.resource<KeysResource>("keys");
 		const [stored, services] = await Promise.all([keys.list({}, { signal }), keys.services({}, { signal })]);
-		return filterAiKeys(stored, services).map((key) => ({
+		signal.throwIfAborted();
+		const options = filterAiKeys(stored, services).map((key) => ({
 			id: key.id,
+			target: { service: key.service, baseUrl: key.base_url },
 			label: aiKeyLabel(key, services),
 			detail: aiKeyDetail(key, services),
 		}));
+		// 키와 설정을 동시에 다시 읽던 도중 연결 대상이 바뀌면, 새 대상에 맞는 설정을 다시 확인한다.
+		const previous = queryClient.getQueryData<AiKeyOption[]>(aiKeysKey);
+		const saved = queryClient.getQueryData<AiSettings>(settingsKey(id));
+		if (
+			previous &&
+			saved?.keyId &&
+			!sameKeyTarget(
+				previous.find((key) => key.id === saved.keyId)?.target,
+				options.find((key) => key.id === saved.keyId)?.target,
+			)
+		) {
+			void queryClient.invalidateQueries({ queryKey: settingsKey(id), exact: true });
+		}
+		return options;
 	}
-	return useQuery({ queryKey: ["keys", "ai"], queryFn: load });
+	return useQuery({ queryKey: aiKeysKey, queryFn: load });
 }
 
 /** 고른 키로 쓸 수 있는 모델들. 키를 바꾸면 앞선 요청은 중단되고 그 응답은 쓰지 않는다. */
-export function useAiModels(keyId: string | null) {
+export function useAiModels(key: AiKeyOption | undefined) {
 	const { id, client } = useAi();
 	return useQuery({
-		queryKey: ["ai", id, "models", keyId],
-		queryFn: ({ signal }) => client.models.list({ keyId: keyId ?? "" }, { signal }),
-		enabled: keyId !== null,
+		queryKey: ["ai", id, "models", key?.id, key?.target.service, key?.target.baseUrl],
+		queryFn: ({ signal }) => client.models.list({ keyId: key?.id ?? "" }, { signal }),
+		enabled: key !== undefined,
 	});
 }
 
