@@ -54,6 +54,13 @@ function requiredBaseUrl(registered: RegisteredKeyService, value: string | undef
 	return checkedBaseUrl(registered, value);
 }
 
+/** `service`에 새로 연결할 키의 주소. 등록된 서비스여야 하고, 주소는 그 서비스가 받을 때만, 받으면 반드시 준다. */
+function newConnectionUrl(services: RegisteredKeyService[], service: string, value: string | undefined) {
+	const registered = registeredService(services, service);
+	if (registered === undefined) throw new MontiError("BAD_REQUEST", `"${service}" 키를 쓰는 플러그인이 없습니다`);
+	return requiredBaseUrl(registered, value);
+}
+
 const createInput = z.object({
 	service: z.string().min(1),
 	name: z.string().min(1),
@@ -67,12 +74,8 @@ const createInput = z.object({
  */
 function createWith(services: RegisteredKeyService[], masterSecret: string | undefined) {
 	return async function createKey(input: z.infer<typeof createInput>, ctx: WriteContext): Promise<StoredKey> {
-		const registered = registeredService(services, input.service);
-		if (registered === undefined) {
-			throw new MontiError("BAD_REQUEST", `"${input.service}" 키를 쓰는 플러그인이 없습니다`);
-		}
-		const base_url = requiredBaseUrl(registered, input.base_url);
 		const { service, name } = input;
+		const base_url = newConnectionUrl(services, service, input.base_url);
 		const key = { id: randomUUID(), service, name, last4: input.secret.slice(-4), base_url };
 		return ctx.db
 			.insertInto("api_keys")
@@ -84,12 +87,13 @@ function createWith(services: RegisteredKeyService[], masterSecret: string | und
 
 const updateInput = z.object({
 	id: z.string(),
+	service: z.string().optional(),
 	name: z.string().min(1),
 	secret: z.string().min(1).optional(),
 	base_url: z.string().optional(),
 });
 
-/** 수정할 키의 서비스와 저장된 주소. 행을 잠그고 읽어, 겹친 수정은 이 수정이 커밋된 뒤의 주소와 견준다. */
+/** 수정할 키의 저장된 서비스와 주소. 행을 잠그고 읽어, 겹친 수정은 이 수정이 커밋된 뒤의 값과 견준다. */
 async function lockedKey(db: WriteContext["db"], id: string): Promise<{ service: string; base_url: string | null }> {
 	const columns = ["service", "base_url"] as const;
 	const row = await db.selectFrom("api_keys").select(columns).where("id", "=", id).forUpdate().executeTakeFirst();
@@ -98,21 +102,26 @@ async function lockedKey(db: WriteContext["db"], id: string): Promise<{ service:
 }
 
 /**
- * `keys.update`: 이름을 바꾸고, 비밀값이 주어지면 암호화한 비밀값과 `last4`를, `base_url`이 주어지면 주소를 바꾼다. 저장된 비밀값이
- * 새 주소로 나가지 않도록, 주소를 저장된 것과 다르게 바꾸려면 비밀값도 새로 받아야 한다.
+ * `keys.update`: 이름을 바꾸고, 비밀값이 주어지면 암호화한 비밀값과 `last4`를, `service`나 `base_url`이 주어지면 연결할 곳을 바꾼다.
+ * 저장된 비밀값이 다른 공급자나 새 주소로 나가지 않도록, 연결할 곳을 저장된 것과 다르게 바꾸려면 비밀값도 새로 받아야 한다. 서비스를
+ * 바꾸면 주소는 새 키를 만들 때와 같이 받고, 주소를 받지 않는 서비스면 저장된 주소를 비운다.
  */
 function updateWith(services: RegisteredKeyService[], masterSecret: string | undefined) {
 	return async function updateKey(input: z.infer<typeof updateInput>, ctx: WriteContext): Promise<StoredKey> {
 		const stored = await lockedKey(ctx.db, input.id);
-		const base_url = checkedBaseUrl(registeredService(services, stored.service), input.base_url);
-		if (input.secret === undefined && base_url !== undefined && base_url !== stored.base_url) {
-			throw new MontiError("BAD_REQUEST", "주소를 바꾸려면 새 비밀 키도 함께 입력해야 합니다");
+		const service = input.service ?? stored.service;
+		const base_url =
+			service === stored.service
+				? (checkedBaseUrl(registeredService(services, service), input.base_url) ?? stored.base_url)
+				: (newConnectionUrl(services, service, input.base_url) ?? null);
+		if (input.secret === undefined && (service !== stored.service || base_url !== stored.base_url)) {
+			throw new MontiError("BAD_REQUEST", "공급자나 주소를 바꾸려면 새 비밀 키도 함께 입력해야 합니다");
 		}
-		// 주소는 새 비밀값과 함께만 쓴다.
+		// 서비스와 주소는 새 비밀값과 함께만 쓴다.
 		const replaced =
 			input.secret === undefined
 				? {}
-				: { secret: encryptSecret(masterSecret, input.secret), last4: input.secret.slice(-4), base_url };
+				: { secret: encryptSecret(masterSecret, input.secret), last4: input.secret.slice(-4), service, base_url };
 		return ctx.db
 			.updateTable("api_keys")
 			.set({ name: input.name, ...replaced })

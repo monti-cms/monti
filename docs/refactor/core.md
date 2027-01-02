@@ -213,6 +213,7 @@ export interface MontiConfig {
   - **저장된 비밀값은 저장된 주소로만 나간다**: `keys.update`에서 정리한 `base_url`이 저장된 주소와 다르면 `secret`도 새로 받아야 하며, 없으면 `BAD_REQUEST`다. 그렇지 않으면 로그인한 세션(XSS 포함)이 저장된 키의 주소를 자기 서버로 돌려 비밀값 원문을 받아 낼 수 있다. 주소가 같으면 `secret` 없이 이름을 바꿀 수 있다. 견주기 전에 키 행을 잠가, 겹친 수정이 새 비밀값을 옛 주소와 짝짓지 못하게 한다.
   - 주소는 앞뒤 공백과 끝의 `/`를 떼어 저장한다. 자격 증명·쿼리·해시가 없는 `https:` 주소여야 하고, 루프백·사설망·링크 로컬·CGNAT·메타데이터 같은 공개 인터넷이 아닌 IP(IPv4를 품은 IPv6 포함)와 `localhost`·`*.localhost`·`*.local`은 `BAD_REQUEST`다. 포트 `0`과, 정리한 주소가 2,048자를 넘는 것도 `BAD_REQUEST`다(한글 경로는 정리하면 `%` 표기로 길어지므로 적은 길이만 보지 않는다). 호스트 이름이 가리키는 IP는 core가 보지 않으므로, 요청을 보내는 플러그인이 연결할 때 확인한다([ai.md](ai.md) 4.1절).
   - `baseUrl: true`가 아닌 서비스에 `base_url`을 주면 `BAD_REQUEST`다. 공식 주소가 정해진 서비스의 키를 다른 서버로 보낼 길을 두지 않는다.
+- **저장된 키의 서비스 바꾸기**: `keys.update`에 저장된 것과 다른 `service`를 주면 키를 그 서비스로 옮긴다. 저장된 비밀값이 다른 공급자로 나가지 않도록 `secret`도 새로 받아야 하며, 없으면 `BAD_REQUEST`다. 등록되지 않은 서비스도 `BAD_REQUEST`다. 주소는 새 키를 만들 때와 같아, `baseUrl: true`인 서비스로 옮기면 `base_url`이 있어야 하고, 아니면 `base_url`을 줄 수 없으며 저장된 주소를 `null`로 비운다. 견주기 전에 같은 행 잠금을 잡는다. `service`를 생략하거나 저장된 것과 같게 주면 서비스는 그대로다.
 - **마이그레이션(`migrations`)**: DB 준비 함수 `migrateMonti({ db, schema, config })`가 core(`"@monti-cms/core"`) 먼저, 그다음 플러그인(`plugin.name`) 순서로 한 번씩 실행하고 `migrations` 테이블(`(source, name)`)에 기록한다(`config.dev === true`이면 현재 DB 스키마 기준으로 컬렉션 테이블까지 동기화). 동시 `migrate`·`migrateMonti` 호출은 직렬화해 각 단계가 한 번만 실행되게 하며, 한 배열에 이름이 같은 단계가 중복되면 실행 전에 거절한다. `startMonti`는 DB를 변경하지 않고 스키마 검사와 엔진 조립만 수행한다.
 - **DB 타입 확장**: core는 플러그인 테이블 타입을 받는 제네릭을 두지 않는다. 플러그인 코드가 Kysely 0.29.8의 `ctx.db.$extendTables<PluginTables>()`(트랜잭션 콜백에서는 `trx.$extendTables<PluginTables>()`)로 자기 테이블 타입을 직접 더해 core 테이블과 함께 조회한다.
 - **DB 스키마 분리**: PostgreSQL `public` 스키마는 core의 고정 테이블과 사용자 컬렉션 테이블 전용이다. 플러그인은 자기 전용 PostgreSQL 스키마(예: `ai`)에 테이블을 둔다.
@@ -529,6 +530,7 @@ packages/core/src/
 | 2027-01-02 | 키마다 API 주소를 받는 서비스: `KeyServiceDefinition.baseUrl`과 `api_keys.base_url`(아직 배포 전이라 `0001-initial`에 바로 넣음)을 더하고, `keys.create`·`update`·`check`가 `base_url`을 받아 공개 `https:` 주소만 허용한다. `baseUrl: true`가 아닌 서비스의 `base_url`은 거절한다. `check`와 `monti.withStoredKey`의 `use`는 둘째 인자로 주소를 받는다 |
 | 2027-01-02 | 저장된 비밀값을 새 주소로 보낼 수 없게 한다: `keys.check({ id })`는 `base_url`을 받지 않고, `keys.update`에서 저장된 것과 다른 `base_url`을 주려면 `secret`도 새로 받아야 한다(`BAD_REQUEST`) |
 | 2027-01-02 | `base_url`의 포트 `0`을 거절하고, 길이 제한(2,048자)을 정리한 주소에도 적용해 저장한 주소를 다시 넣으면 언제나 그대로 받아들인다 |
+| 2027-01-02 | `keys.update`가 `service`도 받아 저장된 키의 공급자를 바꾼다(소유자 승인). 다른 서비스로 바꾸려면 `secret`도 새로 받아야 하고, 주소는 바뀐 서비스의 규칙을 따르며 주소를 받지 않는 서비스면 비운다 |
 
 ## 11. 정하지 않은 것
 
