@@ -1,4 +1,4 @@
-import { Badge, Branch, Field, Input, Select, Switch } from "@monti-cms/ui";
+import { Badge, Branch, Field, Input, Switch } from "@monti-cms/ui";
 import type { ReactNode } from "react";
 import type { Entry, Field as FieldSchema, Schema } from "../../../data/types.ts";
 import { useMessages } from "../../../shared/i18n/i18n.tsx";
@@ -9,9 +9,11 @@ import {
 	sourceBranchValues,
 	sourcePlaceholders,
 } from "../model/field-value.ts";
-import { ChoiceField, NONE_VALUE } from "./choice-field.tsx";
+import { ChoiceField } from "./choice-field.tsx";
 import { DateField } from "./date-field.tsx";
 import { MediaField, MediaFieldPreview } from "./media-field.tsx";
+import { NumberInput } from "./number-input.tsx";
+import { OptionalSelect } from "./optional-select.tsx";
 
 /** 모든 칸이 함께 쓰는 값. 조건부 필드는 안쪽 칸에도 그대로 넘긴다. */
 interface SharedFieldProps {
@@ -155,17 +157,7 @@ function SchemaField({
 		case "number":
 			return (
 				<Field {...frame}>
-					<Input
-						size="md"
-						type="number"
-						value={typeof value === "number" ? String(value) : ""}
-						disabled={disabled}
-						aria-label={label}
-						onChange={(event) => {
-							const raw = event.target.value;
-							onChange(raw === "" ? undefined : Number(raw));
-						}}
-					/>
+					<NumberInput value={value} label={label} disabled={disabled} onChange={onChange} />
 				</Field>
 			);
 		case "date":
@@ -229,17 +221,15 @@ function ConditionalField({ options, path, frame, chosen, sourceValue, onChange,
 	return (
 		<div className="flex flex-col gap-3">
 			<Field {...frame}>
-				<Select
+				<OptionalSelect
 					size="md"
 					aria-label={frame.label}
 					disabled={shared.disabled}
 					invalid={Boolean(frame.error)}
-					value={chosen?.option ?? NONE_VALUE}
-					options={[
-						{ value: NONE_VALUE, label: m.editor.panel.none },
-						...Object.keys(options).map((option) => ({ value: option, label: option })),
-					]}
-					onValueChange={(next) => onChange(changeConditionalOption(next === NONE_VALUE ? null : next))}
+					value={chosen?.option}
+					options={Object.keys(options).map((option) => ({ value: option, label: option }))}
+					noneLabel={m.editor.panel.none}
+					onValueChange={(next) => onChange(changeConditionalOption(next ?? null))}
 				/>
 			</Field>
 			{chosen && branch ? (
