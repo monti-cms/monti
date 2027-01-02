@@ -678,7 +678,7 @@ it("START-19 기본 DB 스키마가 `public`이 아니면 개발 서버 동기�
 });
 
 it("START-23 플러그인의 이벤트 구독에는 저장된 키의 원문을 읽는 기능이 제공되지 않는다", async () => {
-	await prepare([]);
+	await prepare([], schema, { dev: true });
 	const received = Promise.withResolvers<object>();
 	const plugin: Plugin = {
 		name: "watcher",

@@ -74,6 +74,7 @@ export const ReducedMotion: Story = {
 	render: () => <MovingParts />,
 	play: async ({ canvas, canvasElement, userEvent }) => {
 		if (import.meta.env.MODE !== "test") return;
+		const { userEvent: nativeInput } = await import("vitest/browser");
 		const parts = [...canvasElement.querySelectorAll<HTMLElement>("[data-motion-part]")];
 		const events = new Set<string>();
 		const record = (event: TransitionEvent) => {
@@ -96,7 +97,9 @@ export const ReducedMotion: Story = {
 				events.clear();
 				await userEvent.click(canvas.getByRole("button", { name: "도크 위치" }));
 				for (const toggle of toggles) await userEvent.click(toggle);
-				viewport.scrollTop = preference === "reduce" ? viewport.scrollHeight : 0;
+				// 실제 스크롤 의사를 전달해야 MessageScroller가 자동 따라가기 상태를 풀고 버튼을 드러낸다.
+				viewport.focus({ preventScroll: true });
+				await nativeInput.keyboard(preference === "reduce" ? "{End}" : "{Home}");
 				await waitFor(() =>
 					expect(scrollButton.getAttribute("data-active")).toBe(preference === "reduce" ? "false" : "true"),
 				);

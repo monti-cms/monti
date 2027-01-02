@@ -4,7 +4,7 @@
 
 | 액션 | 하는 일 | 주요 거절 |
 |---|---|---|
-| `templates.create` | 컬렉션용 재사용 본문 템플릿 생성, 본문 검증 및 `media_uses`(`field_path: "content"`) 기록 | 없는 컬렉션·빈 `name`·본문 오류·휴지통 미디어 `BAD_REQUEST`, 같은 컬렉션 이름 중복(동시 생성 포함) `CONFLICT` |
+| `templates.create` | 컬렉션용 재사용 본문 템플릿 생성, 본문 검증 및 `media_uses`(`field_path: "content"`) 기록 | 없는 컬렉션·빈 `name`·본문 오류·휴지통 미디어 `BAD_REQUEST`, 같은 컬렉션 이름 중복(동시 생성 포함)·삭제된 컬렉션에 대한 이전 요청 `CONFLICT` |
 | `templates.list` · `get` | 전체 또는 특정 컬렉션 템플릿 목록과 단건 조회 | 없는 `id` `NOT_FOUND` |
 | `templates.update` | `name`·`content` 수정, `updated_at` 갱신, `expected_updated_at` 충돌 확인 및 `media_uses` 갱신(기존 본문에 있던 휴지통 미디어 유지 허용, 동시 수정 시 본문·사용처 일관성 및 독립 필드 보존) | 빈 `name`·본문 오류·새 휴지통·삭제된 미디어 `BAD_REQUEST`, 없는 `id` `NOT_FOUND`, 이름 중복·수정 시각 불일치 `CONFLICT` |
 | `templates.delete` | 템플릿과 해당 `media_uses`만 즉시 삭제(휴지통 없음) | 없는 `id` `NOT_FOUND` |
@@ -115,6 +115,29 @@
 - **결과**:
   - `TPL-CRT-10.1` 한 건은 성공하고 나머지 한 건은 `CONFLICT` 오류를 던진다
   - `TPL-CRT-10.2` `templates` 테이블에 해당 `collection`·`name`의 행이 정확히 하나만 남는다
+
+</details>
+
+<details>
+<summary><strong><code>TPL-CRT-11</code></strong> 삭제된 컬렉션을 오래된 화면에서 선택해도 새 템플릿이 생기지 않는다</summary>
+
+- **전제**: 같은 DB를 사용하는 두 엔진과 활성 미디어가 있고 한쪽 실제 적용 정의에서 컬렉션을 제거한다.
+- **행동**: 이전 엔진에서 제거된 `collection`과 활성 미디어를 참조하는 유효한 `content`로 `templates.create`를 실행하고, 그대로 존재하는 컬렉션으로도 생성한다.
+- **결과**:
+  - `TPL-CRT-11.1` 제거된 컬렉션의 생성은 `CONFLICT`로 거절된다.
+  - `TPL-CRT-11.2` 거절 뒤 `templates`와 `media_uses` 행은 원래 그대로이다.
+  - `TPL-CRT-11.3` 남은 컬렉션에는 템플릿과 본문의 미디어 사용처가 정상적으로 만들어진다.
+
+</details>
+
+<details>
+<summary><strong><code>TPL-CRT-12</code></strong> 컬렉션 삭제와 템플릿 생성이 겹쳐도 삭제된 컬렉션에 새 템플릿을 만들지 않는다</summary>
+
+- **전제**: 같은 DB를 사용하는 두 엔진과 활성 미디어가 있고 컬렉션이 존재한다.
+- **행동**: 그 컬렉션의 활성 미디어를 참조하는 `templates.create`와 컬렉션 제거(`schema.update` 또는 운영 마이그레이션)를 각각 먼저 시작하여 실제 DB 작업이 겹치게 실행한다.
+- **결과**:
+  - `TPL-CRT-12.1` 생성이 먼저 진행되면 컬렉션 제거 작업은 생성 트랜잭션이 커밋된 뒤 적용되고 생성은 성공한다.
+  - `TPL-CRT-12.2` 컬렉션 제거가 먼저 진행되는 동안 이전 엔진의 생성은 `CONFLICT`로 거절되고 새 `templates` 및 `media_uses` 행이 남지 않는다.
 
 </details>
 
