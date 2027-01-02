@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 변경 파일과 워크스페이스 의존 그래프를 읽어 CI의 test(db/unit) · stories 실행 계획을 계산한다.
+// 변경 파일과 워크스페이스 의존 그래프를 읽어 CI의 test(db/unit) · stories · 예제 빌드 실행 계획을 계산한다.
 //
 //   node scripts/ci-plan.mjs --all
 //   node scripts/ci-plan.mjs --base <sha> --head <sha>
@@ -34,26 +34,39 @@ const GLOBAL_PATTERNS = [
 	/^scripts\/ci-plan\.mjs$/,
 ];
 
-const PACKAGE_FILE = /^packages\/([^/]+)\//;
+const WORKSPACE_FILE = /^(packages|examples)\/([^/]+)\//;
 
-/** `packages/*\/package.json`에서 워크스페이스 패키지 목록과 내부 의존성을 읽는다. */
+/** 패키지 이름은 기존처럼 짧게, 예제 이름은 패키지와 충돌하지 않도록 경로를 붙인다. */
+function workspaceDir(root, name) {
+	return root === "packages" ? name : `${root}/${name}`;
+}
+
+function changedWorkspace(file) {
+	const match = WORKSPACE_FILE.exec(file);
+	return match === null ? undefined : workspaceDir(match[1], match[2]);
+}
+
+/** `packages/*` · `examples/*`의 워크스페이스 manifest와 내부 의존성을 읽는다. */
 export function loadWorkspacePackages(rootDir) {
-	const packagesDir = path.join(rootDir, "packages");
-	const dirs = readdirSync(packagesDir, { withFileTypes: true })
-		.filter((entry) => entry.isDirectory())
-		.map((entry) => entry.name)
-		.sort();
-
 	const packages = [];
 	const dirByName = new Map();
 	const raw = [];
-	for (const dir of dirs) {
-		const file = path.join(packagesDir, dir, "package.json");
-		if (!existsSync(file)) continue;
-		const pkg = JSON.parse(readFileSync(file, "utf8"));
-		if (typeof pkg.name !== "string") continue;
-		dirByName.set(pkg.name, dir);
-		raw.push({ dir, pkg });
+	for (const root of ["packages", "examples"]) {
+		const parent = path.join(rootDir, root);
+		if (!existsSync(parent)) continue;
+		const dirs = readdirSync(parent, { withFileTypes: true })
+			.filter((entry) => entry.isDirectory())
+			.map((entry) => entry.name)
+			.sort();
+		for (const name of dirs) {
+			const file = path.join(parent, name, "package.json");
+			if (!existsSync(file)) continue;
+			const pkg = JSON.parse(readFileSync(file, "utf8"));
+			if (typeof pkg.name !== "string") continue;
+			const dir = workspaceDir(root, name);
+			dirByName.set(pkg.name, dir);
+			raw.push({ dir, pkg });
+		}
 	}
 
 	for (const { dir, pkg } of raw) {
@@ -123,8 +136,8 @@ const toFilters = (packages) => packages.map(({ name }) => `--filter ${name}`).j
 export function computeCiPlan({ packages, changedFiles = [], runAll = false }) {
 	const knownDirs = new Set(packages.map(({ dir }) => dir));
 	const hasDeletedOrUnknownPackage = changedFiles.some((file) => {
-		const match = PACKAGE_FILE.exec(file);
-		return match !== null && !knownDirs.has(match[1]);
+		const dir = changedWorkspace(file);
+		return dir !== undefined && !knownDirs.has(dir);
 	});
 	const isGlobal =
 		runAll ||
@@ -144,9 +157,8 @@ export function computeCiPlan({ packages, changedFiles = [], runAll = false }) {
 			if (CORE_RUNTIME_BROWSER_FILES.has(file) && knownDirs.has("admin")) {
 				storySeeds.add("admin");
 			}
-			const match = PACKAGE_FILE.exec(file);
-			if (!match) continue;
-			const dir = match[1];
+			const dir = changedWorkspace(file);
+			if (dir === undefined) continue;
 			testSeeds.add(dir);
 			if (dir !== "core") storySeeds.add(dir);
 		}
@@ -180,6 +192,7 @@ export function computeCiPlan({ packages, changedFiles = [], runAll = false }) {
 		unitTestFilters: toFilters(unitTests),
 		unitNeedsPlaywright: unitTests.some(({ dir }) => UNIT_PLAYWRIGHT_PACKAGES.has(dir)),
 		hasStories: storiesMatrix.length > 0,
+		buildBlog: testAffected.has("examples/blog"),
 		storiesMatrix,
 	};
 }
@@ -224,12 +237,13 @@ function main() {
 		`unit_test_filters=${plan.unitTestFilters}`,
 		`unit_needs_playwright=${plan.unitNeedsPlaywright}`,
 		`has_stories=${plan.hasStories}`,
+		`build_blog=${plan.buildBlog}`,
 		`stories_matrix=${JSON.stringify(plan.storiesMatrix)}`,
 	];
 
 	process.stdout.write(`${lines.join("\n")}\n`);
 	process.stderr.write(
-		`CI plan (${plan.runAll ? "all" : `${changedFiles.length} changed files`}): db=[${plan.dbTests.join(", ")}] unit=[${plan.unitTests.join(", ")}] stories=[${plan.storiesMatrix.map(({ name }) => name).join(", ")}]\n`,
+		`CI plan (${plan.runAll ? "all" : `${changedFiles.length} changed files`}): db=[${plan.dbTests.join(", ")}] unit=[${plan.unitTests.join(", ")}] stories=[${plan.storiesMatrix.map(({ name }) => name).join(", ")}] blog=${plan.buildBlog}\n`,
 	);
 }
 

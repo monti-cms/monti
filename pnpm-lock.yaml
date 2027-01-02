@@ -115,6 +115,9 @@ importers:
       '@monti-cms/revisions':
         specifier: workspace:*
         version: link:../../packages/revisions
+      '@monti-cms/seo':
+        specifier: workspace:*
+        version: link:../../packages/seo
       '@monti-cms/transfer':
         specifier: workspace:*
         version: link:../../packages/transfer

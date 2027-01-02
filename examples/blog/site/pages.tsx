@@ -1,5 +1,6 @@
 import type { Entry as MontiEntry } from "@monti-cms/core";
 import { MontiDoc, tocOf } from "@monti-cms/render";
+import { type PageMeta, pageMetadata, seoOf } from "@monti-cms/seo";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -23,37 +24,42 @@ function listPaths(path: "" | "/posts"): Record<string, string> {
 	return Object.fromEntries(locales.map((locale) => [locale, pathIn(locale, path)]));
 }
 
-/** 이 페이지의 대표 주소와, 다른 언어에 같은 페이지가 있으면 그 주소들. 표준 표기가 없는 언어는 검색 엔진이 읽지 못해 뺀다. */
-function addressesOf(locale: string, paths: Record<string, string>): Metadata["alternates"] {
-	const canonical = paths[locale];
-	if (Object.keys(paths).length < 2) return { canonical };
-	const tagged = Object.entries(paths).flatMap(([code, path]) => {
+/** 사이트의 언어별 경로를 SEO 패키지의 페이지 주소로 넘긴다. 원문은 기본 언어 주소(x-default)다. */
+function pageAddress(
+	locale: string,
+	paths: Record<string, string>,
+): Pick<PageMeta, "locale" | "path" | "translations"> {
+	const translations = Object.entries(paths).flatMap(([code, path]) => {
 		const tag = languageTag(code);
-		return tag === undefined ? [] : [[tag, path]];
+		return code === locale || tag === undefined ? [] : [{ locale: tag, path }];
 	});
-	const source = Object.hasOwn(paths, sourceLocale) ? [["x-default", paths[sourceLocale]]] : [];
-	return { canonical, languages: Object.fromEntries([...tagged, ...source]) };
+	if (Object.keys(paths).length > 1 && Object.hasOwn(paths, sourceLocale)) {
+		translations.push({ locale: "x-default", path: paths[sourceLocale] });
+	}
+	return { locale: languageTag(locale) ?? "", path: paths[locale], translations };
 }
 
 /** 첫 페이지와 글 목록의 메타데이터. 첫 페이지의 제목은 사이트 이름뿐이다. */
 export function listMetadata(locale: string, path: "" | "/posts"): Metadata {
-	const title = path === "" ? { absolute: config.name } : wordsOf(locale).posts;
-	return { title, alternates: addressesOf(locale, listPaths(path)) };
+	const title = path === "" ? config.name : wordsOf(locale).posts;
+	const metadata = pageMetadata({ title, ...pageAddress(locale, listPaths(path)) });
+	return path === "" ? { ...metadata, title: { absolute: title } } : metadata;
 }
 
-/** 글 페이지의 메타데이터: 제목, 요약, 표지, 언어별 주소. */
+/** 글의 SEO 값과 공유 이미지를 읽고, SEO 패키지로 페이지 메타데이터를 만든다. */
 export async function entryMetadata(collection: Collection, slug: string, locale: string): Promise<Metadata> {
 	const entry = await entryAt(collection, slug, locale);
 	if (entry === null) return {};
-	const cover = await mediaOf(entry.fields.cover);
-	const title = textOf(entry, "title") ?? wordsOf(locale).untitled;
-	const description = textOf(entry, "summary");
-	return {
-		title,
-		description,
-		alternates: addressesOf(locale, await entryPaths(entry)),
-		openGraph: { title, description, images: cover ? [cover.url] : undefined },
-	};
+	const seo = seoOf(entry);
+	const cover = await mediaOf(seo.imageId);
+	return pageMetadata({
+		...seo,
+		title: seo.title || wordsOf(locale).untitled,
+		...pageAddress(locale, await entryPaths(entry)),
+		image: cover?.mime_type.startsWith("image/")
+			? { src: cover.url, width: cover.width ?? undefined, height: cover.height ?? undefined }
+			: undefined,
+	});
 }
 
 /** 발행한 날. 언어로 읽을 수 없는 코드면 사이트의 글(`wordsOf`)처럼 한국어로 적는다. 아직 발행하지 않은 글(미리보기에서만 보인다)은 초안이라고 적는다. */
