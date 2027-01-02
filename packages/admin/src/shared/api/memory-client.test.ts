@@ -623,6 +623,21 @@ describe("설정 · 키 · 템플릿 · 로그인", () => {
 		expect((await client.keys.list({})).some((item) => item.id === key.id)).toBe(false);
 	});
 
+	it("등록된 키 서비스를 돌려주고, 등록되지 않은 서비스의 키는 저장과 연결 확인을 거절한다", async () => {
+		const mail = { service: "mail", label: "메일", plugin: "newsletter" };
+		const client = createMemoryClient({ keyServices: [mail] });
+		const services = await client.keys.services({});
+		const [stored] = (await client.keys.list({})).filter((item) => item.service === "openai");
+
+		expect(services).toEqual([mail]);
+		expect([
+			await codeOf(client.keys.create({ service: "openai", name: "새 키", secret: "sk-1234" })),
+			await codeOf(client.keys.check({ service: "openai", secret: "sk-1234" })),
+			await codeOf(client.keys.check({ id: stored?.id ?? "" })),
+		]).toEqual(["BAD_REQUEST", "NOT_FOUND", "NOT_FOUND"]);
+		expect(await client.keys.check({ service: "mail", secret: "sk-1234" })).toEqual({ ok: true });
+	});
+
 	it("템플릿을 만들고 컬렉션으로 거르고 고치고 지운다", async () => {
 		const client = createMemoryClient();
 		const content = { blocks: [] };

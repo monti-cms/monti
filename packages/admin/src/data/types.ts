@@ -68,6 +68,7 @@ export type MediaDetail = Out<"media", "get">;
 export type MediaListInput = NonNullable<In<"media", "list">>;
 export type TrashItem = Out<"trash", "list">[number];
 export type ApiKey = Out<"keys", "list">[number];
+export type KeyServiceInfo = Out<"keys", "services">[number];
 export type Template = Out<"templates", "get">;
 export type TranslationStatus = Out<"translationStatus", "get">;
 export type TranslationCount = Out<"translationStatus", "list">[number];

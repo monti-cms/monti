@@ -26,6 +26,9 @@ export const keyQueries = {
 	/** 저장된 API 키 목록(원문 비밀값 제외). */
 	list: (client: AdminClient) =>
 		queryOptions({ queryKey: [...keyQueries.all, "list"] as const, queryFn: () => client.keys.list({}) }),
+	/** 플러그인들이 등록한 키 서비스, 등록 순서대로. */
+	services: (client: AdminClient) =>
+		queryOptions({ queryKey: [...keyQueries.all, "services"] as const, queryFn: () => client.keys.services({}) }),
 };
 
 export const templateQueries = {

@@ -45,10 +45,9 @@ const PREFS = {
 		}),
 		fallback: {},
 	},
-	/** 도구 화면 표 열 너비(API 키 · 템플릿). */
+	/** 도구 화면 템플릿 표 열 너비. */
 	toolsView: {
 		schema: z.object({
-			keysColumnWidths: z.record(z.string().min(1), z.number().finite().min(5).max(10000)).optional(),
 			templatesColumnWidths: z.record(z.string().min(1), z.number().finite().min(5).max(10000)).optional(),
 		}),
 		fallback: {},

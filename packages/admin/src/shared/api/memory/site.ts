@@ -6,6 +6,7 @@ import type {
 	CoreOut,
 	Doc,
 	Field,
+	KeyServiceInfo,
 	CoreMediaDetail as MediaDetail,
 	Schema,
 	CoreTemplate as Template,
@@ -90,8 +91,8 @@ function rejectStaleSchema(
 }
 
 // `schema` · `config` · `keys` · `templates` · `session`의 메모리 작업.
-// 키의 비밀값은 저장하지 않고 끝 네 자리만 남긴다(core도 원문을 돌려주지 않는다). 흉내 내지 않는 것: `keys.check`는 서비스에
-// 묻지 않고 늘 통과한다.
+// 키의 비밀값은 저장하지 않고 끝 네 자리만 남긴다(core도 원문을 돌려주지 않는다). 흉내 내지 않는 것: `keys.check`는 등록된
+// 서비스면 그 서비스에 묻지 않고 늘 통과한다.
 
 function requireDev(state: { dev: boolean }): void {
 	if (!state.dev) throw new AdminClientError("FORBIDDEN", "개발 서버에서만 설정과 스키마를 바꿀 수 있다");
@@ -131,44 +132,55 @@ export const config: Handlers<"config"> = {
 	},
 };
 
-export const keys: Handlers<"keys"> = {
-	list: (state) => ({ out: state.keys }),
-	create: (state, input) => {
-		if (input.service.length === 0 || input.name.length === 0 || input.secret.length === 0) {
-			throw new AdminClientError("BAD_REQUEST", "서비스·이름·비밀값은 비어 있을 수 없다");
-		}
-		if (state.keys.some((item) => item.name === input.name)) {
-			throw new AdminClientError("CONFLICT", `같은 이름의 키가 이미 있다: ${input.name}`);
-		}
-		const key: ApiKey = {
-			id: crypto.randomUUID(),
-			service: input.service,
-			name: input.name,
-			last4: input.secret.slice(-4),
-			created_at: new Date(),
-		};
-		return { out: key, next: { ...state, keys: [key, ...state.keys] } };
-	},
-	update: (state, input) => {
-		if (input.name.length === 0 || input.secret === "") {
-			throw new AdminClientError("BAD_REQUEST", "이름과 비밀값은 비어 있을 수 없다");
-		}
-		const key = found(state.keys, input.id, "키");
-		if (state.keys.some((item) => item.id !== input.id && item.name === input.name)) {
-			throw new AdminClientError("CONFLICT", `같은 이름의 키가 이미 있다: ${input.name}`);
-		}
-		const next = { ...key, name: input.name, last4: input.secret?.slice(-4) ?? key.last4 };
-		return { out: next, next: { ...state, keys: replaced(state.keys, input.id, () => next) } };
-	},
-	delete: (state, input) => {
-		found(state.keys, input.id, "키");
-		return { out: undefined, next: { ...state, keys: state.keys.filter((key) => key.id !== input.id) } };
-	},
-	check: (state, input) => {
-		if ("id" in input) found(state.keys, input.id, "키");
-		return { out: { ok: true } };
-	},
-};
+/** `keys`의 작업. core처럼 등록된 서비스(`services`)의 키만 새로 받고, 확인도 그 서비스만 한다. */
+export function keyHandlers(services: readonly KeyServiceInfo[]): Handlers<"keys"> {
+	const isRegistered = (service: string) => services.some((item) => item.service === service);
+	return {
+		list: (state) => ({ out: state.keys }),
+		services: () => ({ out: services.map((item) => ({ ...item })) }),
+		create: (state, input) => {
+			if (input.service.length === 0 || input.name.length === 0 || input.secret.length === 0) {
+				throw new AdminClientError("BAD_REQUEST", "서비스·이름·비밀값은 비어 있을 수 없다");
+			}
+			if (!isRegistered(input.service)) {
+				throw new AdminClientError("BAD_REQUEST", `"${input.service}" 키를 쓰는 플러그인이 없다`);
+			}
+			if (state.keys.some((item) => item.name === input.name)) {
+				throw new AdminClientError("CONFLICT", `같은 이름의 키가 이미 있다: ${input.name}`);
+			}
+			const key: ApiKey = {
+				id: crypto.randomUUID(),
+				service: input.service,
+				name: input.name,
+				last4: input.secret.slice(-4),
+				created_at: new Date(),
+			};
+			return { out: key, next: { ...state, keys: [key, ...state.keys] } };
+		},
+		update: (state, input) => {
+			if (input.name.length === 0 || input.secret === "") {
+				throw new AdminClientError("BAD_REQUEST", "이름과 비밀값은 비어 있을 수 없다");
+			}
+			const key = found(state.keys, input.id, "키");
+			if (state.keys.some((item) => item.id !== input.id && item.name === input.name)) {
+				throw new AdminClientError("CONFLICT", `같은 이름의 키가 이미 있다: ${input.name}`);
+			}
+			const next = { ...key, name: input.name, last4: input.secret?.slice(-4) ?? key.last4 };
+			return { out: next, next: { ...state, keys: replaced(state.keys, input.id, () => next) } };
+		},
+		delete: (state, input) => {
+			found(state.keys, input.id, "키");
+			return { out: undefined, next: { ...state, keys: state.keys.filter((key) => key.id !== input.id) } };
+		},
+		check: (state, input) => {
+			const { service } = "id" in input ? found(state.keys, input.id, "키") : input;
+			if (!isRegistered(service)) {
+				throw new AdminClientError("NOT_FOUND", `"${service}" 키를 확인하는 플러그인이 없다`);
+			}
+			return { out: { ok: true } };
+		},
+	};
+}
 
 export const templates: Handlers<"templates"> = {
 	list: (state, input) => ({

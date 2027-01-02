@@ -2,7 +2,11 @@ import { Button, Icon, PageHeader } from "@monti-cms/ui";
 import { useQuery } from "@tanstack/react-query";
 import { Plus } from "lucide-react";
 import { useMemo, useState } from "react";
-import { resolvePluginToolsTabs } from "../../../entities/plugin/model/pages.ts";
+import {
+	resolvePluginPages,
+	resolvePluginSettingsTabs,
+	resolvePluginToolsTabs,
+} from "../../../entities/plugin/model/pages.ts";
 import { findActivePluginTab, PluginTabbedShell, PluginTabView } from "../../../entities/plugin/ui/plugin-tab-view.tsx";
 import { usePlugins } from "../../../entities/plugin/ui/plugins-provider.tsx";
 import { StatusBarScope, useStatusBarContext } from "../../../entities/plugin/ui/status-bar-scope.tsx";
@@ -12,7 +16,6 @@ import { useLanguage, useMessages } from "../../../shared/i18n/i18n.tsx";
 import { useNotice } from "../../../shared/lib/use-notice.ts";
 import { HeaderSearchForm } from "../../../shared/ui/header-search-form.tsx";
 import { bodyCollectionsOf, filterAndSortTemplates } from "../model/tools-model.ts";
-import type { KeyDialogState } from "./key-dialog.tsx";
 import { KeysTab } from "./keys-tab.tsx";
 import { TemplatesTab } from "./templates-tab.tsx";
 
@@ -44,8 +47,11 @@ function ToolsPageBody({ activeTab, onSelectTab, onCreateTemplate, onEditTemplat
 	const m = useMessages();
 	const plugins = usePlugins();
 	const pluginTabs = useMemo(() => resolvePluginToolsTabs(plugins, language), [plugins, language]);
+	const namedTabs = useMemo(
+		() => [...resolvePluginSettingsTabs(plugins, language), ...pluginTabs, ...resolvePluginPages(plugins, language)],
+		[plugins, language, pluginTabs],
+	);
 	const notice = useNotice({ plainMs: 3500, undoMs: 5000 });
-	const [keyDialog, setKeyDialog] = useState<KeyDialogState>(null);
 	const [templateSearch, setTemplateSearch] = useState("");
 	const [templateCollection, setTemplateCollection] = useState<string | null>(null);
 
@@ -99,12 +105,7 @@ function ToolsPageBody({ activeTab, onSelectTab, onCreateTemplate, onEditTemplat
 				: undefined;
 
 	const headerActions =
-		activeTab.kind === "builtin" && activeTab.tab === "keys" ? (
-			<Button variant="brand" onClick={() => setKeyDialog({ kind: "create" })}>
-				<Icon icon={Plus} size="sm" />
-				{m.keys.create}
-			</Button>
-		) : activeTab.kind === "builtin" && activeTab.tab === "templates" ? (
+		activeTab.kind === "builtin" && activeTab.tab === "templates" ? (
 			<div className="flex items-center gap-2">
 				<HeaderSearchForm
 					value={templateSearch}
@@ -132,7 +133,7 @@ function ToolsPageBody({ activeTab, onSelectTab, onCreateTemplate, onEditTemplat
 			noticeMessage={notice.notice?.message}
 		>
 			{activeTab.kind === "builtin" && activeTab.tab === "keys" ? (
-				<KeysTab dialogState={keyDialog} onDialogChange={setKeyDialog} onNotify={notify} />
+				<KeysTab pluginTabs={namedTabs} onNotify={notify} />
 			) : activeTab.kind === "builtin" && activeTab.tab === "templates" ? (
 				<TemplatesTab
 					searchQuery={templateSearch}
