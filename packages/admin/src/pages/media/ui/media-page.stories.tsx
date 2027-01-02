@@ -1907,7 +1907,8 @@ export const RegressionCanvasMenuOnFullPage: Story = {
 			await waitFor(() => expect(item).toBeVisible());
 			// 메뉴는 초점을 받은 뒤부터 Escape를 듣는다.
 			await waitFor(() => {
-				if (!item.closest('[role="menu"]')?.contains(document.activeElement)) throw new Error("menu opening");
+				if (!item.closest('[role="menu"]')?.contains(document.activeElement))
+					throw new Error("메뉴가 열리지 않았습니다");
 			});
 			await userEvent.keyboard("{Escape}");
 			await waitForMenuClosed();

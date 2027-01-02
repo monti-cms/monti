@@ -29,5 +29,8 @@ export function emulateReducedMotion(isReduced: boolean): () => void {
 	};
 }
 
-/** 움직임 자체를 보는 스토리의 `beforeEach`. 브라우저 테스트는 움직임 줄이기를 켜고 돌므로 이 스토리에서만 끈다. */
-export const withMotion = () => emulateReducedMotion(false);
+/**
+ * 움직임 자체를 보는 스토리의 `beforeEach`. 브라우저 테스트는 움직임 줄이기를 켜고 돌므로 이 스토리에서만 끈다.
+ * 사람이 보는 Storybook에서는 아무것도 바꾸지 않는다. 보는 사람의 설정을 지키고, 문서 쪽의 다른 스토리까지 바꾸지 않는다.
+ */
+export const withMotion = () => (import.meta.env.MODE === "test" ? emulateReducedMotion(false) : undefined);
