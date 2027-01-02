@@ -91,9 +91,10 @@ export function createMonti<R extends ResourceTree>(
 
 /**
  * `fn`을 자기 단계를 가진 새 트랜잭션에서 실행한다. 커밋 전에 단계의 파일 변경을 임시 파일로 준비해, 쓸 수 없으면
- * 트랜잭션째 롤백한다. `beforeCommit`은 그 뒤 커밋 직전에 불러, 던지면 롤백한다. 커밋한 뒤 파일을 바꾸고 공유 상태에 반영한다.
+ * 트랜잭션째 롤백한다. `beforeCommit`은 그 뒤 커밋 직전에 불러, 던지면 롤백한다(`dryRun`도 이 경로로 준비한 파일을 버린다).
+ * 커밋한 뒤에만 파일을 바꾸고 공유 상태에 반영한다.
  */
-async function committed<T>(
+async function stagedTransaction<T>(
 	db: Kysely<Database>,
 	state: State,
 	fn: (trx: Transaction<Database>, stage: Stage) => Promise<T>,
@@ -144,7 +145,7 @@ function directRunner(
 		const queue: MontiEvent[] = [];
 		const aborts: unknown[] = [];
 		const work = callbackWork();
-		const output = await committed(
+		const output = await stagedTransaction(
 			db,
 			state,
 			(trx, stage) =>
@@ -370,7 +371,7 @@ function transactionOf<R extends ResourceTree>(
 		const queue: MontiEvent[] = [];
 		const aborts: unknown[] = [];
 		const work = callbackWork();
-		const result = await committed(
+		const result = await stagedTransaction(
 			db,
 			state,
 			async (trx, stage) => {
@@ -402,23 +403,26 @@ function dryRunOf<R extends ResourceTree>(
 	effectContext: () => EffectContext,
 ) {
 	return async function dryRun<T>(fn: (tx: MontiWriteClient<R>, trx: Transaction<Database>) => Promise<T>): Promise<T> {
-		const stage = state.stage();
 		const aborts: unknown[] = [];
 		const work = callbackWork();
 		const outcome: { value?: T } = {};
 		try {
-			await db.transaction().execute(async (trx) => {
-				const tracked = trackedTrx(trx, work);
-				const runner = callbackRunner(trx, tracked, stage, [], aborts, work, resources, effectContext);
-				const client = buildClient(tree, "", runner, DRY_RUN_KINDS);
-				outcome.value = await runSettled(() => fn(client as MontiWriteClient<R>, tracked), aborts, trx, work);
-				work.assertAwaited();
-				throw new DryRunRollback();
-			});
+			await stagedTransaction(
+				db,
+				state,
+				async (trx, stage) => {
+					const tracked = trackedTrx(trx, work);
+					const runner = callbackRunner(trx, tracked, stage, [], aborts, work, resources, effectContext);
+					const client = buildClient(tree, "", runner, DRY_RUN_KINDS);
+					outcome.value = await runSettled(() => fn(client as MontiWriteClient<R>, tracked), aborts, trx, work);
+				},
+				() => {
+					work.assertAwaited();
+					throw new DryRunRollback();
+				},
+			);
 		} catch (error) {
 			if (!(error instanceof DryRunRollback)) throw error;
-		} finally {
-			await stage.release();
 		}
 		return outcome.value as T;
 	};

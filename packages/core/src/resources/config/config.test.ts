@@ -241,21 +241,19 @@ export default { name: siteName, dev: true };
 export default site;
 export const plugin = { name: "다른 이름" };
 `;
-	const sources = [variable, reference];
-	const results = [];
-	for (const source of sources) {
+	for (const source of [variable, reference]) {
 		await writeFile(configFile, source);
 		const monti = montiOf(true);
-		const [update] = await Promise.allSettled([monti.config.update({ name: newName })]);
-		results.push({ update, config: await monti.config.get({}), file: await readFile(configFile, "utf8") });
+		for (const change of [
+			() => monti.config.update({ name: newName }),
+			() => monti.dryRun((tx) => tx.config.update({ name: newName })),
+		]) {
+			// CFG-UPD-9.1
+			await expect(change()).rejects.toMatchObject({ code: "BAD_REQUEST" });
+			// CFG-UPD-9.2
+			expect(await monti.config.get({})).toEqual({ name: "Monti Blog", dev: true });
+			// CFG-UPD-9.3
+			expect(await readFile(configFile, "utf8")).toBe(source);
+		}
 	}
-
-	// CFG-UPD-9.1
-	expect(results.map(({ update }) => update)).toMatchObject(
-		sources.map(() => ({ status: "rejected", reason: { code: "BAD_REQUEST" } })),
-	);
-	// CFG-UPD-9.2
-	expect(results.map(({ config }) => config)).toEqual(sources.map(() => ({ name: "Monti Blog", dev: true })));
-	// CFG-UPD-9.3
-	expect(results.map(({ file }) => file)).toEqual(sources);
 });
