@@ -5,7 +5,12 @@ import { folderQueries } from "../../../entities/folder/api/queries.ts";
 import { type MoveRequest, moveRequest } from "../../../entities/folder/model/mixed-selection.ts";
 import { useFolderActions } from "../../../entities/folder/ui/use-folder-actions.ts";
 import { mediaQueries } from "../../../entities/media/api/queries.ts";
-import { replaceMediaFile, uploadEach, uploadMediaFile } from "../../../entities/media/api/upload.ts";
+import {
+	replaceMediaFile,
+	type UploadFailureReport,
+	uploadEach,
+	uploadMediaFile,
+} from "../../../entities/media/api/upload.ts";
 import { trashQueries } from "../../../entities/trash/api/queries.ts";
 import { useAdminClient, useUploadTransport } from "../../../shared/api/provider.tsx";
 import { errorMessage, useMessages } from "../../../shared/i18n/i18n.tsx";
@@ -35,6 +40,7 @@ export function useMediaActions({ currentFolderId, onDeselect, onFilesTrashed }:
 	const { run: runGuarded } = writeLock;
 	const { show: showToast, showAfterUndo } = notice;
 	const [moving, setMoving] = useState<MoveRequest | null>(null);
+	const [uploadFailure, setUploadFailure] = useState<UploadFailureReport | null>(null);
 	const invalidateAll = useCallback(async () => {
 		await Promise.all([
 			queryClient.invalidateQueries({ queryKey: mediaQueries.all }),
@@ -78,13 +84,14 @@ export function useMediaActions({ currentFolderId, onDeselect, onFilesTrashed }:
 			// 올리기를 시작한 순간의 폴더에 올린다.
 			const folderId = currentFolderId;
 			await uploadLock.run(async () => {
+				setUploadFailure(null);
 				const { uploaded, failed } = await uploadEach(files, (file) =>
 					uploadMediaFile(client, file, { folderId, transport }),
 				);
 				const succeeded = uploaded.length;
 				if (succeeded > 0) await invalidateAll();
 				if (failed.length > 0) {
-					showAfterUndo(m.media.uploadPartialError(succeeded, failed));
+					setUploadFailure({ succeeded, failed });
 				} else if (succeeded > 0) {
 					showAfterUndo(m.media.uploaded(succeeded));
 				}
@@ -129,6 +136,8 @@ export function useMediaActions({ currentFolderId, onDeselect, onFilesTrashed }:
 	return {
 		pending: writeLock.pending,
 		uploadPending: uploadLock.pending,
+		uploadFailure,
+		dismissUploadFailure: () => setUploadFailure(null),
 		notice: notice.notice,
 		folders,
 		moving,

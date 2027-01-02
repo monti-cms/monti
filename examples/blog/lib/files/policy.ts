@@ -1,4 +1,5 @@
 import { MontiError } from "@monti-cms/core";
+import type { UploadRejectionDetails } from "@monti-cms/core/rules";
 
 /** 업로드 한 개의 최대 크기(10 MiB). */
 export const MAX_FILE_SIZE = 10 * 1024 * 1024;
@@ -33,7 +34,14 @@ export function isInlineType(mime: string): boolean {
 
 /** 받지 않는 형식이나 크기면 관리자에게 보일 이유와 함께 거절한다. */
 export function assertAcceptable({ mime, size }: { mime: string; size: number }): void {
-	if (!isAllowedType(mime)) throw new MontiError("BAD_REQUEST", `받지 않는 파일 형식이다: ${mime || "알 수 없음"}`);
+	if (!isAllowedType(mime))
+		throw new MontiError("BAD_REQUEST", `받지 않는 파일 형식이다: ${mime || "알 수 없음"}`, {
+			reason: "upload_mime_not_allowed",
+		} satisfies UploadRejectionDetails);
 	if (!Number.isInteger(size) || size < 1 || size > MAX_FILE_SIZE)
-		throw new MontiError("BAD_REQUEST", "파일은 1바이트부터 10 MiB까지 올릴 수 있다");
+		throw new MontiError("BAD_REQUEST", "파일은 1바이트부터 10 MiB까지 올릴 수 있다", {
+			reason: "upload_size_out_of_range",
+			min_bytes: 1,
+			max_bytes: MAX_FILE_SIZE,
+		} satisfies UploadRejectionDetails);
 }

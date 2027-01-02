@@ -494,7 +494,10 @@ export interface Messages {
 		infoSection: string;
 		templateLabel: string;
 		uploadError: (filename: string) => string;
-		uploadPartialError: (succeeded: number, failedNames: readonly string[]) => string;
+		uploadFailureCount: (succeeded: number, failed: number) => string;
+		uploadMimeError: (filename: string) => string;
+		uploadSizeError: (filename: string, min: number, max: number) => string;
+		uploadNoticeClose: string;
 		loadErrorTitle: string;
 		detailRefreshError: string;
 		newFolder: string;
@@ -1286,10 +1289,11 @@ export const ko: Messages = {
 		infoSection: "정보",
 		templateLabel: "템플릿",
 		uploadError: (filename) => `${filename} 파일을 올리지 못했어요`,
-		uploadPartialError: (succeeded, failedNames) =>
-			succeeded > 0
-				? `${succeeded}개를 올렸고 ${failedNames.join(", ")} 파일을 올리지 못했어요`
-				: `${failedNames.join(", ")} 파일을 올리지 못했어요`,
+		uploadFailureCount: (succeeded, failed) => `${succeeded}개 올림 · ${failed}개 실패`,
+		uploadMimeError: (filename) => `${filename}: 허용되지 않는 파일 형식이에요.`,
+		uploadSizeError: (filename, min, max) =>
+			`${filename}: 파일 크기는 ${min.toLocaleString("ko")}–${max.toLocaleString("ko")}바이트여야 해요.`,
+		uploadNoticeClose: "업로드 오류 닫기",
 		loadErrorTitle: "미디어를 불러오지 못했어요",
 		detailRefreshError: "최신 파일 정보를 불러오지 못했어요. 이전 정보를 표시하고 있어요.",
 		newFolder: "새 폴더",

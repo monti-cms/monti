@@ -106,3 +106,37 @@ export function mediaReferenceIds(attrs: unknown): string[] {
 	}
 	return ids;
 }
+
+/** 업로드 허가의 공개 거절 상세. 공급자 응답·입력 원문·서명값은 포함하지 않는다. */
+export type UploadRejectionDetails =
+	| { reason: "upload_mime_not_allowed" }
+	| { reason: "upload_size_out_of_range"; min_bytes: number; max_bytes: number };
+
+function positiveBytes(value: unknown): value is number {
+	return typeof value === "number" && Number.isSafeInteger(value) && value > 0;
+}
+
+/** 브라우저가 신뢰할 수 있는 정해진 상세만 읽어 새 객체로 반환한다. 알 수 없는 오류는 일반 실패로 남긴다. */
+export function readUploadRejectionDetails(details: unknown): UploadRejectionDetails | undefined {
+	if (details === null || typeof details !== "object" || Array.isArray(details)) return undefined;
+	try {
+		const fields = Object.getOwnPropertyDescriptors(details);
+		const reason = fields.reason?.value;
+		const keys = Reflect.ownKeys(fields);
+		if (reason === "upload_mime_not_allowed" && keys.length === 1) return { reason };
+		const min = fields.min_bytes?.value;
+		const max = fields.max_bytes?.value;
+		if (
+			reason === "upload_size_out_of_range" &&
+			keys.length === 3 &&
+			positiveBytes(min) &&
+			positiveBytes(max) &&
+			min <= max
+		) {
+			return { reason, min_bytes: min, max_bytes: max };
+		}
+	} catch {
+		// 임의 어댑터가 준 검사할 수 없는 객체도 상세 없이 처리한다.
+	}
+	return undefined;
+}

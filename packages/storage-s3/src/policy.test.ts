@@ -23,6 +23,16 @@ function errorCodeOf(fn: () => unknown): string | null {
 	}
 }
 
+function errorOf(fn: () => unknown) {
+	try {
+		fn();
+		return null;
+	} catch (error) {
+		const { code, details } = error as { code?: string; details?: unknown };
+		return { code, details };
+	}
+}
+
 const VALID_UUID = "550e8400-e29b-41d4-a716-446655440000";
 
 it("S3-POL-1 소문자 UUID 형식의 파일 키는 통과한다", () => {
@@ -84,15 +94,23 @@ it("S3-POL-6 부가 옵션이 붙은 형식 문자열은 올릴 수 없다", () 
 it("S3-POL-7 최대 크기를 넘는 파일은 올릴 수 없다", () => {
 	// S3-POL-7.1
 	expect(
-		errorCodeOf(() => validateUploadPolicy({ mime: "image/png", size: DEFAULT_MAX_SIZE + 1 }, DEFAULT_POLICY)),
-	).toBe("BAD_REQUEST");
+		errorOf(() => validateUploadPolicy({ mime: "image/png", size: DEFAULT_MAX_SIZE + 1 }, DEFAULT_POLICY)),
+	).toEqual({
+		code: "BAD_REQUEST",
+		details: { reason: "upload_size_out_of_range", min_bytes: 1, max_bytes: DEFAULT_MAX_SIZE },
+	});
 });
 
 it("S3-POL-8 크기가 0 이하이거나 정수가 아닌 파일은 올릴 수 없다", () => {
 	// S3-POL-8.1
 	expect(
-		[0, -1, 1.5].map((size) => errorCodeOf(() => validateUploadPolicy({ mime: "image/png", size }, DEFAULT_POLICY))),
-	).toEqual(["BAD_REQUEST", "BAD_REQUEST", "BAD_REQUEST"]);
+		[0, -1, 1.5].map((size) => errorOf(() => validateUploadPolicy({ mime: "image/png", size }, DEFAULT_POLICY))),
+	).toEqual(
+		Array(3).fill({
+			code: "BAD_REQUEST",
+			details: { reason: "upload_size_out_of_range", min_bytes: 1, max_bytes: DEFAULT_MAX_SIZE },
+		}),
+	);
 });
 
 it("S3-POL-9 브라우저에서 바로 보여 줄 이미지와 내려받게 할 파일을 구분한다", () => {

@@ -92,7 +92,7 @@
 - **전제**: 기본 업로드 정책(`DEFAULT_MAX_SIZE`)이 있다
 - **행동**: `mime: "image/png"`, `size: DEFAULT_MAX_SIZE + 1`로 `validateUploadPolicy`를 실행한다
 - **결과**:
-  - `S3-POL-7.1` `BAD_REQUEST` 오류를 던진다
+  - `S3-POL-7.1` `BAD_REQUEST` 오류를 던지고 `details`는 `{ reason: "upload_size_out_of_range", min_bytes: 1, max_bytes: DEFAULT_MAX_SIZE }`이다
 
 </details>
 
@@ -102,7 +102,7 @@
 - **전제**: 기본 업로드 정책이 있다
 - **행동**: 0 이하이거나 정수가 아닌 `size`로 `validateUploadPolicy`를 실행한다
 - **결과**:
-  - `S3-POL-8.1` `BAD_REQUEST` 오류를 던진다
+  - `S3-POL-8.1` `BAD_REQUEST` 오류를 던지고 `details`는 `{ reason: "upload_size_out_of_range", min_bytes: 1, max_bytes: DEFAULT_MAX_SIZE }`이다
 
 </details>
 

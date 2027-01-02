@@ -1,13 +1,14 @@
 import { spawn } from "node:child_process";
 import { randomUUID } from "node:crypto";
-import { cp, mkdtemp, rm, symlink } from "node:fs/promises";
+import { cp, mkdtemp, readdir, rm, symlink } from "node:fs/promises";
 import { createRequire } from "node:module";
 import { createServer, type Socket } from "node:net";
-import { userInfo } from "node:os";
+import { tmpdir, userInfo } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { sql } from "kysely";
-import { expect, it } from "vitest";
+import { expect, it, vi } from "vitest";
+import { localFiles } from "../../../../examples/blog/lib/files/storage";
 import { createTestDatabase } from "../__test__/database";
 
 const example = fileURLToPath(new URL("../../../../examples/blog/", import.meta.url));
@@ -224,3 +225,47 @@ it("CLI-EX-1 개발 DB를 준비하지 못하면 실행 방법을 알려 주고 
 		}
 	}
 }, 450_000);
+
+it("CLI-EX-2 예제 저장소는 지원하지 않는 파일의 거절 이유와 크기 범위를 돌려준다", async () => {
+	const dir = await mkdtemp(path.join(tmpdir(), "monti-example-upload-"));
+	vi.stubEnv("MONTI_FILES", dir);
+	vi.stubEnv("MONTI_SECRET", "synthetic-example-upload-secret-32-bytes");
+	try {
+		const invalid = [
+			{ mime: "image/heic", size: 1 },
+			{ mime: "image/svg+xml", size: 1 },
+			{ mime: "image/png", size: 0 },
+			{ mime: "image/png", size: 10 * 1024 * 1024 + 1 },
+		];
+		const failures = await Promise.all(
+			invalid.map((info) =>
+				localFiles.ticket(randomUUID(), info).then(
+					() => null,
+					(error: { code?: string; details?: unknown }) => ({ code: error.code, details: error.details }),
+				),
+			),
+		);
+		// CLI-EX-2.1
+		expect([failures, await readdir(dir)]).toEqual([
+			[
+				...Array(2).fill({ code: "BAD_REQUEST", details: { reason: "upload_mime_not_allowed" } }),
+				...Array(2).fill({
+					code: "BAD_REQUEST",
+					details: { reason: "upload_size_out_of_range", min_bytes: 1, max_bytes: 10485760 },
+				}),
+			],
+			[],
+		]);
+		const key = randomUUID();
+		const ticket = await localFiles.ticket(key, { mime: "image/png", size: 10 * 1024 * 1024 });
+		// CLI-EX-2.2
+		expect([ticket.url.startsWith(`/media/${key}?`), ticket.headers, (await readdir(dir)).sort()]).toEqual([
+			true,
+			{ "content-type": "image/png" },
+			[`${key}.ticket`, `${key}.type`],
+		]);
+	} finally {
+		vi.unstubAllEnvs();
+		await rm(dir, { recursive: true, force: true });
+	}
+});

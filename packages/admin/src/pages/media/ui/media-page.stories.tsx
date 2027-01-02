@@ -30,6 +30,11 @@ import {
 	createMutationRefreshWitness,
 	ignoreCaughtError,
 } from "../../../fixtures/story-helpers.ts";
+import {
+	longRejectedFiles,
+	uploadNoticeGeometry,
+	uploadRejectionWitness,
+} from "../../../fixtures/upload-rejections.ts";
 import { AdminClientError } from "../../../shared/api/client.ts";
 import {
 	createMemoryClient,
@@ -39,7 +44,7 @@ import {
 } from "../../../shared/api/memory-client.ts";
 import { AdminClientProvider } from "../../../shared/api/provider.tsx";
 import type { UploadTransport } from "../../../shared/api/upload-transport.ts";
-import { I18nProvider } from "../../../shared/i18n/i18n.tsx";
+import { I18nProvider, type Language } from "../../../shared/i18n/i18n.tsx";
 import { type AdminAddress, AdminAddressContext } from "../../../shared/lib/admin-address.ts";
 import type { OpenEntryTarget } from "./media-detail-panel.tsx";
 import { MediaPage, type MediaSearchState } from "./media-page.tsx";
@@ -182,6 +187,7 @@ function spyFolderUpdate(client: MemoryClient, spy: ReturnType<typeof fn>) {
 }
 
 interface MediaStoryHarnessProps {
+	language?: Language;
 	onQueryClient?: (queryClient: QueryClient) => void;
 	client?: MemoryClient;
 	initialFolder?: string;
@@ -192,6 +198,7 @@ interface MediaStoryHarnessProps {
 }
 
 function MediaStoryHarness({
+	language = "ko",
 	client,
 	initialFolder,
 	initialFile,
@@ -206,7 +213,7 @@ function MediaStoryHarness({
 	onQueryClient?.(qc);
 
 	return (
-		<I18nProvider language="ko">
+		<I18nProvider language={language}>
 			<QueryClientProvider client={qc}>
 				<AdminClientProvider client={client ?? resolvedClient} transport={uploadTransport ?? memoryTransport}>
 					<div className="flex h-screen flex-col">
@@ -1418,12 +1425,109 @@ export const PartialUploadFailure: Story = {
 		]);
 		await waitFor(() => {
 			// ADM-MED-23.1
-			expect(canvas.getByRole("status")).toHaveTextContent("bad.png");
+			expect(canvas.getByRole("alert")).toHaveTextContent("bad.png");
 		});
 		await waitFor(() => {
 			// ADM-MED-23.2
 			expect(canvas.getByRole("link", { name: "ok.png" })).toBeInTheDocument();
 		});
+	},
+};
+
+const uploadRejections = uploadRejectionWitness();
+
+export const UploadRejectionReasons: Story = {
+	name: "ADM-MED-48 파일 업로드의 안전한 거절 이유를 파일별로 확인한다",
+	render: () => {
+		resetMediaPrefs();
+		uploadRejections.reset();
+		const client = createStoryClient(() => ({ media: [makeMedia("m-old", "old.png")] }), {
+			failOn: uploadRejections.failOn,
+		});
+		return <MediaStoryHarness client={client} uploadTransport={uploadRejections.uploadTransport} language="en" />;
+	},
+	play: async ({ canvasElement }) => {
+		const canvas = within(canvasElement);
+		await canvas.findByRole("link", { name: "old.png" });
+		const input = canvasElement.querySelector<HTMLInputElement>('input[type="file"][name="files"]');
+		if (!input) throw new Error("upload input missing");
+		await userEvent.upload(input, uploadRejections.files());
+		const alert = await canvas.findByRole("alert");
+		await canvas.findByRole("link", { name: "ok.png" });
+		// ADM-MED-48.1
+		expect([uploadRejections.calls(), canvas.getAllByRole("link", { name: "ok.png" }).length]).toEqual([
+			{ requests: 6, transferred: ["ok.png"], registered: ["ok.png"] },
+			1,
+		]);
+		// ADM-MED-48.2
+		expect([
+			canvas.getAllByRole("alert").length,
+			...[
+				"photo.heic: File type is not allowed.",
+				"large.png: Allowed size is 1–1,024 bytes.",
+				"Failed to upload malformed.svg",
+				"Failed to upload unknown.bin",
+				"Failed to upload internal.pdf",
+			].map((message) => within(alert).getByText(message).textContent),
+		]).toEqual([
+			1,
+			"photo.heic: File type is not allowed.",
+			"large.png: Allowed size is 1–1,024 bytes.",
+			"Failed to upload malformed.svg",
+			"Failed to upload unknown.bin",
+			"Failed to upload internal.pdf",
+		]);
+		const shown = alert.textContent;
+		await userEvent.click(within(alert).getByRole("button", { name: "Dismiss upload errors" }));
+		await waitFor(() => {
+			if (canvas.queryByRole("alert")) throw new Error("upload errors remain");
+		});
+		// ADM-MED-48.3
+		expect([shown?.includes(uploadRejections.secret), uploadRejections.calls()]).toEqual([
+			false,
+			{ requests: 6, transferred: ["ok.png"], registered: ["ok.png"] },
+		]);
+	},
+};
+
+export const DeepScrollUploadErrors: Story = {
+	name: "회귀: 깊게 내린 미디어 목록에서 여러 파일의 오류 안내를 모두 읽을 수 있다",
+	render: () => {
+		resetMediaPrefs();
+		uploadRejections.reset();
+		const client = createStoryClient(
+			() => ({
+				media: Array.from({ length: 58 }, (_, i) => makeMedia(`m-scroll-${i}`, `scroll-${i}.png`)),
+			}),
+			{ failOn: uploadRejections.failOn },
+		);
+		return <MediaStoryHarness client={client} uploadTransport={uploadRejections.uploadTransport} />;
+	},
+	play: async ({ canvasElement }) => {
+		const canvas = within(canvasElement);
+		await canvas.findByRole("link", { name: "scroll-0.png" });
+		const main = canvasElement.querySelector<HTMLElement>('[data-slot="page-shell-main"]');
+		const viewport = main?.querySelector<HTMLElement>('[data-slot="scroll-area-viewport"]');
+		const zone = canvasElement.querySelector<HTMLElement>('[data-slot="media-drop-zone"]');
+		if (!main || !viewport || !zone) throw new Error("media scroll viewport missing");
+		viewport.scrollTop = viewport.scrollHeight;
+		await waitFor(() => {
+			if (viewport.scrollTop < 100) throw new Error("media deep scroll pending");
+		});
+		const position = viewport.scrollTop;
+		const dataTransfer = new DataTransfer();
+		for (const file of longRejectedFiles()) dataTransfer.items.add(file);
+		fireEvent(zone, new DragEvent("drop", { bubbles: true, cancelable: true, dataTransfer }));
+		await waitFor(() => {
+			if (uploadRejections.calls().requests !== 20) throw new Error("drop uploads pending");
+		});
+		const alert = await canvas.findByRole("alert");
+		const geometry = await uploadNoticeGeometry(alert, main.parentElement ?? main);
+		expect([geometry, viewport.scrollTop === position, uploadRejections.calls()]).toEqual([
+			{ visible: true, withinWidth: true, bounded: true, horizontal: true, reachable: true, count: 20 },
+			true,
+			{ requests: 20, transferred: [], registered: [] },
+		]);
 	},
 };
 

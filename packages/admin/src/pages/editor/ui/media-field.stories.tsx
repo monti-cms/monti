@@ -4,6 +4,11 @@ import { expect, screen, userEvent, waitFor, within } from "storybook/test";
 import type { Doc, CoreFolder as Folder } from "../../../data/types.ts";
 import { allLoaded, collectByScrolling, loadMoreArea, scrollToEnd } from "../../../fixtures/batches.ts";
 import type { Fixtures } from "../../../fixtures/scenarios.ts";
+import {
+	longRejectedFiles,
+	uploadNoticeGeometry,
+	uploadRejectionWitness,
+} from "../../../fixtures/upload-rejections.ts";
 import { DRAFT_ID, mediaFile } from "./story-fixtures.ts";
 import { chooseFile, EditorHarness, editorScene, isSaved, pick, press, pressSave } from "./story-harness.tsx";
 
@@ -457,6 +462,105 @@ export const UploadGuards: Story = {
 		expect([alert.textContent, busy.calls("media.startUpload").length - tickets]).toEqual([
 			"이미지 파일만 올릴 수 있어요",
 			0,
+		]);
+	},
+};
+
+async function openGalleryUpload(canvasElement: HTMLElement) {
+	const panel = await openSettings(canvasElement);
+	const field = panel.getByText("사진첩").closest<HTMLElement>('[data-slot="field"]');
+	if (!field) throw new Error("사진첩 칸이 없다");
+	await userEvent.click(within(field).getByRole("button", { name: "미디어 선택" }));
+	const dialog = await screen.findByRole("dialog");
+	const input = dialog.querySelector<HTMLInputElement>('input[type="file"][name="files"]');
+	if (!input) throw new Error("upload input missing");
+	return { dialog, input, area: within(dialog) };
+}
+
+const pickerRejections = uploadRejectionWitness();
+const mixedGalleryUpload = editorScene(
+	(fixtures) => {
+		emptyCover([])(fixtures);
+		const posts = fixtures.schema.collections.posts;
+		if (posts) posts.fields.gallery = { type: "media", many: true, label: "사진첩" };
+	},
+	{ id: DRAFT_ID, failOn: pickerRejections.failOn, uploadTransport: pickerRejections.uploadTransport },
+);
+
+export const PickerUploadRejectionReasons: Story = {
+	name: "ADM-BLK-39 미디어 피커도 파일별 업로드 거절 이유를 알리고 성공한 파일을 유지한다",
+	render: () => {
+		pickerRejections.reset();
+		return mixedGalleryUpload.render();
+	},
+	play: async ({ canvasElement }) => {
+		const { dialog, input, area } = await openGalleryUpload(canvasElement);
+		await userEvent.upload(input, pickerRejections.files());
+		const alert = await area.findByRole("alert");
+		const selected = await area.findByRole("checkbox", { name: "ok.png" });
+		// ADM-BLK-39.1
+		expect([dialog.isConnected, selected.getAttribute("aria-checked"), pickerRejections.calls().registered]).toEqual([
+			true,
+			"true",
+			["ok.png"],
+		]);
+		// ADM-BLK-39.2
+		expect([
+			area.getAllByRole("alert").length,
+			...[
+				"photo.heic: 허용되지 않는 파일 형식이에요.",
+				"large.png: 파일 크기는 1–1,024바이트여야 해요.",
+				"malformed.svg 파일을 올리지 못했어요",
+				"unknown.bin 파일을 올리지 못했어요",
+				"internal.pdf 파일을 올리지 못했어요",
+			].map((message) => within(alert).getByText(message).textContent),
+			alert.textContent?.includes(pickerRejections.secret),
+			pickerRejections.calls(),
+		]).toEqual([
+			1,
+			"photo.heic: 허용되지 않는 파일 형식이에요.",
+			"large.png: 파일 크기는 1–1,024바이트여야 해요.",
+			"malformed.svg 파일을 올리지 못했어요",
+			"unknown.bin 파일을 올리지 못했어요",
+			"internal.pdf 파일을 올리지 못했어요",
+			false,
+			{ requests: 6, transferred: ["ok.png"], registered: ["ok.png"] },
+		]);
+	},
+};
+
+const deepPicker = editorScene(
+	(fixtures) => {
+		emptyCover(Array.from({ length: 58 }, (_, i) => mediaFile(`m-scroll-${i}`, `scroll-${i}.png`, "image/png")))(
+			fixtures,
+		);
+		const posts = fixtures.schema.collections.posts;
+		if (posts) posts.fields.gallery = { type: "media", many: true, label: "사진첩" };
+	},
+	{ id: DRAFT_ID, failOn: pickerRejections.failOn, uploadTransport: pickerRejections.uploadTransport },
+);
+
+export const DeepPickerUploadErrors: Story = {
+	name: "회귀: 깊게 내린 미디어 피커에서도 여러 파일의 오류 안내를 모두 읽을 수 있다",
+	render: () => {
+		pickerRejections.reset();
+		return deepPicker.render();
+	},
+	play: async ({ canvasElement }) => {
+		const { dialog, input, area } = await openGalleryUpload(canvasElement);
+		await area.findByText("scroll-0.png");
+		const viewport = dialog.querySelector<HTMLElement>('[data-slot="dialog-body"]');
+		if (!viewport) throw new Error("picker scroll viewport missing");
+		viewport.scrollTop = viewport.scrollHeight;
+		await waitFor(() => {
+			if (viewport.scrollTop < 100) throw new Error("picker deep scroll pending");
+		});
+		await userEvent.upload(input, longRejectedFiles());
+		const alert = await area.findByRole("alert");
+		const geometry = await uploadNoticeGeometry(alert, viewport);
+		expect([geometry, pickerRejections.calls()]).toEqual([
+			{ visible: true, withinWidth: true, bounded: true, horizontal: true, reachable: true, count: 20 },
+			{ requests: 20, transferred: [], registered: [] },
 		]);
 	},
 };

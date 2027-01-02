@@ -1,4 +1,5 @@
 import { MontiError } from "@monti-cms/core";
+import type { UploadRejectionDetails } from "@monti-cms/core/rules";
 import type { UploadPolicy } from "./types";
 
 /** 키는 한 번 쓰이고 교체 시 새 키를 쓰므로 영구 캐시 헤더를 붙인다. */
@@ -56,10 +57,16 @@ export function normalizeMimeList(list: readonly string[]): ReadonlySet<string> 
 export function validateUploadPolicy(info: { mime: string; size: number }, policy: UploadPolicy): string {
 	const mime = info.mime.toLowerCase();
 	if (!policy.allowedMimeTypes.has(mime)) {
-		throw new MontiError("BAD_REQUEST", `허용되지 않은 파일 형식이다: ${info.mime}`);
+		throw new MontiError("BAD_REQUEST", `허용되지 않은 파일 형식이다: ${info.mime}`, {
+			reason: "upload_mime_not_allowed",
+		} satisfies UploadRejectionDetails);
 	}
 	if (!Number.isInteger(info.size) || info.size < 1 || info.size > policy.maxSize) {
-		throw new MontiError("BAD_REQUEST", `허용 크기를 벗어난 파일이다: ${info.size}`);
+		throw new MontiError("BAD_REQUEST", `허용 크기를 벗어난 파일이다: ${info.size}`, {
+			reason: "upload_size_out_of_range",
+			min_bytes: 1,
+			max_bytes: policy.maxSize,
+		} satisfies UploadRejectionDetails);
 	}
 	return mime;
 }

@@ -505,10 +505,11 @@ export const en: Messages = {
 		infoSection: "Details",
 		templateLabel: "Template",
 		uploadError: (filename) => `Failed to upload ${filename}`,
-		uploadPartialError: (succeeded, failedNames) =>
-			succeeded > 0
-				? `Uploaded ${succeeded}; failed to upload ${failedNames.join(", ")}`
-				: `Failed to upload ${failedNames.join(", ")}`,
+		uploadFailureCount: (succeeded, failed) => `Uploaded ${succeeded} · ${failed} failed`,
+		uploadMimeError: (filename) => `${filename}: File type is not allowed.`,
+		uploadSizeError: (filename, min, max) =>
+			`${filename}: Allowed size is ${min.toLocaleString("en")}–${max.toLocaleString("en")} bytes.`,
+		uploadNoticeClose: "Dismiss upload errors",
 		loadErrorTitle: "Failed to load media",
 		detailRefreshError: "Couldn’t refresh file details. Showing previous information.",
 		newFolder: "New folder",

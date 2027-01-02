@@ -19,3 +19,16 @@
   - `CLI-EX-1.3` 해당 안내에는 접속 비밀번호·`MONTI_SECRET`·스택 추적이나 명령으로 해석될 수 있는 임의 사용자 입력이 없다.
 
 </details>
+
+## 2. 예제 미디어 업로드 제한
+
+<details>
+<summary><strong><code>CLI-EX-2</code></strong> 예제 저장소는 지원하지 않는 파일의 거절 이유와 크기 범위를 돌려준다</summary>
+
+- **전제**: 예제 블로그의 기존 10 MiB 파일 정책과 격리된 파일 저장소, 유효한 테스트 서명 비밀값이 있다.
+- **행동**: HEIC·SVG, 0바이트·10 MiB 초과 PNG, 허용 크기 PNG의 업로드 허가를 요청한다.
+- **결과**:
+  - `CLI-EX-2.1` HEIC·SVG는 `BAD_REQUEST`와 `{ reason: "upload_mime_not_allowed" }`, 0바이트·10 MiB 초과는 `BAD_REQUEST`와 `{ reason: "upload_size_out_of_range", min_bytes: 1, max_bytes: 10485760 }` 상세를 돌려주고 허가는 발급하지 않는다.
+  - `CLI-EX-2.2` 허용 크기 PNG에는 기존대로 업로드 허가가 발급된다.
+
+</details>
