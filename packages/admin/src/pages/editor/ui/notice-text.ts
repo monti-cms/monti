@@ -37,6 +37,8 @@ export function noticeText(
 	switch (notice.kind) {
 		case "published":
 			return { message: copy.published, tone: "neutral" };
+		case "publishedRefreshFailed":
+			return { message: `${copy.published}. ${m.editor.refreshFailed}`, tone: "danger" };
 		case "unpublished":
 			return { message: copy.unpublished, tone: "neutral" };
 		case "reverted":

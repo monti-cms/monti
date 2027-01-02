@@ -207,6 +207,11 @@ export const en: Messages = {
 		notFoundTitle: "Entry not found",
 		notFoundDescription: "It was moved to the trash or deleted.",
 		loadErrorTitle: "Couldn't load entry",
+		refreshFailed: "Couldn't reload the latest draft. Use the reload button to try again.",
+		reloadRequired: "Reload required",
+		reloadShort: "Reload",
+		reloadDraft: "Reload latest draft",
+		reloadAndSave: "Reload and save",
 		bodyPlaceholder: "Write something, or type / to insert a block…",
 		code: { language: "Language", copy: "Copy", copied: "Copied" },
 		handle: {

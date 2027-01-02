@@ -9,7 +9,7 @@ import {
 	ToggleButton,
 	Tooltip,
 } from "@monti-cms/ui";
-import { Check, Eye, LoaderCircle, PanelRight, Redo2, Save, Undo2 } from "lucide-react";
+import { Check, Eye, LoaderCircle, PanelRight, Redo2, RefreshCw, Save, Undo2 } from "lucide-react";
 import type { ReactNode, RefObject } from "react";
 import type { PublicationState } from "../../../data/types.ts";
 import { usePublishCopy } from "../../../entities/schema/ui/publish-copy.tsx";
@@ -117,7 +117,7 @@ function HistoryButtons({ history, onUndo, onRedo }: { history: BodyHistory; onU
 	);
 }
 
-type SaveStatus = "saving" | "unsaved" | "saved";
+type SaveStatus = "saving" | "unsaved" | "saved" | "refresh";
 
 interface SaveControlProps {
 	status: SaveStatus;
@@ -134,21 +134,23 @@ interface SaveControlProps {
 function SaveControl({ status, dirty, isPersisted, actionPending, onSave }: SaveControlProps) {
 	const { editor: m } = useMessages();
 	const saving = status === "saving";
+	const refresh = status === "refresh";
+	const command = refresh ? (dirty ? m.reloadAndSave : m.reloadDraft) : m.save;
 	const settled = isPersisted ? m.savedShort : null;
-	const label = saving ? m.saving : status === "unsaved" ? m.unsavedShort : settled;
+	const label = saving ? m.saving : refresh ? m.reloadRequired : status === "unsaved" ? m.unsavedShort : settled;
 	return (
 		<>
-			<Tooltip label={saving ? m.saving : dirty ? m.save : (label ?? m.save)}>
+			<Tooltip label={saving ? m.saving : dirty || refresh ? command : (label ?? command)}>
 				<span className="inline-flex">
 					<Button
-						variant={saving || dirty ? "secondary" : "quiet"}
+						variant={saving || dirty || refresh ? "secondary" : "quiet"}
 						size="md"
 						iconOnly
-						disabled={!dirty || actionPending}
-						aria-label={m.save}
+						disabled={(!dirty && !refresh) || actionPending}
+						aria-label={command}
 						onClick={onSave}
 					>
-						<Icon icon={saving ? LoaderCircle : dirty ? Save : Check} spin={saving} />
+						<Icon icon={saving ? LoaderCircle : refresh ? RefreshCw : dirty ? Save : Check} spin={saving} />
 					</Button>
 				</span>
 			</Tooltip>

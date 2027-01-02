@@ -345,6 +345,7 @@ describe("떠난 세션", () => {
 		await answer("update", { value: entry("나", AT + 1) });
 		await answer("update", { value: entry("다", AT + 2) });
 		await answer("publish", { value: entry("다", AT + 2) });
+		await answer("get", { value: entry("다", AT + 2) });
 		await published;
 		expect({
 			expected: sent("update")[1]?.input.expected_updated_at,
@@ -504,14 +505,78 @@ describe("글 작업의 요청과 결과", () => {
 		await settle();
 		expect(session.getState().tasks).toEqual(["publish"]);
 		await answer("publish", { value: live });
+		await answer("get", { value: live });
 		void session.publish("2026-12-01T00:00:00.000Z");
 		await answer("publish", { value: live });
+		await answer("get", { value: live });
 		expect(sent("publish").map(({ input }) => input)).toEqual([
 			DRAFT,
 			{ ...DRAFT, published_at: "2026-12-01T00:00:00.000Z" },
 		]);
 		expect([session.getState().entry, session.getState().tasks]).toEqual([live, []]);
 		expect([kindsOf(handlers), invalidate.mock.calls.length]).toEqual([["published", "published"], 2]);
+	});
+
+	it("회귀: 발행 응답에서 거른 필드는 편집 초안을 대체하지 않고 실제 작업본만 받는다", async () => {
+		const cover = "media-ref";
+		const original = entry("가", AT, { fields: { title: "가", cover } });
+		const { session, answer, sent } = scene(original);
+		const publishing = session.publish();
+		const projected = entry("가", AT, { locales: { ko: "published" } });
+		await answer("publish", { value: projected });
+		await answer("get", { value: { ...original, locales: { ko: "published" } } });
+		await publishing;
+		retitle(session, "다른 제목");
+		const saving = session.save();
+		await answer("update", { value: entry("다른 제목", AT + 1, { fields: { title: "다른 제목", cover } }) });
+		await saving;
+		expect(sent("update")[0]?.input.fields).toEqual({ title: "다른 제목", cover });
+	});
+
+	it("회귀: 발행 성공 뒤 작업본 읽기가 실패하면 다시 읽을 때까지 저장하지 않고 기존 값과 기준을 지킨다", async () => {
+		const original = entry("가", AT, { fields: { title: "가", cover: "media-ref" } });
+		const { session, answer, sent, handlers } = scene(original);
+		const publishing = session.publish();
+		const projected = entry("다른 글", AT + 5_000, { locales: { ko: "published" } });
+		await answer("publish", { value: projected });
+		await answer("get", { error: new AdminClientError("INTERNAL_ERROR", "읽기 실패") });
+		await publishing;
+		expect([
+			session.getState().draft.fields,
+			session.getState().entry.updated_at,
+			session.getState().entry.locales.ko,
+		]).toEqual([original.fields, original.updated_at, "published"]);
+		expect(kindsOf(handlers)).toEqual(["publishedRefreshFailed"]);
+		retitle(session, "내가 이어서 고친 제목");
+		await vi.advanceTimersByTimeAsync(500);
+		expect(sent("update")).toHaveLength(0);
+		const first = session.save();
+		await answer("get", { error: new AdminClientError("INTERNAL_ERROR", "읽기 실패") });
+		expect(await first).toBeNull();
+		expect(sent("update")).toHaveLength(0);
+		const second = session.save();
+		await answer("get", { value: { ...projected, fields: { title: "다른 글", cover: "media-ref" } } });
+		expect(await second).toBeNull();
+		expect(sent("update")).toHaveLength(0);
+		expect(session.getState().conflict?.latestEntry.fields.title).toBe("다른 글");
+		expect(session.getState().draft.fields.title).toBe("내가 이어서 고친 제목");
+	});
+
+	it("회귀: 발행 뒤 읽기 실패에서 같은 작업본을 다시 읽으면 내 수정본 저장을 이어 간다", async () => {
+		const { session, answer, sent } = scene();
+		const publishing = session.publish();
+		const live = entry("가", AT, { locales: { ko: "published" } });
+		await answer("publish", { value: live });
+		await answer("get", { error: new AdminClientError("INTERNAL_ERROR", "읽기 실패") });
+		await publishing;
+		retitle(session, "내 제목");
+		const saving = session.save();
+		await answer("get", { value: live });
+		await answer("update", { value: entry("내 제목", AT + 1) });
+		await saving;
+		expect(updatesOf(sent)).toEqual([["내 제목", live.updated_at]]);
+		expect(session.getState().refreshNeeded).toBe(false);
+		expect(session.getState().conflict).toBeNull();
 	});
 
 	it("발행 취소는 이 언어만 내리고, 끝나면 `true`와 함께 상태를 바꿔 알린다", async () => {
@@ -807,21 +872,23 @@ describe("글의 언어 작업", () => {
 	const english = (title: string, at = AT, change: Partial<Entry> = {}) =>
 		entry(title, at, { locale: "en", ...change });
 
-	it("회귀: 원문 언어로 바꾸는 사이에 다른 곳에서 고친 글은, 이어서 저장하면 덮지 않고 충돌로 알린다", async () => {
+	it("회귀: 원문 언어로 바꾸는 사이 다른 곳에서 고친 글은 깨끗한 초안에 반영하며 다음 저장의 기준이 된다", async () => {
 		const { session, sent, answer } = scene(english("Hello"));
 		const changing = session.setSourceLocale();
 		const elsewhere = english("Elsewhere", AT + 5_000, { source_locale: "en" });
 		await answer("setSourceLocale", { value: elsewhere });
-		const changed = [await changing, session.getState().entry.source_locale];
+		expect([await changing, session.getState().entry.source_locale, session.getState().draft.fields.title]).toEqual([
+			true,
+			"en",
+			"Elsewhere",
+		]);
 		retitle(session, "Mine");
-		void session.save();
-		await answer("update", { error: conflict() });
-		await answer("get", { value: elsewhere });
-		const { draft, conflict: found } = session.getState();
-		expect([changed, updatesOf(sent), found?.latestEntry, draft.fields.title]).toEqual([
-			[true, "en"],
-			[["Mine", new Date(AT).toISOString()]],
-			elsewhere,
+		const saving = session.save();
+		await answer("update", { value: english("Mine", AT + 6_000, { source_locale: "en" }) });
+		await saving;
+		expect([updatesOf(sent), session.getState().conflict, session.getState().draft.fields.title]).toEqual([
+			[["Mine", elsewhere.updated_at]],
+			null,
 			"Mine",
 		]);
 	});

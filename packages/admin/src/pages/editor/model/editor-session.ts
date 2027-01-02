@@ -1,5 +1,6 @@
 import type { Collection, Entry, In } from "../../../data/types.ts";
 import { NEW_ENTRY } from "../../../entities/entry/model/entry.ts";
+import { canonicalEqual } from "../../../shared/lib/canonical-equal.ts";
 import { type ConflictDiff, diffConflict, draftFromEntry, type EditorDraft, isDraftDirty } from "./editor-model.ts";
 
 // 글 하나를 여는 동안의 편집 세션: 상태의 모양과 전이. 서버를 부르는 실행기는 `ui/editor-session.ts`다.
@@ -25,6 +26,7 @@ export interface ConflictState {
 
 type NoticeKind =
 	| "published"
+	| "publishedRefreshFailed"
 	| "unpublished"
 	| "reverted"
 	| "duplicated"
@@ -60,6 +62,8 @@ export interface SessionState {
 	/** 본문에 올리는 중인 파일 id. */
 	uploads: ReadonlySet<string>;
 	conflict: ConflictState | null;
+	/** 발행은 끝났지만 최신 작업본 조회가 실패해 다시 읽어야 한다. */
+	refreshNeeded: boolean;
 	slugTaken: boolean;
 	missing: readonly string[];
 	/** 초안을 서버 값으로 통째로 바꾼 횟수. 본문 편집기의 `key`다. */
@@ -77,6 +81,7 @@ export function openSession(entry: Entry, hasBody: boolean): SessionState {
 		sending: false,
 		uploads: new Set(),
 		conflict: null,
+		refreshNeeded: false,
 		slugTaken: false,
 		missing: [],
 		docVersion: 0,
@@ -90,8 +95,9 @@ export const isBusy = (s: SessionState) => s.tasks.some((kind) => kind !== "save
 /** 지금 나가면 잃는 것이 있다: 저장하지 않은 글이나 올리는 중인 파일. */
 export const losesWork = (s: SessionState) => isDirty(s) || s.uploads.size > 0;
 
-export function saveStatus(s: SessionState): "saving" | "unsaved" | "saved" {
+export function saveStatus(s: SessionState): "saving" | "unsaved" | "saved" | "refresh" {
 	if (s.sending) return "saving";
+	if (s.refreshNeeded) return "refresh";
 	return isDirty(s) ? "unsaved" : "saved";
 }
 
@@ -107,7 +113,7 @@ export type SaveReason = "auto" | "button" | "action";
  * 자동 저장은 실패한 같은 초안을 다시 보내지 않고, `저장` 단추와 작업 앞의 저장은 새 글이거나 고쳤으면 보낸다.
  */
 export function saveStep(s: SessionState, reason: SaveReason): "clean" | "send" | "blocked" {
-	if (reason !== "button" && s.conflict !== null) return "blocked";
+	if (s.refreshNeeded || (reason !== "button" && s.conflict !== null)) return "blocked";
 	if (reason === "auto") return isDirty(s) && s.draft !== s.attempted ? "send" : "clean";
 	return isNewEntry(s) || isDirty(s) ? "send" : "clean";
 }
@@ -149,7 +155,7 @@ export const sendEnded = (s: SessionState): SessionState => ({ ...s, sending: fa
 
 /** 저장 응답을 받았다. 서버가 받아들인 초안은 보낸 초안이다. */
 export function afterSave(s: SessionState, sent: EditorDraft, entry: Entry): SessionState {
-	return { ...s, entry, saved: sent, slugTaken: false };
+	return { ...s, entry, saved: sent, refreshNeeded: false, slugTaken: false };
 }
 
 /** `CONFLICT` 뒤 다시 읽은 작업본의 `updated_at`이 보낸 값과 같으면 주소 중복, 다르면 동시 수정이다. */
@@ -176,14 +182,40 @@ export function replaced(s: SessionState, entry: Entry, hasBody: boolean): Sessi
 		draft: structuredClone(saved),
 		attempted: null,
 		conflict: null,
+		refreshNeeded: false,
 		slugTaken: false,
 		missing: [],
 		docVersion: s.docVersion + 1,
 	};
 }
 
-/** 발행 · 발행 취소 · 원문 언어 바꾸기 응답. 내용을 바꾸는 일이 아니므로 서버가 받아들인 초안은 그대로 둔다. */
-export const entryChanged = (s: SessionState, entry: Entry): SessionState => ({ ...s, entry });
+/** 발행본은 휴지통 참조 등이 걸러진 읽기용 사본이다. 작업본 조회가 실패하면 확인된 발행 상태만 받고 편집 값과 저장 기준은 그대로 지킨다. */
+export function publicationAcknowledged(s: SessionState, published: Entry): SessionState {
+	if (published.id !== s.entry.id || published.locale !== s.entry.locale) return s;
+	return {
+		...s,
+		refreshNeeded: true,
+		entry: {
+			...s.entry,
+			published_at: published.published_at,
+			locales: { ...s.entry.locales, [published.locale]: "published" },
+		},
+	};
+}
+
+/** 서버에서 받은 같은 글의 최신본. 편집 내용이 그대로면 상태만 갱신하고 입력 이력을 유지한다.
+ * 내용이 달라졌으면 고치지 않은 글은 최신본으로 바꾸고, 고친 글이나 올리는 중인 파일은 충돌 창으로 지킨다.
+ */
+export function entryChanged(s: SessionState, entry: Entry, collection: Collection, hasBody: boolean): SessionState {
+	if (entry.id !== s.entry.id || entry.locale !== s.entry.locale) return s;
+	const known = s.conflict?.latestEntry ?? s.entry;
+	if (Date.parse(entry.updated_at) < Date.parse(known.updated_at)) return s;
+	const ready = s.refreshNeeded ? { ...s, refreshNeeded: false } : s;
+	if (canonicalEqual(entry, known)) return ready;
+	if (ready.conflict) return staleConflict(ready, entry, collection, hasBody);
+	if (!isDraftDirty(draftFromEntry(ready.entry, hasBody), draftFromEntry(entry, hasBody))) return { ...ready, entry };
+	return losesWork(ready) ? staleConflict(ready, entry, collection, hasBody) : replaced(ready, entry, hasBody);
+}
 
 export const conflictClosed = (s: SessionState): SessionState => ({ ...s, conflict: null });
 

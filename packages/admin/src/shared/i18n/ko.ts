@@ -193,6 +193,11 @@ export interface Messages {
 		notFoundTitle: string;
 		notFoundDescription: string;
 		loadErrorTitle: string;
+		refreshFailed: string;
+		reloadRequired: string;
+		reloadShort: string;
+		reloadDraft: string;
+		reloadAndSave: string;
 		bodyPlaceholder: string;
 		code: { language: string; copy: string; copied: string };
 		/** 본문 블록 왼쪽의 손잡이와 그 메뉴. */
@@ -984,6 +989,11 @@ export const ko: Messages = {
 		notFoundTitle: "글을 찾을 수 없어요",
 		notFoundDescription: "휴지통으로 옮겼거나 지운 글이에요.",
 		loadErrorTitle: "글을 불러오지 못했어요",
+		refreshFailed: "최신 작업본을 다시 불러오지 못했어요. 다시 불러오기 단추로 시도해 주세요.",
+		reloadRequired: "재조회 필요",
+		reloadShort: "재조회",
+		reloadDraft: "최신 작업본 다시 불러오기",
+		reloadAndSave: "다시 조회 후 저장",
 		bodyPlaceholder: "내용을 쓰거나 / 를 입력해 블록을 넣으세요…",
 		code: { language: "언어", copy: "복사", copied: "복사했어요" },
 		handle: {
