@@ -1,5 +1,5 @@
 # 자동 검사. push마다 lint · typecheck · 운영 의존성 audit를 돌리고,
-# 변경된 패키지와 의존 패키지에 대해서만 test (db) · test (unit) · stories(admin 4샤드 분할)를 실행한다.
+# 변경된 패키지와 의존 패키지에 대해서만 test (db) · test (unit) · stories(admin 4샤드 분할) · 예제 블로그 빌드를 실행한다.
 # dev · main push와 공용 설정 변경 시에는 전체 테스트와 전체 스토리를 모두 돌린다.
 name: CI
 
@@ -75,6 +75,7 @@ jobs:
       unit_needs_playwright: ${{ steps.plan.outputs.unit_needs_playwright }}
       has_stories: ${{ steps.plan.outputs.has_stories }}
       stories_matrix: ${{ steps.plan.outputs.stories_matrix }}
+      build_blog: ${{ steps.plan.outputs.build_blog }}
     steps:
       - uses: actions/checkout@v5
         with:
@@ -179,10 +180,46 @@ jobs:
           read -r -a filter_args <<< "$FILTERS"
           pnpm "${filter_args[@]}" --fail-if-no-match test
 
+  example-blog:
+    name: build (example blog)
+    needs: changes
+    if: needs.changes.outputs.build_blog == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd="pg_isready -U postgres"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=10
+    steps:
+      - uses: actions/checkout@v5
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      # 운영 사이트와 같은 마이그레이션을 거쳐 실제 Next.js 빌드를 실행한다.
+      - name: build example blog
+        env:
+          DATABASE_URL: postgres://postgres:postgres@127.0.0.1:5432/postgres
+        run: |
+          pnpm --filter monti-example-blog --fail-if-no-match db:migrate
+          pnpm --filter monti-example-blog --fail-if-no-match build
+
   # 필수 검사 이름 `test`를 유지하는 집계 잡.
   test-result:
     name: test
-    needs: [changes, typecheck, test-db, test-unit]
+    needs: [changes, typecheck, test-db, test-unit, example-blog]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 2
@@ -192,10 +229,11 @@ jobs:
           TYPECHECK: ${{ needs.typecheck.result }}
           DB: ${{ needs.test-db.result }}
           UNIT: ${{ needs.test-unit.result }}
+          BLOG: ${{ needs.example-blog.result }}
         run: |
           ok_or_skipped() { [ "$1" = success ] || [ "$1" = skipped ]; }
-          if [ "$CHANGES" = success ] && [ "$TYPECHECK" = success ] && ok_or_skipped "$DB" && ok_or_skipped "$UNIT"; then exit 0; fi
-          echo "::error::테스트 검사 실패(changes=$CHANGES, typecheck=$TYPECHECK, db=$DB, unit=$UNIT)"; exit 1
+          if [ "$CHANGES" = success ] && [ "$TYPECHECK" = success ] && ok_or_skipped "$DB" && ok_or_skipped "$UNIT" && ok_or_skipped "$BLOG"; then exit 0; fi
+          echo "::error::테스트 검사 실패(changes=$CHANGES, typecheck=$TYPECHECK, db=$DB, unit=$UNIT, blog=$BLOG)"; exit 1
 
   stories:
     name: stories (${{ matrix.name }})

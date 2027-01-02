@@ -21,6 +21,7 @@
 		"@monti-cms/core": "workspace:*",
 		"@monti-cms/render": "workspace:*",
 		"@monti-cms/revisions": "workspace:*",
+		"@monti-cms/seo": "workspace:*",
 		"@monti-cms/transfer": "workspace:*",
 		"@monti-cms/ui": "workspace:*",
 		"@tailwindcss/postcss": "^4.3.3",
