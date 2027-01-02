@@ -1,10 +1,12 @@
 import { randomUUID } from "node:crypto";
+import { readFile } from "node:fs/promises";
 import { type Kysely, sql } from "kysely";
+import { migrate } from "../db/migrate";
+import { initial } from "../db/migrations/0001-initial";
 import type { Database } from "../db/types";
-import type { CollectionSchema, MontiClient, Schema } from "../engine/types";
+import type { CollectionSchema, FieldSchema, MontiClient, Schema } from "../engine/types";
 import type { entries } from "../resources/entries/entries";
 import type { Entry } from "../resources/entries/types";
-import { reviewedPublication } from "./publication";
 import { codeOf } from "./race";
 
 type Row = Record<string, unknown>;
@@ -40,7 +42,7 @@ export const versionSchema: Schema = {
 	},
 };
 
-function postsSchema(change: (posts: CollectionSchema) => void): Schema {
+export function postsSchema(change: (posts: CollectionSchema) => void): Schema {
 	const next = structuredClone(versionSchema);
 	change(next.collections.posts);
 	return next;
@@ -52,6 +54,24 @@ function removeField(field: string): Schema {
 	});
 }
 
+/** 사용자 필드와 조건부 하위 사용자 키가 내부 버전 이름과 겹치지 않는 구형 스키마. */
+export const legacyVersionSchema = postsSchema(({ fields }) => {
+	for (const name of ["version", "revision", "schema_epoch"]) fields[name] = { type: "text" };
+	const layout = fields.layout;
+	if (layout.type === "conditional")
+		for (const name of ["version", "revision", "schema_epoch"]) layout.options.one.fields[name] = { type: "text" };
+});
+export async function prepareLegacyCopies(db: Kysely<Database>) {
+	await migrate(db, "@monti-cms/core", [initial]);
+	const ddl = await readFile(new URL("./legacy-entry-storage.sql", import.meta.url), "utf8");
+	await sql.raw(ddl).execute(db);
+	const ids = await seedVersionCopies(db);
+	await sql`update posts_data set version='사용자 버전',revision='사용자 revision',schema_epoch='사용자 schema epoch',
+		layout__one__version=case when layout='one' then '하위 버전' end,
+		layout__one__revision=case when layout='one' then '하위 revision' end,
+		layout__one__schema_epoch=case when layout='one' then '하위 schema epoch' end`.execute(db);
+	return ids;
+}
 export const logicalText = postsSchema(({ fields }) => {
 	fields.old = { type: "select", options: ["old", "other' ; \\ value"] };
 });
@@ -64,9 +84,6 @@ export const changedPath = postsSchema(({ fields }) => {
 	delete fields.many;
 });
 export const schemaVariants = [
-	postsSchema(({ fields }) => {
-		fields.added = { type: "text" };
-	}),
 	noOld,
 	changedFlag,
 	logicalText,
@@ -90,13 +107,25 @@ export const schemaVariants = [
 		posts.body = false;
 	}),
 	postsSchema(({ fields }) => {
-		fields.choice = { type: "select", options: ["a", "c"], many: false };
+		fields.layout = { type: "conditional", options: { two: { fields: { note: { type: "text" } } } } };
+	}),
+];
+export const compatibleVariants = [
+	postsSchema(({ fields }) => {
+		fields.added = { type: "text" };
 	}),
 	postsSchema(({ fields }) => {
-		fields.keep = { type: "text", required: true };
+		fields.choice = { type: "select", options: ["a", "b", "c"] };
 	}),
 	postsSchema(({ fields }) => {
-		fields.keep = { type: "text", max: 50 };
+		fields.keep = { type: "text", required: true, max: 50 };
+	}),
+	postsSchema(({ fields }) => {
+		const layout = fields.layout;
+		if (layout.type === "conditional") layout.options.three = { fields: { another: { type: "text" } } };
+	}),
+	postsSchema(({ fields }) => {
+		fields.choice = { type: "select", options: ["a", "c"] };
 	}),
 ];
 export const displaySchema: Schema = (() => {
@@ -206,6 +235,14 @@ export async function seedVersionCopies(db: Kysely<Database>) {
 				.values({ source_kind: "entry", source_id: id, field_path: "cover", media_id: media })
 				.execute();
 	}
+	const fixed = await sql<{ found: boolean }>`select exists (
+		select 1 from pg_attribute where attrelid = 'posts_data'::regclass and attname = '__monti_revision' and not attisdropped
+	) as found`.execute(db);
+	if (fixed.rows[0].found) {
+		await sql`update posts_data p set __monti_published_from_revision = d.__monti_revision
+			from posts_data d where p.entry_id=d.entry_id and p.locale=d.locale and p.status='published'
+			and d.status='draft' and d.updated_at <= p.updated_at`.execute(db);
+	}
 	return { ...ids, target, media, note };
 }
 
@@ -234,33 +271,116 @@ export async function relationRowsOf(db: Kysely<Database>, collection = "posts")
 export async function usesRowsOf(db: Kysely<Database>) {
 	return db.selectFrom("media_uses").selectAll().orderBy("source_id").orderBy("field_path").execute();
 }
-export async function commentOf(
-	db: Kysely<Database>,
-	collection: string,
-	schema?: string,
-	base = false,
-): Promise<string | null> {
-	const { rows } = await sql<{ comment: string | null }>`
-		select obj_description(c.oid, 'pg_class') as comment
-		from pg_class c join pg_namespace n on n.oid=c.relnamespace
-		where n.nspname = coalesce(${schema ?? null}, current_schema()) and c.relname = ${base ? collection : `${collection}_data`}
-	`.execute(db);
-	return rows[0]?.comment ?? null;
+/** 계획의 결과가 아니라 승인된 저장 의미의 실제 정의를 독립적으로 비교한다. */
+export function expectedSemantic(shape: Schema, name: string) {
+	const normalizedFields = (fields: Record<string, FieldSchema>): Record<string, object> =>
+		Object.fromEntries(
+			Object.keys(fields)
+				.sort()
+				.map((key) => {
+					const field = fields[key];
+					const common = { type: field.type, required: field.required === true };
+					let meaning: object = common;
+					if (field.type === "conditional")
+						meaning = {
+							...common,
+							options: Object.fromEntries(
+								Object.keys(field.options)
+									.sort()
+									.map((option) => [option, normalizedFields(field.options[option].fields)]),
+							),
+						};
+					else if (field.type === "text") meaning = { ...common, max: field.max };
+					else if (field.type === "select")
+						meaning = { ...common, many: field.many === true, options: [...new Set(field.options)].sort() };
+					else if (field.type === "media") meaning = { ...common, many: field.many === true };
+					else if (field.type === "relation") meaning = { ...common, many: field.many === true, to: field.to };
+					return [key, meaning];
+				}),
+		);
+	const collection = shape.collections[name];
+	return JSON.stringify({ body: collection.body === true, fields: normalizedFields(collection.fields) });
 }
-
-export function timesAdvance(before: Row[], after: Row[]): boolean {
-	return (
-		before.length === after.length &&
-		before.every(
-			(row, i) =>
-				row.entry_id === after[i].entry_id &&
-				row.locale === after[i].locale &&
-				row.status === after[i].status &&
-				(after[i].updated_at as Date).getTime() >= (row.updated_at as Date).getTime() + 1,
-		)
+export async function observedVersions(client: EntryClient, rows: Row[], trashed?: string) {
+	return Promise.all(
+		rows
+			.filter((row) => row.entry_id !== trashed)
+			.map(async (row) => {
+				const e = (await client.entries.get({
+					id: String(row.entry_id),
+					locale: String(row.locale),
+					draft: row.status === "draft",
+				})) as ReviewedEntry;
+				return e.version;
+			}),
 	);
 }
+export interface RegistryEntry {
+	epoch: string;
+	semantic: string;
+}
+export async function registryOf(db: Kysely<Database>, name: string): Promise<RegistryEntry | null> {
+	const found = await sql<{
+		found: boolean;
+	}>`select to_regclass(format('%I.%I', current_schema(), '__monti_collection_versions')) is not null as found`.execute(
+		db,
+	);
+	if (!found.rows[0].found) return null;
+	const { rows } =
+		await sql<RegistryEntry>`select epoch::text as epoch, semantic from __monti_collection_versions where collection = ${name}`.execute(
+			db,
+		);
+	return rows[0] ?? null;
+}
 
+const tokenPattern = /^v1:[1-9][0-9]*:[1-9][0-9]*$/;
+export function rawVersions(registry: RegistryEntry | null, rows: Row[]) {
+	return rows.map((row) =>
+		registry === null || typeof row.__monti_revision !== "string"
+			? null
+			: `v1:${registry.epoch}:${row.__monti_revision}`,
+	);
+}
+export function validDistinct(registry: RegistryEntry | null, rows: Row[]) {
+	const versions = rawVersions(registry, rows);
+	return (
+		registry !== null &&
+		versions.every((value) => value !== null && tokenPattern.test(value)) &&
+		new Set(versions).size === versions.length
+	);
+}
+export function generationAdvanced(
+	before: RegistryEntry | null,
+	after: RegistryEntry | null,
+	beforeRows: Row[],
+	afterRows: Row[],
+) {
+	return (
+		before !== null &&
+		after !== null &&
+		BigInt(after.epoch) > BigInt(before.epoch) &&
+		validDistinct(before, beforeRows) &&
+		validDistinct(after, afterRows) &&
+		rawVersions(before, beforeRows).every((version, i) => version !== rawVersions(after, afterRows)[i])
+	);
+}
+/** 제거된 선택적 필드 재추가 같은 호환 변경은 사본 토큰을 그대로 둔다. */
+export function generationPreserved(
+	before: RegistryEntry | null,
+	after: RegistryEntry | null,
+	beforeRows: Row[],
+	afterRows: Row[],
+) {
+	return (
+		before !== null &&
+		after !== null &&
+		before.epoch === after.epoch &&
+		validDistinct(before, beforeRows) &&
+		validDistinct(after, afterRows) &&
+		beforeRows.length === afterRows.length &&
+		rawVersions(before, beforeRows).every((version, i) => version === rawVersions(after, afterRows)[i])
+	);
+}
 export function copyState(rows: Row[]) {
 	return rows
 		.filter((row) => row.status === "draft")
@@ -268,14 +388,21 @@ export function copyState(rows: Row[]) {
 			const published = rows.find(
 				(row) => row.entry_id === draft.entry_id && row.locale === draft.locale && row.status === "published",
 			);
-			return published === undefined
-				? "draft"
-				: (draft.updated_at as Date) > (published.updated_at as Date)
-					? "changed"
-					: "published";
+			if (published === undefined) return "draft";
+			if (Object.hasOwn(draft, "__monti_revision"))
+				return draft.__monti_revision === published.__monti_published_from_revision ? "published" : "changed";
+			return (draft.updated_at as Date) > (published.updated_at as Date) ? "changed" : "published";
 		});
 }
-
+export function copyClocks(rows: Row[]) {
+	return rows.map(({ updated_at, created_at, published_at }) => ({ updated_at, created_at, published_at }));
+}
+export function internalCopies(rows: Row[]) {
+	return rows.map(({ __monti_revision, __monti_published_from_revision }) => ({
+		__monti_revision,
+		__monti_published_from_revision,
+	}));
+}
 export function copyMetadata(rows: Row[]) {
 	return rows.map(({ entry_id, locale, status, published_at, created_at }) => ({
 		entry_id,
@@ -286,19 +413,29 @@ export function copyMetadata(rows: Row[]) {
 	}));
 }
 export function withoutVersions(rows: Row[]) {
-	return rows.map(({ updated_at: _updated_at, ...rest }) => rest);
+	return rows.map(({ __monti_revision: _revision, __monti_published_from_revision: _marker, ...rest }) => rest);
 }
 export function keptValues(rows: Row[], body: boolean) {
 	return rows.map(({ keep, slug, body: text }) => ({ keep, slug, ...(body ? { body: text } : {}) }));
 }
 
 export async function readDraft(client: EntryClient, id: string, locale = "ko") {
-	return client.entries.get({ id, locale, draft: true });
+	return (await client.entries.get({ id, locale, draft: true })) as ReviewedEntry;
 }
+export type ReviewedEntry = Entry & { version: string; published_version: string | null };
+export function reviewOf(reviewed: ReviewedEntry) {
+	return {
+		id: reviewed.id,
+		locale: reviewed.locale,
+		expected_version: reviewed.version,
+		expected_published_version: reviewed.published_version,
+	};
+}
+
 export function reviewedOperation(
 	client: EntryClient,
 	action: "update" | "publish" | "unpublish",
-	reviewed: Entry,
+	reviewed: ReviewedEntry,
 	fields = reviewed.fields,
 ) {
 	if (action === "update")
@@ -306,12 +443,12 @@ export function reviewedOperation(
 			id: reviewed.id,
 			locale: reviewed.locale,
 			fields,
-			expected_updated_at: reviewed.updated_at.toISOString(),
+			expected_version: reviewed.version,
 		});
-	return client.entries[action](reviewedPublication(reviewed));
+	return client.entries[action](reviewOf(reviewed));
 }
 export const reviewActions = ["update", "publish", "unpublish"] as const;
-export async function rejectedReviews(db: Kysely<Database>, client: EntryClient, reviewed: Entry) {
+export async function rejectedReviews(db: Kysely<Database>, client: EntryClient, reviewed: ReviewedEntry) {
 	const before = { copies: await copyRowsOf(db, "posts"), rels: await relationRowsOf(db), uses: await usesRowsOf(db) };
 	const outcomes = [];
 	for (const action of reviewActions) {

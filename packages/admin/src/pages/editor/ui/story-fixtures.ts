@@ -7,6 +7,7 @@ import type {
 	Schema,
 	CoreTemplate as Template,
 } from "../../../data/types.ts";
+import { fixtureVersions } from "../../../fixtures/builders.ts";
 import { shortDoc } from "../../../fixtures/docs.ts";
 import { type Fixtures, fixturesOf } from "../../../fixtures/scenarios.ts";
 import type { AdminClient } from "../../../shared/api/client.ts";
@@ -107,6 +108,7 @@ export function seedFixtures(mutate?: (fixtures: Fixtures) => void, clientOption
 					published_updated_at: new Date(BASE_TIME - 60_000),
 					created_at: t,
 					updated_at: t,
+					...fixtureVersions(true),
 					locales: { ko: "changed" },
 					fields: { title: "고친 제목", summary: "짧은 요약", cover: COVER_ID, tags: [TAG_ID] },
 					body: {
@@ -142,6 +144,7 @@ export function seedFixtures(mutate?: (fixtures: Fixtures) => void, clientOption
 					published_updated_at: null,
 					created_at: t,
 					updated_at: t,
+					...fixtureVersions(false),
 					locales: { ko: "draft" },
 					fields: { title: "초안 글", summary: "" },
 					body: makeDoc("초안 본문입니다."),
@@ -157,6 +160,7 @@ export function seedFixtures(mutate?: (fixtures: Fixtures) => void, clientOption
 					published_updated_at: t,
 					created_at: t,
 					updated_at: t,
+					...fixtureVersions(true),
 					locales: { ko: "published" },
 					fields: { title: "발행된 글", summary: "" },
 					body: shortDoc("발행된 글"),
@@ -172,6 +176,7 @@ export function seedFixtures(mutate?: (fixtures: Fixtures) => void, clientOption
 					published_updated_at: null,
 					created_at: t,
 					updated_at: t,
+					...fixtureVersions(false),
 					locales: { ko: "draft" },
 					fields: { title: "슬러그 없는 초안" },
 					body: makeDoc("본문"),
@@ -187,6 +192,7 @@ export function seedFixtures(mutate?: (fixtures: Fixtures) => void, clientOption
 					published_updated_at: null,
 					created_at: t,
 					updated_at: t,
+					...fixtureVersions(false),
 					locales: { ko: "draft" },
 					fields: { name: "리뷰" },
 				},
@@ -201,6 +207,7 @@ export function seedFixtures(mutate?: (fixtures: Fixtures) => void, clientOption
 					published_updated_at: null,
 					created_at: t,
 					updated_at: t,
+					...fixtureVersions(false),
 					locales: { ko: "draft" },
 					fields: { name: "디자인" },
 				},

@@ -1,5 +1,6 @@
 import { type Monti, MontiError, type OperationSpec } from "@monti-cms/core";
 import { type JSONSchema7, jsonSchema, type Tool, tool } from "ai";
+import { z } from "zod";
 import type { BuildToolsOptions, BuiltTools } from "./types";
 
 /** 코어·플러그인 작업 하나의 호출. */
@@ -16,10 +17,12 @@ export function buildTools(monti: Monti, options: BuildToolsOptions = {}): Built
 	const built: BuiltTools = { tools: {}, toolApproval: {} };
 	for (const spec of specs) {
 		if (spec.sensitive === true || excluded.has(spec.name)) continue;
-		const name = spec.name.replaceAll(".", "_");
+		const moveOnly = options.entryUpdate === "move-only" && spec.name === "entries.update";
+		const name = moveOnly ? "entries_move" : spec.name.replaceAll(".", "_");
 		if (Object.hasOwn(built.tools, name))
 			throw new MontiError("BAD_REQUEST", `도구 이름 "${name}"이 두 작업에서 겹친다`);
-		built.tools[name] = toolOf(monti, spec);
+		const call = callOf(monti, spec.name);
+		built.tools[name] = moveOnly ? moveToolOf(call, spec.input) : toolOf(call, objectSchema(spec.input));
 		built.toolApproval[name] = spec.kind === "read" ? "not-applicable" : "user-approval";
 	}
 	return built;
@@ -44,8 +47,7 @@ function isTarget(name: string, target: string): boolean {
 }
 
 /** 작업 하나의 도구: 객체로 맞춘 입력 스키마와, 실제 작업을 불러 결과를 JSON으로 안전하게 정리하는 `execute`. */
-function toolOf(monti: Monti, spec: OperationSpec): Tool {
-	const call = callOf(monti, spec.name);
+function toolOf(call: Call, schema: JSONSchema7, description?: string): Tool {
 	async function execute(input: unknown, options?: { abortSignal?: AbortSignal }): Promise<unknown> {
 		options?.abortSignal?.throwIfAborted();
 		try {
@@ -56,7 +58,42 @@ function toolOf(monti: Monti, spec: OperationSpec): Tool {
 			throw new Error("작업을 실행하는 중 오류가 발생했습니다");
 		}
 	}
-	return tool({ inputSchema: jsonSchema(objectSchema(spec.input)), execute });
+	return tool({ description, inputSchema: jsonSchema(schema), execute });
+}
+
+/** 폴더 이동 도구는 내용 수정 입력을 통과시키지 않는다. 값의 유효성은 코어 작업이 확인한다. */
+const moveBoundary = z.strictObject({ ids: z.unknown(), folder_id: z.unknown() });
+
+/** 코어 `entries.update` 명세에서 두 키만 가지는 폴더 이동 분기를 쓴다. 분기가 바뀌면 엔진 시작을 거절한다. */
+function moveSchema(input: Record<string, unknown>): JSONSchema7 {
+	const branches = input.anyOf ?? input.oneOf;
+	const move = Array.isArray(branches)
+		? (branches as JSONSchema7[]).find(
+				(branch) =>
+					branch.type === "object" &&
+					branch.additionalProperties === false &&
+					Object.keys(branch.properties ?? {}).length === 2 &&
+					Object.hasOwn(branch.properties ?? {}, "ids") &&
+					Object.hasOwn(branch.properties ?? {}, "folder_id") &&
+					branch.required?.length === 2 &&
+					branch.required.includes("ids") &&
+					branch.required.includes("folder_id"),
+			)
+		: undefined;
+	if (!move) throw new MontiError("BAD_REQUEST", "글 폴더 이동의 작업 명세를 찾을 수 없습니다");
+	return move;
+}
+
+function moveToolOf(call: Call, input: Record<string, unknown>): Tool {
+	return toolOf(
+		async (input) => {
+			const parsed = moveBoundary.safeParse(input);
+			if (!parsed.success) throw new MontiError("BAD_REQUEST", "글 폴더 이동에는 ids와 folder_id만 입력할 수 있습니다");
+			return call(parsed.data);
+		},
+		moveSchema(input),
+		"글을 지정한 폴더로 옮깁니다. folder_id가 null이면 루트로 옮기며 글 내용은 바꾸지 않습니다.",
+	);
 }
 
 /** `monti`에서 `<resource>.<action>` 작업의 호출. */

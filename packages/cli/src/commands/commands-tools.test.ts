@@ -188,6 +188,62 @@ it("CLI-TLS-4 `migrate up`은 비밀번호를 가린 대상 DB 정보를 `stderr
 	expect(await tableExists(db, "posts")).toBe(true);
 });
 
+it("CLI-TLS-20 운영 마이그레이션 적용을 마쳤어도 컬렉션의 버전 기록이 없으면 사용 전에 확인하도록 안내한다", async () => {
+	const warning = "적용된 스키마·버전 기록이 없다";
+	const cases = [
+		{
+			schema: { ...postsSchema, collections: { ...postsSchema.collections, notes: { fields: {} } } },
+			generated: false,
+		},
+		{ schema: postsSchema, generated: true },
+		{ schema: { ...postsSchema, collections: {} }, generated: false },
+	];
+	const outcomes = [];
+	for (const { schema, generated } of cases) {
+		const root = await mkdtemp(path.join(tmpdir(), "monti-cli-warning-"));
+		const { db, url, drop } = await createTestDatabase();
+		try {
+			await writeProject(root, {
+				"monti.config.ts": productionConfig,
+				"monti.schema.ts": defaultModule(schema),
+			});
+			const migrationDir = path.join(root, "migrations");
+			if (generated) {
+				const setup = testIo(root);
+				if ((await runCli(["migrate", "generate", "init"], setup.io)) !== 0) throw new Error(setup.stderr());
+			} else {
+				await mkdir(migrationDir);
+				await writeFile(path.join(migrationDir, "0001_init.sql"), initSql);
+			}
+			const run = testIo(root, { env: { DATABASE_URL: url } });
+			const code = await runCli(["migrate", "up"], run.io);
+			outcomes.push({
+				code,
+				stdout: parseOutput(run.stdout()),
+				stderr: run.stderr(),
+				table: await tableExists(db, "posts"),
+			});
+		} finally {
+			await drop();
+			await rm(root, { recursive: true, force: true });
+		}
+	}
+	// CLI-TLS-20.1
+	expect(outcomes.map(({ code, stdout, table }) => ({ code, stdout, table }))).toEqual(
+		Array.from({ length: 3 }, () => ({ code: 0, stdout: ["0001_init.sql"], table: true })),
+	);
+	// CLI-TLS-20.2
+	expect({
+		warning: outcomes[0].stderr.includes(warning),
+		posts: outcomes[0].stderr.includes("posts"),
+		notes: outcomes[0].stderr.includes("notes"),
+		manual: outcomes[0].stderr.includes("운영 SQL 마이그레이션"),
+		generate: outcomes[0].stderr.includes("monti migrate generate"),
+	}).toEqual({ warning: true, posts: true, notes: true, manual: true, generate: false });
+	// CLI-TLS-20.3
+	expect(outcomes.slice(1).map(({ stderr }) => stderr.includes(warning))).toEqual([false, false]);
+}, 90000);
+
 it("CLI-TLS-5 `migrate up --dry-run`은 시험 실행 결과를 JSON으로 출력하되 빈 DB에도 변경을 남기지 않는다", async () => {
 	const { url, db } = await database();
 	await writeProject(cwd, { "monti.config.ts": productionConfig });

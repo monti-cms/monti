@@ -1,6 +1,7 @@
 import { QueryClient } from "@tanstack/react-query";
 import { expect, it } from "vitest";
 import type { Entry } from "../../../data/types.ts";
+import { entryQueries } from "../../../entities/entry/api/queries.ts";
 import type { AdminClient } from "../../../shared/api/client.ts";
 import { saveStep } from "../model/editor-session.ts";
 import { createEditorSession, type EditorSession } from "./editor-session.ts";
@@ -12,9 +13,11 @@ const remoteBody = makeDoc("다른 편집기의 본문");
 const remoteFields = { title: "다른 제목", summary: "다른 요약" };
 
 function begin(client: AdminClient, entry: Entry) {
+	const queryClient = new QueryClient();
+	const detail = entryQueries.detail(client, entry.id, entry.locale);
 	const session = createEditorSession({
 		client,
-		queryClient: new QueryClient(),
+		queryClient,
 		collectionKey: "posts",
 		collection,
 		hasBody: true,
@@ -23,7 +26,16 @@ function begin(client: AdminClient, entry: Entry) {
 		handlers: { current: { created: () => undefined, openSettings: () => undefined, notice: () => undefined } },
 	});
 	session.attach();
-	return session;
+	return {
+		session,
+		key: detail.queryKey,
+		refresh: async () => {
+			await queryClient.fetchQuery(detail);
+			const current = queryClient.getQueryData<Entry>(detail.queryKey);
+			if (!current) throw new Error("현재 작업본 조회 결과가 필요하다");
+			session.receive(current, detail.queryKey);
+		},
+	};
 }
 
 const editTitle = (session: EditorSession, title: string) =>
@@ -34,15 +46,17 @@ async function scenes(operation: Publication, hold?: (client: AdminClient) => Ad
 	const id = operation === "publish" ? DRAFT_ID : PUBLISHED_ID;
 	const read = () => client.entries.get({ id, locale: "ko", draft: true });
 	const initial = await read();
-	const a = begin(hold ? hold(client) : client, initial);
-	const b = begin(client, initial);
+	const aView = begin(hold ? hold(client) : client, initial);
+	const bView = begin(client, initial);
+	const a = aView.session;
+	const b = bView.session;
 	const remoteEdit = async () => {
 		b.edit((draft) => ({ ...draft, fields: { ...draft.fields, ...remoteFields }, body: remoteBody }));
 		const saved = await b.save();
 		if (!saved) throw new Error("다른 세션이 저장되지 않았다");
 		return saved;
 	};
-	return { a, b, initial, read, remoteEdit };
+	return { a, b, initial, read, remoteEdit, refreshA: aView.refresh, detailKey: aView.key };
 }
 
 it("회귀: 발행과 발행 취소 후 다른 세션의 내용을 받아 다음 입력으로 변경을 덮지 않는다", async () => {
@@ -110,20 +124,20 @@ it("회귀: 발행과 발행 취소 중 내 입력과 다른 세션 변경이 �
 });
 
 it("회귀: 다시 읽은 작업본은 깨끗한 편집기에 반영하고 미저장 변경이 있으면 충돌로 지킨다", async () => {
-	const { a, b, initial, remoteEdit, read } = await scenes("publish");
+	const { a, b, initial, remoteEdit, read, refreshA, detailKey } = await scenes("publish");
 	try {
 		const remote = await remoteEdit();
-		a.receive(remote);
+		await refreshA();
 		expect(a.getState().draft).toMatchObject({ fields: remoteFields, body: remoteBody });
 		const clean = a.getState();
-		a.receive(initial);
-		a.receive({ ...remote, id: "다른 글" });
+		a.receive(initial, detailKey);
+		a.receive({ ...remote, id: "다른 글" }, detailKey);
 		expect(a.getState()).toBe(clean);
 		editTitle(a, "내 미저장 제목");
 		b.edit((draft) => ({ ...draft, fields: { ...draft.fields, summary: "또 다른 요약" } }));
 		await b.save();
 		const latest = await read();
-		a.receive(latest);
+		await refreshA();
 		expect(a.getState().draft.fields.title).toBe("내 미저장 제목");
 		expect(a.getState().conflict?.latestEntry).toEqual(latest);
 		expect(saveStep(a.getState(), "auto")).toBe("blocked");
@@ -142,7 +156,7 @@ it("회귀: 발행 응답을 기다리던 같은 시각의 옛 조회는 방금 
 	const began = new Promise<void>((resolve) => {
 		started = resolve;
 	});
-	const { a, b, initial } = await scenes("publish", (client) => ({
+	const { a, b, initial, refreshA } = await scenes("publish", (client) => ({
 		...client,
 		entries: {
 			...client.entries,
@@ -156,7 +170,7 @@ it("회귀: 발행 응답을 기다리던 같은 시각의 옛 조회는 방금 
 	try {
 		const task = a.publish();
 		await began;
-		a.receive(initial);
+		await refreshA();
 		release();
 		await task;
 		await Promise.resolve();

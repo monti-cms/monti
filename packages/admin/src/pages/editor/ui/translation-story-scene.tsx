@@ -6,6 +6,7 @@ import type { Block, Entry, Schema } from "../../../data/types.ts";
 import type { AdminPlugin } from "../../../entities/plugin/plugin.ts";
 import { PluginsProvider } from "../../../entities/plugin/ui/plugins-provider.tsx";
 import type { EntryCopy, TranslationSeen } from "../../../fixtures/builders.ts";
+import { fixtureVersions } from "../../../fixtures/builders.ts";
 import type { Fixtures } from "../../../fixtures/scenarios.ts";
 import type { AdminClient } from "../../../shared/api/client.ts";
 import type { MemoryClientOptions } from "../../../shared/api/memory-client.ts";
@@ -33,7 +34,7 @@ interface PostSeed {
 	seen?: TranslationSeen;
 }
 
-const copyOf = ({ slug = null, fields, blocks }: Copy) => ({
+const copyOf = ({ slug = null, fields, blocks }: Copy, published = false) => ({
 	slug,
 	fields,
 	...(blocks ? { body: { blocks } } : {}),
@@ -41,6 +42,7 @@ const copyOf = ({ slug = null, fields, blocks }: Copy) => ({
 	published_updated_at: null,
 	created_at: new Date(BASE_TIME),
 	updated_at: new Date(BASE_TIME),
+	...fixtureVersions(published),
 });
 
 /** `ko` 원문에 `en` 번역이 있을 수도 있는 글을 더한다. */
@@ -60,7 +62,7 @@ export function addPost(
 		locales,
 	});
 	if (!en) return;
-	const copy = copyOf(en);
+	const copy = copyOf(en, enState !== "draft");
 	fixtures.translations[id] = { en: copy };
 	if (seen) fixtures.translationSeen[id] = { en: seen };
 	if (enState === "draft") return;

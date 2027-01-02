@@ -14,7 +14,8 @@ import "../../../../dev/styles.css";
 type Entry = NonNullable<AdminPluginContext["entry"]>;
 type Schema = NonNullable<AdminPluginContext["collectionSchema"]>;
 
-export const UPDATED_AT = "2026-12-27T08:00:00.000Z";
+const UPDATED_AT = "2026-12-27T08:00:00.000Z";
+export const ENTRY_VERSION = "v1:1:1";
 
 export const doc = (...texts: string[]): Doc => ({
 	blocks: texts.map((text, index) => ({
@@ -47,6 +48,8 @@ export const entry = (change: Partial<Entry> = {}): Entry =>
 		published_at: "2026-12-01T00:00:00.000Z",
 		published_updated_at: UPDATED_AT,
 		updated_at: UPDATED_AT,
+		version: ENTRY_VERSION,
+		published_version: "v1:1:2",
 		...change,
 	}) as Entry;
 
@@ -70,7 +73,7 @@ export const failure = (code: string) => Object.assign(new Error(code), { code }
 
 /** 이력 배열로 답하는 `revisions` 작업들. 시험마다 필요한 작업만 갈아 끼운다. */
 export function fakeRevisions(rows: Revision[], warnings: RestoreWarning[] = []) {
-	const restored = entry({ slug: "restored", updated_at: "2026-12-27T08:30:00.000Z" });
+	const restored = entry({ slug: "restored", updated_at: "2026-12-27T08:30:00.000Z", version: "v1:1:3" });
 	const find = (id: string) => {
 		const row = rows.find((item) => item.id === id);
 		if (!row) throw failure("NOT_FOUND");
@@ -113,7 +116,7 @@ export function openHistory(
 	const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
 	const onClose = vi.fn();
 	const badge: { value: ReturnType<typeof useBadge> } = { value: undefined };
-	const replaceEntry = vi.fn<AdminPluginApi["replaceEntry"]>((write) => write(UPDATED_AT));
+	const replaceEntry = vi.fn<AdminPluginApi["replaceEntry"]>((write) => write(ENTRY_VERSION));
 	const operations = {
 		...revisions,
 		restore: (input: object, options: { dryRun?: boolean } = {}) =>
@@ -154,7 +157,7 @@ export function openHistory(
 	};
 	onTestFinished(close);
 	move(context);
-	return { badge, close, move, onClose, replaceEntry };
+	return { badge, close, move, onClose, queryClient, replaceEntry };
 }
 
 /** 오른쪽 목록의 줄. */

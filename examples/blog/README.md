@@ -36,6 +36,8 @@ and paste the generated random value into `MONTI_SECRET`. If you use a database 
 
 ### 3. Run a live-style local site with a first post
 
+When upgrading an existing site to the entry-version storage, stop old Monti server processes, apply the new migrations, then start the new release. Do not let an older Monti binary write to the upgraded database.
+
 First apply the checked-in migrations, create the administrator (the command asks for a password in an interactive terminal), then create a post:
 
 ```sh
@@ -44,10 +46,10 @@ pnpm exec monti admin create --email you@example.com
 pnpm exec monti entries create --input '{"collection":"post","locale":"ko","slug":"hello","fields":{"title":"Hello Monti","summary":"First post"}}'
 ```
 
-Copy the `id` and `updated_at` from the newly created draft JSON into `POST_ID` and `DRAFT_UPDATED_AT` below. The post has no published copy yet, so pass `expected_published: null` explicitly. Publish before building: the build reads the database to draw the home page and post list. If the version has changed, review the latest draft instead of automatically retrying.
+Copy the `id` and `version` from the newly created draft JSON into `POST_ID` and `DRAFT_VERSION` below. The post has no published copy yet (`published_version: null`), so pass `expected_published_version: null` explicitly. Publish before building: the build reads the database to draw the home page and post list. If the version has changed, review the latest draft instead of automatically retrying.
 
 ```sh
-pnpm exec monti entries publish --input '{"id":"POST_ID","locale":"ko","expected_updated_at":"DRAFT_UPDATED_AT","expected_published":null}'
+pnpm exec monti entries publish --input '{"id":"POST_ID","locale":"ko","expected_version":"DRAFT_VERSION","expected_published_version":null}'
 pnpm build
 pnpm start --hostname 127.0.0.1
 ```

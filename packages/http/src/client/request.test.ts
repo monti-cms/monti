@@ -222,8 +222,8 @@ it("HTTP-CLI-10 발행(`publish`) 같은 고유 액션은 입력에 `id`가 있�
 	await client.entries.publish({
 		id: "entry-1",
 		locale: "ko",
-		expected_updated_at: "2026-12-01T00:00:00.000Z",
-		expected_published: null,
+		expected_version: "v1:1:1",
+		expected_published_version: null,
 	});
 	const [req] = calls;
 	// HTTP-CLI-10.1
@@ -236,8 +236,8 @@ it("HTTP-CLI-10 발행(`publish`) 같은 고유 액션은 입력에 `id`가 있�
 	expect(JSON.parse(String(req.body))).toEqual({
 		id: "entry-1",
 		locale: "ko",
-		expected_updated_at: "2026-12-01T00:00:00.000Z",
-		expected_published: null,
+		expected_version: "v1:1:1",
+		expected_published_version: null,
 	});
 });
 

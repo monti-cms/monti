@@ -65,6 +65,8 @@ function makeEntry(id: string, locales: Entry["locales"], sourceLocale = "ko"): 
 		slug: id,
 		published_at: null,
 		published_updated_at: null,
+		version: "v1:1:1",
+		published_version: null,
 		created_at: now,
 		updated_at: now,
 		locales,

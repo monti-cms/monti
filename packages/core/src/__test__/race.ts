@@ -86,13 +86,16 @@ export function holdingAfter<DB>(db: Kysely<DB>, pattern: RegExp, hold: () => Pr
 	return db.withPlugin({
 		transformQuery({ node, queryId }) {
 			if (armed && pattern.test(executor.compileQuery(node, queryId).sql)) {
-				armed = false;
 				held.add(queryId.queryId);
 			}
 			return node;
 		},
 		async transformResult({ result, queryId }) {
-			if (held.delete(queryId.queryId)) await hold();
+			// 합집합·CTE의 하위 문장은 SQL 조립 때만 변환될 수 있다. 실제 실행 결과가 돌아온 첫 문장에서만 멈춘다.
+			if (held.delete(queryId.queryId) && armed) {
+				armed = false;
+				await hold();
+			}
 			return result;
 		},
 	});

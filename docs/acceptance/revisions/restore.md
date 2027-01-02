@@ -4,7 +4,7 @@
 
 | 기능 | 하는 일 | 주요 거절 |
 |---|---|---|
-| 기본 복원 (`revisions.restore`, `write`) | 선택한 이력의 슬러그·필드·본문을 현재 활성 글의 **작업본(draft)** 에만 복원한다(발행본 유지, `dryRun` 롤백 지원, `expected_updated_at` 동시 수정 보호 지원) | 잘못된 UUID·날짜 형식 `BAD_REQUEST`, 없는 이력·휴지통 글·사라진 원글/언어/컬렉션 `NOT_FOUND`, `expected_updated_at` 불일치 `CONFLICT`, 유지할 현재 작업본 본문 자체가 유효하지 않으면 `BAD_REQUEST` |
+| 기본 복원 (`revisions.restore`, `write`) | 선택한 이력의 슬러그·필드·본문을 현재 활성 글의 **작업본(draft)** 에만 복원한다(발행본 유지, `dryRun` 롤백 지원, `expected_version` 동시 수정 보호 지원) | 잘못된 UUID·버전 형식 또는 이전 날짜 기반 비교 키 `BAD_REQUEST`, 없는 이력·휴지통 글·사라진 원글/언어/컬렉션 `NOT_FOUND`, `expected_version` 불일치 `CONFLICT`, 유지할 현재 작업본 본문 자체가 유효하지 않으면 `BAD_REQUEST` |
 | 스키마 · 참조 · 본문 · 슬러그 보정 | 스키마 변경이나 참조 삭제, 슬러그 충돌로 그대로 쓸 수 없는 항목은 보정·유지하고 `warnings`로 알려 준다(`dropped_field`, `incompatible_field`, `dropped_reference`, `dropped_body`, `incompatible_body`, `body_unchanged`, `slug_conflict`). `storage` 미설정 사이트에서도 미디어 참조를 정상 확인한다 | 없음 |
 | 명세 (`spec`) | `revisions.restore`를 쓰기 작업으로 `specOf`·`monti.spec()`에 노출한다 | 없음 |
 
@@ -175,10 +175,10 @@
 </details>
 
 <details>
-<summary><strong><code>REV-RST-14</code></strong> 작업본이 그사이 수정되어 기대한 수정 시각과 다르면 복원을 거절한다</summary>
+<summary><strong><code>REV-RST-14</code></strong> 작업본이 그사이 수정되어 기대한 작업본 버전과 다르면 복원을 거절한다</summary>
 
-- **전제**: 발행 이력이 있는 글의 작업본이 수정되어 현재 `updated_at`을 가지고 있다
-- **행동**: 현재 `updated_at`과 다른 유효한 ISO 8601 시각을 `expected_updated_at`으로 넣어 `revisions.restore`를 호출한다
+- **전제**: 발행 이력이 있는 글의 작업본이 수정되어 현재 `version`을 가지고 있다
+- **행동**: 현재 `version`과 다른 유효한 비교 버전 문자열을 `expected_version`으로 넣어 `revisions.restore`를 호출한다
 - **결과**:
   - `REV-RST-14.1` `code`가 `"CONFLICT"`인 `MontiError`를 던진다
   - `REV-RST-14.2` 작업본의 `slug`, `fields`, `body`가 바뀌지 않고 그대로이다
@@ -186,10 +186,10 @@
 </details>
 
 <details>
-<summary><strong><code>REV-RST-15</code></strong> 같은 수정 시각을 기대하며 복원을 동시에 두 번 실행하면 하나만 성공하고 나머지는 충돌로 거절된다</summary>
+<summary><strong><code>REV-RST-15</code></strong> 같은 작업본 버전을 기대하며 복원을 동시에 두 번 실행하면 하나만 성공하고 나머지는 충돌로 거절된다</summary>
 
-- **전제**: 발행 이력 둘(`version = 1`, `version = 2`)이 있는 글의 작업본이 현재 `updated_at`을 가지고 있다
-- **행동**: 같은 현재 `updated_at`을 `expected_updated_at`으로 넣어 두 이력의 `revisions.restore`를, 첫 번째 복원이 커밋되기 전에 두 번째 복원이 진입하도록 동시에 실행한다
+- **전제**: 발행 이력 둘(`version = 1`, `version = 2`)이 있는 글의 작업본이 현재 `version`을 가지고 있다
+- **행동**: 같은 현재 `version`을 `expected_version`으로 넣어 두 이력의 `revisions.restore`를, 첫 번째 복원이 커밋되기 전에 두 번째 복원이 진입하도록 동시에 실행한다
 - **결과**:
   - `REV-RST-15.1` 두 호출 중 정확히 하나는 성공하고 다른 하나는 `code`가 `"CONFLICT"`인 `MontiError`로 실패한다
 
@@ -226,12 +226,13 @@
 </details>
 
 <details>
-<summary><strong><code>REV-RST-19</code></strong> 잘못된 이력 ID나 날짜 형식으로는 복원할 수 없다</summary>
+<summary><strong><code>REV-RST-19</code></strong> 잘못된 이력 ID·버전 형식이나 이전 비교 키로는 복원할 수 없다</summary>
 
 - **전제**: 발행 이력 한 건이 있다
-- **행동**: `{ id: "not-a-uuid" }`과 `{ id: 유효한 ID, expected_updated_at: "not-a-date" }`로 `revisions.restore`를 호출한다
+- **행동**: `{ id: "not-a-uuid" }`과 `{ id: 유효한 ID, expected_version: "not-a-version" }`, 그리고 이전 `expected_updated_at`을 명시한 입력(새 `expected_version`을 함께 지정한 경우와 아닌 경우)으로 `revisions.restore`를 호출한다
 - **결과**:
-  - `REV-RST-19.1` 두 호출 모두 `code`가 `"BAD_REQUEST"`인 `MontiError`를 던진다
+  - `REV-RST-19.1` 모든 호출은 `code`가 `"BAD_REQUEST"`인 `MontiError`를 던진다
+  - `REV-RST-19.2` 각 호출 전후 실제 작업본과 발행본이 그대로이다
 
 </details>
 

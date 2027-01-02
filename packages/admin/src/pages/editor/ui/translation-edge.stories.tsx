@@ -138,7 +138,7 @@ export const StartAfterConflict: Story = {
 			id: POST_ID,
 			locale: "en",
 			fields: { title: "Made elsewhere" },
-			expected_updated_at: made.updated_at,
+			expected_version: made.version,
 		});
 		const opened = await sincePress();
 		// ADM-TRN-16.2
@@ -717,9 +717,8 @@ export const ConfirmRereadsSource: Story = {
 		await sourceBlock("첫째 원문");
 		const rewrite = async (blocks: Block[]) => {
 			const { entries } = refreshing.elsewhere();
-			const { updated_at } = await entries.get({ id: POST_ID, locale: "ko", draft: true });
-			const expected_updated_at = updated_at;
-			await entries.update({ id: POST_ID, locale: "ko", body: { blocks }, expected_updated_at });
+			const { version: expected_version } = await entries.get({ id: POST_ID, locale: "ko", draft: true });
+			await entries.update({ id: POST_ID, locale: "ko", body: { blocks }, expected_version });
 		};
 		const contents = async () => {
 			const pane = await sourcePane();

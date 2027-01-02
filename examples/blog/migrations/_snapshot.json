@@ -1,4 +1,5 @@
 {
+	"versionStorage": 1,
 	"collections": {
 		"post": {
 			"data": [
@@ -40,7 +41,8 @@
 						"onDelete": "cascade"
 					}
 				}
-			]
+			],
+			"semantic": "{\"body\":true,\"fields\":{\"category\":{\"type\":\"relation\",\"required\":false,\"many\":false,\"to\":\"category\"},\"cover\":{\"type\":\"media\",\"required\":false,\"many\":false},\"summary\":{\"type\":\"text\",\"required\":false,\"max\":120},\"title\":{\"type\":\"text\",\"required\":true}}}"
 		},
 		"memo": {
 			"data": [
@@ -62,7 +64,8 @@
 						"onDelete": "cascade"
 					}
 				}
-			]
+			],
+			"semantic": "{\"body\":true,\"fields\":{\"title\":{\"type\":\"text\",\"required\":true}}}"
 		},
 		"category": {
 			"data": [
@@ -80,7 +83,8 @@
 						"onDelete": "cascade"
 					}
 				}
-			]
+			],
+			"semantic": "{\"body\":false,\"fields\":{\"title\":{\"type\":\"text\",\"required\":true}}}"
 		}
 	}
 }

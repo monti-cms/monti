@@ -22,6 +22,19 @@ export const migrationSchema: Schema = {
 	},
 };
 
+/** 구형 프로젝트의 합법 사용자 필드와 조건부 하위 필드. */
+export const legacyMigrationSchema: Schema = (() => {
+	const schema = structuredClone(migrationSchema);
+	const fields = schema.collections.posts.fields;
+	for (const name of ["version", "revision", "schema_epoch"]) fields[name] = { type: "text" };
+	fields.layout = {
+		type: "conditional",
+		options: {
+			one: { fields: { version: { type: "text" }, revision: { type: "text" }, schema_epoch: { type: "text" } } },
+		},
+	};
+	return schema;
+})();
 /** 물리 열 타입은 같지만 허용 값의 의미가 달라지는 새 스키마. 인용부호도 유효한 선택 값이다. */
 export function selectSchema(): Schema {
 	const next = structuredClone(migrationSchema);
@@ -49,31 +62,35 @@ export function legacySnapshotOf(schema: Schema) {
 	};
 }
 
-/** 코어의 공개 스냅샷 계약이 기록하는 정규화 저장 의미를 읽는다. */
-export function expectedComment(schema: Schema, collection: string): string {
-	const semantic = Reflect.get(snapshotOf(schema).collections[collection], "semantic");
-	return `monti:semantic:v1:${semantic}`;
+/** 코어 공개 스냅샷이 기록하는 적용 의미. */
+export function expectedSemantic(schema: Schema, collection: string): string {
+	return Reflect.get(snapshotOf(schema).collections[collection], "semantic") as string;
 }
-
-/** 실제 DB에 적용된 저장 의미는 시스템 소유 데이터 테이블 comment에 기록한다. */
-export async function semanticComment(db: Kysely<Database>, collection: string): Promise<string | null> {
-	const { rows } = await sql<{ value: string | null }>`
-		select obj_description(c.oid, 'pg_class') as value from pg_class c
-		join pg_namespace n on n.oid = c.relnamespace
-		where n.nspname = current_schema() and c.relname = ${`${collection}_data`}
-	`.execute(db);
-	return rows[0]?.value ?? null;
+export interface Metadata {
+	epoch: string;
+	semantic: string;
 }
-
-/** 실제 조회한 작업본·발행본 검토 시각을 요청값으로 옮긴다. */
+export async function registryOf(db: Kysely<Database>, collection: string): Promise<Metadata | null> {
+	const found = await sql<{
+		found: boolean;
+	}>`select to_regclass(format('%I.%I',current_schema(),'__monti_collection_versions')) is not null as found`.execute(
+		db,
+	);
+	if (!found.rows[0].found) return null;
+	const { rows } =
+		await sql<Metadata>`select epoch::text as epoch, semantic from __monti_collection_versions where collection=${collection}`.execute(
+			db,
+		);
+	return rows[0] ?? null;
+}
+export type Versioned = Entry & { version: string; published_version: string | null };
+/** 실제 조회한 작업본·발행본 검토 버전을 요청값으로 옮긴다. */
 export function reviewed(entry: Entry) {
+	const versioned = entry as Versioned;
 	return {
 		id: entry.id,
 		locale: entry.locale,
-		expected_updated_at: entry.updated_at.toISOString(),
-		expected_published:
-			entry.published_at !== null && entry.published_updated_at !== null
-				? { updated_at: entry.published_updated_at.toISOString(), published_at: entry.published_at.toISOString() }
-				: null,
+		expected_version: versioned.version,
+		expected_published_version: versioned.published_version,
 	};
 }

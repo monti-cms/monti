@@ -115,7 +115,7 @@
   - `TRF-IMP-1.1` `counts`의 생성 폴더·미디어·템플릿·글 수가 원본과 일치하고 `skipped`·`warnings`가 비어 있다
   - `TRF-IMP-1.2` `idMap`의 모든 새 ID가 대상 DB에 존재하며 폴더 계층·미디어·템플릿 본문 참조가 새 ID로 연결되어 있다
   - `TRF-IMP-1.3` 초안, 발행본(`published_at` 일치), 변경본(발행본과 최신 작업본 모두 보존) 상태와 모든 번역 언어가 원본과 같은 내용으로 조회된다
-  - `TRF-IMP-1.4` 각 복원 발행 성공 이벤트 입력의 `id`·`locale`은 새 대상 글·언어, `expected_updated_at`은 그 발행 직전 같은 대상 글·언어에 대한 `entries.update` 성공 이벤트 출력의 작업본 `updated_at`을 ISO 8601로 바꾼 값, `expected_published`는 `null`, `published_at`은 번들의 기존 발행 시각과 같다
+  - `TRF-IMP-1.4` 각 복원 발행 성공 이벤트 입력의 `id`·`locale`은 새 대상 글·언어, `expected_version`은 그 발행 직전 같은 대상 글·언어에 대한 `entries.update` 성공 이벤트 출력의 작업본 `version` 문자열, `expected_published_version`은 `null`, `published_at`은 번들의 기존 발행 시각과 같다
 
 </details>
 

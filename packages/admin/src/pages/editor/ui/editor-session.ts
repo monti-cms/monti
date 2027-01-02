@@ -1,3 +1,4 @@
+import type { QueryKey } from "@tanstack/react-query";
 import type { Entry } from "../../../data/types.ts";
 import { entryQueries } from "../../../entities/entry/api/queries.ts";
 import { trashQueries } from "../../../entities/trash/api/queries.ts";
@@ -87,13 +88,25 @@ export function createEditorSession(input: EditorSessionInput): EditorSession {
 		schedule();
 	}
 
-	/** 다시 읽는 동안 앞선 쓰기가 남아 있으면 차례를 기다린다. 쓰기보다 앞선 조회가 같은 시각의 새 발행 상태를 덮지 않게 한다. */
-	function receive(entry: Entry) {
+	/** 발행 직전에 시작한 읽기 및 이미 전달 예약된 응답을 무효로 만든다. 해당 실제 언어의 캐시만 갱신한다. */
+	async function syncPublicationQueries() {
+		const entry = state.conflict?.latestEntry ?? state.entry;
+		const prefix = [...entryQueries.all, "detail", entry.id];
+		const matches = (queryKey: QueryKey) =>
+			queryKey[3] === entry.locale || (queryKey.length === 3 && entry.source_locale === entry.locale);
+		await queryClient.cancelQueries({ queryKey: prefix, predicate: (query) => matches(query.queryKey) });
+		for (const [key] of queryClient.getQueriesData<Entry>({ queryKey: prefix })) {
+			if (matches(key)) queryClient.setQueryData(key, entry);
+		}
+	}
+
+	/** 화면이 가져온 데이터가 실제 현재 query snapshot일 때만 적용한다. 쓰기 줄을 기다린 뒤에도 다시 확인한다. */
+	function receive(entry: Entry, key: QueryKey) {
+		const current = () => queryClient.getQueryData(key) === entry;
+		if (!current()) return;
 		const read = ++reads;
-		const before = state.entry;
 		const apply = () => {
-			if (read !== reads || !attached || discarded) return;
-			if (state.entry !== before && Date.parse(entry.updated_at) <= Date.parse(state.entry.updated_at)) return;
+			if (read !== reads || !current() || !attached || discarded) return;
 			applyServerEntry(entry);
 		};
 		if (state.tasks.length > 0) void line.then(apply);
@@ -164,7 +177,7 @@ export function createEditorSession(input: EditorSessionInput): EditorSession {
 			}
 			return entry;
 		} catch (error) {
-			return await rejected(error, "update" in request ? (expected ?? state.entry.updated_at) : null);
+			return await rejected(error, "update" in request ? (expected ?? state.entry.version) : null);
 		} finally {
 			update(sendEnded);
 		}
@@ -212,6 +225,7 @@ export function createEditorSession(input: EditorSessionInput): EditorSession {
 		state: () => state,
 		update,
 		applyServerEntry,
+		syncPublicationQueries,
 		notify,
 		openSettings,
 		invalidate,

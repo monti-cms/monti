@@ -135,12 +135,12 @@
 <summary><strong><code>HTTP-CLI-10</code></strong> 발행(<code>publish</code>) 같은 고유 액션은 입력에 <code>id</code>가 있어도 <code>POST /api/&lt;리소스&gt;/&lt;액션&gt;</code> 본문으로 보낸다</summary>
 
 - **전제**: 요청을 기록하고 `200` JSON 응답을 돌려주는 커스텀 `fetch`로 `createHttpClient()`를 만들었다
-- **행동**: `{ id: "entry-1", locale: "ko", expected_updated_at: "2026-12-01T00:00:00.000Z", expected_published: null }`로 `entries.publish`를 호출한다
+- **행동**: `{ id: "entry-1", locale: "ko", expected_version: "v1:1:1", expected_published_version: null }`로 `entries.publish`를 호출한다
 - **결과**:
   - `HTTP-CLI-10.1` 요청 메서드가 `"POST"`이다
   - `HTTP-CLI-10.2` 요청 URL이 `"/api/entries/publish"`이다
   - `HTTP-CLI-10.3` `content-type` 헤더가 `"application/json"`이다
-  - `HTTP-CLI-10.4` 요청 본문 JSON이 `{ id: "entry-1", locale: "ko", expected_updated_at: "2026-12-01T00:00:00.000Z", expected_published: null }`이다
+  - `HTTP-CLI-10.4` 요청 본문 JSON이 `{ id: "entry-1", locale: "ko", expected_version: "v1:1:1", expected_published_version: null }`이다
 
 </details>
 
@@ -433,9 +433,9 @@
 <summary><strong><code>HTTP-CLI-36</code></strong> HTTP 클라이언트도 조회했던 공개본의 버전이 바뀌면 취소할 수 없다</summary>
 
 - **전제**: 로그인된 메모리 `fetch`와 실제 PostgreSQL `startMonti`+`createHttpHandler`를 연결했다. 클라이언트가 `entries.get({ id, locale, draft: true })`로 발행 글을 조회한 뒤 다른 편집기가 발행일만 변경했다.
-- **행동**: 첫 조회의 `updated_at`·`published_updated_at`·`published_at`으로 구성한 입력으로 클라이언트의 `entries.unpublish`를 호출한다.
+- **행동**: 첫 조회의 `version`·`published_version`으로 구성한 입력으로 클라이언트의 `entries.unpublish`를 호출한다.
 - **결과**:
-  - `HTTP-CLI-36.1` `POST /api/entries/unpublish` JSON 본문에 최초 조회한 ISO 8601 버전과 명시적 `id`·`locale`가 그대로 전달된다.
+  - `HTTP-CLI-36.1` `POST /api/entries/unpublish` JSON 본문에 최초 조회한 두 비교 버전 문자열과 명시적 `id`·`locale`가 그대로 전달된다.
   - `HTTP-CLI-36.2` `HttpClientError`의 `status`는 `409`, `code`는 `CONFLICT`이다.
   - `HTTP-CLI-36.3` 취소 재시도 요청이 없다.
   - `HTTP-CLI-36.4` 실제 DB의 최신 발행본과 작업본이 그대로이다.

@@ -15,7 +15,7 @@ import {
 } from "@monti-cms/core";
 import { type ControlledTransaction, type Kysely, sql } from "kysely";
 import { CliError } from "../parse/error";
-import { listMigrationFiles } from "./files";
+import { listMigrationFiles, needsVersionMigration } from "./files";
 
 /** 사용자 프로젝트의 `.sql` 마이그레이션을 `migrations` 테이블에 기록하는 출처. */
 const projectSource = "project";
@@ -63,6 +63,12 @@ type SourceSteps = readonly [string, readonly Migration[]];
 export async function runMigrations(options: RunOptions): Promise<string[]> {
 	if (options.project.config.dev === true) {
 		throw new CliError(1, "개발 서버 설정(dev: true)으로는 운영 마이그레이션을 적용할 수 없다");
+	}
+	if (await needsVersionMigration(options.dir)) {
+		throw new CliError(
+			1,
+			"기존 컬렉션에 글 버전 저장용 SQL이 필요하다. monti migrate generate --dry-run으로 확인한 뒤 monti migrate generate로 생성해야 한다.",
+		);
 	}
 	return options.dryRun === true ? tryMigrations(options) : applyMigrations(options);
 }

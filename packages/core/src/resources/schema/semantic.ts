@@ -1,7 +1,4 @@
-import { sqlName, sqlString } from "../../db/sql-text";
 import type { CollectionSchema, FieldSchema, ValueFieldSchema } from "../../engine/types";
-
-const marker = "monti:semantic:v1:";
 
 /** 표시 정보와 순서를 빼고, 저장·발행 검증에 관여하는 필드의 의미만 남긴다. */
 function valueMeaning(field: ValueFieldSchema): object {
@@ -46,19 +43,39 @@ export function semanticOf(collection: CollectionSchema): string {
 	return JSON.stringify({ body: collection.body === true, fields: fieldsMeaning(collection.fields) });
 }
 
-/** 적용 당시의 의미를 읽는다. 알 수 없는 기존 주석은 최초 기준이 없는 DB로 처리한다. */
-export function semanticFromComment(comment: string | null): string | undefined {
-	if (comment === null || !comment.startsWith(marker)) return undefined;
-	const semantic = comment.slice(marker.length);
-	try {
-		const value: unknown = JSON.parse(semantic);
-		return value !== null && typeof value === "object" && !Array.isArray(value) ? semantic : undefined;
-	} catch {
-		return undefined;
-	}
+interface MeaningField {
+	type: string;
+	many?: boolean;
+	to?: string;
+	options?: Record<string, Record<string, MeaningField>> | string[];
+}
+interface Meaning {
+	body: boolean;
+	fields: Record<string, MeaningField>;
 }
 
-/** 기본 컬렉션 marker를 보존하기 위해 데이터 테이블에만 적용된 저장 의미를 기록한다. */
-export function recordSemantic(collection: string, semantic: string): string {
-	return `comment on table ${sqlName(`${collection}_data`)} is ${sqlString(marker + semantic)}`;
+/** 이전 필드의 저장 경로와 표현을 모두 보존하는지 판정한다. 검증 규칙은 저장 표현과 분리한다. */
+function retainedFields(previous: Record<string, MeaningField>, next: Record<string, MeaningField>): boolean {
+	return Object.entries(previous).every(([key, field]) => {
+		const current = Object.hasOwn(next, key) ? next[key] : undefined;
+		if (current === undefined || field.type !== current.type || field.many !== current.many || field.to !== current.to)
+			return false;
+		if (field.type !== "conditional") return true;
+		const branches = field.options as Record<string, Record<string, MeaningField>>;
+		const additions = current.options as Record<string, Record<string, MeaningField>>;
+		return Object.entries(branches).every(
+			([branch, fields]) => Object.hasOwn(additions, branch) && retainedFields(fields, additions[branch]),
+		);
+	});
+}
+
+/** 제거·표현/대상/경로 재해석이면 새 세대가 필요하다. 호환 추가 및 required/max/enum만 바뀌면 기존 세대다. */
+export function invalidatesEpoch(previousSemantic: string, nextSemantic: string): boolean {
+	try {
+		const previous = JSON.parse(previousSemantic) as Meaning;
+		const next = JSON.parse(nextSemantic) as Meaning;
+		return (previous.body && !next.body) || !retainedFields(previous.fields, next.fields);
+	} catch {
+		return true;
+	}
 }

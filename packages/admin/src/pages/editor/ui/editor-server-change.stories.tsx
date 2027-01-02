@@ -75,8 +75,8 @@ function scene(id: string, failure?: "stale" | "unchanged", changeAfter?: "publi
 						return base.entries.get(input);
 					},
 					update: (input) => {
-						if ("id" in input && input.id === id && input.expected_updated_at !== undefined) {
-							updates.push(input.expected_updated_at);
+						if ("id" in input && input.id === id && input.expected_version !== undefined) {
+							updates.push(input.expected_version);
 							// 동시 수정 거절 후 기존 비교창이 최신본을 읽는 경우에만 읽기를 허용한다.
 							if (failure === "stale") allowReads = true;
 						}
@@ -221,7 +221,7 @@ export const PublishedRefreshFailureConflict: Story = {
 		const dialog = within(await body.findByRole("dialog", {}, { timeout: 8_000 }));
 		await waitFor(() => expect(dialog.getByText("내 미저장 제목")).toBeVisible());
 		await expect(dialog.getByText("다른 세션 제목")).toBeVisible();
-		await expect(failedRefresh.updates()).toEqual([original.updated_at]);
+		await expect(failedRefresh.updates()).toEqual([original.version]);
 		await expect((await failedRefresh.read()).fields).toMatchObject({
 			title: "다른 세션 제목",
 			summary: "다른 세션 요약",
@@ -245,7 +245,7 @@ export const PublishedRefreshFailureAutosave: Story = {
 		await editTitle(canvasElement, "자동 저장 제목");
 		await expect(canvas.getByRole("textbox", { name: "제목" })).toHaveValue("자동 저장 제목");
 		await waitFor(() => expect(isSaved(canvasElement)).toBe(true), { timeout: 8_000 });
-		await expect(unchangedRefresh.updates()).toEqual([original.updated_at]);
+		await expect(unchangedRefresh.updates()).toEqual([original.version]);
 		const saved = await unchangedRefresh.read();
 		await expect(saved.fields).toEqual({ ...original.fields, title: "자동 저장 제목" });
 		await expect(saved.body).toEqual(original.body);
@@ -281,8 +281,8 @@ export const SidePublishedRefreshFailure: Story = {
 					return sideClient.entries.get(input);
 				},
 				update: async (input) => {
-					if ("id" in input && input.id === TAG_ID && input.expected_updated_at !== undefined)
-						sideUpdates.push(input.expected_updated_at);
+					if ("id" in input && input.id === TAG_ID && input.expected_version !== undefined)
+						sideUpdates.push(input.expected_version);
 					return sideClient.entries.update(input);
 				},
 			},
@@ -300,7 +300,7 @@ export const SidePublishedRefreshFailure: Story = {
 		await userEvent.type(name, "자동 저장 이름");
 		await expect(name).toHaveValue("자동 저장 이름");
 		await waitFor(() => expect(isPanelSaved(canvasElement)).toBe(true), { timeout: 5_000 });
-		await expect(sideUpdates).toEqual([original.updated_at]);
+		await expect(sideUpdates).toEqual([original.version]);
 		await expect((await sideClient.entries.get({ id: TAG_ID, locale: "ko", draft: true })).fields).toEqual({
 			name: "자동 저장 이름",
 		});

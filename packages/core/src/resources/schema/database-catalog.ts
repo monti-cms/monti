@@ -1,8 +1,8 @@
 import { type QueryExecutorProvider, sql } from "kysely";
+import { collectionVersionsTable, markedCollections } from "../../db/revision-storage";
 import { fixedDataColumns } from "../../engine/schema-file";
-import { collectionMarker, fixedRelsColumns } from "./collection-tables";
+import { fixedRelsColumns } from "./collection-tables";
 import type { ColumnSpec } from "./columns";
-import { semanticFromComment } from "./semantic";
 import type { CollectionSnapshot, SchemaSnapshot } from "./snapshot";
 
 /** 카탈로그에서 읽은 열 하나: `format_type` 표기의 타입과, 단일 열 외래 키가 없으면 `null`인 참조. */
@@ -10,16 +10,6 @@ interface CatalogColumn {
 	name: string;
 	type: string;
 	references: NonNullable<ColumnSpec["references"]> | null;
-}
-
-/** 연결의 현재 스키마(`current_schema()`)에서 컬렉션 주석이 달린 테이블 이름들. */
-async function collectionsInDatabase(db: QueryExecutorProvider): Promise<string[]> {
-	const { rows } = await sql<{ name: string }>`
-		select c.relname as name
-		from pg_class c join pg_namespace n on n.oid = c.relnamespace
-		where n.nspname = current_schema() and c.relkind = 'r' and obj_description(c.oid, 'pg_class') = ${collectionMarker}
-	`.execute(db);
-	return rows.map((row) => row.name);
 }
 
 function columnOf({ name, type, references }: CatalogColumn): ColumnSpec {
@@ -50,30 +40,20 @@ async function columnsInDatabase(
 	return rows.filter((row) => !fixed.includes(row.name)).map(columnOf);
 }
 
-/** 데이터 테이블의 저장 의미는 현재 스키마의 카탈로그에서만 읽는다. */
-async function semanticInDatabase(db: QueryExecutorProvider, table: string): Promise<string | undefined> {
-	const { rows } = await sql<{ comment: string | null }>`
-		select obj_description(c.oid, 'pg_class') as comment
-		from pg_class c join pg_namespace n on n.oid = c.relnamespace
-		where n.nspname = current_schema() and c.relname = ${table} and c.relkind = 'r'
-	`.execute(db);
-	return semanticFromComment(rows[0]?.comment ?? null);
-}
-
 /** DB에 있는 컬렉션 테이블의 스냅샷: 컬렉션마다 `_data`·`_rels` 테이블에서 고정 열을 뺀 열들. */
 export async function snapshotInDatabase(db: QueryExecutorProvider): Promise<SchemaSnapshot> {
 	const collections: [string, CollectionSnapshot][] = [];
-	for (const key of await collectionsInDatabase(db)) {
+	const { rows: recorded } = await sql<{ collection: string; semantic: string }>`
+		select collection,semantic from ${sql.table(collectionVersionsTable)}
+		where tableoid=to_regclass(format('%I.%I',current_schema(),${collectionVersionsTable}::text))
+	`.execute(db);
+	const meanings = new Map(recorded.map(({ collection, semantic }) => [collection, semantic]));
+	for (const key of await markedCollections(db)) {
 		const data = await columnsInDatabase(db, `${key}_data`, fixedDataColumns);
-		const semantic = await semanticInDatabase(db, `${key}_data`);
 		collections.push([
 			key,
-			{
-				data,
-				rels: await columnsInDatabase(db, `${key}_rels`, fixedRelsColumns),
-				...(semantic === undefined ? {} : { semantic }),
-			},
+			{ data, rels: await columnsInDatabase(db, `${key}_rels`, fixedRelsColumns), semantic: meanings.get(key) },
 		]);
 	}
-	return { collections: Object.fromEntries(collections) };
+	return { versionStorage: 1, collections: Object.fromEntries(collections) };
 }

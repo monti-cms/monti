@@ -75,7 +75,7 @@ beforeEach(async () => {
 	onPublish = async () => undefined;
 	t = await startAiTest([ai({ exclude: ["trash.delete"] }), notesPlugin, mailPlugin], {
 		locales: ["ko", "en"],
-		collections: { posts: { fields: {} } },
+		collections: { posts: { fields: {} }, schema_posts: { fields: { obsolete: { type: "text" } } } },
 	});
 });
 
@@ -489,16 +489,7 @@ it("AI-RUN-14 스트림 오류 시 MontiError 메시지만 전달하고 내부·
 /** 작업본·발행본을 실제로 읽어 비교할 언어와 두 버전을 정한다. */
 async function publicationReview(id: string, locale: string) {
 	const draft = await t.monti.entries.get({ id, locale, draft: true });
-	const published = await t.monti.entries.get({ id, locale });
-	return {
-		id,
-		locale,
-		expected_updated_at: draft.updated_at.toISOString(),
-		expected_published: {
-			updated_at: published.updated_at.toISOString(),
-			published_at: published.published_at?.toISOString() ?? "",
-		},
-	};
+	return { id, locale, expected_version: draft.version, expected_published_version: draft.published_version };
 }
 
 /** 같은 글의 원문과 번역 작업본·발행본을 모두 읽는다. */
@@ -509,20 +500,21 @@ async function publicationCopies(id: string) {
 }
 
 /** 영문 번역도 실제 발행한 글을 만든다. */
-async function publishedTranslation() {
-	const { id, updated_at } = await t.monti.entries.create({ collection: "posts", locale: "ko", slug: randomUUID() });
+async function publishedTranslation(collection = "posts") {
+	const entry = await t.monti.entries.create({ collection, locale: "ko", slug: randomUUID() });
+	const { id } = entry;
 	await t.monti.entries.publish({
 		id,
 		locale: "ko",
-		expected_updated_at: updated_at.toISOString(),
-		expected_published: null,
+		expected_version: entry.version,
+		expected_published_version: entry.published_version,
 	});
 	const translation = await t.monti.entries.addLocale({ id, locale: "en" });
 	await t.monti.entries.publish({
 		id,
 		locale: "en",
-		expected_updated_at: translation.updated_at.toISOString(),
-		expected_published: null,
+		expected_version: translation.version,
+		expected_published_version: translation.published_version,
 		published_at: "2026-01-01T00:00:00.000Z",
 	});
 	return id;
@@ -538,13 +530,14 @@ async function watchPublications() {
 
 it("AI-RUN-21 발행이나 취소를 승인하기 전에 글이 바뀌면 이전 승인 요청으로 실행할 수 없다", async () => {
 	await t.useDefault();
-	const spies = await watchPublications();
 	const draftId = await publishedTranslation();
 	const publishedId = await publishedTranslation();
+	const schemaId = await publishedTranslation("schema_posts");
 	const draftReview = await publicationReview(draftId, "en");
 	const publishedReview = await publicationReview(publishedId, "en");
 	const actions = ["publish", "unpublish"] as const;
-	const reviews = [draftReview, publishedReview];
+	const schemaReview = await publicationReview(schemaId, "en");
+	const reviews = [draftReview, publishedReview, schemaReview];
 	const pending = await pendingConversation(
 		actions.flatMap((action) => reviews.map((input) => ({ name: `entries_${action}`, input }))),
 	);
@@ -552,13 +545,18 @@ it("AI-RUN-21 발행이나 취소를 승인하기 전에 글이 바뀌면 이전
 		id: draftId,
 		locale: "en",
 		slug: randomUUID(),
-		expected_updated_at: draftReview.expected_updated_at,
+		expected_version: draftReview.expected_version,
 	});
 	await t.monti.entries.publish({ ...publishedReview, published_at: "2026-02-01T00:00:00.000Z" });
-	const copies = () => Promise.all([draftId, publishedId].map(publicationCopies));
+	const beforeSchema = await publicationCopies(schemaId);
+	// 코어와 같은 개발 시작 동기화 경로로 대상 필드를 제거하고 새 엔진에서 저장 승인 요청을 재개한다.
+	t.monti = await t.reopen({
+		locales: ["ko", "en"],
+		collections: { posts: { fields: {} }, schema_posts: { fields: {} } },
+	});
+	const spies = await watchPublications();
+	const copies = () => Promise.all([draftId, publishedId, schemaId].map(publicationCopies));
 	const before = await copies();
-	spies.publish.mockClear();
-	spies.unpublish.mockClear();
 	t.fake.reply(inOrder([streamReply(openaiText("검토한 뒤 글이 바뀌었어요"))]));
 	const chunks = await readAll(
 		await t.ai.run({
@@ -577,15 +575,33 @@ it("AI-RUN-21 발행이나 취소를 승인하기 전에 글이 바뀌면 이전
 		),
 		errors: chunks.flatMap((chunk) => (chunk.type === "tool-output-error" ? [chunk.errorText] : [])),
 	}).toEqual({
-		codes: Array(4).fill("CONFLICT"),
-		errors: actions.flatMap(() => ["읽어 둔 뒤 다른 수정이 먼저 저장되었다", "검토한 뒤 발행본이 바뀌었다"]),
+		codes: Array(actions.length * reviews.length).fill("CONFLICT"),
+		errors: actions.flatMap(() => [
+			"읽어 둔 뒤 다른 수정이 먼저 저장되었다",
+			"검토한 뒤 발행본이 바뀌었다",
+			"읽어 둔 뒤 다른 수정이 먼저 저장되었다",
+		]),
 	});
 	// AI-RUN-21.3
-	expect(await statesOf(pending.id)).toEqual(Array(4).fill("output-error"));
+	expect(await statesOf(pending.id)).toEqual(Array(actions.length * reviews.length).fill("output-error"));
 	// AI-RUN-21.4
-	expect(await copies()).toEqual(before);
+	expect({
+		copies: await copies(),
+		schemaDates: before[2]?.map(({ updated_at, published_at, published_updated_at }) => ({
+			updated_at,
+			published_at,
+			published_updated_at,
+		})),
+	}).toEqual({
+		copies: before,
+		schemaDates: beforeSchema.map(({ updated_at, published_at, published_updated_at }) => ({
+			updated_at,
+			published_at,
+			published_updated_at,
+		})),
+	});
 	// AI-RUN-21.5
-	expect(spies.publish.mock.calls.length + spies.unpublish.mock.calls.length).toBe(4);
+	expect(spies.publish.mock.calls.length + spies.unpublish.mock.calls.length).toBe(actions.length * reviews.length);
 });
 
 it("AI-RUN-22 예전 방식으로 저장된 승인 요청에 확인한 글 버전이 없으면 승인해도 실행하지 않는다", async () => {
@@ -594,13 +610,24 @@ it("AI-RUN-22 예전 방식으로 저장된 승인 요청에 확인한 글 버�
 	const id = await publishedTranslation();
 	const review = await publicationReview(id, "en");
 	const actions = ["publish", "unpublish"] as const;
-	const missing = ["locale", "expected_updated_at", "expected_published"] as const;
-	// 저장본에 언어만 없거나, 작업본 버전만 없거나, 발행본 버전만 없는 경우를 모두 만든다.
-	const legacy = missing.map((key) => {
-		const input: Partial<typeof review> = { ...review };
-		delete input[key];
-		return input;
-	});
+	const missing = ["locale", "expected_version", "expected_published_version"] as const;
+	const draft = await t.monti.entries.get({ id, locale: "en", draft: true });
+	const live = await t.monti.entries.get({ id, locale: "en" });
+	if (live.published_at === null) throw new Error("발행본이 없다");
+	const dates = {
+		expected_updated_at: draft.updated_at.toISOString(),
+		expected_published: { updated_at: live.updated_at.toISOString(), published_at: live.published_at.toISOString() },
+	};
+	// 새 필수 입력 누락, 구 날짜 기반 입력만, 그리고 구·신 키 동봉을 모두 저장한다.
+	const legacy = [
+		...missing.map((key) => {
+			const input: Partial<typeof review> = { ...review };
+			delete input[key];
+			return input;
+		}),
+		{ id, locale: "en", ...dates },
+		{ ...review, ...dates },
+	];
 	const conversation = await t.ai.conversations.create();
 	const parts = actions.flatMap((action) =>
 		legacy.map((input) => ({
@@ -632,15 +659,19 @@ it("AI-RUN-22 예전 방식으로 저장된 승인 요청에 확인한 글 버�
 		),
 		errors: chunks.flatMap((chunk) => (chunk.type === "tool-output-error" ? [chunk.errorText] : [])),
 	}).toEqual({
-		codes: Array(6).fill("BAD_REQUEST"),
-		errors: actions.flatMap(() => missing.map((key) => expect.stringContaining(key))),
+		codes: Array(parts.length).fill("BAD_REQUEST"),
+		errors: actions.flatMap(() => [
+			...missing.map((key) => expect.stringContaining(key)),
+			expect.stringMatching(/\S/),
+			expect.stringMatching(/\S/),
+		]),
 	});
 	// AI-RUN-22.2
-	expect(await statesOf(conversation.id)).toEqual(Array(6).fill("output-error"));
+	expect(await statesOf(conversation.id)).toEqual(Array(parts.length).fill("output-error"));
 	// AI-RUN-22.3
 	expect(await publicationCopies(id)).toEqual(before);
 	// AI-RUN-22.4
 	expect(actions.map((action) => spies[action].mock.calls)).toEqual(actions.map(() => legacy.map((input) => [input])));
 	// AI-RUN-22.5
-	expect(spies.publish.mock.calls.length + spies.unpublish.mock.calls.length).toBe(6);
+	expect(spies.publish.mock.calls.length + spies.unpublish.mock.calls.length).toBe(parts.length);
 });

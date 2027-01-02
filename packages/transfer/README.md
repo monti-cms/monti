@@ -26,6 +26,7 @@ const monti = await startMonti({ db, schema, config });
 ```ts
 import { dataOf } from "@monti-cms/transfer";
 
+// Entry concurrency versions are not included in the bundle; import uses fresh target DB versions.
 const bundle = await dataOf(monti).export({ collections: ["posts"] });
 
 // Preview import inside a rolled-back transaction

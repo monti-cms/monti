@@ -109,8 +109,8 @@ export function PublishedEntryView({
 			{publishedEntry.body ? (
 				<BodyEditor
 					// 본문 편집기는 처음 받은 문서만 그린다. 보는 동안 다른 곳(Monti · 다른 탭)에서 다시 발행해 발행본이 바뀌면 새로 연다.
-					// 발행본은 발행할 때의 작업본 `updated_at`을 물려받으므로(core `publishEntry`), 내용이 바뀐 발행이면 이 값도 바뀐다.
-					key={publishedEntry.updated_at}
+					// 발행본 내용이나 저장 의미가 바뀌면 새 사본 버전을 사용한다.
+					key={publishedEntry.version}
 					doc={publishedEntry.body}
 					blockLinks={blockLinks}
 					readOnly

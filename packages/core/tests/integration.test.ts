@@ -18,9 +18,11 @@ import {
 	type MontiConfig,
 	MontiError,
 	type MontiEvent,
+	makeEntryVersion,
 	migrate,
 	migrateMonti,
 	type Plugin,
+	parseEntryVersion,
 	planSchemaDiff,
 	type ReadContext,
 	removeLooseFiles,
@@ -472,7 +474,8 @@ async function evolveOnDev(dev: Stack, seeded: Seeded) {
 	const { id } = seeded.published;
 	const { memberId } = seeded;
 	expect(await dev.monti.schema.update(AFTER)).toEqual(AFTER);
-	await expectExistingConverted(dev, seeded.published);
+	const draft = await dev.monti.entries.get({ id, draft: true });
+	expect(draft.fields).toEqual(CONVERTED);
 	const fields = {
 		title: "스키마 진화",
 		code: "A-42",
@@ -530,25 +533,21 @@ async function evolveProduction(old: Stack): Promise<Stack> {
 	return { ...old, monti };
 }
 
-/** 의미가 바뀐 글의 두 사본은 값이 같은 규칙으로 변환되고 수정 시각이 앞으로 이동하며 기존 발행 상태와 나머지 값은 유지된다. */
-async function expectExistingConverted(stack: Stack, existing: Entry): Promise<Entry> {
+/** 마이그레이션 직후 기존 글: 초안과 발행본이 개발 서버와 같은 값으로 바뀌고, 발행본은 발행 시각·슬러그와 함께 남는다. */
+async function expectExistingConverted(prod: Stack, existing: Entry): Promise<Entry> {
 	const { id } = existing;
-	const draft = await stack.monti.entries.get({ id, draft: true });
-	const published = await stack.monti.entries.get({ id });
-	if (existing.published_updated_at === null || published.published_updated_at === null) {
-		throw new Error("발행본의 수정 시각이 없다");
-	}
-	expect(existing.published_updated_at).toEqual(existing.updated_at);
-	expect(published.updated_at.getTime()).toBeGreaterThanOrEqual(existing.updated_at.getTime() + 1);
-	expect(published.published_updated_at.getTime()).toBeGreaterThanOrEqual(existing.published_updated_at.getTime() + 1);
-	const expected = {
-		...existing,
-		fields: CONVERTED,
-		updated_at: published.updated_at,
-		published_updated_at: published.updated_at,
-	};
-	expect(draft).toEqual(expected);
-	expect(published).toEqual(expected);
+	expect((await prod.monti.entries.get({ id, draft: true })).fields).toEqual(CONVERTED);
+	const published = await prod.monti.entries.get({ id });
+	const previous = parseEntryVersion(existing.version);
+	if (previous === null) throw new Error("이전 발행본 버전이 잘못되었다");
+	const {
+		rows: [current],
+	} = await sql<{
+		epoch: string;
+	}>`select epoch::text from __monti_collection_versions where collection='posts'`.execute(prod.db);
+	expect(BigInt(current.epoch)).toBeGreaterThan(previous.epoch);
+	const version = makeEntryVersion(current.epoch, previous.revision);
+	expect(published).toEqual({ ...existing, fields: CONVERTED, version, published_version: version });
 	return published;
 }
 

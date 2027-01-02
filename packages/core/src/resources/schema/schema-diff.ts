@@ -1,62 +1,69 @@
-import { copyVersionStatement } from "../../db/copy-versions";
 import { schemaChangeLockSql } from "../../db/locks";
+import {
+	collectionVersionsTable,
+	ensureLegacyStorageSql,
+	nextRevisionText,
+	publishedFromRevisionColumn,
+	revisionColumn,
+} from "../../db/revision-storage";
 import { sqlName, sqlString } from "../../db/sql-text";
 import { MontiError } from "../../engine/errors";
 import { isCollectionKey, MAX_IDENTIFIER_BYTES } from "../../engine/schema-file";
 import type { Schema } from "../../engine/types";
 import { createStatements, dropStatement } from "./collection-tables";
 import { columnDiff } from "./column-diff";
-import { recordSemantic, semanticOf } from "./semantic";
+import { invalidatesEpoch } from "./semantic";
 import { type CollectionSnapshot, type SchemaSnapshot, snapshotOf } from "./snapshot";
 
-/** 스냅샷에 없던 컬렉션: 테이블을 막 만들어 스키마가 정하는 열이 아직 없다. */
 const noColumns: CollectionSnapshot = { data: [], rels: [] };
+const registry = sqlName(collectionVersionsTable);
 
-/** 이전 스냅샷에서 SQL 문장에 들어가는 이름들: 컬렉션 키, 그 키로 만든 테이블 이름, 열 이름. */
-function namesOf(prev: SchemaSnapshot): string[] {
-	return Object.entries(prev.collections).flatMap(([key, { data, rels }]) => [
-		key,
-		`${key}_data`,
-		`${key}_rels`,
-		...[...data, ...rels].map((column) => column.name),
-	]);
-}
-
-/** 큰따옴표로 감싸 SQL에 넣어도 되는 이름인지: 비어 있지 않고, 큰따옴표·점이 없고, 식별자 한도 안이다. */
-function isAllowedName(name: string): boolean {
-	return name !== "" && !name.includes('"') && !name.includes(".") && Buffer.byteLength(name) <= MAX_IDENTIFIER_BYTES;
-}
-
-/**
- * 이전 스냅샷의 식별자를 검사하고 컬렉션 키에서 `entry`, 코어 고정 테이블 이름, `_data`·`_rels`로 끝나는 이름을 제외한다.
- * 고친 스냅샷으로 `drop table "admin"` 같은 문장을 만들지 않기 위해서다.
- */
+/** 사용자 스냅샷이 시스템의 고정 열을 변경하지 못하게 한다. */
 function isAllowedSnapshot(prev: SchemaSnapshot): boolean {
-	return namesOf(prev).every(isAllowedName) && Object.keys(prev.collections).every(isCollectionKey);
+	const allowedName = (name: string) =>
+		name !== "" && !name.includes('"') && !name.includes(".") && Buffer.byteLength(name) <= MAX_IDENTIFIER_BYTES;
+	return Object.entries(prev.collections).every(
+		([name, { data, rels }]) =>
+			isCollectionKey(name) &&
+			[name, `${name}_data`, `${name}_rels`].every(allowedName) &&
+			[...data, ...rels].every(
+				(column) =>
+					allowedName(column.name) && column.name !== revisionColumn && column.name !== publishedFromRevisionColumn,
+			),
+	);
 }
 
 function collectionDiff(key: string, prev: CollectionSnapshot, next: CollectionSnapshot): string[] {
 	return [...columnDiff(`${key}_data`, prev.data, next.data), ...columnDiff(`${key}_rels`, prev.rels, next.rels)];
 }
 
-/** 현재 스키마에 없어진 테이블을 search_path의 다른 스키마에서 대신 찾아 고치지 못하게 한다. */
-function scopeGuard(collections: readonly string[]): string[] {
-	if (collections.length === 0) return [];
-	const names = collections
-		.flatMap((key) => [key, `${key}_data`, `${key}_rels`])
+/** 이전 테이블을 다른 search_path의 같은 이름으로 대신 찾거나 다른 적용 정의를 덮어쓰지 않는다. */
+function scopeGuard(before: Map<string, CollectionSnapshot>): string {
+	const objects = [
+		collectionVersionsTable,
+		"__monti_revision_seq",
+		...[...before.keys()].flatMap((key) => [key, `${key}_data`, `${key}_rels`]),
+	]
 		.map(sqlString)
 		.join(", ");
+	const checks = [...before]
+		.filter(([, value]) => value.semantic !== undefined)
+		.map(
+			([name, old]) => `
+		if not exists (select 1 from ${registry} where collection=${sqlString(name)} and semantic=${sqlString(old.semantic as string)}) then
+			raise exception '이전 스키마 저장 의미와 DB 적용 정의가 다르다';
+		end if;`,
+		)
+		.join("\n");
 	const body = `begin
-		if exists (
-			select 1 from unnest(array[${names}]::text[]) as expected(name)
-			where to_regclass(format('%I.%I', current_schema(), expected.name)) is null
-		) then raise exception '현재 스키마에 기존 컬렉션 테이블이 없다';
-		end if;
+		if exists (select 1 from unnest(array[${objects}]::text[]) as expected(name)
+			where to_regclass(format('%I.%I',current_schema(),expected.name)) is null)
+		then raise exception '현재 스키마에 필요한 버전 저장 구조 또는 컬렉션 테이블이 없다'; end if;
+${checks}
 	end;`;
-	return [`do ${sqlString(body)}`];
+	return `do ${sqlString(body)}`;
 }
 
-/** 변경 계획: 기존 글의 버전 확인 읽기와 정리가 어긋나지 않도록 영향을 받는 기존 데이터 테이블을 먼저 잠근다. */
 interface TablePlan {
 	dropped: string[];
 	locks: string[];
@@ -64,45 +71,62 @@ interface TablePlan {
 	versions: string[];
 }
 
-/** 삭제할 컬렉션·물리 DDL·논리/물리 변경으로 영향을 받는 사본 버전·새 의미를 같은 스냅샷에서 구한다. */
-export function planTableChanges(prev: SchemaSnapshot, next: Schema): TablePlan {
-	if (!isAllowedSnapshot(prev)) {
-		throw new MontiError("BAD_REQUEST", "이전 스냅샷에 SQL 식별자나 컬렉션 키로 쓸 수 없는 이름이 있다");
+/** 컬렉션 하나의 DDL과 새 저장 의미 기록. */
+function planCollection(
+	name: string,
+	previous: CollectionSnapshot | undefined,
+	collection: CollectionSnapshot,
+	legacyStorage: boolean,
+) {
+	const ddl = collectionDiff(name, previous ?? noColumns, collection);
+	const semantic = collection.semantic as string;
+	const oldMeaning = previous?.semantic;
+	const legacy = previous !== undefined && (legacyStorage || oldMeaning === undefined);
+	const statements = [...(legacy ? [ensureLegacyStorageSql(name)] : []), ...ddl];
+	if (previous !== undefined && ddl.length === 0 && !legacy && oldMeaning === semantic)
+		return { statements, versions: [], locked: false };
+	let version: string;
+	if (oldMeaning === undefined) {
+		version = `insert into ${registry} (collection,epoch,semantic) values (${sqlString(name)},${nextRevisionText},${sqlString(semantic)})`;
+	} else {
+		const invalid = invalidatesEpoch(oldMeaning, semantic) || (ddl.length > 0 && oldMeaning === semantic);
+		version = `update ${registry} set semantic=${sqlString(semantic)}${invalid ? `, epoch=${nextRevisionText}` : ""} where collection=${sqlString(name)}`;
 	}
+	return { statements, versions: [version], locked: previous !== undefined };
+}
+
+/** 물리 변경과 현재 적용 의미를 한 계획에서 정한다. 스키마 변경은 사본 자체의 시각·버전을 고치지 않는다. */
+export function planTableChanges(prev: SchemaSnapshot, next: Schema): TablePlan {
+	if (!isAllowedSnapshot(prev))
+		throw new MontiError("BAD_REQUEST", "이전 스냅샷에 SQL 식별자나 컬렉션 키로 쓸 수 없는 이름이 있다");
 	const before = new Map(Object.entries(prev.collections));
 	const after = new Map(Object.entries(snapshotOf(next).collections));
-	const dropped = [...before.keys()].filter((key) => !after.has(key));
-	const created = [...after.keys()].filter((key) => !before.has(key));
-	const locks = [...dropped];
+	const dropped = [...before.keys()].filter((name) => !after.has(name));
+	const created = [...after.keys()].filter((name) => !before.has(name));
+	const affected = new Set(dropped);
 	const statements = [...dropped.map(dropStatement), ...created.flatMap(createStatements)];
-	const versions: string[] = [];
-	for (const [key, tables] of after) {
-		const previous = before.get(key);
-		const ddl = collectionDiff(key, previous ?? noColumns, tables);
-		statements.push(...ddl);
-		const semantic = tables.semantic ?? semanticOf(next.collections[key]);
-		if (previous !== undefined && ddl.length === 0 && previous.semantic === semantic) continue;
-		if (previous !== undefined) {
-			locks.push(key);
-			versions.push(copyVersionStatement(key));
-		}
-		versions.push(recordSemantic(key, semantic));
+	const versions = dropped.map((name) => `delete from ${registry} where collection=${sqlString(name)}`);
+	for (const [name, collection] of after) {
+		const change = planCollection(name, before.get(name), collection, prev.versionStorage !== 1);
+		statements.push(...change.statements);
+		versions.push(...change.versions);
+		if (change.locked) affected.add(name);
 	}
+	const changed = statements.length > 0 || versions.length > 0;
 	return {
 		dropped,
-		locks:
-			versions.length === 0 && statements.length === 0
-				? []
-				: [
-						...scopeGuard([...before.keys()]),
-						...locks.sort().map((key) => `lock table ${sqlName(`${key}_data`)} in access exclusive mode`),
-					],
+		locks: changed
+			? [
+					scopeGuard(before),
+					...[...affected].sort().map((name) => `lock table ${sqlName(`${name}_data`)} in access exclusive mode`),
+				]
+			: [],
 		statements,
 		versions,
 	};
 }
 
-/** 마이그레이션 CLI의 한 적용 단계: 스키마 잠금부터 버전 및 저장 의미 기록까지 같은 SQL 파일을 실행한다. */
+/** CLI 파일은 기존과 동일한 전체 계획을 한 트랜잭션에서 적용한다. */
 export function planSchemaDiff(prev: SchemaSnapshot, next: Schema): string[] {
 	const { locks, statements, versions } = planTableChanges(prev, next);
 	const plan = [...locks, ...statements, ...versions];

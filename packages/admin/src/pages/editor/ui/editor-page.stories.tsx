@@ -2,6 +2,7 @@ import type { Meta, StoryObj } from "@storybook/react-vite";
 import { useState } from "react";
 import { expect, fireEvent, fn, mocked, screen, userEvent, waitFor, within } from "storybook/test";
 import type { Doc, Entry } from "../../../data/types.ts";
+import { fixtureVersions } from "../../../fixtures/builders.ts";
 import type { Fixtures } from "../../../fixtures/scenarios.ts";
 import { type AdminClient, AdminClientError } from "../../../shared/api/client.ts";
 import { publicationReview } from "../../../shared/api/publication-review.ts";
@@ -164,13 +165,17 @@ export const DebouncedAutosave: Story = {
 	name: "ADM-EDT-3 내용을 고치면 잠시 뒤 자동으로 저장된다",
 	render: () => {
 		const { client, updates } = spyUpdates();
-		(globalThis as Record<string, unknown>).__edt3 = updates;
+		(globalThis as Record<string, unknown>).__edt3 = { client, updates };
 		// 느린 CI에서도 글자를 치는 사이나 `저장 안 됨`을 보기 전에 자동 저장이 돌지 않을 만큼 길게 둔다.
 		return <EditorHarness client={client} collection="posts" id={DRAFT_ID} autosaveDelayMs={1000} />;
 	},
 	play: async ({ canvasElement }) => {
 		const canvas = within(canvasElement);
-		const updates = (globalThis as Record<string, unknown>).__edt3 as Record<string, unknown>[];
+		const { client, updates } = (globalThis as Record<string, unknown>).__edt3 as {
+			client: AdminClient;
+			updates: Record<string, unknown>[];
+		};
+		const initial = await client.entries.get({ id: DRAFT_ID, locale: "ko", draft: true });
 		const titleInput = await canvas.findByRole("textbox", { name: "제목" });
 		await userEvent.clear(titleInput);
 		await userEvent.type(titleInput, "자동 저장 제목");
@@ -181,7 +186,7 @@ export const DebouncedAutosave: Story = {
 			expect(
 				updates.length === 1 &&
 					(updates[0]?.fields as Record<string, unknown>)?.title === "자동 저장 제목" &&
-					updates[0]?.expected_updated_at === new Date(BASE_TIME).toISOString() &&
+					updates[0]?.expected_version === initial.version &&
 					Boolean(canvas.getByText("저장됨")),
 			).toBe(true);
 		});
@@ -192,12 +197,16 @@ export const ImmediateShortcutSave: Story = {
 	name: "ADM-EDT-4 저장 버튼으로 변경된 내용을 기다리지 않고 즉시 저장한다",
 	render: () => {
 		const { client, updates } = spyUpdates();
-		(globalThis as Record<string, unknown>).__edt4 = updates;
+		(globalThis as Record<string, unknown>).__edt4 = { client, updates };
 		return <EditorHarness client={client} collection="posts" id={DRAFT_ID} autosaveDelayMs={60_000} />;
 	},
 	play: async ({ canvasElement }) => {
 		const canvas = within(canvasElement);
-		const updates = (globalThis as Record<string, unknown>).__edt4 as Record<string, unknown>[];
+		const { client, updates } = (globalThis as Record<string, unknown>).__edt4 as {
+			client: AdminClient;
+			updates: Record<string, unknown>[];
+		};
+		const initial = await client.entries.get({ id: DRAFT_ID, locale: "ko", draft: true });
 		const bodyBox = await canvas.findByRole("textbox", { name: "본문" });
 		await userEvent.click(bodyBox);
 		await userEvent.type(bodyBox, " 추가");
@@ -210,7 +219,7 @@ export const ImmediateShortcutSave: Story = {
 		// ADM-EDT-4.1
 		expect(sent.map((node) => (node.type === "text" ? node.text : "")).join("")).toContain(" 추가");
 		// ADM-EDT-4.1
-		expect(updates[0]?.expected_updated_at).toBe(new Date(BASE_TIME).toISOString());
+		expect(updates[0]?.expected_version).toBe(initial.version);
 		await waitFor(() => {
 			// ADM-EDT-4.2
 			expect(canvas.getByText("저장됨")).toBeTruthy();
@@ -1138,19 +1147,14 @@ export const ConflictLoadLatest: Story = {
 			entries: {
 				...base.entries,
 				update: async () => {
-					base.updateSnapshot((prev) => ({
-						...prev,
-						entries: prev.entries.map((e) =>
-							e.id === DRAFT_ID
-								? {
-										...e,
-										fields: { ...e.fields, title: "서버 최신 제목" },
-										body: makeDoc("서버 최신 본문"),
-										updated_at: new Date(BASE_TIME + 5_000),
-									}
-								: e,
-						),
-					}));
+					const current = await base.entries.get({ id: DRAFT_ID, locale: "ko", draft: true });
+					await base.entries.update({
+						id: DRAFT_ID,
+						locale: "ko",
+						fields: { ...current.fields, title: "서버 최신 제목" },
+						body: makeDoc("서버 최신 본문"),
+						expected_version: current.version,
+					});
 					throw new AdminClientError("CONFLICT", "충돌");
 				},
 			},
@@ -1187,7 +1191,7 @@ export const ConflictKeepMine: Story = {
 	name: "ADM-EDT-23 저장 중 동시 수정 충돌에서 내 수정본 유지를 고르면 최신 기준으로 다시 저장한다",
 	render: () => {
 		const base = seedFixtures();
-		const latestAt = new Date(BASE_TIME + 9_000);
+		let latestVersion: string | undefined;
 		const updateCalls: Record<string, unknown>[] = [];
 		let first = true;
 		const client: AdminClient = {
@@ -1198,19 +1202,22 @@ export const ConflictKeepMine: Story = {
 					updateCalls.push(input as Record<string, unknown>);
 					if (first) {
 						first = false;
-						base.updateSnapshot((prev) => ({
-							...prev,
-							entries: prev.entries.map((e) =>
-								e.id === DRAFT_ID ? { ...e, fields: { ...e.fields, title: "다른 수정" }, updated_at: latestAt } : e,
-							),
-						}));
+						const current = await base.entries.get({ id: DRAFT_ID, locale: "ko", draft: true });
+						const changed = await base.entries.update({
+							id: DRAFT_ID,
+							locale: "ko",
+							fields: { ...current.fields, title: "다른 수정" },
+							expected_version: current.version,
+						});
+						if (Array.isArray(changed)) throw new Error("한 글의 작업본이어야 한다");
+						latestVersion = changed.version;
 						throw new AdminClientError("CONFLICT", "충돌");
 					}
 					return base.entries.update(input);
 				},
 			},
 		};
-		(globalThis as Record<string, unknown>).__edt23 = { updateCalls, latestIso: latestAt.toISOString() };
+		(globalThis as Record<string, unknown>).__edt23 = { updateCalls, getLatestVersion: () => latestVersion };
 		return <EditorHarness client={client} collection="posts" id={DRAFT_ID} autosaveDelayMs={60_000} />;
 	},
 	play: async ({ canvasElement }) => {
@@ -1218,7 +1225,7 @@ export const ConflictKeepMine: Story = {
 		const body = within(document.body);
 		const bag = (globalThis as Record<string, unknown>).__edt23 as {
 			updateCalls: Record<string, unknown>[];
-			latestIso: string;
+			getLatestVersion: () => string | undefined;
 		};
 		const titleInput = await canvas.findByRole("textbox", { name: "제목" });
 		await userEvent.clear(titleInput);
@@ -1227,7 +1234,7 @@ export const ConflictKeepMine: Story = {
 		await userEvent.click(await body.findByRole("button", { name: "내 수정본 유지" }));
 		await waitFor(() => {
 			// ADM-EDT-23.1
-			expect(bag.updateCalls[1]?.expected_updated_at).toBe(bag.latestIso);
+			expect(bag.updateCalls[1]?.expected_version).toBe(bag.getLatestVersion());
 		});
 		await waitFor(() => {
 			// ADM-EDT-23.2
@@ -1465,7 +1472,7 @@ export const SerializeSequentialSaves: Story = {
 		const base = seedFixtures();
 		let active = 0;
 		let maxOverlap = 0;
-		const calls: { expected?: string; returnedIso?: string }[] = [];
+		const calls: { expected?: string; returnedVersion?: string }[] = [];
 		const client: AdminClient = {
 			...base,
 			entries: {
@@ -1473,13 +1480,13 @@ export const SerializeSequentialSaves: Story = {
 				update: async (input) => {
 					active += 1;
 					maxOverlap = Math.max(maxOverlap, active);
-					const record: { expected?: string; returnedIso?: string } = {
-						expected: "expected_updated_at" in input ? String(input.expected_updated_at) : undefined,
+					const record: { expected?: string; returnedVersion?: string } = {
+						expected: "expected_version" in input ? String(input.expected_version) : undefined,
 					};
 					calls.push(record);
 					await new Promise((resolve) => setTimeout(resolve, 100));
 					const result = await base.entries.update(input);
-					if (!Array.isArray(result)) record.returnedIso = result.updated_at;
+					if (!Array.isArray(result)) record.returnedVersion = result.version;
 					active -= 1;
 					return result;
 				},
@@ -1491,7 +1498,7 @@ export const SerializeSequentialSaves: Story = {
 	play: async ({ canvasElement }) => {
 		const canvas = within(canvasElement);
 		const bag = (globalThis as Record<string, unknown>).__edt29 as {
-			calls: { expected?: string; returnedIso?: string }[];
+			calls: { expected?: string; returnedVersion?: string }[];
 			getMaxOverlap: () => number;
 		};
 		const titleInput = await canvas.findByRole("textbox", { name: "제목" });
@@ -1504,7 +1511,7 @@ export const SerializeSequentialSaves: Story = {
 			expect(bag.calls.length === 2 && bag.getMaxOverlap() === 1).toBe(true);
 		});
 		// ADM-EDT-29.2
-		expect(bag.calls[1]?.expected).toBe(bag.calls[0]?.returnedIso);
+		expect(bag.calls[1]?.expected).toBe(bag.calls[0]?.returnedVersion);
 	},
 };
 
@@ -1804,7 +1811,10 @@ export const SideEditorPublishedRetry: Story = {
 		let failed = false;
 		const publishedTag = (fixtures: Fixtures) => {
 			const tag = fixtures.entries.find((entry) => entry.id === TAG_ID);
-			if (tag) tag.locales = { ko: "changed" };
+			if (tag) {
+				tag.locales = { ko: "changed" };
+				tag.published_version = fixtureVersions(true).published_version;
+			}
 			const published_at = new Date(BASE_TIME);
 			fixtures.publishedSnapshots[TAG_ID] = {
 				slug: "review",
@@ -1896,7 +1906,12 @@ function sideTagScene(state: "draft" | "published" | "changed") {
 				const tag = fixtures.entries.find((entry) => entry.id === TAG_ID);
 				if (!tag || state === "draft") return;
 				const published_at = new Date(BASE_TIME);
-				Object.assign(tag, { locales: { ko: state }, published_at });
+				Object.assign(tag, {
+					locales: { ko: state },
+					published_at,
+					published_updated_at: published_at,
+					published_version: fixtureVersions(true).published_version,
+				});
 				const name = state === "changed" ? "옛 이름" : "리뷰";
 				fixtures.publishedSnapshots[TAG_ID] = {
 					slug: "review",

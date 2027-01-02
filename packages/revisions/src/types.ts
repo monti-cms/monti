@@ -86,7 +86,7 @@ export interface RevisionIdInput {
 /** `revisions.restore` 입력. */
 export interface RevisionRestoreInput {
 	id: string;
-	expected_updated_at?: string;
+	expected_version?: string;
 }
 
 /** 복원 중 스키마 변경·비활성 참조·본문·슬러그 보정으로 발생한 경고. */

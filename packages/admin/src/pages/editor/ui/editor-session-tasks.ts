@@ -47,7 +47,7 @@ export function sessionTasks(core: SessionCore) {
 		if (!persisted()) return false;
 		const done = await core.enqueue("revert", async () => {
 			const { id, locale } = core.state().entry;
-			// 보내는 `expected_updated_at`은 지금처럼 보내기 직전에 읽은 작업본의 값이다.
+			// 보내는 `expected_version`은 지금처럼 보내기 직전에 읽은 작업본의 값이다.
 			const latestDraft = await client.entries.get({ id, locale, draft: true });
 			const published = await client.entries.get({ id, locale, draft: false });
 			const result = await client.entries.update({
@@ -56,7 +56,7 @@ export function sessionTasks(core: SessionCore) {
 				slug: published.slug,
 				fields: published.fields,
 				...(hasBody ? { body: published.body } : {}),
-				expected_updated_at: latestDraft.updated_at,
+				expected_version: latestDraft.version,
 			});
 			if (Array.isArray(result)) return false;
 			core.clearTimer();
@@ -127,15 +127,15 @@ export function sessionTasks(core: SessionCore) {
 	}
 
 	/**
-	 * 플러그인의 쓰기를 줄에 세우고, 돌려받은 글로 초안을 통째로 바꾼다. 앞선 저장이 끝난 뒤의 `updated_at`을 건넨다. 실패는
+	 * 플러그인의 쓰기를 줄에 세우고, 돌려받은 글로 초안을 통째로 바꾼다. 앞선 저장이 끝난 뒤의 `version`을 건넨다. 실패는
 	 * 알림으로 띄우지 않고 부른 플러그인에 그대로 돌려준다. 다른 글이나 다른 언어가 오면 초안을 건드리지 않고 거절한다.
 	 */
 	async function replaceEntry(write: PluginEntryWrite): Promise<Entry> {
 		if (!persisted())
 			throw new AdminClientError("BAD_REQUEST", "새 글이거나 다른 작업이 진행 중이면 글을 바꿀 수 없다");
 		return core.inLine("replaceEntry", async () => {
-			const { id, locale, updated_at } = core.state().entry;
-			const next = await write(updated_at);
+			const { id, locale, version } = core.state().entry;
+			const next = await write(version);
 			if (next.id !== id || next.locale !== locale) {
 				throw new AdminClientError("BAD_REQUEST", "편집 중인 글과 언어의 결과가 아니면 바꿀 수 없다");
 			}
@@ -172,7 +172,7 @@ export function sessionTasks(core: SessionCore) {
 		const conflict = core.state().conflict;
 		if (!conflict) return;
 		await core.enqueue("save", async () => {
-			const saved = await core.sendSave(conflict.latestEntry.updated_at);
+			const saved = await core.sendSave(conflict.latestEntry.version);
 			if (!saved) return null;
 			closeConflict();
 			core.notify({ kind: "resolved" });

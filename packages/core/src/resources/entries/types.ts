@@ -1,3 +1,4 @@
+import type { EntryVersion } from "../../entry-version";
 import type { Doc } from "../../rich-text/types";
 
 /** 글 한 언어·상태의 필드 값과 본문: 키별 필드 값과 리치 텍스트 본문. 본문이 없으면 `body` 키가 없다. */
@@ -15,6 +16,7 @@ export type PublicationState = "draft" | "published" | "changed";
 /**
  * 글 액션이 돌려주는 한 언어의 글: 작업본과 발행본이 같은 모양이다. 필드 값과 본문은 껍데기 없이 펼친다. `created_at`과
  * `updated_at`은 읽은 행의 시각이고, `published_updated_at`은 같은 언어의 발행본 수정 시각이다(미발행이면 null).
+ * `version`은 읽은 사본, `published_version`은 같은 언어 발행 사본(없으면 null)의 버전이다.
  * `locales`는 그 글의 언어별 발행 상태다.
  */
 export interface Entry extends EntryData {
@@ -26,6 +28,8 @@ export interface Entry extends EntryData {
 	slug: string | null;
 	published_at: Date | null;
 	published_updated_at: Date | null;
+	version: EntryVersion;
+	published_version: EntryVersion | null;
 	created_at: Date;
 	updated_at: Date;
 	locales: Record<string, PublicationState>;

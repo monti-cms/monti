@@ -41,28 +41,23 @@ const reviewed = await monti.entries.get({ id: postId, locale: "ko", draft: true
 await monti.entries.publish({
 	id: reviewed.id,
 	locale: reviewed.locale,
-	expected_updated_at: reviewed.updated_at.toISOString(),
-	expected_published:
-		reviewed.published_at === null || reviewed.published_updated_at === null
-			? null
-			: {
-					updated_at: reviewed.published_updated_at.toISOString(),
-					published_at: reviewed.published_at.toISOString(),
-				},
+	expected_version: reviewed.version,
+	expected_published_version: reviewed.published_version,
 });
 await monti.flushEvents();
 
 const { items, total } = await rev.list({ entry_id: postId, locale: "ko" });
 const detail = await rev.get({ id: items[0].id });
 
-// 롤백되는 트랜잭션으로 복원 결과와 경고 미리 확인
-const preview = await monti.dryRun((tx) => revisionsOf(tx).restore({ id: detail.id }));
+// 복원할 현재 작업본을 읽고, 같은 비교 버전으로 미리 보기와 실제 복원을 실행합니다.
+const currentDraft = await monti.entries.get({ id: detail.entry_id, locale: detail.locale, draft: true });
+const restoreInput = { id: detail.id, expected_version: currentDraft.version };
 
-// 현재 작업본(draft)에만 복원 (발행본은 그대로 유지)
-const { entry, revision, warnings } = await rev.restore({
-	id: detail.id,
-	expected_updated_at: currentDraft.updated_at.toISOString(),
-});
+// 롤백되는 트랜잭션으로 복원 결과와 경고 미리 확인
+const preview = await monti.dryRun((tx) => revisionsOf(tx).restore(restoreInput));
+
+// 현재 작업본(draft)에만 복원 (발행본 유지; 충돌 시 비교 버전을 자동으로 갱신하지 않음)
+const { entry, revision, warnings } = await rev.restore(restoreInput);
 
 // 단건 이력 삭제
 await rev.delete({ id: detail.id });

@@ -1,10 +1,13 @@
 import { sql } from "kysely";
 import { z } from "zod";
-import { copyVersionStatement } from "../../db/copy-versions";
 import { lockFolderScope } from "../../db/locks";
+import { nextRevision, publishedFromRevisionColumn, revisionColumn } from "../../db/revision-storage";
 import { MontiError } from "../../engine/errors";
 import type { WriteContext } from "../../engine/types";
 import { uuidInput } from "../_shared/input";
+import { nextUpdatedAt } from "../_shared/updated-at";
+import { guardCollectionsWrite, guardWholeSchemaWrite } from "../schema/guard";
+import { scanEntryOwners } from "./locks";
 import { isMany, type Slot, slotsOf } from "./slots";
 import { type Row, tablesOf } from "./tables";
 
@@ -22,17 +25,12 @@ interface Swap {
  * 같은 글이나 서로 다른 컬렉션의 글도 거절한다.
  */
 async function collectionOfBoth(ctx: WriteContext, input: z.infer<typeof replaceInput>): Promise<string> {
-	const found = new Map<string, { name: string; trashed: boolean }>();
-	for (const name of Object.keys(ctx.schema.collections)) {
-		const rows = await tablesOf(ctx.db)
-			.selectFrom(name)
-			.select(["id", "trashed_at"])
-			.where("id", "in", [input.from_id, input.into_id])
-			.execute();
-		for (const row of rows) found.set(String(row.id), { name, trashed: row.trashed_at !== null });
-	}
+	const { owners, schemaChanged } = await scanEntryOwners(ctx, [input.from_id, input.into_id]);
+	const found = new Map(owners.map((row) => [row.id, row]));
 	const from = found.get(input.from_id);
 	const into = found.get(input.into_id);
+	if ((from === undefined || into === undefined) && schemaChanged)
+		throw new MontiError("CONFLICT", "현재 DB의 스키마가 바뀌었다");
 	if (from === undefined || into === undefined || into.trashed) {
 		throw new MontiError("NOT_FOUND", "`from_id`와 `into_id`는 글이어야 하고 `into_id`는 활성 글이어야 한다");
 	}
@@ -154,9 +152,47 @@ interface TouchedLocale {
 	published: boolean;
 }
 
-/** 참조가 실제로 바뀐 한 글·언어의 사본 버전을 공용 규칙으로 갱신한다. */
+/** 실제 참조가 바뀐 사본 하나의 버전과 수정 시각만 갱신한다. */
+async function touchCopy(
+	ctx: WriteContext,
+	item: TouchedLocale,
+	status: "draft" | "published",
+	fromRevision?: string,
+): Promise<string> {
+	const row = await tablesOf(ctx.db)
+		.updateTable(`${item.name}_data`)
+		.set({
+			updated_at: nextUpdatedAt(),
+			[revisionColumn]: nextRevision(),
+			...(fromRevision === undefined ? {} : { [publishedFromRevisionColumn]: fromRevision }),
+		})
+		.where("entry_id", "=", item.entry_id)
+		.where("locale", "=", item.locale)
+		.where("status", "=", status)
+		.returning(revisionColumn)
+		.executeTakeFirstOrThrow();
+	return String(row[revisionColumn]);
+}
+
+/**
+ * 참조 교체 전 동기화 상태를 기억한다. 둘 다 바뀌고 동기화된 사본이면 새 작업본 revision을 발행본의 기준으로 옮긴다.
+ * 한쪽만 바뀌거나 기존 바뀜 상태이면 기준을 유지한다. 수정 시각은 실제 바뀐 각 사본에서만 증가한다.
+ */
 async function touchCopies(ctx: WriteContext, item: TouchedLocale): Promise<void> {
-	await sql.raw(copyVersionStatement(item.name, item)).execute(ctx.db);
+	const rows = await tablesOf(ctx.db)
+		.selectFrom(`${item.name}_data`)
+		.select(["status", revisionColumn, publishedFromRevisionColumn])
+		.where("entry_id", "=", item.entry_id)
+		.where("locale", "=", item.locale)
+		.execute();
+	const draft = rows.find((one) => one.status === "draft");
+	const published = rows.find((one) => one.status === "published");
+	const synced =
+		draft !== undefined &&
+		published !== undefined &&
+		String(draft[revisionColumn]) === String(published[publishedFromRevisionColumn]);
+	const nextDraft = item.draft ? await touchCopy(ctx, item, "draft") : undefined;
+	if (item.published) await touchCopy(ctx, item, "published", synced ? nextDraft : undefined);
 }
 
 /** 바뀐 행 목록을 `(컬렉션, 글, 언어)` 단위로 모아 `draft`·`published` 변경 여부를 합친다. */
@@ -177,8 +213,13 @@ function recordTouched(map: Map<string, TouchedLocale>, name: string, copy: Touc
  */
 export async function replaceReferences(input: z.infer<typeof replaceInput>, ctx: WriteContext) {
 	const swap = { to: await collectionOfBoth(ctx, input), from: input.from_id, into: input.into_id };
-	const names = (await changesOf(ctx, swap)).map((change) => change.name);
-	for (const name of [...new Set(names)].sort()) await lockFolderScope(ctx.db, name);
+	const referencing = Object.entries(ctx.schema.collections).flatMap(([name, collection]) =>
+		slotsOf(collection).some((slot) => slot.field.type === "relation" && slot.field.to === swap.to) ? [name] : [],
+	);
+	const names = [...new Set([swap.to, ...referencing])].sort();
+	for (const name of names) await lockFolderScope(ctx.db, name);
+	await guardWholeSchemaWrite(ctx);
+	await guardCollectionsWrite(ctx, names);
 	await collectionOfBoth(ctx, input);
 	const touched = new Map<string, TouchedLocale>();
 	for (const change of await changesOf(ctx, swap)) {

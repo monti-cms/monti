@@ -126,11 +126,14 @@ it("TRF-OP-1 `data.export`가 활성 폴더, 미디어 메타데이터, 템플�
 	});
 	// TRF-OP-1.2
 	expect({
-		draftPublished: byId.get(draftEntry.id)?.locales.ko.published,
-		pubPublished: byId.get(pubEntry.id)?.locales.ko.published,
+		draft: byId.get(draftEntry.id)?.locales.ko,
+		published: byId.get(pubEntry.id)?.locales.ko,
 	}).toEqual({
-		draftPublished: undefined,
-		pubPublished: { published_at: "2026-12-01T00:00:00.000Z" },
+		draft: { draft: { slug: "draft-one", fields: { title: "초안 제목" }, body: draftEntry.body } },
+		published: {
+			draft: { slug: "pub-one", fields: { title: "발행 제목" }, body: paragraphDoc("발행 본문") },
+			published: { published_at: "2026-12-01T00:00:00.000Z" },
+		},
 	});
 	// TRF-OP-1.3
 	expect(byId.get(changedEntry.id)?.locales.ko).toEqual({
@@ -427,8 +430,8 @@ it("TRF-IMP-1 `data.import`가 폴더, `mediaKeys`로 올린 미디어, 템플�
 			return {
 				id: newEntryId,
 				locale,
-				expected_updated_at: (previousUpdate?.output as Entry | undefined)?.updated_at.toISOString(),
-				expected_published: null,
+				expected_version: (previousUpdate?.output as Entry | undefined)?.version,
+				expected_published_version: null,
 				published_at: locale === "en" ? "2026-12-06T00:00:00.000Z" : "2026-12-05T00:00:00.000Z",
 			};
 		}),

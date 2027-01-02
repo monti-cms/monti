@@ -22,7 +22,7 @@
 - **타입 안전 헬퍼 (`revisionsOf`)**: `monti`, `monti.transaction`의 `tx`, `monti.dryRun`의 `tx`에서 `revisions` 리소스 클라이언트를 타입 안전하게 꺼낸다.
 - **어드민 UI 플러그인 (`./admin` · `./admin.css`)**:
   - 서버 코드를 브라우저 번들에 섞지 않도록 분리된 `./admin` 서브패스(`export default revisionsAdmin`)에서 `defineAdminPlugin({ name: "revisions", editorViews: [...] })`를 제공한다.
-  - 편집기 상단 `발행 및 글 작업` 메뉴(`발행 이력`)와 하단 상태 줄 단추(`이력` + 개수 배지)에서 진입하는 **전체 화면 이력 모드(`EditorShell`)**를 제공한다: 왼쪽 `DocumentCanvas`에서 선택한 버전을 실제 문서 타이포와 인라인 `SourceDiff`(`변경 표시` ↔ `원본 보기`)로 읽고 복원(`dryRun` 사전 경고 + `expected_updated_at` 직렬 복원)·삭제하며, 오른쪽 전체 높이 `FloatingPanel surface="inset"`에서 이력 목록을 1클릭으로 탐색한다.
+  - 편집기 상단 `발행 및 글 작업` 메뉴(`발행 이력`)와 하단 상태 줄 단추(`이력` + 개수 배지)에서 진입하는 **전체 화면 이력 모드(`EditorShell`)**를 제공한다: 왼쪽 `DocumentCanvas`에서 선택한 버전을 실제 문서 타이포와 인라인 `SourceDiff`(`변경 표시` ↔ `원본 보기`)로 읽고 복원(`dryRun` 사전 경고 + `expected_version` 직렬 복원)·삭제하며, 오른쪽 전체 높이 `FloatingPanel surface="inset"`에서 이력 목록을 1클릭으로 탐색한다.
 
 **`revisions`가 하지 않는 일**
 - 초안 저장(`entries.update`)마다 이력 생성(발행 시점 스냅샷만 기록한다).
@@ -77,7 +77,7 @@ export interface RevisionIdInput {
 
 export interface RevisionRestoreInput {
 	id: string;
-	expected_updated_at?: string;
+	expected_version?: string;
 }
 
 export type RestoreWarning =
@@ -203,7 +203,7 @@ erDiagram
 | `revisions.list` | `read` | `{ entry_id, locale?, order?, limit?, offset? }` | `ListResult<RevisionSummary>` | 잘못된 UUID·범위 밖 `limit`/`offset` `BAD_REQUEST` |
 | `revisions.get` | `read` | `{ id }` | `Revision` (`body`가 `null`이면 키 생략) | 잘못된 UUID `BAD_REQUEST`, 없는 이력 `NOT_FOUND` |
 | `revisions.delete` | `write` | `{ id }` | `void` | 잘못된 UUID `BAD_REQUEST`, 없는 이력 `NOT_FOUND` |
-| `revisions.restore` | `write` | `{ id, expected_updated_at? }` | `RestoreResult` (`{ entry, revision, warnings }`) | 잘못된 입력 `BAD_REQUEST`, 없는 이력·비활성/삭제된 원글·언어·컬렉션 `NOT_FOUND`, `expected_updated_at` 불일치 `CONFLICT` |
+| `revisions.restore` | `write` | `{ id, expected_version? }` | `RestoreResult` (`{ entry, revision, warnings }`) | 잘못된 입력 `BAD_REQUEST`, 없는 이력·비활성/삭제된 원글·언어·컬렉션 `NOT_FOUND`, `expected_version` 불일치 `CONFLICT` (이전 `expected_updated_at` 명시 시 `BAD_REQUEST`) |
 
 ### 5.1 `revisions.list` (`defineRead`)
 
@@ -247,7 +247,7 @@ erDiagram
    - `entries.update`가 던지는 DB `CONFLICT`를 `catch`하면 트랜잭션이 중단되므로 `catch`하지 않는다([core.md](core.md) 3.4절).
    - 대신 사전에 `ctx.core.entries.get({ collection: rev.collection, locale: rev.locale, slug: rev.slug, draft: true })`로 조회해 다른 활성 글(`found.id !== rev.entry_id`)이 이미 그 슬러그를 쓰고 있으면 `entries.update`에서 `slug`를 생략해 현재 작업본의 `slug`를 유지하고 `{ kind: "slug_conflict", requested: rev.slug, kept: current.slug }`를 추가한다.
 5. **작업본 반영**:
-   - `ctx.core.entries.update`에 `id: rev.entry_id`, `locale: rev.locale`, 결정된 `slug`(유지 시 생략), 보정된 `fields`, 결정된 `body`(유지 시 생략), 그리고 입력의 `expected_updated_at`(주어진 경우)을 전달해 작업본에만 저장한다.
+   - `ctx.core.entries.update`에 `id: rev.entry_id`, `locale: rev.locale`, 결정된 `slug`(유지 시 생략), 보정된 `fields`, 결정된 `body`(유지 시 생략), 그리고 입력의 `expected_version`(주어진 경우)을 전달해 작업본에만 저장한다.
    - `{ entry, revision, warnings }`를 반환한다(`revision`은 복원 기준 이력의 `RevisionSummary`).
 
 ## 6. 폴더 구조와 코드 규칙
@@ -300,11 +300,11 @@ packages/revisions/src/
   - `when(ctx)`는 저장된 글의 편집 화면(`ctx.screen === "editor"`, `ctx.entryId`가 비어 있지 않고 `"new"`가 아니며 `ctx.locale`이 있음)에서만 참을 돌려준다.
   - 편집기 상단 `발행 및 글 작업` 메뉴의 `발행 이력`과 하단 상태 줄의 `이력` 단추 양쪽에서 같은 전체 화면 이력 모드를 열고 닫는다.
   - `useBadge(api, ctx)`와 이력 화면은 같은 무한 쿼리 훅(`queryKey: ["revisions", "list", entryId, locale]`)을 공유해 캐시 모양 충돌을 막고, 배지는 첫 묶음의 `total`을 읽는다(`0` 이하는 숨김).
-  - 코어의 `onEvent`는 `entries.publish` 응답 뒤에 비동기로 이력을 기록하므로, `ctx.entry`의 발행 상태가 `"published"`로 바뀌거나 실제 공개본의 `published_at`·`published_updated_at`이 바뀌면 맨 위 이력의 `version`이 바뀔 때까지 짧게(최대 5회) 목록을 다시 조회한다.
+  - 코어의 `onEvent`는 `entries.publish` 응답 뒤에 비동기로 이력을 기록하므로(스키마 정의 변경으로 비교 버전만 바뀐 경우는 새 발행이 아니다), `ctx.entry`의 발행 상태가 `"published"`로 바뀌거나 실제 공개본의 `published_at`·`published_updated_at`이 바뀌면 맨 위 이력의 `version`이 바뀔 때까지 짧게(최대 5회) 목록을 다시 조회한다.
 - **전체 화면 이력 모드 (편집기 안 전용 보기)**:
   - 작은 팝업·모달 대신 편집기 전체 화면을 쓰는 이력 보기로 구성한다. `@monti-cms/ui` 부품만 조합해 Monti 어드민의 편집기 문법과 자연스럽게 어우러지게 설계한다.
   - 최신순 이력 목록(`revisions.list`, `order: "desc"`, `limit: 20`, 페이지네이션, 로딩·빈 상태·조회 오류 재시도, 각 줄의 시각은 `created_at`)에서 최신 이력이 자동 선택되고, 다른 이력을 고르면 문서 보기가 즉시 전환된다.
-  - 선택된 이력에 대해 `revisions.get({ id })`와 `revisions.restore({ id, expected_updated_at: context.entry?.updated_at }, { dryRun: true })`를 함께 호출한다(`dryRun` 쿼리 키에 `updated_at` 포함).
+  - 선택된 이력에 대해 `revisions.get({ id })`와 `revisions.restore({ id, expected_version: context.entry?.version }, { dryRun: true })`를 함께 호출한다(`dryRun` 쿼리 키에 `version` 포함).
   - 문서 보기에서는 `변경 표시`(현재 초안과의 차이 강조, 변경 없음 시 안내)와 `원본 보기`(스냅샷 그대로 읽기)를 전환할 수 있다. 평소 읽기 화면에는 안내 상자를 띄우지 않는다(조회·`dryRun`·실행 오류만 표시).
   - `dryRun`이 실패하면 문서 내용은 유지한 채 오류를 안내하고 복원을 막는다(`CONFLICT`는 글을 다시 열어 확인하도록 안내, 그 외는 다시 시도 제공).
   - `이 버전으로 복원`은 확인 창을 거쳐 미발행 작업본 덮어쓰기 안내(`hasUnpublishedDraft`)와 `dryRun` 보정 경고(`RestoreWarning[]`, 스키마 라벨 사용·내부 `reason` 숨김)를 복원 직전에 보여 주고, 확정 시 `api.replaceEntry(async (expectedUpdatedAt) => ...)` 안에서 `revisions.restore`를 실행해 초안으로 돌아간다. 실패 시 모드를 유지하고 초안을 건드리지 않는다.

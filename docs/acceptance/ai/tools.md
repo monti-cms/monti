@@ -44,8 +44,8 @@
 - **결과**:
   - `AI-TL-3.1` `entries_get`을 포함한 모든 도구의 입력 JSON Schema 최상위 `type`이 `"object"`이고 최상위 `anyOf`·`oneOf`가 없다
   - `AI-TL-3.2` `entries_get`의 입력 스키마 `properties`에 `collection`, `id`, `locale`, `slug`가 모두 들어 있다
-  - `AI-TL-3.3` `entries_publish`와 `entries_unpublish` 도구 입력 스키마에서 `id`, `locale`, `expected_updated_at`, `expected_published`가 모두 필수이다
-  - `AI-TL-3.4` `expected_published`는 `null` 또는 두 시각을 모두 담은 객체인 Core 입력 명세와 같다
+  - `AI-TL-3.3` `entries_publish`와 `entries_unpublish` 도구 입력 스키마에서 `id`, `locale`, `expected_version`, `expected_published_version`이 모두 필수이다
+  - `AI-TL-3.4` `expected_version`은 코어의 비교 버전 문자열, `expected_published_version`은 같은 형식의 문자열 또는 `null`로 Core 입력 명세와 같다
   - `AI-TL-3.5` 두 도구의 승인 정책은 `user-approval`이다
 
 </details>

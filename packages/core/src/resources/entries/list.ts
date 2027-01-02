@@ -1,7 +1,8 @@
 import { sql } from "kysely";
 import type { ReadContext } from "../../engine/types";
 import { collectionNames, collectionOf } from "../_shared/collection";
-import { inReadSnapshot, type ListResult, pageOf } from "../_shared/list";
+import { type ListResult, pageOf } from "../_shared/list";
+import { type CollectionVersionRow, withCollectionRead } from "../schema/guard";
 import { publicationOf, searchOf, whereOf } from "./list-filters";
 import {
 	type CheckedWhere,
@@ -12,8 +13,9 @@ import {
 	sortTargetOf,
 	type Target,
 } from "./list-input";
-import { copyJoin, copyStatus, entriesOf, selectCopies } from "./read";
-import { type Row, tablesOf } from "./tables";
+import { copyJoin, copyStatus, entryFromSnapshot } from "./read";
+import { checkSnapshotVersions, type ReadSnapshot, snapshotColumn, versionMetadata } from "./read-snapshot";
+import { tablesOf } from "./tables";
 import type { Entry, Status } from "./types";
 
 type CopyJoin = ReturnType<typeof copyJoin>;
@@ -92,71 +94,103 @@ function matching(ctx: ReadContext, name: string, plan: Plan): CopyJoin | undefi
 	return input.relation === undefined ? query : whereRelation(ctx, name, query, input.relation);
 }
 
-/** 컬렉션마다 맞는 행의 컬렉션·`id`·정렬 값을 모두 이어 붙인 조회. 맞을 수 있는 컬렉션이 없으면 undefined. */
+/** 컬렉션마다 맞는 행의 실제 언어·상태와 컬렉션·ID·정렬 값을 이어 붙인다. */
 function unionOf(ctx: ReadContext, plan: Plan) {
 	const parts = collectionNames(ctx, plan.input.collection).flatMap((name) => {
 		const query = matching(ctx, name, plan);
 		if (query === undefined) return [];
 		const collection = sql<string>`${name}::text`.as("collection");
-		return [query.select([collection, "d.entry_id as id", sql.ref(plan.sort.column).as("sort_value")])];
+		return [
+			{
+				name,
+				query: query.select([
+					collection,
+					"d.entry_id as id",
+					"d.locale",
+					"d.status",
+					sql.ref(plan.sort.column).as("sort_value"),
+				]),
+			},
+		];
 	});
-	return parts.length === 0 ? undefined : parts.reduce((all, part) => all.unionAll(part));
+	if (parts.length === 0) return undefined;
+	return {
+		names: parts.map((one) => one.name),
+		union: parts.map((one) => one.query).reduce((all, part) => all.unionAll(part)),
+	};
 }
 
-/** 페이지의 행들을 그 순서대로 돌려줄 글 모양으로 읽는다. */
-async function entriesIn(ctx: ReadContext, plan: Plan, page: Row[]): Promise<Entry[]> {
-	const found = new Map<string, Entry>();
-	for (const name of new Set(page.map((row) => String(row.collection)))) {
-		const ids = page.filter((row) => row.collection === name).map((row) => String(row.id));
-		const query = inLocale(name, copyJoin(ctx, name, plan.status), plan.input).where("e.id", "in", ids);
-		for (const entry of await entriesOf(ctx, name, await selectCopies(query).execute())) found.set(entry.id, entry);
-	}
-	return page.flatMap((row) => {
-		const entry = found.get(String(row.id));
-		return entry === undefined ? [] : [entry];
-	});
+/** 페이지로 고른 정확한 사본 키로만 글의 모든 반환값을 읽는다. */
+function detailsOf(ctx: ReadContext, names: string[], status: Status) {
+	return names
+		.map((name) =>
+			copyJoin(ctx, name, status)
+				.innerJoin("paged as page", (join) =>
+					join
+						.on("page.collection", "=", name)
+						.onRef("page.id", "=", "d.entry_id")
+						.onRef("page.locale", "=", "d.locale")
+						.onRef("page.status", "=", "d.status"),
+				)
+				.select([snapshotColumn(name, collectionOf(ctx, name), status), "page.id", "page.sort_value"]),
+		)
+		.reduce((all, part) => all.unionAll(part));
 }
 
-/** 합집합 `union`에서 전체 개수와 이번 페이지의 `(collection, id)`를 한 SQL 문으로 함께 읽는다. */
-async function pagedRows(
+/** 개수·페이지·상세 및 메타데이터를 같은 SQL 문의 스냅샷으로 읽는다. */
+async function listSnapshot(
 	ctx: ReadContext,
-	union: NonNullable<ReturnType<typeof unionOf>>,
-	input: ListInput,
-): Promise<{ page: Row[]; total: number }> {
+	plan: Plan,
+	matched: NonNullable<ReturnType<typeof unionOf>>,
+	names: string[],
+	whole: boolean,
+) {
+	const { input } = plan;
 	const { limit, offset } = pageOf(input);
-	const rows = await tablesOf(ctx.db)
-		.with("matched", () => union)
+	return tablesOf(ctx.db)
+		.with("matched", () => matched.union)
 		.with("counted", (qb) => qb.selectFrom("matched").select((eb) => eb.fn.countAll<string>().as("total")))
 		.with("paged", (qb) =>
 			qb
 				.selectFrom("matched")
-				.select(["collection", "id", "sort_value"])
+				.selectAll()
 				.orderBy("sort_value", (order) => (input.order === "asc" ? order.asc() : order.desc()).nullsLast())
 				.orderBy("id")
 				.limit(limit)
 				.offset(offset),
 		)
+		.with("hydrated", () => detailsOf(ctx, matched.names, plan.status))
 		.selectFrom("counted")
-		.leftJoin("paged", (join) => join.onTrue())
-		.select(["counted.total", "paged.collection", "paged.id"])
-		.orderBy("paged.sort_value", (order) => (input.order === "asc" ? order.asc() : order.desc()).nullsLast())
-		.orderBy("paged.id")
+		.leftJoin("hydrated", (join) => join.onTrue())
+		.select(["counted.total", "hydrated.snapshot", versionMetadata(names, whole)])
+		.orderBy("hydrated.sort_value", (order) => (input.order === "asc" ? order.asc() : order.desc()).nullsLast())
+		.orderBy("hydrated.id")
+		.$castTo<{ total: string; snapshot: ReadSnapshot | null; version_metadata: CollectionVersionRow[] }>()
 		.execute();
-	return { page: rows.filter((row) => row.id !== null), total: Number(rows[0]?.total ?? 0) };
 }
 
 /**
- * 조건에 모두 맞는 활성 글들의 발행본(`draft: true`이면 작업본)을 모든 컬렉션에서 모아 하나의 순서로 정렬하고
- * 페이지로 잘라, 자르기 전 전체 개수와 함께 돌려준다. 정렬은 `sort`(기본 `updated_at`) `order`(기본 내림차순)이고 빈 값은
- * 방향과 관계없이 마지막, 같으면 `id` 오름차순이다. 개수와 페이지를 한 SQL 문으로 읽고, 바깥 읽기 호출은 같은 스냅샷에서
- * 상세 행까지 읽어 중간 동시 변경이 섞이지 않게 한다.
+ * 조건에 맞는 모든 컬렉션의 사본들을 하나의 순서와 페이지로 읽는다. 동적 필드가 없는 컬렉션도 메타데이터는 확인한다.
  */
 export async function listEntries(input: ListInput, ctx: ReadContext): Promise<ListResult<Entry>> {
 	const plan = planOf(ctx, input);
-	return inReadSnapshot(ctx, async (snapshot) => {
-		const union = unionOf(snapshot, plan);
-		if (union === undefined) return { items: [], total: 0 };
-		const { page, total } = await pagedRows(snapshot, union, input);
-		return { items: await entriesIn(snapshot, plan, page), total };
+	const names = collectionNames(ctx, input.collection);
+	const whole = input.collection === undefined;
+	const strict = plan.status === "draft";
+	return withCollectionRead(ctx, names, whole, strict, async (preflight) => {
+		const matched = unionOf(ctx, plan);
+		if (matched === undefined) {
+			const result = await tablesOf(ctx.db).selectNoFrom(versionMetadata(names, whole)).executeTakeFirstOrThrow();
+			checkSnapshotVersions(ctx, names, whole, strict, result.version_metadata, preflight);
+			return { items: [], total: 0 };
+		}
+		const rows = await listSnapshot(ctx, plan, matched, names, whole);
+		const first = rows[0];
+		if (first === undefined) throw new Error("글 목록의 개수 행이 없다");
+		checkSnapshotVersions(ctx, names, whole, strict, first.version_metadata, preflight);
+		return {
+			items: rows.flatMap((row) => (row.snapshot === null ? [] : [entryFromSnapshot(ctx, row.snapshot)])),
+			total: Number(first.total),
+		};
 	});
 }

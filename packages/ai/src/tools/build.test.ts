@@ -165,13 +165,16 @@ it("AI-TL-3 최상위가 anyOf·oneOf인 스키마도 모든 공급자가 받는
 	const names = ["entries_publish", "entries_unpublish"] as const;
 	// AI-TL-3.3
 	expect(names.map((name) => schemas[name].required)).toEqual(
-		names.map(() => expect.arrayContaining(["id", "locale", "expected_updated_at", "expected_published"])),
+		names.map(() => expect.arrayContaining(["id", "locale", "expected_version", "expected_published_version"])),
 	);
+	const versionProps = (properties: unknown) => {
+		const input = Object(properties);
+		return { version: input.expected_version, published: input.expected_published_version };
+	};
 	// AI-TL-3.4
-	expect(names.map((name) => Object(schemas[name].properties).expected_published)).toEqual(
-		names.map(
-			(name) =>
-				Object(monti.spec().find((spec) => spec.name === name.replace("_", "."))?.input.properties).expected_published,
+	expect(names.map((name) => versionProps(schemas[name].properties))).toEqual(
+		names.map((name) =>
+			versionProps(monti.spec().find((spec) => spec.name === name.replace("_", "."))?.input.properties),
 		),
 	);
 	// AI-TL-3.5

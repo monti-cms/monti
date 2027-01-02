@@ -5,6 +5,7 @@ import { useState } from "react";
 import { expect, fn, userEvent, waitFor, within } from "storybook/test";
 import type { Entry, In } from "../../../data/types.ts";
 import { entryQueries } from "../../../entities/entry/api/queries.ts";
+import { fixtureVersions } from "../../../fixtures/builders.ts";
 import type { AdminClient } from "../../../shared/api/client.ts";
 import { type PublicationReview, publicationReview } from "../../../shared/api/publication-review.ts";
 import { ko } from "../../../shared/i18n/ko.ts";
@@ -40,7 +41,7 @@ function scene(id: string, options: { afterSave?: boolean; holdPublish?: boolean
 		return base.entries.update({
 			id,
 			locale: "ko",
-			expected_updated_at: current.updated_at,
+			expected_version: current.version,
 			fields: { ...current.fields, title: REMOTE_TITLE },
 			body: makeDoc(REMOTE_BODY),
 		});
@@ -76,6 +77,7 @@ function scene(id: string, options: { afterSave?: boolean; holdPublish?: boolean
 									...entry,
 									published_at: entry.updated_at,
 									published_updated_at: entry.updated_at,
+									published_version: fixtureVersions(true).published_version,
 									locales: { ko: "published" },
 								}
 							: entry,
@@ -159,7 +161,7 @@ export const PublishAfterSaveStale: Story = {
 		await waitFor(() =>
 			expect(saveRace.publishes()[0]).toEqual({
 				...original,
-				expected_updated_at: saveRace.saves()[0]?.entry.updated_at,
+				expected_version: saveRace.saves()[0]?.entry.version,
 			}),
 		);
 		// ADM-EDT-60.2
@@ -282,9 +284,7 @@ export const SideUnpublishDirtyStale: Story = {
 		const latest = await dirtyCancel.read();
 		await userEvent.click(dialog.getByRole("button", { name: "내 수정본 유지" }));
 		// ADM-EDT-63.2
-		await waitFor(() =>
-			expect(dirtyCancel.saves()[0]?.input).toMatchObject({ expected_updated_at: latest.updated_at }),
-		);
+		await waitFor(() => expect(dirtyCancel.saves()[0]?.input).toMatchObject({ expected_version: latest.version }));
 		// ADM-EDT-63.3
 		await waitFor(() =>
 			expect([

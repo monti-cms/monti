@@ -12,7 +12,7 @@ import { type Locator, page, userEvent } from "vitest/browser";
 
 const ID = "00000001-0000-4000-8000-000000000001";
 const NOW = "2026-12-31T00:00:00.000Z";
-const PUBLISHED_VERSION = "2026-12-30T00:00:00.000Z";
+const PUBLISHED_UPDATED_AT = "2026-12-30T00:00:00.000Z";
 type WireEntry = Awaited<ReturnType<HttpAdminClient["entries"]["get"]>>;
 
 /** 원문이 따로 있는 번역 글로 열 때의 원문 본문과, 원문 블록 `id`에 이어진 번역 블록 `id`. */
@@ -63,9 +63,11 @@ function postServer(draft: readonly Block[], published?: readonly Block[], trans
 		folder_id: null,
 		slug: "first",
 		published_at: published ? NOW : null,
-		published_updated_at: published ? PUBLISHED_VERSION : null,
-		created_at: published ? PUBLISHED_VERSION : NOW,
+		published_updated_at: published ? PUBLISHED_UPDATED_AT : null,
+		created_at: published ? PUBLISHED_UPDATED_AT : NOW,
 		updated_at: NOW,
+		version: "v1:1:2",
+		published_version: published ? "v1:1:1" : null,
 		locales: { ko: "draft", [locale]: published ? "changed" : "draft" },
 		fields: { title: "첫 글" },
 		body: { blocks: [...draft] },
@@ -77,9 +79,14 @@ function postServer(draft: readonly Block[], published?: readonly Block[], trans
 		slug: "source",
 		published_at: null,
 		published_updated_at: null,
+		version: "v1:1:3",
+		published_version: null,
 		body: { blocks: [...(translated?.source ?? [])] },
 	};
+	let revision = 3;
+	const nextVersion = () => `v1:1:${++revision}`;
 	const touch = () => {
+		post.version = nextVersion();
 		post.updated_at = new Date(Date.parse(post.updated_at) + 1000).toISOString();
 		return { ...post };
 	};
@@ -93,7 +100,12 @@ function postServer(draft: readonly Block[], published?: readonly Block[], trans
 		[`GET /entries/${ID}`]: (query) => {
 			if (translated && query.get("locale") !== "en") return source;
 			if (query.get("draft") === "true" || post.published_updated_at === null) return post;
-			return { ...post, updated_at: post.published_updated_at, body: publishedBody };
+			return {
+				...post,
+				version: post.published_version ?? post.version,
+				updated_at: post.published_updated_at,
+				body: publishedBody,
+			};
 		},
 		[`PATCH /entries/${ID}`]: (_query, { body }) => {
 			if (body) {
@@ -107,6 +119,7 @@ function postServer(draft: readonly Block[], published?: readonly Block[], trans
 			publishes.push(input);
 			post.published_at ??= NOW;
 			post.published_updated_at = post.updated_at;
+			post.published_version = nextVersion();
 			publishedBody = post.body;
 			post.locales = { ...post.locales, [locale]: "published" };
 			return { ...post };

@@ -62,9 +62,10 @@ async function scene(holdFirst = false) {
 		},
 	});
 	session.attach();
-	const observer = new QueryObserver(queryClient, entryQueries.detail(client, PUBLISHED_ID, "ko"));
+	const detail = entryQueries.detail(client, PUBLISHED_ID, "ko");
+	const observer = new QueryObserver(queryClient, detail);
 	const unsubscribe = observer.subscribe((result) => {
-		if (result.data) session.receive(result.data);
+		if (result.data) session.receive(result.data, detail.queryKey);
 	});
 	const refresh = async () => {
 		await observer.refetch();
@@ -75,7 +76,7 @@ async function scene(holdFirst = false) {
 		const result = await base.entries.update({
 			id: PUBLISHED_ID,
 			locale: "ko",
-			expected_updated_at: latest.updated_at,
+			expected_version: latest.version,
 			fields: { ...latest.fields, title: "다른 편집기 제목", summary: "다른 편집기 요약" },
 			body: makeDoc("다른 편집기 본문"),
 		});
@@ -90,6 +91,11 @@ async function scene(holdFirst = false) {
 		refresh,
 		otherEdit,
 		otherPublish,
+		changeSchema: async () => {
+			const schema = await base.schema.get();
+			delete schema.collections.posts.fields.cover;
+			await base.schema.update({ collections: schema.collections });
+		},
 		saves,
 		publishes,
 		unpublishes,
@@ -153,7 +159,7 @@ it("회귀: 저장 응답보다 먼저 자기 작업본이 다시 조회되어�
 		sc.release();
 		await Promise.all([first, second, publishing]);
 		expect({ requests: sc.publishes, title: (await sc.read(false)).fields.title, notices: sc.notices }).toEqual({
-			requests: [{ ...review, expected_updated_at: sc.saves[1]?.updated_at }],
+			requests: [{ ...review, expected_version: sc.saves[1]?.version }],
 			title: "두 번째 자기 저장",
 			notices: ["published"],
 		});
@@ -210,14 +216,44 @@ it("회귀: 내 저장 뒤 다른 편집기가 공개본을 재발행하면 처�
 		const done = await sc.session.unpublish(review);
 		expect({
 			done,
-			request: sc.unpublishes[0]?.expected_published,
+			request: sc.unpublishes[0]?.expected_published_version,
 			publicEntry: await sc.read(false),
 			notices: sc.notices,
 		}).toEqual({
 			done: false,
-			request: review.expected_published,
+			request: review.expected_published_version,
 			publicEntry: latestLive,
 			notices: ["unpublishStale"],
+		});
+	} finally {
+		sc.close();
+	}
+});
+
+it("회귀: 내용과 날짜가 같아도 스키마 세대가 다른 작업본 위의 자기 저장은 옛 검토를 이어가지 않는다", async () => {
+	const sc = await scene();
+	try {
+		const review = sc.session.reviewPublication();
+		const before = await sc.read(true);
+		await sc.changeSchema();
+		const changed = await sc.read(true);
+		await sc.refresh();
+		title(sc.session, "새 세대의 내 저장");
+		const saved = await sc.session.save();
+		if (!saved) throw new Error("새 세대의 저장이 실패했다");
+		await sc.session.publish(undefined, undefined, review);
+		expect({
+			oldDate: changed.updated_at,
+			changed: changed.version !== before.version,
+			request: sc.publishes,
+			notices: sc.notices,
+			title: sc.session.getState().draft.fields.title,
+		}).toEqual({
+			oldDate: before.updated_at,
+			changed: true,
+			request: [review],
+			notices: ["publishStale"],
+			title: "새 세대의 내 저장",
 		});
 	} finally {
 		sc.close();

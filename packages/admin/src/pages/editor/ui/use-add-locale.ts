@@ -63,7 +63,7 @@ export function useAddLocale(id: string, pushToast: (toast: Omit<EditorToast, "i
 			try {
 				const made = await addOrOpen(client, id, locale);
 				const { slugCleared } = made;
-				// 골격을 다 깐 뒤에 캐시에 넣는다. 캐시에 넣으면 편집 화면이 열리므로, 그 전에 넣으면 빈 본문 · 옛 `updated_at`으로 열린다.
+				// 골격을 다 깐 뒤에 캐시에 넣는다. 캐시에 넣으면 편집 화면이 열리므로, 그 전에 넣으면 빈 본문 · 옛 `version`으로 열린다.
 				const { entry, failure } =
 					made.created && made.entry.body !== undefined
 						? await startFromSource({ client, queryClient, entry: made.entry, source, blocks })

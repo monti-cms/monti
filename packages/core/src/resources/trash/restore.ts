@@ -1,12 +1,14 @@
 import { randomUUID } from "node:crypto";
 import type { z } from "zod";
 import { lockFolderScope } from "../../db/locks";
+import { nextRevision, revisionColumn } from "../../db/revision-storage";
 import type { WriteContext } from "../../engine/types";
 import { firstFree } from "../_shared/names";
 import { nextUpdatedAt } from "../_shared/updated-at";
 import { freeSlug } from "../entries/duplicate";
 import { tablesOf } from "../entries/tables";
 import { activeChildren } from "../folders/folders";
+import { guardCollectionWrite } from "../schema/guard";
 import type { idInput } from "./input";
 import { findTarget, type TrashRef, type TrashTarget } from "./items";
 import { anyOf, itemsOf } from "./tree";
@@ -52,7 +54,7 @@ async function freeSlugs(ctx: WriteContext, name: string, id: string): Promise<v
 		if (nextSlug === slug) continue;
 		await tablesOf(ctx.db)
 			.updateTable(`${name}_data`)
-			.set({ slug: nextSlug, updated_at: nextUpdatedAt() })
+			.set({ slug: nextSlug, updated_at: nextUpdatedAt(), [revisionColumn]: nextRevision() })
 			.where("entry_id", "=", id)
 			.where("locale", "=", locale)
 			.where("status", "=", "draft")
@@ -104,6 +106,7 @@ export async function restoreItem(input: z.infer<typeof idInput>, ctx: WriteCont
 	await lockFolderScope(ctx.db, scope);
 	// 잠금을 기다리는 동안 겹친 되살리기나 영구 삭제가 이 항목을 휴지통에서 뺐을 수 있다: 그러면 `NOT_FOUND`다.
 	const target = await findTarget(ctx, input.id);
+	if (target.scope !== "media") await guardCollectionWrite(ctx, target.scope);
 	await restoreTarget(ctx, target);
 	return { kind: target.kind, id: target.id };
 }

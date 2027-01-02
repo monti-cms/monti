@@ -4,9 +4,10 @@ import { lockFolderScope } from "../../db/locks";
 import type { WriteContext } from "../../engine/types";
 import { collectionOf, rejectLocale } from "../_shared/collection";
 import { recountEntryMediaUses } from "../media/uses";
+import { guardCollectionWrite } from "../schema/guard";
 import { saveCopy } from "./copies";
 import { dataShape, folderInput, slugInput } from "./inputs";
-import { findEntry } from "./read";
+import { findEntryIn } from "./read";
 import { tablesOf } from "./tables";
 import type { Entry } from "./types";
 import { checkData, rejectFolder, rejectTakenSlug } from "./validate";
@@ -27,9 +28,10 @@ export async function createEntry(input: z.infer<typeof createInput>, ctx: Write
 	const name = input.collection;
 	const collection = collectionOf(ctx, name);
 	rejectLocale(ctx, input.locale);
-	const data = await checkData(ctx, collection, input);
 	const folder_id = input.folder_id ?? null;
 	await lockFolderScope(ctx.db, name);
+	await guardCollectionWrite(ctx, name);
+	const data = await checkData(ctx, collection, input);
 	if (folder_id !== null) await rejectFolder(ctx, folder_id, name);
 	const id = randomUUID();
 	const slug = input.slug ?? null;
@@ -37,5 +39,5 @@ export async function createEntry(input: z.infer<typeof createInput>, ctx: Write
 	await tablesOf(ctx.db).insertInto(name).values({ id, source_locale: input.locale, folder_id }).execute();
 	await saveCopy(ctx, name, collection, { entry_id: id, locale: input.locale, status: "draft" }, { slug, data });
 	await recountEntryMediaUses(ctx, name, collection, id);
-	return findEntry(ctx, { id, locale: input.locale }, "draft");
+	return findEntryIn(ctx, name, { id, locale: input.locale }, "draft");
 }

@@ -38,6 +38,9 @@ const HIDDEN = new Set([
 	"folder_id",
 	"all",
 	"before",
+	"expected_version",
+	"expected_published_version",
+	// 예전 저장 승인 요청에도 서버의 비교 값은 표시하지 않는다.
 	"expected_updated_at",
 	"expected_published",
 ]);

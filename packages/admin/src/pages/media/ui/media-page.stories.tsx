@@ -18,6 +18,7 @@ import {
 	scrollToEnd,
 	waitForFailedBatch,
 } from "../../../fixtures/batches.ts";
+import { fixtureVersions } from "../../../fixtures/builders.ts";
 import { shortDoc } from "../../../fixtures/docs.ts";
 import { keyboardFocus, OUTLINED } from "../../../fixtures/keyboard-focus.ts";
 import type { Fixtures } from "../../../fixtures/scenarios.ts";
@@ -106,6 +107,7 @@ function makePostEntry(id: string, title: string): Entry {
 		published_updated_at: new Date(BASE_TIME),
 		created_at: new Date(BASE_TIME),
 		updated_at: new Date(BASE_TIME),
+		...fixtureVersions(true),
 		locales: { ko: "published" },
 		fields: { title },
 		body: shortDoc(title),

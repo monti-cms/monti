@@ -26,6 +26,7 @@ const monti = await startMonti({ db, schema, config });
 ```ts
 import { dataOf } from "@monti-cms/transfer";
 
+// 글의 비교 버전은 번들에 넣지 않습니다. 가져오기에서 대상 DB의 새 버전을 사용합니다.
 const bundle = await dataOf(monti).export({ collections: ["posts"] });
 
 // 롤백되는 트랜잭션으로 가져오기 미리 확인

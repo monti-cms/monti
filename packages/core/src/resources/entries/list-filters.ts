@@ -1,4 +1,5 @@
 import { type RawBuilder, sql } from "kysely";
+import { publishedFromRevisionColumn, revisionColumn } from "../../db/revision-storage";
 import type { CollectionSchema } from "../../engine/types";
 import { containsPattern } from "../_shared/list";
 import type { CheckedWhere, ListInput, Target } from "./list-input";
@@ -7,14 +8,14 @@ import { slotsOf } from "./slots";
 type Condition = RawBuilder<boolean>;
 
 /**
- * 조회하는 행(`d`)의 발행 상태가 `states` 가운데 하나인지. 같은 글·언어의 발행본(`p`)이 없으면 `"draft"`, 작업본이 더 뒤에
- * 고쳐졌으면 `"changed"`, 아니면 `"published"`다. 발행본을 읽을 때는 `d`가 곧 `p`라 늘 `"published"`여서, 작업본의 상태가
+ * 조회하는 행(`d`)의 발행 상태가 `states` 가운데 하나인지. 같은 글·언어의 발행본(`p`)이 없으면 `"draft"`, 작업본 revision이 발행본이 동기화한 작업본 revision과 다르면 `"changed"`, 아니면 `"published"`다. 발행본을 읽을 때는 `d`가 곧 `p`라 늘 `"published"`여서, 작업본의 상태가
  * 드러나지 않는다.
  */
 function publicationIn(states: string[]): Condition {
 	return sql<boolean>`(case
 		when p.entry_id is null then 'draft'
-		when d.updated_at > p.updated_at then 'changed'
+		when d.status = 'published' then 'published'
+		when ${sql.ref(`d.${revisionColumn}`)} is distinct from ${sql.ref(`p.${publishedFromRevisionColumn}`)} then 'changed'
 		else 'published'
 	end) in (${sql.join(states)})`;
 }
@@ -76,21 +77,20 @@ export function whereOf(name: string, where: CheckedWhere): Condition {
 /**
  * 본문에 `pattern`에 맞는 블록이 있는지: 문서의 `blocks`에서 `children`만 따라 내려가며 각 블록의 직접 `content` 안
  * 글자 조각(`type: "text"`)을 순서대로 이어 붙여 비교하므로 서식으로 나뉜 글자도 찾고, 블록 구조 키나 `attrs` 안의
- * 메타데이터는 찾지 않는다.
+ * 메타데이터는 찾지 않는다. 재귀항은 한 깊이의 블록 배열을 다음 깊이 배열로 바꾼다. 자식 배열의 행 수를 재귀항마다
+ * 추정해 곱하는 대신 실제 블록만 펼쳐 비교한다.
  */
 function bodyMatches(pattern: string): Condition {
 	return sql<boolean>`exists (
-		with recursive nodes(block) as (
-			select elem from jsonb_array_elements(coalesce(d.body -> 'blocks', '[]'::jsonb)) as elem
+		with recursive levels(blocks) as (
+			select coalesce(d.body -> 'blocks', '[]'::jsonb)
 			union all
-			select child
-			from nodes,
-				jsonb_array_elements(
-					case when jsonb_typeof(block -> 'children') = 'array' then block -> 'children' else '[]'::jsonb end
-				) as child
+			select jsonb_path_query_array(blocks, 'strict $[*] ? (@.children.type() == "array").children[*]')
+			from levels
+			where blocks <> '[]'::jsonb
 		)
 		select 1
-		from nodes
+		from levels cross join lateral jsonb_array_elements(levels.blocks) as node(block)
 		where jsonb_typeof(block -> 'content') = 'array'
 			and (
 				select string_agg(t.node ->> 'text', '' order by t.ord)

@@ -83,15 +83,29 @@ function takenOut(state: Fixtures, items: readonly TrashItem[], restore: boolean
 		trashedMedia: media.rest,
 		trashedFolders: folders.rest,
 	};
-	if (!restore) return next;
+	const snapshotIds = new Set(entries.picked.map((entry) => entry.id));
+	const translations = { ...next.translations };
+	for (const id of snapshotIds) {
+		if (!restore) delete translations[id];
+		else if (translations[id])
+			translations[id] = Object.fromEntries(
+				Object.entries(translations[id]).map(([locale, copy]) => [locale, { ...copy, published_version: null }]),
+			);
+	}
+	const publishedSnapshots = Object.fromEntries(
+		Object.entries(next.publishedSnapshots).filter(([key]) => !snapshotIds.has(key.split(":")[0])),
+	);
+	const cleared = { ...next, translations, publishedSnapshots };
+	if (!restore) return cleared;
 	const drafts = entries.picked.map((entry) => ({
 		...entry,
 		published_at: null,
 		published_updated_at: null,
+		published_version: null,
 		locales: Object.fromEntries(Object.keys(entry.locales).map((code) => [code, "draft" as const])),
 	}));
 	return {
-		...next,
+		...cleared,
 		entries: [...drafts, ...state.entries],
 		media: [...media.picked, ...state.media],
 		folders: [...folders.picked, ...state.folders],

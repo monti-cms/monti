@@ -5,6 +5,7 @@ import { type Fixtures, fixturesOf, type Scenario } from "../../fixtures/scenari
 import { type AdminCall, type AdminCallOptions, type AdminCallTarget, abortReasonOf } from "./call.ts";
 import { type AdminClient, AdminClientError, type AdminErrorCode, type AdminOperationKey } from "./client.ts";
 import { entries } from "./memory/entries.ts";
+import { prepareFixtureVersions } from "./memory/entry-version.ts";
 import { folders, mediaHandlers } from "./memory/library.ts";
 import { config, keyHandlers, schema, sessionHandlers, templates } from "./memory/site.ts";
 import { createFixtureStore, type Handlers, type Step } from "./memory/store.ts";
@@ -188,7 +189,7 @@ export function createMemoryClient(options: MemoryClientOptions = {}): MemoryCli
 	const initial = structuredClone(fixturesOf(options.scenario ?? "default"));
 	if (options.dev !== undefined) initial.dev = options.dev;
 	if (options.storage !== undefined) initial.storage = options.storage;
-	const store = createFixtureStore(initial);
+	const store = createFixtureStore(prepareFixtureVersions(initial));
 	const builtin: { [R in keyof AdminClient]: Handlers<R> } = {
 		entries,
 		folders,
@@ -246,5 +247,15 @@ export function createMemoryClient(options: MemoryClientOptions = {}): MemoryCli
 			),
 		]),
 	) as unknown as AdminClient;
-	return { ...client, call, getSnapshot: store.getSnapshot, updateSnapshot: store.update, subscribe: store.subscribe };
+	return {
+		...client,
+		call,
+		getSnapshot: store.getSnapshot,
+		updateSnapshot: (change) =>
+			store.update((previous) => {
+				const next = change(previous);
+				return next === previous ? previous : prepareFixtureVersions(next, previous);
+			}),
+		subscribe: store.subscribe,
+	};
 }

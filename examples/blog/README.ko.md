@@ -36,6 +36,8 @@ DB가 없거나 연결되지 않으면 DB를 만들거나 주소를 고친 뒤 M
 
 ### 3. 운영 방식으로 첫 글이 있는 로컬 사이트 띄우기
 
+기존 사이트를 사본 버전 저장 구조가 도입된 릴리스로 업그레이드할 때는 이전 Monti 서버를 중지한 뒤 새 마이그레이션을 적용하고 새 릴리스를 시작한다. 이전 바이너리가 업그레이드된 DB에 쓰지 않도록 한다.
+
 저장소에 포함된 마이그레이션을 적용하고 관리자를 만든 뒤 첫 글을 작성한다. 관리자 생성 명령은 대화형 터미널에서 비밀번호를 묻는다.
 
 ```sh
@@ -44,10 +46,10 @@ pnpm exec monti admin create --email you@example.com
 pnpm exec monti entries create --input '{"collection":"post","locale":"ko","slug":"hello","fields":{"title":"Hello Monti","summary":"First post"}}'
 ```
 
-새 작업본 결과 JSON의 `id`와 `updated_at`을 복사하여 아래 `POST_ID`와 `DRAFT_UPDATED_AT` 대신 넣는다. 아직 발행본이 없으므로 `expected_published: null`을 명시한다. 빌드가 DB에서 첫 화면과 글 목록을 읽으므로 먼저 글을 발행한다. 버전 충돌이 나면 자동으로 재시도하지 말고 최신 작업본을 확인한다.
+새 작업본 결과 JSON의 `id`와 `version`을 복사하여 아래 `POST_ID`와 `DRAFT_VERSION` 대신 넣는다. 아직 발행본이 없어 `published_version: null`이므로 `expected_published_version: null`을 명시한다. 빌드가 DB에서 첫 화면과 글 목록을 읽으므로 먼저 글을 발행한다. 버전 충돌이 나면 자동으로 재시도하지 말고 최신 작업본을 확인한다.
 
 ```sh
-pnpm exec monti entries publish --input '{"id":"POST_ID","locale":"ko","expected_updated_at":"DRAFT_UPDATED_AT","expected_published":null}'
+pnpm exec monti entries publish --input '{"id":"POST_ID","locale":"ko","expected_version":"DRAFT_VERSION","expected_published_version":null}'
 pnpm build
 pnpm start --hostname 127.0.0.1
 ```

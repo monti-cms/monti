@@ -137,9 +137,7 @@ export const UnpublishAfterAutosave: Story = {
 		await userEvent.click(confirm);
 		// ADM-EDT-64.1
 		await waitFor(() =>
-			expect(ownCancel.unpublishes()).toEqual([
-				{ ...original, expected_updated_at: ownCancel.saves()[0]?.entry.updated_at },
-			]),
+			expect(ownCancel.unpublishes()).toEqual([{ ...original, expected_version: ownCancel.saves()[0]?.entry.version }]),
 		);
 		// ADM-EDT-64.2
 		expect((canvas.getByRole("textbox", { name: "제목" }) as HTMLTextAreaElement).value).toBe(FIRST_TITLE);
@@ -172,7 +170,7 @@ export const PublishAfterQueuedSaves: Story = {
 				publishes: queuedPublish.publishes(),
 			}).toEqual({
 				titles: [FIRST_TITLE, LAST_TITLE],
-				publishes: [{ ...original, expected_updated_at: queuedPublish.saves()[1]?.entry.updated_at }],
+				publishes: [{ ...original, expected_version: queuedPublish.saves()[1]?.entry.version }],
 			}),
 		);
 		// ADM-EDT-65.3
@@ -210,7 +208,7 @@ export const ConfirmAfterQueuedSaves: Story = {
 				publishes: confirmPublish.publishes(),
 			}).toEqual({
 				titles: [FIRST_TITLE, LAST_TITLE],
-				publishes: [{ ...original, expected_updated_at: confirmPublish.saves()[1]?.entry.updated_at }],
+				publishes: [{ ...original, expected_version: confirmPublish.saves()[1]?.entry.version }],
 			}),
 		);
 		// ADM-EDT-66.3

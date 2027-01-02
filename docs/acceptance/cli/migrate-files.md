@@ -4,7 +4,7 @@
 
 | 기능 | 하는 일 | 주요 거절 |
 |---|---|---|
-| `generateMigration` | `migrations/_snapshot.json`과 현재 스키마의 물리 및 저장 의미 차이를 `core`의 `planSchemaDiff`로 계산해 다음 4자리 번호 `.sql` 파일을 만들고 `_snapshot.json`을 원자적으로 갱신한다(같은 변경을 동시에 생성해도 새 SQL 파일 하나만 추가되고 스냅샷은 그 변경에 맞춰 갱신, `--dry-run`이면 디스크에 쓰지 않고 SQL만 반환) | 잘못된 스키마·이전 스냅샷의 허용되지 않은 식별자 시 `BAD_REQUEST`(파일 유지) |
+| `generateMigration` | `migrations/_snapshot.json`과 현재 스키마의 차이를 `core`의 `planSchemaDiff`로 계산해 다음 4자리 번호 `.sql` 파일을 만들고 `_snapshot.json`을 원자적으로 갱신한다(같은 변경을 동시에 생성해도 새 SQL 파일 하나만 추가되고 스냅샷은 그 변경에 맞춰 갱신, `--dry-run`이면 디스크에 쓰지 않고 SQL만 반환) | 잘못된 스키마·이전 스냅샷의 허용되지 않은 식별자 시 `BAD_REQUEST`(파일 유지) |
 | `listMigrationFiles` | `migrations/*.sql` 파일 목록을 파일명 오름차순으로 돌려준다(폴더가 없으면 빈 배열) | 없음 |
 
 ---
@@ -32,7 +32,7 @@
 - **행동**: 이름을 생략해 `generateMigration`을 실행한다
 - **결과**:
   - `CLI-MGF-2.1` 반환된 파일 이름이 `"0002_schema_update.sql"`이다
-  - `CLI-MGF-2.2` `0002_schema_update.sql`에 `subtitle` 열 추가와 해당 컬렉션의 사본 버전·저장 의미 갱신 SQL이 들어 있고 `posts` 테이블 생성 SQL은 다시 들어 있지 않다
+  - `CLI-MGF-2.2` `0002_schema_update.sql`에서 물리 테이블·열 변경 SQL은 `subtitle` 열 추가만 있고 `posts` 테이블 생성 SQL은 다시 들어 있지 않으며, 적용 저장 의미 기록은 갱신된다
   - `CLI-MGF-2.3` `_snapshot.json`이 `subtitle`이 포함된 최신 `snapshotOf(schema)`로 갱신된다
 
 </details>
@@ -40,7 +40,7 @@
 <details>
 <summary><strong><code>CLI-MGF-3</code></strong> 스키마가 직전 `_snapshot.json`과 같으면 새 `.sql` 파일을 만들지 않는다</summary>
 
-- **전제**: `0001_init_posts.sql`과 같은 스키마의 물리 및 저장 의미를 포함한 `_snapshot.json`이 이미 저장되어 있다
+- **전제**: `0001_init_posts.sql`과 같은 스키마의 `_snapshot.json`이 이미 저장되어 있다
 - **행동**: 같은 스키마로 `generateMigration`을 실행한다
 - **결과**:
   - `CLI-MGF-3.1` 반환값이 변경 없음(`null`)이다
@@ -56,32 +56,6 @@
 - **결과**:
   - `CLI-MGF-4.1` 반환값에 생성될 `sql` 문자열이 들어 있다
   - `CLI-MGF-4.2` 디렉터리에 `.sql` 파일과 `_snapshot.json`이 모두 생성되지 않는다
-
-</details>
-
-<details>
-<summary><strong><code>CLI-MGF-8</code></strong> 물리 열이 같아도 저장 의미가 바뀌면 마이그레이션을 만들고 표시 정보만 바뀌면 만들지 않는다</summary>
-
-- **전제**: 물리 및 저장 의미가 기록된 `_snapshot.json`과 이전에 생성한 SQL 파일이 있다.
-- **행동**: 동일한 물리 열을 쓰는 `text`→`select` 또는 동일한 대상 열을 공유하는 다건 관계 경로 변경을 각각 생성한다. 새 스냅샷과 의미가 같은 스키마 및 표시 순서·설명만 바꾼 스키마로 다시 생성한다.
-- **결과**:
-  - `CLI-MGF-8.1` 각 저장 의미 변경 시 새 SQL 파일 하나가 생성되고 해당 단계의 사본 버전 및 적용할 저장 의미 갱신 내용이 SQL 파일에 담긴다.
-  - `CLI-MGF-8.2` 새 SQL 파일에는 바뀌지 않은 테이블·열의 생성/변경 SQL이 없다.
-  - `CLI-MGF-8.3` `_snapshot.json`이 그 단계의 물리 및 저장 의미를 나타내는 `snapshotOf(schema)`와 같다.
-  - `CLI-MGF-8.4` 동일 의미 또는 표시 정보만 변경한 뒤 생성은 `null`이고 새 SQL 파일이 없다.
-
-</details>
-
-<details>
-<summary><strong><code>CLI-MGF-9</code></strong> 이전 물리 스냅샷에 저장 의미가 없으면 최초 기준을 기록할 SQL을 한 번 생성한다</summary>
-
-- **전제**: 구버전의 물리 정보만 든 `_snapshot.json`과 기존 SQL 파일들이 있고, 새 스키마의 물리 구조는 스냅샷과 같다.
-- **행동**: 같은 스키마로 생성 드라이런·실제 생성·실제 재생성을 차례로 실행한다.
-- **결과**:
-  - `CLI-MGF-9.1` 드라이런은 최초 저장 의미 기록 및 기존 사본 버전 갱신을 적용할 SQL을 반환한다.
-  - `CLI-MGF-9.2` 드라이런 뒤 기존 SQL 파일들과 `_snapshot.json`이 그대로이다.
-  - `CLI-MGF-9.3` 첫 실제 생성은 다음 번호 SQL 파일 하나를 추가하고 물리 및 저장 의미를 포함한 스냅샷으로 바꾼다.
-  - `CLI-MGF-9.4` 두 번째 실제 생성은 `null`이고 추가 SQL 파일이 없다.
 
 </details>
 
@@ -118,5 +92,32 @@
 - **결과**:
   - `CLI-MGF-7.2` 디렉터리에 새 `0002_*.sql` 파일이 정확히 하나 있고 그 내용이 그 변경의 SQL과 같다
   - `CLI-MGF-7.3` `_snapshot.json`이 새 스키마의 스냅샷과 같고 임시(`.tmp`) 파일이 남아 있지 않다
+
+</details>
+
+<details>
+<summary><strong><code>CLI-MGF-8</code></strong> 물리 열이 같아도 저장 의미가 바뀌면 마이그레이션을 만들고 표시 정보만 바뀌면 만들지 않는다</summary>
+
+- **전제**: 물리 및 저장 의미가 기록된 `_snapshot.json`과 이전에 생성한 SQL 파일이 있다.
+- **행동**: 동일한 물리 열을 쓰는 `text`→`select` 또는 동일한 대상 열을 공유하는 다건 관계 경로 변경, 호환 가능한 필드 추가 및 required/max 검증 규칙 변경을 각각 생성한다. 새 스냅샷과 의미가 같은 스키마 및 표시 순서·설명만 바꾼 스키마로 다시 생성한다.
+- **결과**:
+  - `CLI-MGF-8.1` 각 저장 의미 변경 시 새 SQL 파일 하나가 생성되고 파괴적 저장 의미 변경이면 컬렉션 세대, 모든 저장 의미 변경이면 새 정의 기록 내용이 SQL 파일에 담긴다.
+  - `CLI-MGF-8.2` 새 SQL 파일에는 바뀌지 않은 테이블·열의 생성/변경 SQL이 없다.
+  - `CLI-MGF-8.3` `_snapshot.json`이 그 단계의 물리 및 저장 의미를 나타내는 `snapshotOf(schema)`와 같다.
+  - `CLI-MGF-8.4` 동일 의미 또는 표시 정보만 변경한 뒤 생성은 `null`이고 새 SQL 파일이 없다.
+  - `CLI-MGF-8.5` 호환 추가·검증 규칙 변경 SQL은 기존 컬렉션 세대·사본 버전·날짜를 갱신하지 않는다.
+
+</details>
+
+<details>
+<summary><strong><code>CLI-MGF-9</code></strong> 이전 물리 스냅샷에 저장 의미가 없으면 최초 기준을 기록할 SQL을 한 번 생성한다</summary>
+
+- **전제**: 구버전의 물리 정보만 든 `_snapshot.json`과 기존 SQL 파일들이 있고, 새 스키마의 물리 구조는 스냅샷과 같다.
+- **행동**: 같은 스키마로 생성 드라이런·실제 생성·실제 재생성을 차례로 실행한다.
+- **결과**:
+  - `CLI-MGF-9.1` 드라이런은 최초 저장 의미·세대 기록 및 기존 사본의 내부 버전 백필(기존 날짜·발행 상태 보존)을 적용할 SQL을 반환한다.
+  - `CLI-MGF-9.2` 드라이런 뒤 기존 SQL 파일들과 `_snapshot.json`이 그대로이다.
+  - `CLI-MGF-9.3` 첫 실제 생성은 다음 번호 SQL 파일 하나를 추가하고 물리 및 저장 의미를 포함한 스냅샷으로 바꾼다.
+  - `CLI-MGF-9.4` 두 번째 실제 생성은 `null`이고 추가 SQL 파일이 없다.
 
 </details>

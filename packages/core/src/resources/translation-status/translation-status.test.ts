@@ -4,7 +4,7 @@ import { afterEach, beforeEach, expect, it } from "vitest";
 import { createTestDatabase, type TestDatabase } from "../../__test__/database";
 import { holdingAfter, overlap } from "../../__test__/race";
 import { migrate } from "../../db/migrate";
-import { initial } from "../../db/migrations/0001-initial";
+import { coreMigrations } from "../../db/migrations";
 import type { Database } from "../../db/types";
 import { createMonti } from "../../engine/engine";
 import type { MontiConfig, Schema } from "../../engine/types";
@@ -54,6 +54,19 @@ function heldMonti(pattern: RegExp, hold: () => Promise<void>) {
 	});
 }
 
+/** 한 조회의 원문 및 번역본 SELECT가 반환되기 전에 별도 쓰기 커밋을 기다린다. */
+const OWNER_READ = /select "id" from "posts".*where "id" =/;
+const POSTS_READ = /from "posts" as "e" inner join "posts_data" as "d"/;
+const PAGES_READ = /from "pages" as "e" inner join "pages_data" as "d"/;
+
+async function readAcrossCommit<T>(read: (hold: () => Promise<void>) => Promise<T>, write: () => Promise<unknown>) {
+	const [reader, writer] = await overlap(db, read, write, { commits: true });
+	if (writer.code !== null || reader.code !== null || reader.value === undefined) {
+		throw new Error(`조회와 별도 커밋이 겹치지 않았다: ${reader.code}, ${writer.code}`);
+	}
+	return reader.value;
+}
+
 function montiOf(schema: Schema = SCHEMA) {
 	return createMonti(db, { entries, translationStatus }, [], {
 		schema,
@@ -65,7 +78,7 @@ function montiOf(schema: Schema = SCHEMA) {
 
 beforeEach(async () => {
 	testDb = await createTestDatabase();
-	await migrate(testDb.db, "@monti-cms/core", [initial]);
+	await migrate(testDb.db, "@monti-cms/core", coreMigrations);
 	await syncSchemaTables(testDb.db, SCHEMA);
 	db = testDb.db as Kysely<Database>;
 	tables = testDb.db as Kysely<Record<string, Row>>;
@@ -166,11 +179,21 @@ it("TST-READ-2 확인한 필드는 원문이 그대로이면 확인 완료, 바�
 	await changeData(entry.id, { fields: { ...FIELDS, title: "바뀐 제목" } });
 
 	const output = await montiOf().translationStatus.get({ id: entry.id, locale: "en" });
+	const overlapped = await readAcrossCommit(
+		(hold) => heldMonti(POSTS_READ, hold).translationStatus.get({ id: entry.id, locale: "en" }),
+		() => changeData(entry.id, { fields: { title: "바뀐 제목", summary: "새 요약" } }),
+	);
 
 	// TST-READ-2.1
-	expect(output.fields.title).toEqual({ status: "outdated", seen_value: "제목" });
+	expect([output.fields.title, overlapped.fields.title]).toEqual([
+		{ status: "outdated", seen_value: "제목" },
+		{ status: "outdated", seen_value: "제목" },
+	]);
 	// TST-READ-2.2
-	expect(output.fields.summary).toEqual({ status: "seen", seen_value: "요약" });
+	expect([output.fields.summary, overlapped.fields.summary]).toEqual([
+		{ status: "seen", seen_value: "요약" },
+		{ status: "seen", seen_value: "요약" },
+	]);
 });
 
 it("TST-READ-3 본문에서는 글자나 내용이 직접 들어 있는 블록마다 상태를 갖고 컨테이너 블록과 구분선은 상태를 갖지 않는다", async () => {
@@ -295,13 +318,18 @@ it("TST-READ-10 번역 언어마다 원문이 바뀐 항목과 확인하지 않�
 	await changeData(entry.id, { fields: { title: "제목" }, blocks: [paragraph("s1", "바뀐 문단")] });
 
 	const output = await montiOf().translationStatus.list();
+	const overlapped = await readAcrossCommit(
+		(hold) => heldMonti(PAGES_READ, hold).translationStatus.list(),
+		() => trash(entry.id, PAGES),
+	);
 
 	const shared = { id: entry.id, collection: PAGES, source_locale: "ko" };
-	// TST-READ-10.1
-	expect(byLocale(output)).toEqual([
+	const expected = [
 		{ ...shared, locale: "en", outdated_count: 1, unseen_count: 0 },
 		{ ...shared, locale: "ja", outdated_count: 0, unseen_count: 2 },
-	]);
+	];
+	// TST-READ-10.1
+	expect([byLocale(output), byLocale(overlapped)]).toEqual([expected, expected]);
 });
 
 it("TST-READ-11 글을 지정하면 그 글의 번역 언어 줄만 돌려준다", async () => {
@@ -600,7 +628,7 @@ it("TST-UPD-15 같은 번역 언어에서 서로 다른 두 필드를 동시에 
 	const [title, summary] = await overlap(
 		db,
 		(hold) =>
-			heldMonti(/"d"\."locale" <> "e"\."source_locale"/, hold).translationStatus.update({
+			heldMonti(OWNER_READ, hold).translationStatus.update({
 				id: entry.id,
 				locale: "en",
 				fields: { title: true },
@@ -624,7 +652,7 @@ it("TST-UPD-16 원문 언어를 바꾸는 동안 번역 상태 확인이 겹쳐�
 	const [, source] = await overlap(
 		db,
 		(hold) =>
-			heldMonti(/"d"\."locale" = "e"\."source_locale" and "e"\."id" in \(/, hold).translationStatus.update({
+			heldMonti(OWNER_READ, hold).translationStatus.update({
 				id: entry.id,
 				locale: "ja",
 				fields: { title: true },

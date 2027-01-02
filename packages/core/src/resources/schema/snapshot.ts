@@ -7,13 +7,14 @@ import { semanticOf } from "./semantic";
 export interface CollectionSnapshot {
 	data: ColumnSpec[];
 	rels: ColumnSpec[];
-	/** 이전 버전의 물리 스냅샷에는 없는 정규화된 저장 의미. */
+	/** 구형 물리 스냅샷에는 이 값이 없다. */
 	semantic?: string;
 }
 
 /** 스키마가 DB에 만드는 컬렉션 테이블의 모양. JSON으로 저장해 두었다가 다음 스키마와 비교할 수 있다. */
 export interface SchemaSnapshot {
 	collections: Record<string, CollectionSnapshot>;
+	versionStorage?: 1;
 }
 
 function collectionSnapshot([key, collection]: [string, CollectionSchema]): [string, CollectionSnapshot] {
@@ -23,5 +24,5 @@ function collectionSnapshot([key, collection]: [string, CollectionSchema]): [str
 /** 스키마를 검사한 뒤 그 스키마가 만드는 컬렉션 테이블의 스냅샷을 만든다. 올바르지 않은 스키마는 `BAD_REQUEST`로 거절한다. */
 export function snapshotOf(schema: Schema): SchemaSnapshot {
 	const { collections } = validSchema(schema);
-	return { collections: Object.fromEntries(Object.entries(collections).map(collectionSnapshot)) };
+	return { versionStorage: 1, collections: Object.fromEntries(Object.entries(collections).map(collectionSnapshot)) };
 }

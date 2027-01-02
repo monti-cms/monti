@@ -181,8 +181,8 @@ it("CLI-OPS-5 `spec`은 DB 없이 코어와 플러그인의 작업 명세를 JSO
 	expect(
 		["entries.publish", "entries.unpublish"].map((name) => specs.find((spec) => spec.name === name)?.input.required),
 	).toEqual([
-		expect.arrayContaining(["locale", "expected_updated_at", "expected_published"]),
-		expect.arrayContaining(["locale", "expected_updated_at", "expected_published"]),
+		expect.arrayContaining(["locale", "expected_version", "expected_published_version"]),
+		expect.arrayContaining(["locale", "expected_version", "expected_published_version"]),
 	]);
 });
 
@@ -456,8 +456,8 @@ async function publicationSite() {
 	await monti.entries.publish({
 		id: draft.id,
 		locale: draft.locale,
-		expected_updated_at: draft.updated_at.toISOString(),
-		expected_published: null,
+		expected_version: draft.version,
+		expected_published_version: null,
 		published_at: "2026-12-01T00:00:00.000Z",
 	});
 	const reviewed = await monti.entries.get({ id: draft.id, locale: "ko", draft: true });
@@ -477,15 +477,12 @@ function entryRows(db: Kysely<Database>, id: string) {
 
 it("CLI-OPS-21 CLI에서 검토했던 버전과 다른 글을 발행할 수 없다", async () => {
 	const { url, db, monti, reviewed } = await publicationSite();
-	if (reviewed.published_at === null || reviewed.published_updated_at === null) throw new Error("발행본이 없다");
+	if (reviewed.published_version === null) throw new Error("발행본이 없다");
 	const input = {
 		id: reviewed.id,
 		locale: reviewed.locale,
-		expected_updated_at: reviewed.updated_at.toISOString(),
-		expected_published: {
-			published_at: reviewed.published_at.toISOString(),
-			updated_at: reviewed.published_updated_at.toISOString(),
-		},
+		expected_version: reviewed.version,
+		expected_published_version: reviewed.published_version,
 	};
 	await monti.entries.publish({ ...input, published_at: "2026-12-02T00:00:00.000Z" });
 	const before = await entryRows(db, reviewed.id);
@@ -503,20 +500,39 @@ it("CLI-OPS-21 CLI에서 검토했던 버전과 다른 글을 발행할 수 없�
 	expect(await entryRows(db, reviewed.id)).toEqual(before);
 });
 
-it("CLI-OPS-22 이전 방식의 버전 없는 발행 취소 명령은 거절한다", async () => {
+it("CLI-OPS-22 새 비교 버전이 없거나 이전 날짜 기반 비교 키가 명시된 글 변경 명령은 거절한다", async () => {
 	const { url, db, reviewed } = await publicationSite();
-	const input = { id: reviewed.id, locale: reviewed.locale };
+	const address = { id: reviewed.id, locale: reviewed.locale };
+	if (reviewed.published_at === null || reviewed.published_updated_at === null) throw new Error("발행본이 없다");
+	const legacy = {
+		expected_updated_at: reviewed.updated_at.toISOString(),
+		expected_published: {
+			published_at: reviewed.published_at.toISOString(),
+			updated_at: reviewed.published_updated_at.toISOString(),
+		},
+	};
+	const current = { expected_version: reviewed.version, expected_published_version: reviewed.published_version };
+	const update = { ...address, slug: "legacy-guard-must-not-write", expected_updated_at: legacy.expected_updated_at };
+	const attempts = [
+		{ action: "unpublish", input: address },
+		{ action: "unpublish", input: { ...address, ...legacy } },
+		{ action: "unpublish", input: { ...address, ...current, ...legacy } },
+		{ action: "update", input: update },
+		{ action: "update", input: { ...update, expected_version: current.expected_version } },
+	];
 	const before = await entryRows(db, reviewed.id);
-	const { io, stdout, stderr } = testIo(cwd, { env: { DATABASE_URL: url } });
-
-	const code = await runCli(["entries", "unpublish", "--input", JSON.stringify(input)], io);
-
+	const results = [];
+	for (const { action, input } of attempts) {
+		const { io, stdout, stderr } = testIo(cwd, { env: { DATABASE_URL: url } });
+		const code = await runCli(["entries", action, "--input", JSON.stringify(input)], io);
+		results.push({ code, stderr: stderr(), stdout: stdout(), rows: await entryRows(db, reviewed.id) });
+	}
 	// CLI-OPS-22.1
-	expect(code).toBe(1);
+	expect(results.map(({ code }) => code)).toEqual(attempts.map(() => 1));
 	// CLI-OPS-22.2
-	expect(stderr()).toMatch(/^\[BAD_REQUEST\] /);
+	expect(results.map(({ stderr }) => stderr)).toEqual(attempts.map(() => expect.stringMatching(/^\[BAD_REQUEST\] /)));
 	// CLI-OPS-22.3
-	expect(stdout()).toBe("");
+	expect(results.map(({ stdout }) => stdout)).toEqual(attempts.map(() => ""));
 	// CLI-OPS-22.4
-	expect(await entryRows(db, reviewed.id)).toEqual(before);
+	expect(results.map(({ rows }) => rows)).toEqual(attempts.map(() => before));
 });

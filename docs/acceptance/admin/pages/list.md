@@ -21,7 +21,7 @@
 
 ---
 
-> **발행 · 발행 취소의 검토 버전**: 단건 메뉴를 열거나 일괄 목록에서 행을 고른 때 화면에 있던 행의 실제 `id`·`locale`·작업본 및 발행본 버전을 보존한다. 확인 창을 열 때의 대상 묶음과 언어·버전은 목록이 다시 읽혀도 실행 전에 대체하지 않는다. 실제 반환 언어가 선택 언어와 다른 미번역 원문 대체 행은 대상에서 제외한다. 각 행에 `expected_updated_at`·`expected_published`를 전달한다. 단건은 검토본 불일치 오류를 안내하고 최신 목록을 읽는다. 일괄은 바뀐 글만 실패시키고 정상 글은 계속 실행하며 성공·실패 건수와 최신 목록을 표시한다. 실패 행을 자동 재시도하지 않는다.
+> **발행 · 발행 취소의 검토 버전**: 단건 메뉴를 열거나 일괄 목록에서 행을 고른 때 화면에 있던 행의 실제 `id`·`locale`·작업본 및 발행본 버전을 보존한다. 확인 창을 열 때의 대상 묶음과 언어·버전은 목록이 다시 읽혀도 실행 전에 대체하지 않는다. 실제 반환 언어가 선택 언어와 다른 미번역 원문 대체 행은 대상에서 제외한다. 각 행에 `expected_version`·`expected_published_version`을 전달한다. 단건은 검토본 불일치 오류를 안내하고 최신 목록을 읽는다. 일괄은 바뀐 글만 실패시키고 정상 글은 계속 실행하며 성공·실패 건수와 최신 목록을 표시한다. 실패 행을 자동 재시도하지 않는다.
 
 ## 화면 구성
 
@@ -150,7 +150,7 @@
 - **결과**:
   - `ADM-LST-9.1` 일반 행 클릭 시 `{ id, locale: "en", untranslated: false }`로, 미번역 행 클릭 시 `{ id, locale: "en", untranslated: true }`로 `onOpenEntry`가 호출된다
   - `ADM-LST-9.2` 우클릭·`…` 메뉴에 `초안`은 `발행`만, `발행됨`은 `발행 취소`만, `바뀜`은 `발행`과 `발행 취소`가 모두 표시된다
-  - `ADM-LST-9.3` `초안` 글 발행은 메뉴에서 검토한 영어 행의 버전을 담은 `entries.publish({ id, locale: "en", expected_updated_at, expected_published })`로 상태가 발행됨이 되고, `발행됨` 글의 발행 취소는 확인 창에서 검토한 두 버전으로 `entries.unpublish({ id, locale: "en", expected_updated_at, expected_published })`를 호출해 상태가 초안이 된다
+  - `ADM-LST-9.3` `초안` 글 발행은 메뉴에서 검토한 영어 행의 버전을 담은 `entries.publish({ id, locale: "en", expected_version, expected_published_version })`로 상태가 발행됨이 되고, `발행됨` 글의 발행 취소는 확인 창에서 검토한 두 버전으로 `entries.unpublish({ id, locale: "en", expected_version, expected_published_version })`를 호출해 상태가 초안이 된다
 
 </details>
 
@@ -233,7 +233,7 @@
 - **전제**: `body: false`인 `tags` 컬렉션에 초안 항목이 있다
 - **행동**: 초안 항목 행의 `…` 메뉴를 열어 `공개`를 클릭한다
 - **결과**:
-  - `ADM-LST-33.1` `entries.publish({ id, locale, expected_updated_at, expected_published })`가 해당 행의 검토 버전으로 호출된다
+  - `ADM-LST-33.1` `entries.publish({ id, locale, expected_version, expected_published_version })`가 해당 행의 검토 버전으로 호출된다
   - `ADM-LST-33.2` 항목 행의 상태가 `공개됨`으로 바뀐다
 
 </details>
@@ -257,7 +257,7 @@
 - **결과**:
   - `ADM-LST-35.1` 확인 창의 제목이 `공개를 취소할까요?`로 표시된다
   - `ADM-LST-35.2` 확정 전에는 `entries.unpublish`가 호출되지 않는다
-  - `ADM-LST-35.3` 확정 시 확인 창을 열 때 검토한 `id`·`locale`·`expected_updated_at`·`expected_published`로 `entries.unpublish`가 호출된다
+  - `ADM-LST-35.3` 확정 시 확인 창을 열 때 검토한 `id`·`locale`·`expected_version`·`expected_published_version`으로 `entries.unpublish`가 호출된다
   - `ADM-LST-35.4` 항목 행의 상태가 `초안`으로 바뀐다
 
 </details>

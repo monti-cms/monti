@@ -1,4 +1,4 @@
-import { expect, test } from "vitest";
+import { expect, test, vi } from "vitest";
 import { page } from "vitest/browser";
 import {
 	button,
@@ -72,12 +72,42 @@ test("REV-ADM-5 글을 새로 발행한 직후 이력이 조금 늦게 기록되
 	const revisions = fakeRevisions(versions(2));
 	const before = { items: [revision(1)], total: 1 };
 	revisions.list.mockResolvedValueOnce(before).mockResolvedValueOnce(before);
-	const { badge, move } = openHistory(revisions, editorContext({ entry: entry({ locales: { ko: "changed" } }) }));
+	const { badge, move, queryClient } = openHistory(
+		revisions,
+		editorContext({ entry: entry({ locales: { ko: "changed" } }) }),
+	);
 	await row(1).findElement();
-	move(editorContext({ entry: entry({ published_at: "2026-12-27T09:00:00.000Z" }) }));
+	const published = entry({ published_at: "2026-12-27T09:00:00.000Z", version: "v1:1:3", published_version: "v1:1:4" });
+	move(editorContext({ entry: published }));
 	const top = page.getByRole("button", { name: /v\d+ · slug-/ }).first();
 	// REV-ADM-5.1
 	await expect.poll(() => top.element(), { timeout: 5000 }).toMatchTextContent(/v2 · slug-2최신$/);
+	// REV-ADM-5.2
+	expect(badge.value).toBe(2);
+	const syncSettled = () =>
+		vi.waitFor(
+			() => {
+				if (queryClient.isFetching({ queryKey: ["revisions-sync"] }) !== 0)
+					throw new Error("발행 이력 확인이 진행 중이다");
+			},
+			{ timeout: 8000 },
+		);
+	await syncSettled();
+	const requests = revisions.list.mock.calls.length;
+	// 저장 의미만 바뀌어 비교 세대가 달라진 경우는 실제 새 발행 이력이 아니다.
+	move(editorContext({ entry: entry({ ...published, version: "v1:2:3", published_version: "v1:2:4" }) }));
+	await vi.waitFor(() => {
+		if (
+			!revisions.check.mock.calls.some(
+				([input]) => (input as { expected_version?: string }).expected_version === "v1:2:3",
+			)
+		) {
+			throw new Error("새 비교 버전의 복원 시험이 아직 시작되지 않았다");
+		}
+	});
+	await syncSettled();
+	// REV-ADM-5.1
+	expect(revisions.list.mock.calls).toHaveLength(requests);
 	// REV-ADM-5.2
 	expect(badge.value).toBe(2);
 });

@@ -100,6 +100,7 @@ it("CLI-MGR-1 내장 마이그레이션 뒤에 아직 적용하지 않은 프로
 	// CLI-MGR-1.2
 	expect(await recordedMigrations(testDb.db)).toEqual([
 		["@monti-cms/core", "0001-initial"],
+		["@monti-cms/core", "0002-entry-revisions"],
 		["project", "0001_init.sql"],
 		["project", "0002_add_subtitle.sql"],
 		["tags-plugin", "0001-plugin-tags"],
@@ -191,6 +192,7 @@ it("CLI-MGR-5 중간 SQL 파일이 실패하면 해당 파일만 롤백하고 �
 	// CLI-MGR-5.4
 	expect(await recordedMigrations(testDb.db)).toEqual([
 		["@monti-cms/core", "0001-initial"],
+		["@monti-cms/core", "0002-entry-revisions"],
 		["project", "0001_step_one.sql"],
 	]);
 });

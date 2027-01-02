@@ -867,11 +867,11 @@ describe("언어마다의 작업본", () => {
 		expect(await draft()).toEqual(source);
 	});
 
-	it("동시 수정은 고치는 언어의 고친 시각으로 가린다", async () => {
+	it("동시 수정은 고치는 언어의 버전으로 가린다", async () => {
 		const { client, id, en } = await translatedPost();
-		const expected_updated_at = en.updated_at;
+		const expected_version = en.version;
 		await client.entries.update({ id, slug: "source-2" });
-		const update = { id, locale: "en", fields: { title: "Edited" }, expected_updated_at };
+		const update = { id, locale: "en", fields: { title: "Edited" }, expected_version };
 		expect(one(await client.entries.update(update)).fields.title).toBe("Edited");
 		expect(await codeOf(client.entries.update(update))).toBe("CONFLICT");
 	});
@@ -988,44 +988,74 @@ describe("언어마다의 발행본", () => {
 
 it("ADM-API-43 발행과 발행 취소의 메모리 대역도 실제 글과 같은 버전 확인을 한다", async () => {
 	const { client, id, draft, live } = await translatedPost();
+	const beforeDraft = await draft("en");
 	const review = await reviewed(client, id, "en");
 	const first = await client.entries.publish({ ...review, published_at: "2026-12-01T00:00:00.000Z" });
 	const published = await draft("en");
 	const down = await client.entries.unpublish(publicationReview(published));
 	// ADM-API-43.1
+	expect({
+		draft: beforeDraft.version,
+		live: published.published_version,
+		distinct: beforeDraft.version !== published.published_version,
+	}).toEqual({
+		draft: expect.stringMatching(/^v1:[1-9]\d*:[1-9]\d*$/),
+		live: expect.stringMatching(/^v1:[1-9]\d*:[1-9]\d*$/),
+		distinct: true,
+	});
+	// ADM-API-43.1
 	expect({ first, published, down, ko: await draft("ko"), enPublicAfter: await codeOf(live("en")) }).toMatchObject({
-		first: { locale: "en", updated_at: review.expected_updated_at, published_updated_at: review.expected_updated_at },
+		first: {
+			locale: "en",
+			updated_at: beforeDraft.updated_at,
+			published_updated_at: beforeDraft.updated_at,
+			version: published.published_version,
+			published_version: published.published_version,
+		},
 		published: {
-			updated_at: review.expected_updated_at,
-			published_updated_at: review.expected_updated_at,
+			version: beforeDraft.version,
+			updated_at: beforeDraft.updated_at,
+			published_updated_at: beforeDraft.updated_at,
 			published_at: "2026-12-01T00:00:00.000Z",
 		},
-		down: { updated_at: review.expected_updated_at, published_updated_at: null, published_at: null },
+		down: {
+			version: beforeDraft.version,
+			published_version: null,
+			updated_at: beforeDraft.updated_at,
+			published_updated_at: null,
+			published_at: null,
+		},
 		ko: { locale: "ko", published_at: null, published_updated_at: null },
 		enPublicAfter: "NOT_FOUND",
 	});
 	await client.entries.publish(publicationReview(down));
 	const active = await reviewed(client, id, "en");
-	const { expected_published: publicVersion } = active;
+	const { expected_published_version: publicVersion } = active;
 	if (!publicVersion) throw new Error("발행한 영어 글이 있어야 한다");
 	const { locale: _locale, ...missingLocale } = active;
-	const { expected_updated_at: _draft, ...missingDraft } = active;
-	const { expected_published: _published, ...missingPublic } = active;
+	const { expected_version: _draft, ...missingDraft } = active;
+	const { expected_published_version: _published, ...missingPublic } = active;
 	const invalid = [
 		missingLocale,
 		missingDraft,
 		missingPublic,
 		{ ...active, locale: "" },
-		{ ...active, expected_updated_at: "잘못된 시각" },
-		{ ...active, expected_published: { updated_at: publicVersion.updated_at } },
-		{ ...active, expected_published: { ...publicVersion, published_at: "2026-12-01" } },
-	];
-	const old = "2020-01-01T00:00:00.000Z";
-	const stale = [
-		{ ...active, expected_updated_at: old },
+		{ ...active, expected_version: "잘못된 버전" },
+		{
+			...active,
+			expected_published_version: { updated_at: beforeDraft.updated_at, published_at: beforeDraft.updated_at },
+		},
+		{ ...active, expected_published_version: "v1:01:2" },
+		{ ...active, expected_updated_at: beforeDraft.updated_at },
 		{ ...active, expected_published: null },
-		{ ...active, expected_published: { ...publicVersion, updated_at: old } },
-		{ ...active, expected_published: { ...publicVersion, published_at: old } },
+		{ ...missingDraft, expected_updated_at: beforeDraft.updated_at },
+		{ ...missingPublic, expected_published: null },
+	];
+	const old = "v1:9007199254740993:9007199254740994";
+	const stale = [
+		{ ...active, expected_version: old },
+		{ ...active, expected_published_version: null },
+		{ ...active, expected_published_version: old },
 	];
 	const unchanged: boolean[] = [];
 	async function rejectAll(inputs: unknown[]) {
@@ -1045,6 +1075,93 @@ it("ADM-API-43 발행과 발행 취소의 메모리 대역도 실제 글과 같�
 	expect(await rejectAll(stale)).toEqual(Array(stale.length * 2).fill("CONFLICT"));
 	// ADM-API-43.4
 	expect(unchanged).toEqual(Array((invalid.length + stale.length) * 2).fill(true));
+});
+
+it("회귀: 메모리 업데이트도 구형 보호 키를 새 키 없이 또는 함께 보내면 저장하지 않는다", async () => {
+	const { client, id, draft } = await translatedPost();
+	const before = await draft("en");
+	const request = { id, locale: "en", fields: { title: "잘못 저장된 제목" } };
+	const bad = [
+		{ ...request, expected_updated_at: before.updated_at },
+		{ ...request, expected_version: before.version, expected_updated_at: before.updated_at },
+		{ ...request, expected_published: null },
+		{ ...request, expected_version: before.version, expected_published: null },
+	];
+	const rejected: { code: string; unchanged: boolean }[] = [];
+	for (const input of bad) {
+		const snapshot = client.getSnapshot();
+		const code = await codeOf(client.entries.update(input as In<"entries", "update">));
+		rejected.push({ code, unchanged: client.getSnapshot() === snapshot });
+	}
+	expect(rejected).toEqual(Array(bad.length).fill({ code: "BAD_REQUEST", unchanged: true }));
+});
+
+it("회귀: 호환 스키마 변경은 버전을 유지하고 필드 제거의 세대 변경은 날짜와 별개로 이전 작업본을 거절한다", async () => {
+	const { client, id, draft } = await translatedPost();
+	const initial = await draft("en");
+	const schema = structuredClone(await client.schema.get());
+	schema.collections.posts.fields.optional = { type: "text", max: 50 };
+	await client.schema.update({ collections: schema.collections });
+	const compatible = await draft("en");
+	schema.collections.posts.fields.optional = { type: "text", max: 20 };
+	await client.schema.update({ collections: schema.collections });
+	const validation = await draft("en");
+	delete schema.collections.posts.fields.optional;
+	await client.schema.update({ collections: schema.collections });
+	const incompatible = await draft("en");
+	const failed = await codeOf(
+		client.entries.update({ id, locale: "en", expected_version: initial.version, slug: "new-slug" }),
+	);
+	expect({
+		compatible: compatible.version,
+		validation: validation.version,
+		changed: incompatible.version !== initial.version,
+		date: incompatible.updated_at,
+		failed,
+		after: await draft("en"),
+	}).toEqual({
+		compatible: initial.version,
+		validation: initial.version,
+		changed: true,
+		date: initial.updated_at,
+		failed: "CONFLICT",
+		after: incompatible,
+	});
+});
+
+it("회귀: 발행 시각만 바꾸거나 언어를 삭제 후 다시 만들 때 메모리 버전을 재사용하지 않는다", async () => {
+	const { client, id, draft } = await translatedPost();
+	const work = await draft("en");
+	const first = await client.entries.publish({ ...publicationReview(work), published_at: "2027-01-01T00:00:00.000Z" });
+	const current = await draft("en");
+	const same = await client.entries.publish(publicationReview(current));
+	const redated = await client.entries.publish({
+		...publicationReview(current),
+		published_at: "2027-01-02T00:00:00.000Z",
+	});
+	const redatedDraft = await draft("en");
+	await client.entries.removeLocale({ id, locale: "en" });
+	const recreated = await client.entries.addLocale({ id, locale: "en", fields: { title: "다시 만든 번역" } });
+	const stale = await codeOf(
+		client.entries.update({ id, locale: "en", expected_version: work.version, fields: { title: "이전 제목" } }),
+	);
+	expect({
+		same: same.version,
+		newLive: redated.version !== first.version,
+		work: redatedDraft.version,
+		date: redatedDraft.updated_at,
+		newDraft: recreated.version !== work.version,
+		stale,
+		liveAfter: recreated.published_version,
+	}).toEqual({
+		same: first.version,
+		newLive: true,
+		work: work.version,
+		date: work.updated_at,
+		newDraft: true,
+		stale: "CONFLICT",
+		liveAfter: null,
+	});
 });
 
 describe("글의 언어 더하기 · 빼기 · 원문 바꾸기", () => {

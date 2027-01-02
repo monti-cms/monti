@@ -1,3 +1,5 @@
+import { type Database, missingCollectionRegistrations } from "@monti-cms/core";
+import type { Kysely } from "kysely";
 import { describeConnection, withDb } from "../boot/connect";
 import { loadEnv } from "../boot/env";
 import { generateMigration } from "../migrate/files";
@@ -48,9 +50,29 @@ async function up(parsed: ParsedArgs, io: CliIo): Promise<void> {
 	const dir = migrationsDir(parsed, io);
 	const applied = await withDb(env, async (db) => {
 		io.stderr(`대상 DB: ${await describeConnection(db)}\n`);
-		return runMigrations({ db, project, dir, dryRun: parsed.dryRun });
+		const applied = await runMigrations({ db, project, dir, dryRun: parsed.dryRun });
+		if (!parsed.dryRun) await warnMissingRegistrations(db, Object.keys(project.schema.collections), io);
+		return applied;
 	});
 	writeJson(io, applied);
+}
+
+/** 실제 적용은 이미 끝났으므로 확인 실패를 적용 오류로 바꾸지 않는다. */
+async function warnMissingRegistrations(db: Kysely<Database>, names: string[], io: CliIo): Promise<void> {
+	let missing: string[];
+	try {
+		missing = await missingCollectionRegistrations(db, names);
+	} catch {
+		io.stderr(
+			"경고: 마이그레이션을 적용했지만 컬렉션 버전 기록을 확인할 수 없다. 운영 SQL 마이그레이션을 확인해야 한다\n",
+		);
+		return;
+	}
+	if (missing.length > 0) {
+		io.stderr(
+			`경고: 컬렉션 ${missing.join(", ")}의 적용된 스키마·버전 기록이 없다. 운영 SQL 마이그레이션을 확인해야 한다\n`,
+		);
+	}
 }
 
 /**

@@ -123,6 +123,7 @@ async function runInitialMigrationJourney(ws: Workspace): Promise<void> {
 	expect(await hasTable(ws, "posts")).toBe(true);
 	expect(await recordedMigrations(ws)).toEqual([
 		["@monti-cms/core", "0001-initial"],
+		["@monti-cms/core", "0002-entry-revisions"],
 		["project", "0001_initial.sql"],
 	]);
 }
@@ -224,12 +225,17 @@ async function runContentWorkflow(ws: Workspace): Promise<void> {
 	});
 	const entryRes = runBin(ws.dir, ["entries", "create", "--input", "-"], payload);
 	expect(entryRes.status).toBe(0);
-	const entry = parseOutput(entryRes.stdout) as { id: string; locale: string; updated_at: string };
+	const entry = parseOutput(entryRes.stdout) as {
+		id: string;
+		locale: string;
+		version: string;
+		published_version: string | null;
+	};
 	const publication = JSON.stringify({
 		id: entry.id,
 		locale: entry.locale,
-		expected_updated_at: entry.updated_at,
-		expected_published: null,
+		expected_version: entry.version,
+		expected_published_version: entry.published_version,
 	});
 
 	const dryPub = runBin(ws.dir, ["entries", "publish", "--input", publication, "--dry-run"]);

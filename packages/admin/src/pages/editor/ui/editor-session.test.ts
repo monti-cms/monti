@@ -7,9 +7,16 @@ import { publicationReview } from "../../../shared/api/publication-review.ts";
 import { createEditorSession, type EditorSession } from "./editor-session.ts";
 
 const AT = Date.UTC(2026, 11, 10, 9, 0);
+const versionAt = (n: number) => `v1:1:${n}`;
 const COLLECTION: Collection = { label: "글", body: false, fields: { title: { type: "text", label: "제목" } } };
 
-function entry(title: string, at = AT, change: Partial<Entry> = {}): Entry {
+function entry(
+	title: string,
+	at = AT,
+	change: Partial<Entry & { version: string; published_version: string | null }> = {},
+): Entry {
+	const isLive = Object.values(change.locales ?? {}).some((state) => state !== "draft");
+	const liveDate = isLive ? new Date(AT).toISOString() : null;
 	return {
 		id: "e-1",
 		collection: "posts",
@@ -17,10 +24,14 @@ function entry(title: string, at = AT, change: Partial<Entry> = {}): Entry {
 		source_locale: "ko",
 		folder_id: null,
 		slug: "post",
-		published_at: null,
-		published_updated_at: null,
+		published_at: liveDate,
+		published_updated_at: liveDate,
 		created_at: new Date(AT).toISOString(),
 		updated_at: new Date(at).toISOString(),
+		version: versionAt(at),
+		published_version: isLive
+			? versionAt((change.published_at ? Date.parse(change.published_at) : AT) + 1_000_000_000_000)
+			: null,
 		locales: { ko: "draft" },
 		fields: { title },
 		...change,
@@ -79,9 +90,9 @@ function scene(
 	if (options.attach !== false) session.attach();
 	const sent = (name: string) => calls.filter((call) => call.op === name);
 	/** 아직 답하지 않은 `name` 호출 가운데 맨 앞의 것에 답한다. */
-	async function answer(name: string, outcome: { value?: unknown; error?: unknown }) {
+	async function answer(name: string, outcome: { value?: unknown; error?: unknown }, index = 0) {
 		await settle();
-		const call = calls.find((each) => each.op === name && !each.answered);
+		const call = calls.filter((each) => each.op === name && !each.answered)[index];
 		if (!call) throw new Error(`${name} 호출이 없다`);
 		call.answered = true;
 		if ("error" in outcome) call.reject(outcome.error);
@@ -90,15 +101,15 @@ function scene(
 	}
 	/** 서버로 간 작업들의 이름을 차례대로. */
 	const ops = () => calls.map((call) => call.op);
-	return { session, queryClient, handlers: handlers.current, invalidate, sent, ops, answer };
+	return { session, queryClient, client, handlers: handlers.current, invalidate, sent, ops, answer };
 }
 
 const retitle = (session: EditorSession, title: string) =>
 	session.edit((draft) => ({ ...draft, fields: { ...draft.fields, title } }));
 
-/** 서버로 간 고치기의 제목과 `expected_updated_at`. */
+/** 서버로 간 고치기의 제목과 `expected_version`. */
 const updatesOf = (sent: ReturnType<typeof scene>["sent"]) =>
-	sent("update").map(({ input }) => [(input.fields as Record<string, unknown>).title, input.expected_updated_at]);
+	sent("update").map(({ input }) => [(input.fields as Record<string, unknown>).title, input.expected_version]);
 
 const kindsOf = (handlers: ReturnType<typeof scene>["handlers"]) =>
 	handlers.notice.mock.calls.map(([notice]) => notice.kind);
@@ -124,9 +135,9 @@ describe("편집 세션의 줄", () => {
 		await answer("update", { value: entry("가", AT + 2) });
 		expect({
 			titles: sent("update").map((call) => (call.input.fields as Record<string, unknown>).title),
-			expected: sent("update")[1]?.input.expected_updated_at,
+			expected: sent("update")[1]?.input.expected_version,
 			publishes: sent("publish").length,
-		}).toEqual({ titles: ["나", "가"], expected: new Date(AT + 1).toISOString(), publishes: 1 });
+		}).toEqual({ titles: ["나", "가"], expected: versionAt(AT + 1), publishes: 1 });
 	});
 
 	it("저장이 나가 있는 동안 세운 발행 · 복제 · 미리보기는 그 저장이 동시 수정 충돌로 끝나면 나가지 않는다", async () => {
@@ -163,13 +174,10 @@ describe("편집 세션의 줄", () => {
 		}
 		await answer("update", { value: entry("나", AT + 1) });
 		expect(
-			sent("update").map((call) => [
-				(call.input.fields as Record<string, unknown>).title,
-				call.input.expected_updated_at,
-			]),
+			sent("update").map((call) => [(call.input.fields as Record<string, unknown>).title, call.input.expected_version]),
 		).toEqual([
-			["나", new Date(AT).toISOString()],
-			["마", new Date(AT + 1).toISOString()],
+			["나", versionAt(AT)],
+			["마", versionAt(AT + 1)],
 		]);
 	});
 
@@ -281,8 +289,8 @@ describe("떠난 세션", () => {
 			updates.push(updatesOf(sent));
 		}
 		const both = [
-			["나", new Date(AT).toISOString()],
-			["다", new Date(AT + 1).toISOString()],
+			["나", versionAt(AT)],
+			["다", versionAt(AT + 1)],
 		];
 		expect(updates).toEqual([both, both]);
 	});
@@ -350,11 +358,11 @@ describe("떠난 세션", () => {
 		await answer("get", { value: entry("다", AT + 2) });
 		await published;
 		expect({
-			expected: sent("update")[1]?.input.expected_updated_at,
+			expected: sent("update")[1]?.input.expected_version,
 			publishes: sent("publish").length,
 			told: listener.mock.calls.length + handlers.notice.mock.calls.length + handlers.created.mock.calls.length,
 			invalidated: invalidate.mock.calls.length > 0,
-		}).toEqual({ expected: new Date(AT + 1).toISOString(), publishes: 1, told: 0, invalidated: true });
+		}).toEqual({ expected: versionAt(AT + 1), publishes: 1, told: 0, invalidated: true });
 	});
 
 	it("복제는 서버에서 끝나지만 화면에는 복제본을 돌려주지 않는다", async () => {
@@ -530,7 +538,15 @@ describe("글 작업의 요청과 결과", () => {
 		const publishing = session.publish();
 		const projected = entry("가", AT, { locales: { ko: "published" } });
 		await answer("publish", { value: projected });
-		await answer("get", { value: { ...original, locales: { ko: "published" } } });
+		await answer("get", {
+			value: {
+				...original,
+				locales: { ko: "published" },
+				published_at: projected.published_at,
+				published_updated_at: projected.published_updated_at,
+				published_version: projected.published_version,
+			},
+		});
 		await publishing;
 		retitle(session, "다른 제목");
 		const saving = session.save();
@@ -555,7 +571,7 @@ describe("글 작업의 요청과 결과", () => {
 		expect([kindsOf(handlers), invalidate.mock.calls.length]).toEqual([["published"], 1]);
 		retitle(session, "내가 이어서 고친 제목");
 		await vi.advanceTimersByTimeAsync(100);
-		expect(updatesOf(sent)).toEqual([["내가 이어서 고친 제목", original.updated_at]]);
+		expect(updatesOf(sent)).toEqual([["내가 이어서 고친 제목", original.version]]);
 		await answer("update", { error: conflict() });
 		const latest = { ...projected, fields: { title: "다른 글", cover: "media-ref" } };
 		await answer("get", { value: latest });
@@ -576,26 +592,27 @@ describe("글 작업의 요청과 결과", () => {
 		await vi.advanceTimersByTimeAsync(100);
 		expect(ops()).toEqual(["publish", "get", "update"]);
 		await answer("update", { value: entry("내 제목", AT + 1, { locales: { ko: "changed" } }) });
-		expect(updatesOf(sent)).toEqual([["내 제목", live.updated_at]]);
+		expect(updatesOf(sent)).toEqual([["내 제목", live.version]]);
 		expect(session.getState().saved.fields.title).toBe("내 제목");
 		expect(session.getState().conflict).toBeNull();
 	});
 
 	it("회귀: 발행 뒤 읽기가 실패해도 무효화한 작업본을 받으면 깨끗한 초안은 실제 최신본으로 갱신된다", async () => {
-		const { session, answer, sent } = scene();
+		const { session, answer, sent, queryClient, client } = scene();
 		const publishing = session.publish();
 		const latest = entry("다른 글", AT + 1, { locales: { ko: "published" } });
 		await answer("publish", { value: latest });
 		await answer("get", { error: new AdminClientError("INTERNAL_ERROR", "읽기 실패") });
 		await publishing;
 		expect(session.getState().draft.fields.title).toBe("가");
-		session.receive(latest);
+		const key = entryQueries.detail(client, latest.id, latest.locale).queryKey;
+		session.receive(queryClient.setQueryData(key, latest) as Entry, key);
 		expect(session.getState().draft.fields.title).toBe("다른 글");
 		retitle(session, "내 제목");
 		const saving = session.save();
 		await answer("update", { value: entry("내 제목", AT + 2) });
 		await saving;
-		expect(updatesOf(sent)).toEqual([["내 제목", latest.updated_at]]);
+		expect(updatesOf(sent)).toEqual([["내 제목", latest.version]]);
 	});
 
 	it("발행 취소는 이 언어만 내리고, 끝나면 `true`와 함께 상태를 바꿔 알린다", async () => {
@@ -631,7 +648,7 @@ describe("글 작업의 요청과 결과", () => {
 				slug: "live",
 				fields: { title: "발행한 제목" },
 				...body("live"),
-				expected_updated_at: new Date(AT + 5).toISOString(),
+				expected_version: versionAt(AT + 5),
 			},
 		]);
 		const { draft, docVersion } = session.getState();
@@ -743,8 +760,8 @@ describe("동시 수정 충돌에서 고르기", () => {
 		await answer("update", { value: entry("내 글", AT + 6_000) });
 		await kept;
 		expect(updatesOf(sent)).toEqual([
-			["내 글", new Date(AT).toISOString()],
-			["내 글", new Date(AT + 5_000).toISOString()],
+			["내 글", versionAt(AT)],
+			["내 글", versionAt(AT + 5_000)],
 		]);
 		expect([session.getState().conflict, kindsOf(handlers)]).toEqual([null, ["resolved"]]);
 	});
@@ -910,7 +927,7 @@ describe("글의 언어 작업", () => {
 		await answer("update", { value: english("Mine", AT + 6_000, { source_locale: "en" }) });
 		await saving;
 		expect([updatesOf(sent), session.getState().conflict, session.getState().draft.fields.title]).toEqual([
-			[["Mine", elsewhere.updated_at]],
+			[["Mine", elsewhere.version]],
 			null,
 			"Mine",
 		]);
@@ -925,4 +942,153 @@ describe("글의 언어 작업", () => {
 		const held = ["en", "ko", undefined].map((locale) => queryClient.getQueryData(keyOf(locale)) !== undefined);
 		expect([await removing, held]).toEqual(["ko", [false, true, true]]);
 	});
+});
+
+it("ADM-EDT-68 발행·취소 뒤 늦게 전달된 조회는 현재 발행 상태를 되돌리지 않는다", async () => {
+	for (const operation of ["publish", "unpublish"] as const) {
+		const date = new Date(AT).toISOString();
+		const beforePublished = operation === "unpublish";
+		const working = entry("가", AT, {
+			version: "v1:4:9007199254740993",
+			published_version: beforePublished ? "v1:4:9007199254740994" : null,
+			published_at: beforePublished ? date : null,
+			published_updated_at: beforePublished ? date : null,
+			locales: { ko: beforePublished ? "published" : "draft" },
+		});
+		const completed = {
+			...working,
+			published_version: beforePublished ? null : "v1:4:9007199254740995",
+			published_at: beforePublished ? null : date,
+			published_updated_at: beforePublished ? null : date,
+			locales: { ko: beforePublished ? "draft" : "published" } as Entry["locales"],
+		};
+		const { session, queryClient, client, answer } = scene(working);
+		const detail = entryQueries.detail(client, working.id, working.locale);
+		const cacheEntry = () => {
+			const data = queryClient.getQueryData<Entry>(detail.queryKey);
+			if (!data) throw new Error("현재 조회의 캐시 결과가 필요하다");
+			return data;
+		};
+		try {
+			// Query의 읽기는 정상적으로 끝났지만 React effect의 전달은 뒤로 미뤄진 경우를 재현한다.
+			const previousRead = queryClient.fetchQuery(detail);
+			await answer("get", { value: working });
+			await previousRead;
+			const delayedDelivery = cacheEntry();
+			const action = operation === "publish" ? session.publish() : session.unpublish();
+			await answer(operation, {
+				value: operation === "publish" ? { ...completed, version: completed.published_version } : completed,
+			});
+			if (operation === "publish") await answer("get", { value: completed });
+			await action;
+			session.receive(delayedDelivery, detail.queryKey);
+			const afterLate = session.getState();
+			const review = session.reviewPublication();
+			// ADM-EDT-68.1
+			expect({
+				state: afterLate.entry.locales.ko,
+				work: afterLate.entry.version,
+				live: afterLate.entry.published_version,
+				review,
+			}).toEqual({
+				state: completed.locales.ko,
+				work: working.version,
+				live: completed.published_version,
+				review: {
+					id: working.id,
+					locale: working.locale,
+					expected_version: working.version,
+					expected_published_version: completed.published_version,
+				},
+			});
+			// 이후 실제 query에서 돌아온 반대 발행 상태는 적용하면서 미저장 입력은 그대로 둔다.
+			session.pauseAutosave();
+			retitle(session, "내 미저장 제목");
+			const later = {
+				...working,
+				published_version: beforePublished ? "v1:4:9007199254740996" : null,
+			};
+			const currentRead = queryClient.fetchQuery(detail);
+			await answer("get", { value: later });
+			await currentRead;
+			session.receive(cacheEntry(), detail.queryKey);
+			const afterCurrent = session.getState();
+			// 이어서 실제 외부 작업본 수정이 조회되면 기존 충돌 처리 규칙을 사용해야 한다.
+			const laterDraft = { ...later, version: "v1:4:9007199254740997", fields: { title: "외부 제목" } };
+			const changedRead = queryClient.fetchQuery(detail);
+			await answer("get", { value: laterDraft });
+			await changedRead;
+			session.receive(cacheEntry(), detail.queryKey);
+			const conflicted = session.getState();
+			// ADM-EDT-68.2
+			expect({
+				state: afterCurrent.entry.locales.ko,
+				live: afterCurrent.entry.published_version,
+				local: afterCurrent.draft.fields.title,
+				conflict: conflicted.conflict?.latestEntry.fields.title,
+				kept: conflicted.draft.fields.title,
+			}).toEqual({
+				state: later.locales.ko,
+				live: later.published_version,
+				local: "내 미저장 제목",
+				conflict: "외부 제목",
+				kept: "내 미저장 제목",
+			});
+		} finally {
+			session.detach();
+			queryClient.clear();
+		}
+	}
+});
+
+it("회귀: 발행·취소 정상 완료 뒤 아직 진행 중인 이전 query 응답도 캐시를 되돌릴 수 없다", async () => {
+	for (const operation of ["publish", "unpublish"] as const) {
+		const date = new Date(AT).toISOString();
+		const beforePublished = operation === "unpublish";
+		const before = entry("가", AT, {
+			version: "v1:4:9007199254740993",
+			published_version: beforePublished ? "v1:4:9007199254740994" : null,
+			published_at: beforePublished ? date : null,
+			published_updated_at: beforePublished ? date : null,
+			locales: { ko: beforePublished ? "published" : "draft" },
+		});
+		const completed = {
+			...before,
+			published_version: beforePublished ? null : "v1:4:9007199254740995",
+			published_at: beforePublished ? null : date,
+			published_updated_at: beforePublished ? null : date,
+			locales: { ko: beforePublished ? "draft" : "published" } as Entry["locales"],
+		};
+		const { session, queryClient, client, answer } = scene(before);
+		const detail = entryQueries.detail(client, before.id, before.locale);
+		try {
+			queryClient.setQueryData(detail.queryKey, before);
+			const older = queryClient.fetchQuery(detail).catch(() => null);
+			const action = operation === "publish" ? session.publish() : session.unpublish();
+			await answer(operation, {
+				value: operation === "publish" ? { ...completed, version: completed.published_version } : completed,
+			});
+			// 발행의 직접 작업본 확인은 먼저 시작한 query보다 뒤에 출발한다. 뒤쪽 응답을 먼저 전달한다.
+			if (operation === "publish") await answer("get", { value: completed }, 1);
+			await action;
+			// 오래된 네트워크 요청은 취소를 무시하고 나중에 답하는 교통 경계도 재현한다.
+			await answer("get", { value: before });
+			await older;
+			const current = queryClient.getQueryData<Entry>(detail.queryKey);
+			if (!current) throw new Error("현재 query snapshot이 필요하다");
+			session.receive(current, detail.queryKey);
+			expect({
+				cache: current.published_version,
+				state: session.getState().entry.locales.ko,
+				reviewed: session.reviewPublication().expected_published_version,
+			}).toEqual({
+				cache: completed.published_version,
+				state: completed.locales.ko,
+				reviewed: completed.published_version,
+			});
+		} finally {
+			session.detach();
+			queryClient.clear();
+		}
+	}
 });
