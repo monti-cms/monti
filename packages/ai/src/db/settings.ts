@@ -2,8 +2,8 @@ import { type Database, MontiError } from "@monti-cms/core";
 import type { Kysely } from "kysely";
 import type { AiDatabase } from "./types";
 
-/** 내장 AI 공급자 4종의 서비스 이름. `api_keys.service`가 이 중 하나인 키만 AI 키다. */
-export const AI_PROVIDERS = ["openai", "anthropic", "google", "openrouter"] as const;
+/** 내장 AI 공급자 5종의 서비스 이름. `api_keys.service`가 이 중 하나인 키만 AI 키다. */
+export const AI_PROVIDERS = ["openai", "anthropic", "google", "openrouter", "openai-compatible"] as const;
 
 type SettingsDb = Kysely<AiDatabase & Database>;
 
@@ -20,7 +20,7 @@ interface UpdateAiSettingsInput {
 /** PostgreSQL 외래 키 제약 위반 오류 코드. */
 const FOREIGN_KEY_VIOLATION = "23503";
 
-/** `service`가 내장 AI 공급자 4종 중 하나인지. */
+/** `service`가 내장 AI 공급자 5종 중 하나인지. */
 export function isAiProvider(service: string): service is (typeof AI_PROVIDERS)[number] {
 	return AI_PROVIDERS.some((provider) => provider === service);
 }

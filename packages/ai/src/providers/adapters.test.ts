@@ -23,10 +23,11 @@ const OFFICIAL = {
 
 const SERVICES = ["openai", "anthropic", "google", "openrouter"] as const;
 
-/** 공급자마다 `keyServices`의 `check`를 `secret`으로 실행하고, 던진 오류(없으면 null)를 공급자 이름별로 모은다. */
+/** 공식 주소가 있는 공급자마다 `keyServices`의 `check`를 `secret`으로 실행하고, 던진 오류(없으면 null)를 공급자 이름별로 모은다. */
 async function checkAll(secret: string): Promise<Record<string, unknown>> {
 	const errors: Record<string, unknown> = {};
-	for (const definition of createAiKeyServices(fake.fetch)) {
+	const official = createAiKeyServices(fake.fetch).filter(({ baseUrl }) => baseUrl !== true);
+	for (const definition of official) {
 		errors[definition.service] = await definition.check(secret).then(
 			() => null,
 			(error: unknown) => error,
@@ -35,7 +36,7 @@ async function checkAll(secret: string): Promise<Record<string, unknown>> {
 	return errors;
 }
 
-it("AI-PRV-1 내장 공급자 4종의 keyServices가 각 공급자 공식 경로와 인증 헤더로 키 연결을 확인한다", async () => {
+it("AI-PRV-1 공식 주소가 있는 공급자 4종의 keyServices가 각 공급자 공식 경로와 인증 헤더로 키 연결을 확인한다", async () => {
 	const errors = await checkAll("sk-check-secret");
 
 	// AI-PRV-1.1
@@ -132,7 +133,7 @@ it("AI-PRV-4 키 연결 확인 요청이 3xx 리다이렉트를 받으면 따라
 	expect(fake.hits.filter((hit) => hit === "/elsewhere")).toEqual([]);
 });
 
-it("AI-PRV-5 내장 공급자 4종의 키 서비스에 화면에 보여 줄 공급자 이름이 들어 있다", () => {
+it("AI-PRV-5 내장 공급자 5종의 키 서비스에 화면에 보여 줄 공급자 이름이 들어 있다", () => {
 	const labels = createAiKeyServices().map(({ service, label }) => [service, label]);
 
 	// AI-PRV-5.1
@@ -141,5 +142,6 @@ it("AI-PRV-5 내장 공급자 4종의 키 서비스에 화면에 보여 줄 공�
 		["anthropic", "Anthropic"],
 		["google", "Google"],
 		["openrouter", "OpenRouter"],
+		["openai-compatible", "OpenAI 호환"],
 	]);
 });

@@ -13,10 +13,9 @@ import {
 import { type FormEvent, useId, useState } from "react";
 import type { AiSettings } from "../../run/types.ts";
 import { formatAiError } from "../model/error.ts";
-import { aiKeyLabel } from "../model/keys.ts";
 import { useAi } from "./ai-context.tsx";
 import { LoadError, LoadErrorBanner } from "./load-error.tsx";
-import { type StoredKey, useAiKeys, useAiModels, useAiSettings } from "./queries.ts";
+import { type AiKeyOption, useAiKeys, useAiModels, useAiSettings } from "./queries.ts";
 import { useSettingsSave } from "./use-settings-save.ts";
 
 /** `선택 안 함` 보기의 값. 키 ID는 UUID라 겹치지 않는다. */
@@ -30,7 +29,7 @@ function modelOptions(models: readonly { id: string; name?: string }[], current:
 }
 
 /** 기본 키 · 모델을 고르고 저장하는 폼. */
-function SettingsForm({ saved, keys }: { saved: AiSettings; keys: readonly StoredKey[] }) {
+function SettingsForm({ saved, keys }: { saved: AiSettings; keys: readonly AiKeyOption[] }) {
 	const { api, m } = useAi();
 	const formId = useId();
 	const [draft, setDraft] = useState<AiSettings | null>(null);
@@ -75,10 +74,7 @@ function SettingsForm({ saved, keys }: { saved: AiSettings; keys: readonly Store
 				<Field label={m.settings.key}>
 					<Select
 						aria-label={m.settings.key}
-						options={[
-							{ value: NONE, label: m.settings.none },
-							...keys.map((key) => ({ value: key.id, label: aiKeyLabel(key) })),
-						]}
+						options={[{ value: NONE, label: m.settings.none }, ...keys.map(({ id, label }) => ({ value: id, label }))]}
 						value={keyId ?? NONE}
 						disabled={status.saving}
 						onValueChange={(value) => {

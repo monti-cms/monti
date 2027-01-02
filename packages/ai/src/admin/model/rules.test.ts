@@ -11,11 +11,20 @@ import { describeToolCall } from "./tools.ts";
 
 const said = (text: string): UIMessage => ({ id: "m1", role: "user", parts: [{ type: "text", text }] });
 
-test("AI-ADM-46 저장된 API 키 목록에서 내장 AI 공급자 4종의 키만 추려 낸다", () => {
-	const services = ["openai", "github", "anthropic", "google", "resend", "openrouter"];
-	const keys = services.map((service) => ({ id: service, service }));
+test("AI-ADM-46 저장된 API 키 목록에서 AI 플러그인이 등록한 서비스의 키만 추려 낸다", () => {
+	const names = ["openai", "github", "anthropic", "google", "resend", "openrouter"];
+	const keys = names.map((service) => ({ id: service, service }));
+	const services = names.map((service) => {
+		const plugin = service === "github" || service === "resend" ? "@monti-cms/other" : "@monti-cms/ai";
+		return { service, label: service, plugin };
+	});
 	// AI-ADM-46.1
-	expect(filterAiKeys(keys).map((key) => key.service)).toEqual(["openai", "anthropic", "google", "openrouter"]);
+	expect(filterAiKeys(keys, services).map((key) => key.service)).toEqual([
+		"openai",
+		"anthropic",
+		"google",
+		"openrouter",
+	]);
 });
 
 test("AI-ADM-47 메시지 목록에서 아직 답하지 않은 도구 승인 요청만 추출한다", () => {

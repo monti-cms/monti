@@ -20,26 +20,30 @@ const googleModels = z.object({
 /** `openrouter`: `data[].{ id, name }`. */
 const openrouterModels = z.object({ data: z.array(z.object({ id: z.string(), name: z.string() })) });
 
+/** `openai-compatible`: `data[].{ id, name? }`. `name`은 일부 공급자만 준다. */
+const compatibleModels = z.object({ data: z.array(z.object({ id: z.string(), name: z.string().nullish() })) });
+
 /**
  * 저장된 키 `keyId`의 공급자 API에서 모델 목록을 바로 조회한다(캐시하지 않는다). 키 원문은 `monti.withStoredKey`로만 꺼낸다.
  * 키가 없으면 `NOT_FOUND`, AI 공급자의 키가 아니면 `BAD_REQUEST`다. `signal`이 취소되면 요청을 멈추고 취소 오류를 던진다.
  */
 export async function listModels(options: ListModelsOptions): Promise<AiModelInfo[]> {
 	const service = await serviceOf(options.db, options.keyId);
-	async function fetchModels(secret: string): Promise<AiModelInfo[]> {
-		return modelsOf(service, await requestProvider(service, secret, "/models", options));
+	async function fetchModels(secret: string, { baseUrl }: { baseUrl: string | null }): Promise<AiModelInfo[]> {
+		return modelsOf(service, await requestProvider(service, secret, "/models", { ...options, baseUrl }));
 	}
 	return options.monti.withStoredKey({ id: options.keyId, service }, fetchModels);
 }
 
 /**
  * 저장된 키 `keyId`로 부르는 `model` 언어 모델. 키 원문은 `monti.withStoredKey`로만 꺼낸다. 키가 없으면 `NOT_FOUND`, AI 공급자의
- * 키가 아니면 `BAD_REQUEST`다.
+ * 키가 아니거나 `openai-compatible` 키에 쓸 수 있는 주소가 없으면 `BAD_REQUEST`다.
  */
 export async function storedModel(options: StoredModelOptions): Promise<LanguageModel> {
 	const service = await serviceOf(options.db, options.keyId);
-	async function modelWith(apiKey: string): Promise<LanguageModel> {
-		return createModel({ service, apiKey, model: options.model });
+	const { model, fetch, network } = options;
+	async function modelWith(apiKey: string, { baseUrl }: { baseUrl: string | null }): Promise<LanguageModel> {
+		return createModel({ service, apiKey, baseUrl, model, fetch, network });
 	}
 	return options.monti.withStoredKey({ id: options.keyId, service }, modelWith);
 }
@@ -66,5 +70,7 @@ function modelsOf(service: AiProviderId, body: unknown): AiModelInfo[] {
 			});
 		case "openrouter":
 			return openrouterModels.parse(body).data;
+		case "openai-compatible":
+			return compatibleModels.parse(body).data.map(({ id, name }) => (name ? { id, name } : { id }));
 	}
 }
