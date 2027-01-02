@@ -514,12 +514,13 @@ it("ENG-TX-4 turns a PostgreSQL unique violation in a write into CONFLICT and ro
 	monti.onEvent(listener);
 
 	const direct = monti.folders.create({ id: randomUUID(), name: "Photos" });
-	const dryRun = monti.dryRun((tx) => tx.folders.create({ id: randomUUID(), name: "Videos" }));
 
 	// ENG-TX-4.1
 	await expect(direct).rejects.toBeInstanceOf(MontiError);
 	// ENG-TX-4.1
 	await expect(direct).rejects.toMatchObject({ code: "CONFLICT" });
+
+	const dryRun = monti.dryRun((tx) => tx.folders.create({ id: randomUUID(), name: "Videos" }));
 	// ENG-TX-4.1
 	await expect(dryRun).rejects.toBeInstanceOf(MontiError);
 	// ENG-TX-4.1
