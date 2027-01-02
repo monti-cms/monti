@@ -332,6 +332,42 @@ it("CLI-TLS-9 `migrate up` 중 일반 SQL 오류가 나면 코어 코드 접두 
 	expect(stdout()).toBe("");
 });
 
+it("CLI-TLS-21 DB에 연결하지 못하면 마이그레이션 전에 무엇을 확인할지 알려 준다", async () => {
+	const { url } = await database();
+	const missing = withCredentials(url);
+	missing.pathname += "_missing";
+	const unavailable = await countingServer();
+	await unavailable.close();
+	const refused = withCredentials(unavailable.url);
+	const secret = "setup-test-secret-never-print";
+	await writeProject(cwd, { "monti.config.ts": productionConfig });
+	const results = [];
+	for (const connection of [missing, refused]) {
+		const { io, stdout, stderr } = testIo(cwd, {
+			env: { DATABASE_URL: connection.href, MONTI_SECRET: secret },
+		});
+		const code = await runCli(["migrate", "up"], io);
+		results.push({ code, stdout: stdout(), stderr: stderr() });
+	}
+	// CLI-TLS-21.1
+	expect(results.map(({ code, stdout }) => ({ code, stdout }))).toEqual([
+		{ code: 1, stdout: "" },
+		{ code: 1, stdout: "" },
+	]);
+	// CLI-TLS-21.2
+	expect(results.map(({ stderr }) => stderr)).toEqual([
+		"DB가 없다. PostgreSQL에서 사용할 DB를 만들거나 DATABASE_URL을 확인한다.\n",
+		"DB에 연결하지 못했다. PostgreSQL 서버가 실행 중인지와 DATABASE_URL을 확인한다.\n",
+	]);
+	// CLI-TLS-21.3
+	expect(
+		results.some(
+			({ stderr }, i) =>
+				stderr.includes([missing, refused][i].password) || stderr.includes(secret) || /\n.*at |createdb/.test(stderr),
+		),
+	).toBe(false);
+});
+
 it("CLI-TLS-10 `clean-files`는 만료된 임시 파일을 저장소와 DB에서 제거하고 `stdout`에 `null`을 출력한다", async () => {
 	const { url, db } = await database();
 	await migrate(db, "@monti-cms/core", coreMigrations);
