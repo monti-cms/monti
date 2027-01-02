@@ -4,6 +4,7 @@ import { listingView } from "../../../entities/folder/model/listing.ts";
 import { schemaQueries } from "../../../entities/schema/api/queries.ts";
 import { trashQueries } from "../../../entities/trash/api/queries.ts";
 import { useAdminClient } from "../../../shared/api/provider.tsx";
+import { queryReadState } from "../../../shared/api/query-read-state.ts";
 import { usePref } from "../../../shared/settings/prefs.ts";
 import {
 	filterTrashItems,
@@ -65,6 +66,7 @@ export function useTrashData() {
 	);
 
 	return {
+		readState: queryReadState(listQuery),
 		schema: schemaQuery.data,
 		allItems,
 		visibleItems,

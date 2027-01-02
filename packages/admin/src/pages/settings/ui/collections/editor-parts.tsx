@@ -2,6 +2,7 @@ import { Banner, Field, Input, Switch, Textarea } from "@monti-cms/ui";
 import { type FormEvent, type KeyboardEvent, type ReactNode, useEffect, useRef, useState } from "react";
 import { useMessages } from "../../../../shared/i18n/i18n.tsx";
 import { isComposingKey } from "../../../../shared/lib/keyboard.ts";
+import { fieldAttributes } from "../../model/field-attributes.ts";
 import type { CollectionDraft, FieldDraft } from "../../model/schema-draft.ts";
 import { suggestSchemaKey } from "../../model/schema-keys.ts";
 import type { DraftErrors } from "../../model/schema-save.ts";
@@ -64,7 +65,7 @@ export function IdentityFields<D extends CollectionDraft | FieldDraft>({
 	const rename = (label: string) => patch(withKey && !isKeyTyped ? { label, key: suggestSchemaKey(label) } : { label });
 	return (
 		<>
-			<Field label={m.label}>
+			<Field label={m[fieldAttributes.label.labelKey]}>
 				<Input value={draft.label} disabled={pending} onChange={(event) => rename(event.target.value)} />
 			</Field>
 			{withKey ? (
@@ -82,7 +83,7 @@ export function IdentityFields<D extends CollectionDraft | FieldDraft>({
 					/>
 				</Field>
 			) : null}
-			<Field label={m.description}>
+			<Field label={m[fieldAttributes.description.labelKey]}>
 				<Textarea
 					rows={2}
 					value={draft.description}

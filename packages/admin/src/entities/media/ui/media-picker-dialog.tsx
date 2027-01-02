@@ -15,6 +15,7 @@ import type { Folder, MediaItem } from "../../../data/types.ts";
 import { useMessages } from "../../../shared/i18n/i18n.tsx";
 import { useHrefOf } from "../../../shared/lib/admin-address.ts";
 import { HeaderSearchForm } from "../../../shared/ui/header-search-form.tsx";
+import { ReadRefreshNotice } from "../../../shared/ui/read-refresh-notice.tsx";
 import { VirtualTiles } from "../../../shared/ui/virtual-list.tsx";
 import { FolderShelf } from "../../folder/ui/folder-shelf.tsx";
 import { LoadMoreItems } from "../../folder/ui/load-more-items.tsx";
@@ -154,6 +155,7 @@ function PickerBody({ picker, many }: { picker: Picker; many?: boolean }) {
 	return (
 		<div ref={attach} className="flex min-h-full flex-col gap-4">
 			{picker.uploadError ? <Banner tone="error">{picker.uploadError}</Banner> : null}
+			<ReadRefreshNotice state={picker.readState} />
 			<FolderShelf
 				listing={picker.folderListing}
 				folderHref={(folderId) => hrefOf(mediaFolderPath(folderId))}

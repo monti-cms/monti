@@ -2,7 +2,7 @@ import type { Meta, StoryObj } from "@storybook/react-vite";
 import { useState } from "react";
 import { expect, fn, screen, userEvent, waitFor, within } from "storybook/test";
 import type { AdminClient } from "../../../shared/api/client.ts";
-import { AdminClientError, transportFailure } from "../../../shared/api/client.ts";
+import { AdminClientError } from "../../../shared/api/client.ts";
 import { DRAFT_ID, seedFixtures, TAG_ID } from "./story-fixtures.ts";
 import { EditorHarness, SideEditorHarness } from "./story-harness.tsx";
 
@@ -71,7 +71,7 @@ function recoveryClient({ mode, side }: Case) {
 						version: current.version,
 					} as typeof current;
 				}
-				throw mode === "malformed" ? new AdminClientError("INTERNAL_ERROR", "응답 불명") : transportFailure();
+				throw new AdminClientError("INTERNAL_ERROR", "응답 불명");
 			},
 		},
 	};
@@ -149,7 +149,7 @@ async function input(value: string, surface: Case) {
 const offlineCases: Case[] = [{ mode: "offline" }, { mode: "offline", side: true, extra: true }];
 const offline = scene(offlineCases);
 export const RecoverExistingAutosave: Story = {
-	name: "ADM-EDT-69 기존 글의 자동 저장 연결 오류 뒤 원래 저장 기준으로 저장한다",
+	name: "ADM-EDT-69 기존 글의 자동 저장 응답을 확인할 수 없었던 뒤 원래 저장 기준으로 저장한다",
 	render: offline.render,
 	play: async ({ canvas }) => {
 		const results = [];

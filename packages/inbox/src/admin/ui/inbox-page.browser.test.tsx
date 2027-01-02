@@ -1,5 +1,5 @@
 import { expect, it, vi } from "vitest";
-import { page } from "vitest/browser";
+import { page, userEvent } from "vitest/browser";
 import { doc, stored } from "../../../dev/memory-store.ts";
 import inboxAdmin from "../index.ts";
 import { captureParagraphs } from "../model/capture.ts";
@@ -201,10 +201,140 @@ it("INB-ADM-55 백그라운드 목록 재조회에 실패해도 기존 목록을
 	await invalidate("inbox");
 	// INB-ADM-55.1
 	await expect
-		.poll(() => [shown(card("기존 조각")), shown(page.getByText("인박스를 불러오지 못했어요"))])
-		.toEqual([true, false]);
+		.poll(() => [
+			shown(card("기존 조각")),
+			shown(page.getByText("인박스를 불러오지 못했어요")),
+			shown(page.getByText("최신 목록을 불러오지 못했어요. 이전 목록을 표시하고 있어요.")),
+			shown(button("다시 시도")),
+		])
+		.toEqual([true, false, true, true]);
 	rows[0].title = "갱신된 조각";
-	await invalidate("inbox");
+	const before = [inbox.list.mock.calls.length, inbox.tags.mock.calls.length];
+	await button("다시 시도").click();
 	// INB-ADM-55.2
-	await expect.poll(() => shown(card("갱신된 조각"))).toBe(true);
+	await expect
+		.poll(() => [
+			shown(card("갱신된 조각")),
+			shown(card("기존 조각")),
+			shown(page.getByText("최신 목록을 불러오지 못했어요. 이전 목록을 표시하고 있어요.")),
+			inbox.list.mock.calls.length - before[0],
+			inbox.tags.mock.calls.length - before[1],
+		])
+		.toEqual([true, false, false, 1, 0]);
+
+	rows.push(
+		...notes(...Array.from({ length: 120 }, (_, i) => `묶음 조각 ${i + 1}`)).map((row, i) => ({
+			...row,
+			id: `group-${i + 1}`,
+		})),
+	);
+	await radio("리스트").click();
+	await invalidate("inbox");
+	await vi.waitFor(() => {
+		if (!shown(card("갱신된 조각")) || !document.querySelector('[data-slot="load-more"]:not([aria-busy="true"])'))
+			throw new Error("이어 읽을 목록 대기");
+	});
+	const scroller = document
+		.querySelector('[data-slot="load-more"]')
+		?.closest<HTMLElement>('[data-slot="scroll-area-viewport"]');
+	if (!scroller) throw new Error("스크롤 칸이 없다");
+	scroller.scrollTop = 0;
+	await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+	const displayed = () =>
+		page
+			.getByRole("link", { name: /묶음 조각/ })
+			.elements()
+			.map((el) => el.textContent);
+	const readyRows = displayed();
+	const read = inbox.list.getMockImplementation();
+	if (!read) throw new Error("조각 조회가 없다");
+	inbox.list.mockImplementation((input) =>
+		input?.offset === 0 ? Promise.reject(failure("INTERNAL_ERROR")) : read(input),
+	);
+	await invalidate("inbox");
+	const bottom = await vi.waitFor(() => {
+		const area = document.querySelector<HTMLElement>('[data-slot="load-more"]');
+		const retry = area?.querySelector("button");
+		if (retry?.textContent !== "다시 시도") throw new Error("하단 목록 재조회 안내 대기");
+		return { area, retry };
+	});
+	const reads = inbox.list.mock.calls.length;
+	scroller.scrollTop = scroller.scrollHeight;
+	await new Promise((resolve) => setTimeout(resolve, 300));
+	const kept = displayed().join(",") === readyRows.join(",");
+	const paused = inbox.list.mock.calls.length === reads;
+	const stale = bottom.area?.textContent?.includes("최신 목록을 불러오지 못했어요. 이전 목록을 표시하고 있어요.");
+	const buttonRect = bottom.retry.getBoundingClientRect();
+	const scrollerRect = scroller.getBoundingClientRect();
+	const bottomVisible = buttonRect.top >= scrollerRect.top && buttonRect.bottom <= scrollerRect.bottom;
+	inbox.list.mockImplementation(read);
+	await userEvent.click(bottom.retry);
+	await vi.waitFor(() => {
+		if (button("다시 시도").elements().length > 0) throw new Error("목록 재조회 대기");
+	});
+	scroller.scrollTop = scroller.scrollHeight;
+	// INB-ADM-55.3
+	await expect
+		.poll(() => [
+			kept,
+			paused,
+			stale,
+			bottomVisible,
+			inbox.list.mock.calls[reads]?.[0]?.offset === 0,
+			displayed().length > readyRows.length,
+		])
+		.toEqual([true, true, true, true, true, true]);
+});
+
+it("INB-ADM-57 변경에 성공했지만 목록을 다시 읽지 못하면 읽기만 다시 시도한다", async () => {
+	const rows = notes("보관할 조각", "남은 조각");
+	const inbox = fakeInbox(rows);
+	const original = inbox.update.getMockImplementation();
+	const read = inbox.list.getMockImplementation();
+	if (!original || !read) throw new Error("조각 작업이 없다");
+	let failed = 0;
+	inbox.update.mockImplementation(async (input) => {
+		const result = await original(input);
+		inbox.list.mockImplementation(async (input) => {
+			if (input?.limit === 20) {
+				failed++;
+				throw failure("INTERNAL_ERROR");
+			}
+			return read(input);
+		});
+		return result;
+	});
+	openInbox(inbox);
+	await card("보관할 조각").click();
+	await button("보관").click();
+	await vi.waitFor(() => {
+		if (failed === 0 || detail().query()) throw new Error("보관 후 목록 읽기 실패 대기");
+	});
+	// INB-ADM-57.1
+	await expect
+		.poll(() => [
+			inbox.update.mock.calls.length,
+			rows[0].status,
+			shown(card("보관할 조각")),
+			shown(card("남은 조각")),
+			detail().query(),
+			shown(page.getByText("최신 목록을 불러오지 못했어요. 이전 목록을 표시하고 있어요.")),
+			shown(button("다시 시도")),
+		])
+		.toEqual([1, "archived", true, true, null, true, true]);
+	inbox.list.mockImplementation(read);
+	const before = [inbox.list.mock.calls.length, inbox.tags.mock.calls.length];
+	await button("다시 시도").click();
+	// INB-ADM-57.2
+	await expect
+		.poll(() => [
+			inbox.update.mock.calls.length,
+			rows[0].status,
+			shown(card("보관할 조각")),
+			shown(card("남은 조각")),
+			shown(page.getByText("최신 목록을 불러오지 못했어요. 이전 목록을 표시하고 있어요.")),
+			inbox.list.mock.calls.length - before[0],
+			inbox.tags.mock.calls.length - before[1],
+		])
+		.toEqual([1, "archived", false, true, false, 1, 0]);
 });

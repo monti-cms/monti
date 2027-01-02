@@ -9,6 +9,7 @@ import {
 import { useEscapeKey } from "../../../shared/lib/use-escape-key.ts";
 import { useLatestActions } from "../../../shared/lib/use-latest-actions.ts";
 import { BulkContextMenuProvider } from "../../../shared/ui/bulk-context-menu.tsx";
+import { ReadRefreshNotice } from "../../../shared/ui/read-refresh-notice.tsx";
 import { ScopeScroll } from "../../../shared/ui/scope-scroll.tsx";
 import { TrashHeader } from "./trash-header.tsx";
 import { TrashBulkContextItems } from "./trash-menus.tsx";
@@ -105,6 +106,7 @@ function TrashPageBody() {
 				}
 			>
 				{ready ? <ScopeScroll scope={data.selectionScope} /> : null}
+				{ready ? <ReadRefreshNotice state={data.readState} /> : null}
 				{data.view === "loading" ? (
 					<TrashLoadingState />
 				) : data.view === "error" ? (

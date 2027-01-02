@@ -1,6 +1,6 @@
 import { Button, ConfirmDialog, Divider, ImpactItem, ImpactList } from "@monti-cms/ui";
 import { useMessages } from "../../../shared/i18n/i18n.tsx";
-import type { ImpactKind } from "../model/settings-save.ts";
+import type { ImpactKind } from "../model/settings-changes.ts";
 import { ChangesPopover } from "./changes-popover.tsx";
 import { LocaleName, TargetPath } from "./locale-name.tsx";
 import type { SettingsWork } from "./use-settings-work.ts";

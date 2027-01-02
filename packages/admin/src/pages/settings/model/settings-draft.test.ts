@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Collection, Field } from "../../../data/types.ts";
 import type { Collections } from "./schema-edit.ts";
+import { impactsOf } from "./settings-changes.ts";
 import {
 	type CollectionsEdit,
 	collectionsEditOf,
@@ -17,7 +18,7 @@ import {
 	writeCollection,
 	writeField,
 } from "./settings-draft.ts";
-import { impactsOf, schemaUpdateOf, settleSettings } from "./settings-save.ts";
+import { schemaUpdateOf, settleSettings } from "./settings-save.ts";
 
 // 통합 초안의 편집 · 저장 준비 · 충돌 뒤 다시 얹기. 화면에서 보는 조건은 스토리(`ADM-SET-65`~`116`)가 확인한다.
 

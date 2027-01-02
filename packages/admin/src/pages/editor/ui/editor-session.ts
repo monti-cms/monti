@@ -2,6 +2,7 @@ import type { QueryKey } from "@tanstack/react-query";
 import type { Entry } from "../../../data/types.ts";
 import { entryQueries } from "../../../entities/entry/api/queries.ts";
 import { trashQueries } from "../../../entities/trash/api/queries.ts";
+import { isEntryResponse } from "../../../shared/api/entry-response.ts";
 import {
 	edited,
 	entryChanged,
@@ -35,6 +36,7 @@ export function createEditorSession(input: EditorSessionInput): EditorSession {
 	let attached = false;
 	let discarded = false;
 	let paused = false;
+	let recoveryEpoch = 0;
 	let timer: ReturnType<typeof setTimeout> | null = null;
 	let line: Promise<unknown> = Promise.resolve();
 	let reads = 0;
@@ -64,13 +66,22 @@ export function createEditorSession(input: EditorSessionInput): EditorSession {
 		if (timer !== null) clearTimeout(timer);
 		timer = null;
 	};
+	// 멈춘 세션이 바로 재개돼도 멈추기 전에 시작한 자동 확인은 쓰기 근거가 되지 않는다.
+	const stopRecovery = () => {
+		recoveryEpoch += 1;
+		clearTimer();
+	};
+	const canRecover = () => attached && !discarded && !paused;
+	const recoveryReady = () =>
+		canRecover() && saveStep(state, "recovery") === "recover" && !waitingSave && !state.tasks.includes("save");
 	const schedule = () => {
-		if (!attached || discarded || paused) return clearTimer();
+		if (!canRecover()) return clearTimer();
 		if (state.unconfirmed) {
-			if (saveStep(state, "recovery") !== "recover") return clearTimer();
-			// 복구 중 추가 입력은 확인 한도나 이미 기다리는 시점을 바꾸지 않는다.
-			if (timer !== null || waitingSave || state.tasks.includes("save")) return;
-			const delay = RECOVERY_DELAYS[RECOVERY_DELAYS.length - state.unconfirmed.checks];
+			const { recovery } = state.unconfirmed;
+			if (saveStep(state, "recovery") !== "recover" || recovery.kind !== "active") return clearTimer();
+			// 복구 중 추가 입력은 이미 기다리는 시점이나 확인 간격을 바꾸지 않는다.
+			if (timer !== null || !recoveryReady()) return;
+			const delay = RECOVERY_DELAYS[recovery.step];
 			timer = setTimeout(() => {
 				timer = null;
 				void save("recovery");
@@ -84,6 +95,10 @@ export function createEditorSession(input: EditorSessionInput): EditorSession {
 			void save("auto");
 		}, autosaveDelayMs);
 	};
+	/** 연결이 돌아왔을 때 다음 확인을 앞당긴다. 이미 진행 중인 확인·쓰기는 그대로 맡긴다. */
+	function onOnline() {
+		if (recoveryReady()) void save("recovery");
+	}
 
 	/** 직접 작업의 응답과 다시 읽은 작업본은 같은 상태 전이를 쓴다. */
 	function applyServerEntry(entry: Entry) {
@@ -110,8 +125,21 @@ export function createEditorSession(input: EditorSessionInput): EditorSession {
 		const current = () => queryClient.getQueryData(key) === entry;
 		if (!current()) return;
 		const read = ++reads;
+		const reviewed = state.unconfirmed;
 		const apply = () => {
 			if (read !== reads || !current() || !attached || discarded) return;
+			// 응답 불명 중 시작하거나 전달된 일반 조회도 불완전한 사본을 비교에 넣을 수 없다.
+			const pending = state.unconfirmed ?? reviewed;
+			if (
+				pending &&
+				!isEntryResponse(entry, {
+					id: pending.id,
+					locale: pending.locale,
+					collection: collectionKey,
+					bodyRequired: pending.bodyKnown,
+				})
+			)
+				return;
 			applyServerEntry(entry);
 		};
 		if (state.tasks.length > 0) void line.then(apply);
@@ -150,7 +178,8 @@ export function createEditorSession(input: EditorSessionInput): EditorSession {
 		resetLineage: lineage.reset,
 		isAttached: () => attached,
 		isDiscarded: () => discarded,
-		canRecover: () => attached && !discarded && !paused,
+		canRecover,
+		recoveryEpoch: () => recoveryEpoch,
 	});
 
 	const canEnsureSaved = () => {
@@ -162,12 +191,12 @@ export function createEditorSession(input: EditorSessionInput): EditorSession {
 		// 줄에 선 발행 · 복제 · 미리보기도 버린 글을 저장하지 않는다. 저장할 것이 없으면 그대로 이어 간다.
 		if (!canEnsureSaved()) return null;
 		const step = saveStep(state, "action");
-		if (step === "recover") {
-			const result = await confirmSave("action");
-			if (!state.unconfirmed) schedule();
-			return result;
+		try {
+			if (step === "recover") return await confirmSave("action");
+			return step === "send" ? await sendSave(undefined, "action") : state.entry;
+		} finally {
+			if (step === "recover" || state.unconfirmed) schedule();
 		}
-		return step === "send" ? sendSave(undefined, "action") : state.entry;
 	}
 
 	/** 기다리는 저장은 하나로 합친다. 차례가 오면 그때의 상태로 보낼지 정한다. */
@@ -197,7 +226,7 @@ export function createEditorSession(input: EditorSessionInput): EditorSession {
 	}
 
 	function discard() {
-		clearTimer();
+		stopRecovery();
 		discarded = true;
 	}
 
@@ -236,13 +265,15 @@ export function createEditorSession(input: EditorSessionInput): EditorSession {
 			return () => listeners.delete(listener);
 		},
 		attach: () => {
+			if (!attached) globalThis.addEventListener?.("online", onOnline);
 			attached = true;
 			emit();
 			schedule();
 		},
 		detach: () => {
 			attached = false;
-			clearTimer();
+			globalThis.removeEventListener?.("online", onOnline);
+			stopRecovery();
 			// 떼었다 바로 다시 붙이면(StrictMode) 끝난 것이 아니다.
 			void line.then(() => {
 				if (!attached) handlers.current.ended?.();
@@ -263,7 +294,7 @@ export function createEditorSession(input: EditorSessionInput): EditorSession {
 		save: () => save("button"),
 		pauseAutosave: () => {
 			paused = true;
-			clearTimer();
+			stopRecovery();
 		},
 		resumeAutosave: () => {
 			paused = false;

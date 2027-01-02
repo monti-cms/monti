@@ -49,6 +49,9 @@ export interface SessionNotice {
 	keys?: readonly string[];
 }
 
+/** 자동 확인의 진행 단계. 직접 저장의 응답 불명은 다음 편집부터, 명시적 거절은 직접 확인만 받는다. */
+export type SaveRecovery = { kind: "active"; step: number } | { kind: "on-edit" } | { kind: "stopped" };
+
 /** 서버가 쓰기를 받았는지 모르는 동안 그 쓰기의 검토 기준을 그대로 기억한다. */
 export interface UnconfirmedSave {
 	id: string;
@@ -56,7 +59,7 @@ export interface UnconfirmedSave {
 	version: string;
 	/** 검토한 작업본에 실제 본문이 있었는지. 본문 컬렉션의 서버 사본도 본문이 없을 수 있다. */
 	bodyKnown: boolean;
-	checks: number;
+	recovery: SaveRecovery;
 }
 
 export interface SessionState {
@@ -119,7 +122,13 @@ export function saveStatus(s: SessionState): "saving" | "unsaved" | "saved" {
 
 /** 초안을 고친다. 고치면 주소 중복과 빠진 칸 표시는 지운다. */
 export function edited(s: SessionState, update: (draft: EditorDraft) => EditorDraft): SessionState {
-	return { ...s, draft: update(s.draft), slugTaken: false, missing: [] };
+	const draft = update(s.draft);
+	const pending = s.unconfirmed;
+	const unconfirmed =
+		pending?.recovery.kind === "on-edit" && isDraftDirty(s.draft, draft)
+			? { ...pending, recovery: { kind: "active" as const, step: 0 } }
+			: pending;
+	return { ...s, draft, unconfirmed, slugTaken: false, missing: [] };
 }
 
 export type SaveReason = "auto" | "recovery" | "button" | "action";
@@ -130,7 +139,7 @@ export type SaveReason = "auto" | "recovery" | "button" | "action";
  */
 export function saveStep(s: SessionState, reason: SaveReason): "clean" | "send" | "blocked" | "recover" {
 	if (s.unconfirmed !== null) {
-		if (s.conflict !== null || reason === "auto" || (reason === "recovery" && s.unconfirmed.checks === 0))
+		if (s.conflict !== null || reason === "auto" || (reason === "recovery" && s.unconfirmed.recovery.kind !== "active"))
 			return "blocked";
 		return "recover";
 	}
@@ -187,7 +196,7 @@ export function conflictKind(expected: string, latest: Entry): "slug" | "stale" 
 export function staleConflict(s: SessionState, latest: Entry, collection: Collection, hasBody: boolean): SessionState {
 	return {
 		...s,
-		unconfirmed: s.unconfirmed && { ...s.unconfirmed, checks: 0 },
+		unconfirmed: s.unconfirmed && { ...s.unconfirmed, recovery: { kind: "stopped" } },
 		conflict: { latestEntry: latest, diff: diffConflict(s.draft, draftFromEntry(latest, hasBody), collection) },
 	};
 }

@@ -2,6 +2,7 @@ import { keepPreviousData, useInfiniteQuery, useQuery } from "@tanstack/react-qu
 import { useState } from "react";
 import type { MediaItem } from "../../../data/types.ts";
 import { useAdminClient } from "../../../shared/api/provider.tsx";
+import { queryReadState } from "../../../shared/api/query-read-state.ts";
 import { useMessages } from "../../../shared/i18n/i18n.tsx";
 import { useWriteLock } from "../../../shared/lib/use-write-lock.ts";
 import { folderQueries } from "../../folder/api/queries.ts";
@@ -35,7 +36,8 @@ function usePickerPlace(imageOnly: boolean) {
 		enabled: canRead === true,
 		placeholderData: keepPreviousData,
 	});
-	const { items, failed, more } = useBatches(list, JSON.stringify(listInput));
+	const { items, more } = useBatches(list, JSON.stringify(listInput));
+	const readState = queryReadState(folders, list);
 	const allFolders = folders.data ?? [];
 	const browsing = search === "";
 	return {
@@ -51,11 +53,9 @@ function usePickerPlace(imageOnly: boolean) {
 		items,
 		more,
 		isLoading: list.isPending && canRead !== false,
-		isError: failed || folders.isError,
-		retry: () => {
-			if (failed) void list.refetch();
-			if (folders.isError) void folders.refetch();
-		},
+		isError: readState.initialError,
+		readState,
+		retry: readState.retryFailed,
 		openFolder: (next: string | null) => {
 			setFolderId(next);
 			setSearch("");

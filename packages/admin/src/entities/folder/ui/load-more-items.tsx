@@ -13,7 +13,13 @@ export function LoadMoreItems({ more }: { more: LoadMoreState }) {
 			loading={more.loading}
 			paused={more.paused}
 			loaded={more.loaded}
-			error={more.failed ? m.list.loadMoreError : undefined}
+			error={
+				more.failure === "refresh"
+					? m.list.refreshErrorTitle
+					: more.failure === "next"
+						? m.list.loadMoreError
+						: undefined
+			}
 			onLoadMore={more.load}
 		/>
 	);

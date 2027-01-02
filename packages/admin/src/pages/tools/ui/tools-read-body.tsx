@@ -1,7 +1,8 @@
-import { Banner, Button, LoadErrorBanner } from "@monti-cms/ui";
+import { Banner, Button } from "@monti-cms/ui";
 import type { ReactNode } from "react";
 import type { queryReadState } from "../../../shared/api/query-read-state.ts";
 import { useMessages } from "../../../shared/i18n/i18n.tsx";
+import { ReadRefreshNotice } from "../../../shared/ui/read-refresh-notice.tsx";
 
 /** 도구 조회의 최초 오류, 로딩, 이전 목록을 유지하는 재조회 오류를 같은 모습으로 표시한다. */
 export function ToolsReadBody({
@@ -39,11 +40,7 @@ export function ToolsReadBody({
 	}
 	return (
 		<>
-			{state.stale ? (
-				<div className="pt-2">
-					<LoadErrorBanner title={m.refreshErrorTitle} retryLabel={m.retry} onRetry={state.retryFailed} />
-				</div>
-			) : null}
+			<ReadRefreshNotice state={state} />
 			{children}
 		</>
 	);

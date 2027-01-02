@@ -10,7 +10,13 @@ import type { CollectionDraft, FieldDraft } from "../model/schema-draft.ts";
 import { type FieldPlace, own, placeId } from "../model/schema-edit.ts";
 import { isDeletionWidened } from "../model/schema-merge.ts";
 import { type DraftErrors, problemsLeft } from "../model/schema-save.ts";
-import { type ChangeTarget, dirtyTabsOf, settingsChangesOf } from "../model/settings-changes.ts";
+import {
+	type ChangeTarget,
+	dirtyTabsOf,
+	type Impact,
+	impactsOf,
+	settingsChangesOf,
+} from "../model/settings-changes.ts";
 import {
 	type CollectionsEdit,
 	collectionsEditOf,
@@ -24,14 +30,7 @@ import {
 	writeCollection,
 	writeField,
 } from "../model/settings-draft.ts";
-import {
-	type Impact,
-	impactsOf,
-	type PlaceErrors,
-	placeToShow,
-	type SettledDraft,
-	settleSettings,
-} from "../model/settings-save.ts";
+import { type PlaceErrors, placeToShow, type SettledDraft, settleSettings } from "../model/settings-save.ts";
 import type { SettingsActiveTab } from "../model/settings-tab.ts";
 import { useSessionState } from "./use-session-state.ts";
 import { useSettingsSave } from "./use-settings-save.ts";

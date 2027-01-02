@@ -1,6 +1,6 @@
 import { compareEntryVersions } from "@monti-cms/core/entry-version";
 import type { Entry } from "../../../data/types.ts";
-import { AdminClientError, isTransportFailure } from "../../../shared/api/client.ts";
+import { AdminClientError } from "../../../shared/api/client.ts";
 import { isEntryResponse } from "../../../shared/api/entry-response.ts";
 import {
 	afterSave,
@@ -19,7 +19,7 @@ import { isOwnSaveResult } from "./editor-publication-lineage.ts";
 import type { SessionCore } from "./editor-session-core.ts";
 import type { SessionHandlers } from "./editor-session-types.ts";
 
-export const RECOVERY_DELAYS = [1000, 2000, 4000] as const;
+export const RECOVERY_DELAYS = [1000, 2000, 4000, 8000, 15000, 30000] as const;
 
 interface SaveContext
 	extends Pick<
@@ -33,6 +33,7 @@ interface SaveContext
 	isAttached: () => boolean;
 	isDiscarded: () => boolean;
 	canRecover: () => boolean;
+	recoveryEpoch: () => number;
 }
 
 /** 세션의 저장 요청과 응답 불명 확인. 호출자는 저장 줄의 차례와 자동 확인 시점을 맡는다. */
@@ -53,6 +54,7 @@ export function createSessionSave(context: SaveContext) {
 		isAttached,
 		isDiscarded,
 		canRecover,
+		recoveryEpoch,
 	} = context;
 	/** 저장이 슬러그 중복으로 거절되었다. */
 	function slugTaken(): null {
@@ -100,15 +102,21 @@ export function createSessionSave(context: SaveContext) {
 		clearTimer();
 		if (!unknown) {
 			// 앞선 쓰기는 아직 결과를 모른다. 새 요청의 명시적 거절이 앞선 쓰기의 종료를 보장하지 않는다.
-			update((s) => ({ ...s, unconfirmed: prior && { ...prior, checks: 0 } }));
+			update((s) => ({ ...s, unconfirmed: prior && { ...prior, recovery: { kind: "stopped" } } }));
 			return;
 		}
-		const automatic = (reason === "auto" || reason === "recovery") && isTransportFailure(error);
+		const automatic = reason === "auto" || reason === "recovery";
 		const same = prior?.id === review.id && prior.locale === review.locale && prior.version === review.version;
-		const checks = automatic ? (same ? prior.checks : RECOVERY_DELAYS.length) : 0;
+		// 같은 미확인 저장의 확인과 쓰기가 다시 실패해도 이미 늘어난 대기 간격을 되돌리지 않는다.
+		const recovery =
+			same && prior.recovery.kind === "active"
+				? prior.recovery
+				: automatic
+					? { kind: "active" as const, step: 0 }
+					: { kind: "on-edit" as const };
 		update((s) => ({
 			...s,
-			unconfirmed: { ...review, checks },
+			unconfirmed: { ...review, recovery },
 			// 비교에서 골라 다시 쓰던 응답을 잃었다면 그때 비교한 사본도 더 이상 최신이라고 확인할 수 없다.
 			conflict: s.conflict?.latestEntry.version === review.version ? null : s.conflict,
 		}));
@@ -125,7 +133,7 @@ export function createSessionSave(context: SaveContext) {
 						locale: from.locale,
 						version: expected ?? from.version,
 						bodyKnown: knownBody(expected ?? from.version),
-						checks: 0,
+						recovery: { kind: "stopped" },
 					}
 				: null;
 		const ownResult =
@@ -178,9 +186,16 @@ export function createSessionSave(context: SaveContext) {
 		const prior = state().unconfirmed;
 		if (!prior) return null;
 		const automatic = reason === "recovery";
-		if (automatic && (!canRecover() || prior.checks === 0)) return null;
+		if (automatic && (!canRecover() || prior.recovery.kind !== "active")) return null;
 		clearTimer();
-		const review = { ...prior, checks: automatic ? prior.checks - 1 : 0 };
+		const epoch = recoveryEpoch();
+		const review: UnconfirmedSave =
+			automatic && prior.recovery.kind === "active"
+				? {
+						...prior,
+						recovery: { kind: "active", step: Math.min(prior.recovery.step + 1, RECOVERY_DELAYS.length - 1) },
+					}
+				: prior;
 		update((s) => ({ ...s, unconfirmed: review }));
 		let latest: Entry;
 		try {
@@ -199,7 +214,8 @@ export function createSessionSave(context: SaveContext) {
 			if (!automatic) notify({ kind: "error", error });
 			return null;
 		}
-		if (isDiscarded() || (automatic && !canRecover()) || state().unconfirmed !== review) return null;
+		if (isDiscarded() || (automatic && (!canRecover() || recoveryEpoch() !== epoch)) || state().unconfirmed !== review)
+			return null;
 		if (latest.version !== review.version) {
 			update((s) => staleConflict(s, latest, collection, hasBody));
 			return null;

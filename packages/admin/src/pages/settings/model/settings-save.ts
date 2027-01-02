@@ -1,7 +1,6 @@
-import type { Collection, Field, In } from "../../../data/types.ts";
+import type { In } from "../../../data/types.ts";
 import { sameAttributes } from "./schema-compare.ts";
-import { type Collections, type FieldPlace, fieldAt, own, pathIn, placeId, placeOfId } from "./schema-edit.ts";
-import { type DeletedBranch, deletedBranches } from "./schema-merge.ts";
+import { type FieldPlace, fieldAt, fieldPlaces, own, placeId, placeOfId } from "./schema-edit.ts";
 import { type DraftErrors, hasErrors, settleDraft } from "./schema-save.ts";
 import {
 	type CollectionsEdit,
@@ -23,20 +22,6 @@ export interface SettledDraft {
 	errors: PlaceErrors;
 }
 
-type Fields = Readonly<Record<string, Field>>;
-
-/** 모든 필드(조건부 하위 필드 포함)의 자리. */
-function placesIn(collection: string, fields: Fields, branch?: string): FieldPlace[] {
-	return Object.entries(fields).flatMap(([key, field]) => {
-		const path = pathIn(branch, key);
-		const inner = field.type === "conditional" ? Object.entries(field.options) : [];
-		return [
-			{ collection, path },
-			...inner.flatMap(([name, { fields: subfields }]) => placesIn(collection, subfields, pathIn(path, name))),
-		];
-	});
-}
-
 /** 필드 자신을 고쳤는지. 하위 필드의 변경이나 줄 옮기기는 그 필드를 고친 것이 아니다. */
 function isFieldEdited(edit: CollectionsEdit, place: FieldPlace): boolean {
 	const [base, mine] = [fieldAt(edit.base, place), fieldAt(edit.mine, place)];
@@ -56,7 +41,7 @@ function settleCollections(edit: CollectionsEdit): { edit: CollectionsEdit; erro
 	const errors: Record<string, DraftErrors> = {};
 	for (const [id, item] of Object.entries(edit.problems)) errors[ownerId(id)] = { item };
 	let settled = edit;
-	const places = Object.entries(edit.mine).flatMap(([key, { fields }]) => placesIn(key, fields));
+	const places = Object.entries(edit.mine).flatMap(([key, { fields }]) => fieldPlaces(key, fields));
 	for (const place of places) {
 		const written = isFieldEdited(edit, place) ? fieldWrittenAt(edit, place) : undefined;
 		if (written === undefined || errors[placeId(place)]) continue;
@@ -79,82 +64,6 @@ export function settleSettings(draft: SettingsDraft): SettledDraft {
 		isNameEmpty: siteName !== undefined && mine === "",
 		errors: settled?.errors ?? {},
 	};
-}
-
-export type ImpactKind = "source" | "locale" | "collection" | "body" | "field" | "branch";
-
-/** 저장된 데이터가 지워지거나 크게 달라지는 변경 하나. `name`은 겹치지 않는 자리 이름, `fields`는 함께 지워지는 필드들이다. */
-export interface Impact extends DeletedBranch {
-	kind: ImpactKind;
-	/** 화면에 보일 경로 조각(`["글", "머리", "영상"]`). 언어는 `[code]`다. */
-	path: readonly string[];
-}
-
-const impact = (kind: ImpactKind, id: string, path: readonly string[], fields: readonly string[] = []): Impact => ({
-	kind,
-	name: `${kind}:${id}`,
-	path,
-	fields,
-});
-
-function localeImpacts({ locales }: SettingsDraft): Impact[] {
-	if (locales === undefined) return [];
-	const { base, mine } = locales;
-	const [source = ""] = mine;
-	const removed = base.filter((code) => !mine.includes(code)).map((code) => impact("locale", code, [code]));
-	return source === base[0] ? removed : [impact("source", source, [source]), ...removed];
-}
-
-/** 조건부 필드에서 지워지는 분기와, 남은 분기에서 지워지는 하위 필드. */
-function branchImpacts(place: FieldPlace, trail: readonly string[], base: Field, mine: Field): Impact[] {
-	if (base.type !== "conditional" || mine.type !== "conditional") return [];
-	return Object.entries(base.options).flatMap(([name, { fields }]) => {
-		const at = { collection: place.collection, path: pathIn(place.path, name) };
-		const kept = own(mine.options, name);
-		if (kept !== undefined) return fieldImpacts(at, [...trail, name], fields, kept.fields);
-		return deletedBranches(base, [name]).map((gone) => impact("branch", placeId(at), [...trail, name], gone.fields));
-	});
-}
-
-/** 모인 곳 하나에서 지워지는 필드와 분기. `at.path`가 없으면 컬렉션의 최상위다. */
-function fieldImpacts(
-	at: { collection: string; path?: string },
-	trail: readonly string[],
-	base: Fields,
-	mine: Fields,
-): Impact[] {
-	return Object.entries(base).flatMap(([key, field]) => {
-		const place = { collection: at.collection, path: pathIn(at.path, key) };
-		const nextTrail = [...trail, field.label || key];
-		const next = own(mine, key);
-		if (next !== undefined) return branchImpacts(place, nextTrail, field, next);
-		const [, ...inner] = placesIn(at.collection, { [key]: field }).map(({ path }) => path);
-		return [impact("field", placeId(place), nextTrail, inner)];
-	});
-}
-
-function collectionImpacts(key: string, base: Collection, mine: Collection | undefined): Impact[] {
-	const label = base.label || key;
-	if (mine === undefined)
-		return [
-			impact(
-				"collection",
-				key,
-				[label],
-				placesIn(key, base.fields).map(({ path }) => path),
-			),
-		];
-	const body = base.body === true && mine.body !== true ? [impact("body", key, [label])] : [];
-	return [...body, ...fieldImpacts({ collection: key }, [label], base.fields, mine.fields)];
-}
-
-/** 저장하기 전에 물어야 하는 변경 모두. 아직 저장하지 않은 것을 지운 것은 담지 않는다. */
-export function impactsOf(draft: SettingsDraft): Impact[] {
-	const { base, mine }: { base: Collections; mine: Collections } = draft.collections ?? { base: {}, mine: {} };
-	return [
-		...localeImpacts(draft),
-		...Object.entries(base).flatMap(([key, collection]) => collectionImpacts(key, collection, own(mine, key))),
-	];
 }
 
 type SchemaUpdate = In<"schema", "update">;

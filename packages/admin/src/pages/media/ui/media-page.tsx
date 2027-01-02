@@ -16,6 +16,7 @@ import type { SearchChangeOptions } from "../../../shared/lib/search-change.ts";
 import { useEscapeKey } from "../../../shared/lib/use-escape-key.ts";
 import { useLatestActions } from "../../../shared/lib/use-latest-actions.ts";
 import { BulkContextMenuProvider } from "../../../shared/ui/bulk-context-menu.tsx";
+import { ReadRefreshNotice } from "../../../shared/ui/read-refresh-notice.tsx";
 import { ScopeScroll } from "../../../shared/ui/scope-scroll.tsx";
 import { MediaDetailPanel, type OpenEntryTarget } from "./media-detail-panel.tsx";
 import { MediaGrid } from "./media-grid.tsx";
@@ -221,6 +222,7 @@ function MediaPageBody({ folder, file, onSearchChange, onOpenEntry }: MediaPageP
 					}
 				>
 					{ready ? <ScopeScroll scope={data.selectionScope} /> : null}
+					{ready ? <ReadRefreshNotice state={data.readState} /> : null}
 					{data.view === "loading" ? (
 						<MediaLoadingState />
 					) : data.view === "error" ? (

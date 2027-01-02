@@ -23,7 +23,7 @@ import {
 import { AdminClientError } from "../../../shared/api/client.ts";
 import { ko } from "../../../shared/i18n/ko.ts";
 import koSource from "../../../shared/i18n/ko.ts?raw";
-import { collectionsAt, settingsAt } from "./collections/collections-story-rig.tsx";
+import { collectionsAt, rig, settingsAt } from "./collections/collections-story-rig.tsx";
 
 // 저장하기 전에 통합 초안을 살펴보는 것: 탭의 변경 점, 머리의 `변경 N건`, 저장 확인 창 (`ADM-SET-131..134`).
 
@@ -292,5 +292,72 @@ export const GroupedChangesPopover: Story = {
 			["글 요약", kinds.fieldRemoved],
 		]);
 		expect(list.getAllByRole("separator")).toHaveLength(1);
+	},
+};
+
+const HERO_WITH_CAPTION = {
+	...HERO,
+	options: { ...HERO.options, 영상: { fields: { ...HERO.options.영상.fields, caption: { type: "text" as const } } } },
+};
+
+export const AdmSet136: Story = {
+	name: "ADM-SET-136 변경 목록과 저장 확인 창은 같은 삭제 대상의 이름을 현재 초안 기준으로 보여 준다",
+	render: collectionsAt(
+		{ collection: "posts" },
+		{ collections: { posts: postsOf({ title: TITLE, hero: HERO_WITH_CAPTION }) } },
+	),
+	play: async ({ canvas }) => {
+		await fill(canvas, "이름", "아티클");
+		await userEvent.click(await canvas.findByRole("radio", { name: "필드" }));
+		await fill(await openField(canvas, "머리"), "이름", "대표");
+		await press(await findPanel(canvas, "대표"), "영상 빼기");
+		await chooseMenu(await openField(canvas, "제목"), "제목", "삭제");
+		const list = await openChanges(canvas, 4);
+		// ADM-SET-136.1
+		expect(changesIn(list)).toEqual([
+			["아티클", "수정"],
+			["아티클 대표", "수정"],
+			["아티클 제목", "삭제"],
+			["아티클 대표 영상", "분기 삭제"],
+		]);
+		await userEvent.keyboard("{Escape}");
+		await until(isChangesClosed, "변경 목록 닫힘");
+		await saveAll(canvas);
+		const { impacts } = ko.settings.confirm;
+		const dialog = await findDialog();
+		// ADM-SET-136.2
+		expect(
+			dialog
+				.getAllByRole("listitem")
+				.map((row: HTMLElement) => [
+					impactOf(row),
+					row.dataset.tone,
+					row.querySelector('[data-slot="impact-item-note"]')?.textContent,
+				]),
+		).toEqual([
+			[["아티클 제목", impacts.field.action], "danger", impacts.field.note(0)],
+			[["아티클 대표 영상", impacts.branch.action], "danger", impacts.branch.note(2)],
+		]);
+		await answerDialog("취소");
+		await until(() => screen.queryByRole("alertdialog") === null, "확인 창 닫힘");
+		const canceled = [...rig().updates];
+		await saveAll(canvas);
+		await answerDialog("저장");
+		await canvas.findByText(SAVED);
+		// ADM-SET-136.3
+		expect([canceled, rig().updates]).toEqual([
+			[],
+			[
+				{
+					collections: {
+						posts: {
+							...postsOf({ hero: { ...HERO, label: "대표", options: { 그림: HERO.options.그림 } } }),
+							label: "아티클",
+						},
+					},
+					expected: { collections: rig().start.collections },
+				},
+			],
+		]);
 	},
 };

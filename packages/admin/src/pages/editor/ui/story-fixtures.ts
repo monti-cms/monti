@@ -260,7 +260,7 @@ interface RecordedCall {
 export function recordCalls(client: AdminClient) {
 	const calls: Record<string, unknown[]> = {};
 	const writes: RecordedCall[] = [];
-	const recorded = (group: "entries" | "media", name: string) => {
+	const recorded = (group: "entries" | "media" | "folders", name: string) => {
 		const run = (client[group] as Record<string, (input: never) => Promise<unknown>>)[name];
 		const op = `${group}.${name}`;
 		const inputs: unknown[] = [];
@@ -283,6 +283,7 @@ export function recordCalls(client: AdminClient) {
 			unpublish: recorded("entries", "unpublish"),
 			duplicate: recorded("entries", "duplicate"),
 		},
+		folders: { ...client.folders, list: recorded("folders", "list") },
 		media: {
 			...client.media,
 			list: recorded("media", "list"),
