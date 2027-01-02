@@ -1,4 +1,5 @@
 import type { Collection, Field } from "../../../data/types.ts";
+import { hasSameStructure, mergeFieldAttributes } from "./field-attributes.ts";
 import { sameCollection, sameField, sameFields } from "./schema-compare.ts";
 import {
 	type Collections,
@@ -157,13 +158,6 @@ function mergeBranches(
 	);
 }
 
-/** 만든 뒤에는 못 바꾸는 것(종류 · 관계 대상 · 여러 개)이 그대로인지. */
-function hasSameStructure(a: Field, b: Field): boolean {
-	const targetOf = (field: Field) => (field.type === "relation" ? field.to : undefined);
-	const isMany = (field: Field) => "many" in field && field.many === true;
-	return a.type === b.type && targetOf(a) === targetOf(b) && isMany(a) === isMany(b);
-}
-
 /** 최신 스키마의 필드에 내가 바꾼 값만 얹는다. 필드나 그 위 분기가 사라졌거나 고정된 구조가 바뀌었으면 거절한다. */
 export function mergeFieldEdit(
 	latest: Collections,
@@ -173,7 +167,7 @@ export function mergeFieldEdit(
 	const current = fieldAt(latest, place);
 	if (current === undefined) return { ok: false, reason: "missing" };
 	if (!hasSameStructure(base, current)) return { ok: false, reason: "structure" };
-	const field = mergeAttributes(current, { base, mine }, ["label", "description", "required", "max"]);
+	const field = mergeFieldAttributes(current, base, mine);
 	if (field.type === "select" && base.type === "select" && mine.type === "select") {
 		const options = mergeNames(field.options, { base: base.options, mine: mine.options });
 		return { ok: true, field: { ...field, options }, problems: {} };

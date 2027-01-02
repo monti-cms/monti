@@ -19,6 +19,8 @@ import {
 } from "./schema-edit.ts";
 import { suggestSchemaKey, validateBranchName, validateCollectionKey, validateFieldKey } from "./schema-keys.ts";
 import { deletedBranches, isDeletionWidened, mergeCollections, mergeFieldEdit } from "./schema-merge.ts";
+import { collectionsEditOf, fieldWrittenAt, rebaseDraft, withCollectionsEdit, writeField } from "./settings-draft.ts";
+import { schemaUpdateOf, settleSettings } from "./settings-save.ts";
 
 const text = (label?: string): Field => ({ type: "text", ...(label && { label }) });
 
@@ -334,12 +336,30 @@ describe("충돌 뒤 병합", () => {
 	const hero = { collection: "posts", path: "hero" };
 	const title = { collection: "posts", path: "title" };
 
-	it("ADM-SET-76 충돌 뒤 텍스트 필드 수정 병합은 바꾼 이름만 적용하고 서버의 최대 글자 변경을 보존한다", () => {
+	it("ADM-SET-76 충돌 뒤 텍스트 필드 수정 병합은 바꾼 속성만 적용하고 서버의 다른 속성 변경을 보존한다", () => {
 		const base: Field = { type: "text", label: "제목", max: 80 };
 		const latest = postsWith({ title: { ...base, max: 200 } });
 		const merged = mergeFieldEdit(latest, title, { base, mine: renamed(base, "글 제목") });
 		// ADM-SET-76.1
 		expect(merged).toMatchObject({ ok: true, field: { type: "text", label: "글 제목", max: 200 } });
+
+		const saved = postsWith({ title: { ...base, max: 0 } });
+		const start = collectionsEditOf({}, saved);
+		const written = fieldWrittenAt(start, title);
+		if (!written) throw new Error("제목 필드가 없다");
+		const draft = withCollectionsEdit({}, writeField(start, title, { ...written, label: "글 제목", max: "" }));
+		const latestWithDescription: Collections = { posts: { ...saved.posts, description: "동료 설명" } };
+		const settled = settleSettings(rebaseDraft(draft, { locales: ["ko"], collections: latestWithDescription }).draft);
+		// ADM-SET-76.2
+		expect([settled.errors, schemaUpdateOf(settled.draft)]).toEqual([
+			{},
+			{
+				collections: {
+					posts: { ...saved.posts, fields: { title: { type: "text", label: "글 제목" } }, description: "동료 설명" },
+				},
+				expected: { collections: latestWithDescription },
+			},
+		]);
 	});
 
 	it("ADM-SET-96 충돌 뒤 조건부 분기 병합은 분기 증감과 상대 순서를 반영하고 서버의 삭제·선추가 분기와 하위 필드를 보존한다", () => {
