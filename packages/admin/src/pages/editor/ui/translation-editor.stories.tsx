@@ -1036,12 +1036,18 @@ export const CancelSourceWidth: Story = {
 			widths.push([sliderValue(grip), ended]);
 			settings.push(localStorage.getItem(SPLIT_KEY));
 		}
+		const ended = await cancelResize(grip, 40, closeSourcePane);
+		await userEvent.click(canvas.getByRole("button", OPEN_SOURCE));
+		const reopened = await canvas.findByRole("separator", { name: "원문 칸 너비 조절" });
+		widths.push([sliderValue(reopened), ended]);
+		settings.push(localStorage.getItem(SPLIT_KEY));
 		// ADM-TRN-46.1
 		expect(widths).toEqual([
 			[before, true],
 			[before, true],
+			[before, true],
 		]);
 		// ADM-TRN-46.2
-		expect(settings).toEqual([stored, stored]);
+		expect(settings).toEqual([stored, stored, stored]);
 	},
 };

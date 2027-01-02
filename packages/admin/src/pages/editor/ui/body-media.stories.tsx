@@ -381,7 +381,7 @@ export const RecoverMissing: Story = {
 	},
 };
 
-const resizeCancel = bodyScene([image({ mediaId: "shot-1", alt: "강가" }), EMPTY_PARAGRAPH], SHOTS);
+const resizeCancel = bodyScene([image({ mediaId: "shot-1", alt: "강가" }), line("p-1", "아래 글")], SHOTS);
 
 export const CancelResizeImage: Story = {
 	name: "ADM-BLK-36 이미지 크기 조절을 취소하면 원래 크기와 글이 그대로 남는다",
@@ -392,7 +392,19 @@ export const CancelResizeImage: Story = {
 		await userEvent.click(picture);
 		const grip = await screen.findByRole("slider", { name: "오른쪽에서 크기 조절" });
 		const size = () => Math.round(picture.getBoundingClientRect().width);
-		const { sizes, edits } = await resizeCancellationWitness(canvasElement, body, grip, -50, size, resizeCancel);
+		const { sizes, edits } = await resizeCancellationWitness(
+			canvasElement,
+			body,
+			grip,
+			-50,
+			size,
+			resizeCancel,
+			() => putCaret(within(body).getByText("아래 글")),
+			async () => {
+				await userEvent.click(picture);
+				await screen.findByRole("slider", { name: "오른쪽에서 크기 조절" });
+			},
+		);
 		// ADM-BLK-36.1
 		expect(sizes.observed).toEqual(sizes.expected);
 		// ADM-BLK-36.2

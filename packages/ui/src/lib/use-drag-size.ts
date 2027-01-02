@@ -41,6 +41,8 @@ export function useDragSize({ value, min, max, onChange, onCancel }: DragSizePro
 	useEffect(() => {
 		giveUp.current = cancel;
 	});
+	// 손잡이가 사라져도 포인터 캡처 상실 이벤트가 해당 손잡이에 전달된다는 보장은 없다.
+	useEffect(() => () => giveUp.current(), []);
 	// 끄는 동안 초점은 본문에 남으므로 Escape는 창에서 듣는다. 본문이 고른 블록을 놓기 전에 먼저 받는다.
 	useEffect(() => {
 		if (!dragging) return;
