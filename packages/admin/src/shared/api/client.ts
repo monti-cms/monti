@@ -40,3 +40,16 @@ export class AdminClientError extends Error {
 		this.details = details;
 	}
 }
+
+// 실제 전송이 거절된 경우만 표시한다. 원래 오류나 전송 주소를 오류 객체에 붙이지 않는다.
+const transportFailures = new WeakSet<AdminClientError>();
+
+export function transportFailure(): AdminClientError {
+	const error = new AdminClientError("INTERNAL_ERROR", "요청을 처리하지 못했어요");
+	transportFailures.add(error);
+	return error;
+}
+
+export function isTransportFailure(error: unknown): error is AdminClientError {
+	return error instanceof AdminClientError && transportFailures.has(error);
+}

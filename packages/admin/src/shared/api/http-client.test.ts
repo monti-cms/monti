@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { observeAdminCall } from "./call.ts";
-import { AdminClientError } from "./client.ts";
+import { AdminClientError, isTransportFailure } from "./client.ts";
 import { createHttpAdminClient, type HttpAdminClientOptions } from "./http-client.ts";
 
 const POST_ID = "00000001-0000-4000-8000-000000000001";
@@ -357,6 +357,30 @@ describe("createHttpAdminClient 오류 정규화", () => {
 		expect(error.details).toBeUndefined();
 		// ADM-API-13.4
 		expect(requests).toHaveLength(1);
+	});
+
+	it("회귀: 자동 복구는 실제 전송 거절만 구분하고 같은 내부 오류의 서버 응답·해석 실패·취소는 구분하지 않는다", async () => {
+		const cases = [
+			clientWith(() => {
+				throw new TypeError("failed fetch with private URL");
+			}),
+			clientWith(failing(500, { code: "INTERNAL_ERROR", message: SAFE_MESSAGE })),
+			clientWith(() => new Response("<bad response>", { status: 200 })),
+			clientWith(() => {
+				throw new DOMException("aborted", "AbortError");
+			}),
+		];
+		const marked = [];
+		for (const { client, requests } of cases) {
+			const error = await failureOf(client.config.get({}));
+			marked.push({ transport: isTransportFailure(error), sends: requests.length });
+		}
+		expect(marked).toEqual([
+			{ transport: true, sends: 1 },
+			{ transport: false, sends: 1 },
+			{ transport: false, sends: 1 },
+			{ transport: false, sends: 1 },
+		]);
 	});
 });
 

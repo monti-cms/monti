@@ -2,10 +2,7 @@ import type { QueryKey } from "@tanstack/react-query";
 import type { Entry } from "../../../data/types.ts";
 import { entryQueries } from "../../../entities/entry/api/queries.ts";
 import { trashQueries } from "../../../entities/trash/api/queries.ts";
-import { AdminClientError } from "../../../shared/api/client.ts";
 import {
-	afterSave,
-	conflictKind,
 	edited,
 	entryChanged,
 	finished,
@@ -15,19 +12,15 @@ import {
 	type SaveReason,
 	type SessionNotice,
 	type SessionState,
-	saveRequest,
 	saveStep,
-	sendEnded,
-	sendStarted,
-	slugRejected,
-	staleConflict,
 	type TaskKind,
 	uploadEnded,
 	uploadStarted,
 } from "../model/editor-session.ts";
-import { createPublicationLineage, isOwnSaveResult } from "./editor-publication-lineage.ts";
+import { createPublicationLineage } from "./editor-publication-lineage.ts";
 import type { SessionCore } from "./editor-session-core.ts";
-import { sessionTasks, singleEntry } from "./editor-session-tasks.ts";
+import { createSessionSave, RECOVERY_DELAYS } from "./editor-session-save.ts";
+import { sessionTasks } from "./editor-session-tasks.ts";
 import type { EditorSession, EditorSessionInput } from "./editor-session-types.ts";
 
 export type { EditorSession, EditorSessionInput, SessionHandlers } from "./editor-session-types.ts";
@@ -72,8 +65,20 @@ export function createEditorSession(input: EditorSessionInput): EditorSession {
 		timer = null;
 	};
 	const schedule = () => {
+		if (!attached || discarded || paused) return clearTimer();
+		if (state.unconfirmed) {
+			if (saveStep(state, "recovery") !== "recover") return clearTimer();
+			// 복구 중 추가 입력은 확인 한도나 이미 기다리는 시점을 바꾸지 않는다.
+			if (timer !== null || waitingSave || state.tasks.includes("save")) return;
+			const delay = RECOVERY_DELAYS[RECOVERY_DELAYS.length - state.unconfirmed.checks];
+			timer = setTimeout(() => {
+				timer = null;
+				void save("recovery");
+			}, delay);
+			return;
+		}
 		clearTimer();
-		if (!attached || discarded || paused || saveStep(state, "auto") !== "send") return;
+		if (saveStep(state, "auto") !== "send") return;
 		timer = setTimeout(() => {
 			timer = null;
 			void save("auto");
@@ -130,87 +135,62 @@ export function createEditorSession(input: EditorSessionInput): EditorSession {
 		);
 	}
 
-	/** 저장이 슬러그 중복으로 거절되었다. */
-	function slugTaken(): null {
-		update(slugRejected);
-		notify({ kind: "slugTaken" });
-		openSettings();
-		return null;
-	}
-
-	/** `CONFLICT`면 다시 읽어 주소 중복과 동시 수정을 가른다(AC 공통 계약). */
-	async function rejected(error: unknown, expected: string | null): Promise<null> {
-		if (!(error instanceof AdminClientError) || error.code !== "CONFLICT") {
-			notify({ kind: "error", error });
-			return null;
-		}
-		if (expected === null) return slugTaken();
-		const { id, locale } = state.entry;
-		const latest = await client.entries.get({ id, locale, draft: true }).catch(() => null);
-		if (latest === null) {
-			notify({ kind: "error", error });
-			return null;
-		}
-		if (conflictKind(expected, latest) === "slug") return slugTaken();
-		update((s) => staleConflict(s, latest, collection, hasBody));
-		return null;
-	}
-
-	async function sendSave(expected?: string): Promise<Entry | null> {
-		const sent = state.draft;
-		const from = state.entry;
-		const request = saveRequest(state, collectionKey, hasBody, expected);
-		const ownResult =
-			attached && expected === undefined && "update" in request ? handlers.current.captureOwnSave?.(from) : undefined;
-		update(sendStarted);
-		try {
-			const entry =
-				"create" in request
-					? await client.entries.create(request.create)
-					: singleEntry(await client.entries.update(request.update), state.entry);
-			const ownSave =
-				expected === undefined && state.entry === from && isOwnSaveResult(from, entry, "create" in request);
-			if (!ownSave) lineage.reset();
-			update((s) => afterSave(s, sent, entry), ownSave);
-			if (ownSave) ownResult?.(entry);
-			invalidate();
-			if ("create" in request) {
-				handlers.current.entryCreated?.(entry);
-				if (attached) handlers.current.created(entry);
-			}
-			return entry;
-		} catch (error) {
-			return await rejected(error, "update" in request ? (expected ?? state.entry.version) : null);
-		} finally {
-			update(sendEnded);
-		}
-	}
+	const { sendSave, confirmSave } = createSessionSave({
+		client,
+		collection,
+		collectionKey,
+		hasBody,
+		state: () => state,
+		clearTimer,
+		notify,
+		openSettings,
+		invalidate,
+		update,
+		handlers,
+		resetLineage: lineage.reset,
+		isAttached: () => attached,
+		isDiscarded: () => discarded,
+		canRecover: () => attached && !discarded && !paused,
+	});
 
 	const canEnsureSaved = () => {
 		const step = saveStep(state, "action");
-		return step === "clean" || (step === "send" && !discarded);
+		return step === "clean" || ((step === "send" || step === "recover") && !discarded);
 	};
 
 	async function ensureSaved(): Promise<Entry | null> {
 		// 줄에 선 발행 · 복제 · 미리보기도 버린 글을 저장하지 않는다. 저장할 것이 없으면 그대로 이어 간다.
 		if (!canEnsureSaved()) return null;
-		return saveStep(state, "action") === "send" ? sendSave() : state.entry;
+		const step = saveStep(state, "action");
+		if (step === "recover") {
+			const result = await confirmSave("action");
+			if (!state.unconfirmed) schedule();
+			return result;
+		}
+		return step === "send" ? sendSave(undefined, "action") : state.entry;
 	}
 
 	/** 기다리는 저장은 하나로 합친다. 차례가 오면 그때의 상태로 보낼지 정한다. */
-	function save(reason: "auto" | "button"): Promise<Entry | null> {
+	function save(reason: "auto" | "recovery" | "button"): Promise<Entry | null> {
 		clearTimer();
 		if (waitingSave) {
-			if (reason === "button") waitingSave.reason = "button";
+			if (reason === "button" || (reason === "recovery" && waitingSave.reason === "auto")) waitingSave.reason = reason;
 			return waitingSave.promise;
 		}
 		const waiting = { reason: reason as SaveReason, promise: Promise.resolve<Entry | null>(null) };
+		let confirming = false;
 		waiting.promise = enqueue("save", async () => {
 			waitingSave = null;
 			// 버린 글은 어떤 까닭으로도 저장하지 않고, 사용자가 누르지 않은 자동 저장은 떠난 세션에서도 보내지 않는다.
-			if (discarded || (waiting.reason === "auto" && !attached)) return null;
+			if (discarded || (waiting.reason !== "button" && !attached)) return null;
 			const step = saveStep(state, waiting.reason);
-			return step === "send" ? sendSave() : step === "clean" ? state.entry : null;
+			if (step === "recover") {
+				confirming = true;
+				return confirmSave(waiting.reason);
+			}
+			return step === "send" ? sendSave(undefined, waiting.reason) : step === "clean" ? state.entry : null;
+		}).finally(() => {
+			if (state.unconfirmed || confirming) schedule();
 		});
 		waitingSave = waiting;
 		return waiting.promise;

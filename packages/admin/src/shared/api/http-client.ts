@@ -1,6 +1,6 @@
 import { createHttpClient, HttpClientError, type HttpClientOptions } from "@monti-cms/http/client";
 import { type AdminCall, abortReasonOf, isAbortError, isAdminErrorCode } from "./call.ts";
-import { type AdminClient, AdminClientError } from "./client.ts";
+import { type AdminClient, AdminClientError, isTransportFailure, transportFailure } from "./client.ts";
 
 // 실제 서버에 붙는 어댑터: `@monti-cms/http/client`를 화면의 계약(`AdminClient`, `AdminCall`)에 맞추고 오류를 `AdminClientError`로 모은다.
 
@@ -62,7 +62,13 @@ function isErrorBody(text: string): boolean {
 function screened(custom: HttpClientOptions["fetch"]): NonNullable<HttpClientOptions["fetch"]> {
 	return async (input, init) => {
 		const send = custom ?? globalThis.fetch;
-		const response = await send(input, init);
+		let response: Response;
+		try {
+			response = await send(input, init);
+		} catch (error) {
+			if (isAbortError(error, init?.signal ?? undefined)) throw error;
+			throw transportFailure();
+		}
 		if (response.ok) return response;
 		// `text()`는 실행 환경에 따라 BOM을 두 개까지 벗겨, JSON이 아닌 본문도 JSON으로 읽힌다. 하나만 벗기도록 직접 푼다.
 		const text = new TextDecoder().decode(await response.arrayBuffer());
@@ -77,7 +83,7 @@ function screened(custom: HttpClientOptions["fetch"]): NonNullable<HttpClientOpt
 /** 화면이 받을 오류. 허용한 코드의 서버 오류만 내용을 옮기고, 나머지는 원문에 비밀값이 섞일 수 있어 고정 문구만 남긴다. */
 function adminErrorOf(raw: unknown, signal?: AbortSignal): unknown {
 	if (signal?.aborted) return abortReasonOf(signal);
-	if (isAbortError(raw, signal)) return raw;
+	if (isAbortError(raw, signal) || isTransportFailure(raw)) return raw;
 	if (raw instanceof HttpClientError && isAdminErrorCode(raw.code)) {
 		return new AdminClientError(raw.code, raw.message, raw.details);
 	}
