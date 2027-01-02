@@ -1,3 +1,4 @@
+import { conditionalPath } from "../../db/field-address";
 import { subfieldsOf } from "../../engine/schema-file";
 import type { CollectionSchema, FieldSchema, ValueFieldSchema } from "../../engine/types";
 
@@ -29,7 +30,7 @@ function branchSlots(key: string, field: ConditionalField): Slot[] {
 	return subfieldsOf(key, field).map((subfield) => ({
 		...subfield,
 		key,
-		path: `${key}.${subfield.option}.${subfield.sub}`,
+		path: conditionalPath(key, subfield.option, subfield.sub),
 	}));
 }
 

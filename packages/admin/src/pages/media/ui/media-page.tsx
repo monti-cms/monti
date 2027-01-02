@@ -126,7 +126,7 @@ function MediaPageBody({ folder, file, onSearchChange, onOpenEntry }: MediaPageP
 			<MediaEmptyFolderState />
 		) : undefined;
 
-	const loadMore = data.listRefetchFailed ? undefined : <LoadMoreItems more={data.more} />;
+	const loadMore = <LoadMoreItems more={data.more} />;
 	const bulkContextMenu =
 		selectedIds.size > 1 ? (
 			<MixedBulkContextMenu

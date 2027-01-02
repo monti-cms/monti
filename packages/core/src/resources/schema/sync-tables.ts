@@ -1,5 +1,6 @@
 import { type Kysely, type QueryExecutorProvider, sql, type Transaction } from "kysely";
 import { lockSchemaChanges } from "../../db/locks";
+import { repairPendingEntryMediaUses } from "../../db/media-use-reindex";
 import { MontiError } from "../../engine/errors";
 import type { Schema, WriteContext } from "../../engine/types";
 import { snapshotInDatabase } from "./database-catalog";
@@ -36,6 +37,7 @@ export async function syncSchemaTables<DB>(db: Kysely<DB> | Transaction<DB>, sch
 	if (!db.isTransaction) return db.transaction().execute((tx) => syncSchemaTables<DB>(tx, schema));
 	const { locks, statements, versions } = await planSync(db, schema);
 	await executeStatements(db, [...locks, ...statements, ...versions]);
+	await repairPendingEntryMediaUses(db, "step");
 }
 
 /** `schema.update` 트랜잭션에서 테이블 변경 전후로 없어진 참조와 컬렉션의 데이터를 정리한다. */
@@ -46,4 +48,5 @@ export async function applySchemaUpdate(db: WriteContext["db"], previous: Schema
 	await executeStatements(db, statements);
 	await cleanupAfterSync(db, dropped);
 	await executeStatements(db, versions);
+	await repairPendingEntryMediaUses(db, "step");
 }

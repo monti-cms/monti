@@ -14,6 +14,7 @@ import {
 } from "../../../shared/api/memory-client.ts";
 import { AdminClientProvider } from "../../../shared/api/provider.tsx";
 import { I18nProvider } from "../../../shared/i18n/i18n.tsx";
+import { ko } from "../../../shared/i18n/ko.ts";
 import { TrashPage } from "./trash-page.tsx";
 
 configure({ asyncUtilTimeout: 5000 });
@@ -160,17 +161,22 @@ export const DefaultTrashList: Story = {
 				return [
 					cells[1]?.textContent?.trim(),
 					cells[2]?.textContent?.trim(),
-					/^\d{1,2}\.\s?\d{2}$/.test(cells[3]?.textContent?.trim() ?? ""),
+					cells[3]?.textContent?.trim(),
 					cells[1]?.querySelector("img")?.getAttribute("src") ?? null,
 				];
 			}),
 		).toEqual([
-			["old-notice", "글", true, null],
-			["출시 소식", "태그", true, null],
-			["임시 폴더", "글 폴더", true, null],
-			["배너 모음", "미디어 폴더", true, null],
-			["이름 없음", "글", true, null],
-			["banner-wide.png", "미디어", true, "/fixture-media/picture-1.svg"],
+			["old-notice", "글", ko.format.date(new Date(BASE_TIME - 1 * 3_600_000)), null],
+			["출시 소식", "태그", ko.format.date(new Date(BASE_TIME - 2 * 3_600_000)), null],
+			["임시 폴더", "글 폴더", ko.format.date(new Date(BASE_TIME - 4 * 3_600_000)), null],
+			["배너 모음", "미디어 폴더", ko.format.date(new Date(BASE_TIME - 6 * 3_600_000)), null],
+			["이름 없음", "글", ko.format.date(new Date(BASE_TIME - 8 * 3_600_000)), null],
+			[
+				"banner-wide.png",
+				"미디어",
+				ko.format.date(new Date(BASE_TIME - 12 * 3_600_000)),
+				"/fixture-media/picture-1.svg",
+			],
 		]);
 		// ADM-TRH-1.3
 		expect(canvas.getByText("이름 없음")).toBeVisible();

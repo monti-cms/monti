@@ -157,7 +157,6 @@ export function useMediaData({ folder, file, onSearchChange }: UseMediaDataInput
 		total,
 		/** 다음 묶음 이어 불러오기. */
 		more,
-		listRefetchFailed: mediaQuery.isRefetchError,
 		isTransitioning,
 		activeDetail,
 		breadcrumbs,

@@ -1,5 +1,5 @@
 import { expect, it, vi } from "vitest";
-import { page } from "vitest/browser";
+import { page, userEvent } from "vitest/browser";
 import { doc, stored } from "../../../dev/memory-store.ts";
 import inboxAdmin from "../index.ts";
 import { captureParagraphs } from "../model/capture.ts";
@@ -249,29 +249,41 @@ it("INB-ADM-55 백그라운드 목록 재조회에 실패해도 기존 목록을
 	const read = inbox.list.getMockImplementation();
 	if (!read) throw new Error("조각 조회가 없다");
 	inbox.list.mockImplementation((input) =>
-		input.offset === 0 ? Promise.reject(failure("INTERNAL_ERROR")) : read(input),
+		input?.offset === 0 ? Promise.reject(failure("INTERNAL_ERROR")) : read(input),
 	);
 	await invalidate("inbox");
-	await vi.waitFor(() => {
-		if (!shown(button("다시 시도"))) throw new Error("목록 실패 안내 대기");
+	const bottom = await vi.waitFor(() => {
+		const area = document.querySelector<HTMLElement>('[data-slot="load-more"]');
+		const retry = area?.querySelector("button");
+		if (retry?.textContent !== "다시 시도") throw new Error("하단 목록 재조회 안내 대기");
+		return { area, retry };
 	});
 	const reads = inbox.list.mock.calls.length;
 	scroller.scrollTop = scroller.scrollHeight;
 	await new Promise((resolve) => setTimeout(resolve, 300));
 	const kept = displayed().join(",") === readyRows.join(",");
-	const paused = inbox.list.mock.calls.length === reads && !document.querySelector('[data-slot="load-more"]');
-	const stale = shown(page.getByText("최신 목록을 불러오지 못했어요. 이전 목록을 표시하고 있어요."));
+	const paused = inbox.list.mock.calls.length === reads;
+	const stale = bottom.area?.textContent?.includes("최신 목록을 불러오지 못했어요. 이전 목록을 표시하고 있어요.");
+	const buttonRect = bottom.retry.getBoundingClientRect();
+	const scrollerRect = scroller.getBoundingClientRect();
+	const bottomVisible = buttonRect.top >= scrollerRect.top && buttonRect.bottom <= scrollerRect.bottom;
 	inbox.list.mockImplementation(read);
-	scroller.scrollTop = 0;
-	await button("다시 시도").click();
+	await userEvent.click(bottom.retry);
 	await vi.waitFor(() => {
-		if (shown(button("다시 시도"))) throw new Error("목록 재조회 대기");
+		if (button("다시 시도").elements().length > 0) throw new Error("목록 재조회 대기");
 	});
 	scroller.scrollTop = scroller.scrollHeight;
 	// INB-ADM-55.3
 	await expect
-		.poll(() => [kept, paused, stale, displayed().length > readyRows.length])
-		.toEqual([true, true, true, true]);
+		.poll(() => [
+			kept,
+			paused,
+			stale,
+			bottomVisible,
+			inbox.list.mock.calls[reads]?.[0]?.offset === 0,
+			displayed().length > readyRows.length,
+		])
+		.toEqual([true, true, true, true, true, true]);
 });
 
 it("INB-ADM-57 변경에 성공했지만 목록을 다시 읽지 못하면 읽기만 다시 시도한다", async () => {
@@ -284,7 +296,7 @@ it("INB-ADM-57 변경에 성공했지만 목록을 다시 읽지 못하면 읽�
 	inbox.update.mockImplementation(async (input) => {
 		const result = await original(input);
 		inbox.list.mockImplementation(async (input) => {
-			if (input.limit === 20) {
+			if (input?.limit === 20) {
 				failed++;
 				throw failure("INTERNAL_ERROR");
 			}

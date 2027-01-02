@@ -79,7 +79,7 @@ async function updateOne(input: z.infer<typeof updateOneInput>, ctx: WriteContex
 	if (input.folder_id !== undefined) {
 		await tablesOf(ctx.db).updateTable(name).set({ folder_id: input.folder_id }).where("id", "=", id).execute();
 	}
-	if (data !== undefined) await recountEntryMediaUses(ctx, name, collection, id);
+	if (data !== undefined) await recountEntryMediaUses(ctx, name, [id]);
 	return findEntryIn(ctx, name, { id, locale }, "draft");
 }
 

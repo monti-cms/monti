@@ -29,7 +29,19 @@ export async function tryLockSchemaDefinition(
  * 상태로 판정하지 않는다. 글 행 잠금보다 먼저 잡는다. 트랜잭션이 끝나면 풀린다. 같은 트랜잭션에서 다시 잡아도 기다리지 않는다.
  */
 export async function lockFolderScope(db: QueryExecutorProvider, scope: string): Promise<void> {
-	await sql`select pg_advisory_xact_lock(hashtextextended(${`monti:folders:${scope}`}, 0))`.execute(db);
+	await sql`select pg_advisory_xact_lock(${folderScopeKey(scope)})`.execute(db);
+}
+
+function folderScopeKey(scope: string) {
+	return sql`hashtextextended(${`monti:folders:${scope}`}, 0)`;
+}
+
+/** 잠금 순서가 이미 스키마 쪽에서 시작된 이관 단계는 역순으로 기다리지 않는다. */
+export async function tryLockFolderScope(db: QueryExecutorProvider, scope: string): Promise<boolean> {
+	const { rows } = await sql<{
+		locked: boolean;
+	}>`select pg_try_advisory_xact_lock(${folderScopeKey(scope)}) as locked`.execute(db);
+	return rows[0]?.locked === true;
 }
 
 /**

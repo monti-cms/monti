@@ -123,7 +123,7 @@ function ListPageBody({
 	useStatusBarFloatingBar(selectedIds.size > 0);
 	const ready = data.view !== "loading" && data.view !== "error";
 	const emptyState = listEmptyNotice(data.view, state.clearAllFilters);
-	const loadMore = data.listRefetchFailed ? undefined : <LoadMoreItems more={data.more} />;
+	const loadMore = <LoadMoreItems more={data.more} />;
 	const activeFilterChips = buildActiveFilterChips({
 		columns: data.orderedColumns,
 		statusFilter: filters.status,

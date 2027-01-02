@@ -82,7 +82,7 @@ export function createInvalidationTracker(seedKey: readonly unknown[], seedValue
 	return { queryClient, invalidated };
 }
 
-type RefreshCanvas = Pick<ReturnType<typeof within>, "findByRole" | "queryByRole" | "queryByText">;
+type RefreshCanvas = Pick<ReturnType<typeof within>, "findByRole" | "queryByRole" | "queryByText" | "queryAllByText">;
 const STALE_NOTICE = "최신 목록을 불러오지 못했어요. 이전 목록을 표시하고 있어요.";
 const nextFrame = () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
 
@@ -118,18 +118,22 @@ export function createBackgroundRefreshWitness(input: {
 	let client: MemoryClient;
 	let failure: string | null = null;
 	let firstPageOnly = false;
+	let offsets: number[] = [];
 	let counts: Record<string, number>;
 	return {
 		setup() {
 			failure = null;
 			firstPageOnly = false;
+			offsets = [];
 			counts = {};
 			const failOn = Object.fromEntries(
 				cases.map(({ operation }) => [
 					operation,
 					(request: unknown) => {
 						counts[operation] = (counts[operation] ?? 0) + 1;
-						const firstPage = (request as { offset?: number } | undefined)?.offset === 0;
+						const offset = (request as { offset?: number } | undefined)?.offset;
+						if (operation === cases[0].operation && offset !== undefined) offsets.push(offset);
+						const firstPage = offset === 0;
 						return failure === operation && (!firstPageOnly || firstPage) ? ("INTERNAL_ERROR" as const) : undefined;
 					},
 				]),
@@ -216,26 +220,35 @@ export function createBackgroundRefreshWitness(input: {
 			failure = operation;
 			firstPageOnly = true;
 			await queryClient.invalidateQueries({ queryKey: key });
-			await canvas.findByRole("button", { name: "다시 시도" });
+			const bottom = await waitFor(() => {
+				const area = loadMoreArea();
+				if (!area) throw new Error("이어 불러오기 자리가 없다");
+				return area;
+			});
+			const bottomRetry = await within(bottom).findByRole("button", { name: "다시 시도" });
 			const before = counts[operation];
+			const beforeOffsets = offsets.length;
 			scroller.scrollTop = scroller.scrollHeight;
 			// 끝에 닿은 스크롤의 관찰자가 다음 묶음을 저절로 부를 기회를 준다.
 			await new Promise((resolve) => setTimeout(resolve, 300));
+			const buttonRect = bottomRetry.getBoundingClientRect();
+			const scrollerRect = scroller.getBoundingClientRect();
 			const pagination = {
 				kept: query.state.data === previous && pages() === loaded,
-				paused: counts[operation] === before && !loadMoreArea(),
-				stale: canvas.queryByText(STALE_NOTICE) !== null,
+				paused: counts[operation] === before,
+				stale: within(bottom).queryByText(STALE_NOTICE) !== null,
+				bottomVisible: buttonRect.top >= scrollerRect.top && buttonRect.bottom <= scrollerRect.bottom,
+				refetchedFirst: false,
 				resumed: false,
 			};
 			failure = null;
 			firstPageOnly = false;
-			scroller.scrollTop = 0;
-			await nextFrame();
-			await userEvent.click(await canvas.findByRole("button", { name: "다시 시도" }));
+			await userEvent.click(bottomRetry);
 			await waitFor(() => {
-				if (query.state.status !== "success" || canvas.queryByText(STALE_NOTICE))
+				if (query.state.status !== "success" || canvas.queryAllByText(STALE_NOTICE).length > 0)
 					throw new Error("실패한 목록 조회 복구 대기");
 			});
+			pagination.refetchedFirst = offsets[beforeOffsets] === 0;
 			scroller.scrollTop = scroller.scrollHeight;
 			await waitFor(() => {
 				if (pages() <= loaded) throw new Error("복구 뒤 이어 불러오기 대기");

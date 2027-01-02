@@ -2362,9 +2362,10 @@ export const RegressionNarrowResizeKeepsOtherColumns: Story = {
 		const tagsWidth = () => canvas.getByRole("columnheader", { name: "태그" }).getBoundingClientRect().width;
 		const wideTags = tagsWidth();
 
-		// 태그 열은 최소 폭(80px)에 걸리고 제목 열은 아직 줄일 수 있는 폭. 더 좁으면 제목 열도 최소 폭이라 줄지 않는다.
-		frame.style.width = "690px";
+		// 날짜 열 최소 폭이 12px 넓어져 같은 조건의 표 폭도 12px 늘렸다. 태그 열은 80px, 제목 열은 아직 줄일 수 있다.
+		frame.style.width = "702px";
 		await waitFor(() => expect(Math.round(tagsWidth())).toBe(80));
+		expect(canvas.getByRole("columnheader", { name: "제목" }).getBoundingClientRect().width).toBeGreaterThan(120);
 		canvas.getByRole("button", { name: "제목 열 너비 조절" }).focus();
 		await userEvent.keyboard("{ArrowLeft}");
 		await waitFor(() => expect(localStorage.getItem("monti.admin.listColumns")).not.toBeNull());
@@ -2383,7 +2384,8 @@ export const RegressionNarrowResizeFollowsPointer: Story = {
 		const widthOf = (name: string) => canvas.getByRole("columnheader", { name }).getBoundingClientRect().width;
 		const wideStatus = widthOf("상태");
 
-		frame.style.width = "700px";
+		// 날짜 열의 늘어난 최소 폭(12px)만큼 더해 이전과 같은 경계 조건을 만든다.
+		frame.style.width = "712px";
 		await waitFor(() => expect(Math.round(widthOf("상태"))).toBe(168));
 		const [title, tags] = [widthOf("제목"), widthOf("태그")];
 		const handle = canvas.getByRole("button", { name: "제목 열 너비 조절" });
@@ -3114,7 +3116,14 @@ export const BackgroundRefetchFailure: Story = {
 		// ADM-LST-51.2
 		expect(recoveries).toEqual(listRefresh.expectedRecoveries);
 		// ADM-LST-51.3
-		expect(pagination).toEqual({ kept: true, paused: true, stale: true, resumed: true });
+		expect(pagination).toEqual({
+			kept: true,
+			paused: true,
+			stale: true,
+			bottomVisible: true,
+			refetchedFirst: true,
+			resumed: true,
+		});
 	},
 };
 

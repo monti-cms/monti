@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { type Selectable, sql } from "kysely";
 import { z } from "zod";
 import { lockFolderScope } from "../../db/locks";
+import { readMediaUses } from "../../db/media-use-reindex";
 import type { MediaTable, MediaUsesTable } from "../../db/types";
 import { MontiError } from "../../engine/errors";
 import { defineEffect, defineRead, defineWrite } from "../../engine/operation";
@@ -23,6 +24,7 @@ import {
 	statOf,
 	storageOf,
 } from "./queries";
+import { rejectUnreadyMediaUses } from "./use-guard";
 
 /** 사람이 고치는 파일 정보: 표시 이름과 픽셀 크기. */
 const fileInfoInput = {
@@ -148,11 +150,8 @@ async function getMedia(input: z.infer<typeof getInput>, ctx: ReadContext): Prom
 		.where("trashed_at", "is", null)
 		.executeTakeFirst();
 	if (row === undefined) throw new MontiError("NOT_FOUND", "No active media item has this id");
-	const uses = await ctx.db
-		.selectFrom("media_uses")
-		.select(["source_kind", "source_id", "field_path"])
-		.where("media_id", "=", input.id)
-		.execute();
+	const { ready, uses } = await readMediaUses(ctx.db, input.id);
+	rejectUnreadyMediaUses(ready);
 	return { ...itemOf(row, storage), uses };
 }
 

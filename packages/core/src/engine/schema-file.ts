@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { conditionalColumn } from "../db/field-address";
 import { publishedFromRevisionColumn, revisionColumn } from "../db/revision-storage";
 import { COLLECTION_ICONS } from "../icons";
 import { MontiError } from "./errors";
@@ -111,7 +112,7 @@ export function subfieldsOf(key: string, field: ConditionalField): Subfield[] {
 		Object.entries(branch.fields).map(([sub, subfield]) => ({
 			option,
 			sub,
-			column: `${key}__${option}__${sub}`,
+			column: conditionalColumn(key, option, sub),
 			field: subfield,
 		})),
 	);

@@ -225,7 +225,6 @@ export function useListData(input: UseListDataInput) {
 		total,
 		/** 다음 묶음 이어 불러오기. */
 		more,
-		listRefetchFailed: entriesQuery.isRefetchError,
 		allFolders,
 		breadcrumbs,
 		/** 표 · 시트 위에 서는 폴더. 거르는 중에는 없다. */

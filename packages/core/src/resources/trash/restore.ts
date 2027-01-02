@@ -8,6 +8,7 @@ import { nextUpdatedAt } from "../_shared/updated-at";
 import { freeSlug } from "../entries/duplicate";
 import { tablesOf } from "../entries/tables";
 import { activeChildren } from "../folders/folders";
+import { recountEntryMediaUses } from "../media/uses";
 import { guardCollectionWrite } from "../schema/guard";
 import type { idInput } from "./input";
 import { anyOf, findTarget, type TrashRef, type TrashTarget } from "./items";
@@ -89,11 +90,15 @@ async function restoreFolder(ctx: WriteContext, target: TrashTarget): Promise<vo
 	await ctx.db.updateTable("folders").set({ trashed_at: null }).where("id", "=", anyOf(tree.folders)).execute();
 	await ctx.db.updateTable("media").set({ trashed_at: null }).where("id", "=", anyOf(tree.media)).execute();
 	for (const entryId of tree.entries) await restoreEntry(ctx, tree.scope, entryId);
+	await recountEntryMediaUses(ctx, tree.scope, tree.entries);
 }
 
 async function restoreTarget(ctx: WriteContext, target: TrashTarget): Promise<void> {
 	if (target.kind === "folder") return restoreFolder(ctx, target);
-	if (target.kind === "entry") return restoreEntry(ctx, target.scope, target.id);
+	if (target.kind === "entry") {
+		await restoreEntry(ctx, target.scope, target.id);
+		return recountEntryMediaUses(ctx, target.scope, [target.id]);
+	}
 	return untrash(ctx, "media", target.id);
 }
 

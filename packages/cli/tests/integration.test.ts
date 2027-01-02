@@ -124,6 +124,7 @@ async function runInitialMigrationJourney(ws: Workspace): Promise<void> {
 	expect(await recordedMigrations(ws)).toEqual([
 		["@monti-cms/core", "0001-initial"],
 		["@monti-cms/core", "0002-entry-revisions"],
+		["@monti-cms/core", "0003-entry-media-uses"],
 		["project", "0001_initial.sql"],
 	]);
 }

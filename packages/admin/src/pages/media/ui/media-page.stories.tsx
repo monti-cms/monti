@@ -2208,7 +2208,14 @@ export const BackgroundRefetchFailure: Story = {
 		// ADM-MED-44.2
 		expect(recoveries).toEqual(mediaRefresh.expectedRecoveries);
 		// ADM-MED-44.3
-		expect(pagination).toEqual({ kept: true, paused: true, stale: true, resumed: true });
+		expect(pagination).toEqual({
+			kept: true,
+			paused: true,
+			stale: true,
+			bottomVisible: true,
+			refetchedFirst: true,
+			resumed: true,
+		});
 	},
 };
 

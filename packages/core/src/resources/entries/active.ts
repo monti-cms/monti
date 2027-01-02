@@ -1,7 +1,7 @@
 import { MontiError } from "../../engine/errors";
 import type { CollectionSchema, ReadContext } from "../../engine/types";
+import { mediaIdsOf } from "../../rich-text/media-ids";
 import type { Doc } from "../../rich-text/types";
-import { mediaIdsOf } from "../_shared/doc";
 import { targetOf, valuesOf } from "./slots";
 import { tablesOf } from "./tables";
 import type { EntryData } from "./types";
@@ -23,16 +23,12 @@ function addReferences(refs: References, path: string, table: string, ids: Itera
 	return refs;
 }
 
-/** `fields`의 미디어·관계 필드가 참조하는 대상들, 필드 경로별로. `only`를 주면 그 테이블을 가리키는 필드만 본다. */
-export function referencesIn(
-	collection: CollectionSchema,
-	fields: Record<string, unknown>,
-	refs: References = new Map(),
-	only?: string,
-) {
+/** `fields`의 미디어·관계 필드가 참조하는 대상들, 필드 경로별로. */
+function referencesIn(collection: CollectionSchema, fields: Record<string, unknown>): References {
+	const refs: References = new Map();
 	for (const { slot, value } of valuesOf(collection, fields)) {
 		const table = targetOf(slot.field);
-		if (table !== undefined && (only === undefined || table === only)) {
+		if (table !== undefined) {
 			addReferences(refs, slot.path, table, [value].flat() as string[]);
 		}
 	}
@@ -41,7 +37,7 @@ export function referencesIn(
 
 /** 본문 블록 트리 전체가 참조하는 미디어를 `path` 경로에 더한다. 본문이 없으면 더하지 않는다. */
 export function bodyReferences(path: string, body: Doc | undefined, refs: References = new Map()): References {
-	return body === undefined ? refs : addReferences(refs, path, "media", mediaIdsOf(body.blocks));
+	return body === undefined ? refs : addReferences(refs, path, "media", mediaIdsOf(body));
 }
 
 /** 글 한 언어·상태의 필드와 본문(`"body"` 경로)이 참조하는 대상들. */

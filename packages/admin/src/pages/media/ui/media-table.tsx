@@ -13,6 +13,7 @@ import {
 import { mediaKindOptionLabel } from "../../../entities/media/model/media-kind.ts";
 import { useMessages } from "../../../shared/i18n/i18n.tsx";
 import { useHrefOf } from "../../../shared/lib/admin-address.ts";
+import { DATE_COLUMN_FLOORS } from "../../../shared/lib/column-widths.ts";
 import {
 	type ActiveFilterChip,
 	DataTableActiveFilters,
@@ -27,7 +28,7 @@ const MEDIA_RESIZABLE_COLUMNS = [
 	{ id: "filename", defaultSize: 420, minPx: 140 },
 	{ id: "kind", defaultSize: 120, minPx: 96 },
 	{ id: "size", defaultSize: 110, minPx: 84 },
-	{ id: "created_at", defaultSize: 110, minPx: 92 },
+	{ id: "created_at", defaultSize: 110, ...DATE_COLUMN_FLOORS },
 ] as const;
 
 const FOLDER_COLUMNS = { columnKeys: MEDIA_RESIZABLE_COLUMNS.map(({ id }) => id), titleKey: "filename" };
