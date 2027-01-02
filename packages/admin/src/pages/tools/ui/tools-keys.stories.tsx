@@ -800,7 +800,9 @@ export const AdmTls38: Story = {
 			for (const name of ["연결 확인", "등록"]) {
 				await userEvent.click(within(dialog).getByRole("button", { name }));
 				// ADM-TLS-38.2
-				expect(baseUrl).toHaveAccessibleDescription("https://로 시작하는 공개 주소를 적어 주세요.");
+				expect(baseUrl).toHaveAccessibleDescription(
+					"계정 정보·쿼리·해시 없이 https://로 시작하는 공개 주소를 적어 주세요.",
+				);
 				await waitFor(() => {
 					// ADM-TLS-38.3
 					expect(baseUrl).toHaveFocus();
@@ -1086,6 +1088,66 @@ export const RegressionEnglishDialog: Story = {
 		expect(toggle).toHaveAccessibleName("Hide value");
 		await userEvent.click(dialog.getByRole("button", { name: "Close" }));
 		await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+	},
+};
+
+export const RegressionProviderSwitch: Story = {
+	name: "회귀: 등록 창에서 공급자를 바꾸면 적어 둔 비밀 키와 Base URL이 비워져 다른 공급자로 보내지지 않는다",
+	render: () => <RecordingHost items={[]} />,
+	play: async ({ canvas }) => {
+		const dialog = await openCreateKeyDialog(canvas, "AI 키 등록");
+		await pickProvider(dialog, "OpenAI 호환");
+		const name = within(dialog).getByLabelText("이름");
+		const secret = within(dialog).getByLabelText("비밀 키");
+		const check = within(dialog).getByRole("button", { name: "연결 확인" });
+		await userEvent.type(name, "Kimi 작업용");
+		await userEvent.type(within(dialog).getByLabelText("Base URL"), KIMI_URL);
+		await userEvent.type(secret, "sk-kimi-9f2A");
+		await userEvent.click(check);
+		await within(dialog).findByText("연결을 확인했어요");
+
+		// 같은 공급자를 다시 고르면 적은 값이 그대로다.
+		await pickProvider(dialog, "OpenAI 호환");
+		expect([name, secret]).toEqual(["Kimi 작업용", "sk-kimi-9f2A"].map((value) => expect.objectContaining({ value })));
+
+		await pickProvider(dialog, "Google");
+		expect([name, secret]).toEqual(["Kimi 작업용", ""].map((value) => expect.objectContaining({ value })));
+		expect(within(dialog).queryByText("연결을 확인했어요")).toBeNull();
+		await userEvent.click(check);
+		expect(secret).toHaveAccessibleDescription("채워 주세요.");
+		expect(baseUrlCalls.current.checks).toEqual([
+			{ service: "openai-compatible", secret: "sk-kimi-9f2A", base_url: KIMI_URL },
+		]);
+
+		await pickProvider(dialog, "OpenAI 호환");
+		expect(within(dialog).getByLabelText("Base URL")).toHaveValue("");
+		expect(secret).not.toHaveAccessibleDescription();
+	},
+};
+
+export const RegressionCreateFocus: Story = {
+	name: "회귀: 첫 키를 등록해 키 등록 버튼이 사라져도 초점이 그 구역의 키 추가 버튼에 남는다",
+	render: () => {
+		const [client] = useState(() => createKeysClient([], { keyServices: MAIL_SERVICES }));
+		return <ToolsKeysHost client={client} />;
+	},
+	play: async ({ canvas }) => {
+		const cancelled = await openCreateKeyDialog(canvas, "Resend 키 등록");
+		await userEvent.click(within(cancelled).getByRole("button", { name: "취소" }));
+		await waitUntilGone("dialog");
+		await waitFor(() => expect(canvas.getByRole("button", { name: "Resend 키 등록" })).toHaveFocus());
+
+		for (const [button, name] of [
+			["Resend 키 등록", "첫 키"],
+			["Resend 키 추가", "둘째 키"],
+		]) {
+			const dialog = await openCreateKeyDialog(canvas, button);
+			await userEvent.type(within(dialog).getByLabelText("이름"), name);
+			await userEvent.type(within(dialog).getByLabelText("비밀 키"), "re-focus-1234");
+			await userEvent.keyboard("{Enter}");
+			await waitUntilGone("dialog");
+			await waitFor(() => expect(canvas.getByRole("button", { name: "Resend 키 추가" })).toHaveFocus());
+		}
 	},
 };
 

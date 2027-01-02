@@ -7,8 +7,16 @@ import { type KeyFormErrors, type KeyFormInput, validateKeyCheck, validateKeyFor
 import { findService } from "../model/key-groups.ts";
 
 export type OpenKeyDialog =
-	/** `title`은 플러그인을 부르는 이름이고, `services`는 그 플러그인이 등록한 서비스들이다. */
-	| { kind: "create"; title: string; services: readonly KeyServiceInfo[] }
+	/**
+	 * `title`은 플러그인을 부르는 이름이고, `services`는 그 플러그인이 등록한 서비스들이다. `opener`는 창을 연 버튼으로, 첫 키를
+	 * 등록해 `키 등록`이 사라지면 그 자리를 잇는 `키 추가`를 가리킨다.
+	 */
+	| {
+			kind: "create";
+			title: string;
+			services: readonly KeyServiceInfo[];
+			opener: RefObject<HTMLButtonElement | null>;
+	  }
 	/** `service`는 키의 서비스를 등록한 플러그인이 있을 때만 있다. 없으면 연결을 확인할 수 없고 주소도 고칠 수 없다. */
 	| { kind: "edit"; item: ApiKey; service: KeyServiceInfo | undefined };
 
@@ -111,15 +119,25 @@ export function useKeyForm({ openState, pending, onCreate, onUpdate, onCheck }: 
 	 * 한 칸을 고치고 그 칸의 오류를 지운다. 주소를 바꿔서 난 비밀 키 오류는 주소를 고쳐도 지운다. 연결 확인 결과는 확인한 값이 바뀌면
 	 * 사라진다.
 	 */
-	function change(field: keyof Draft, value: string): void {
+	function change(field: Exclude<keyof Draft, "service">, value: string): void {
 		setDraft((prev) => ({ ...prev, [field]: value }));
 		setErrors((prev) => ({
 			...prev,
 			...(field === "baseUrl" && prev.secret === "baseUrlChanged" ? { secret: undefined } : {}),
-			[field === "service" ? "baseUrl" : field]: undefined,
+			[field]: undefined,
 		}));
 		if (field === "name") setDuplicateError(null);
 		else setFeedback(null);
+	}
+
+	/** 등록할 공급자를 바꾼다. 앞 공급자의 비밀 키가 새 공급자로 나가지 않도록 이름만 남기고 비운다. */
+	function changeService(service: string): void {
+		if (service === draft.service) return;
+		setDraft({ service, name: draft.name, baseUrl: "", secret: "" });
+		setErrors({});
+		setDuplicateError(null);
+		setSubmitError(null);
+		setFeedback(null);
 	}
 
 	async function check(): Promise<void> {
@@ -177,6 +195,7 @@ export function useKeyForm({ openState, pending, onCreate, onUpdate, onCheck }: 
 		busy,
 		controls,
 		change,
+		changeService,
 		check,
 		submit,
 	};

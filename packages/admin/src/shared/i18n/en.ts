@@ -746,7 +746,7 @@ export const en: Messages = {
 			namePlaceholder: "e.g. Translation",
 			baseUrl: "Base URL",
 			baseUrlPlaceholder: "https://api.moonshot.ai/v1",
-			baseUrlInvalid: "Enter a public address that starts with https://.",
+			baseUrlInvalid: "Enter a public https:// URL without credentials, query, or hash.",
 			secret: "Secret key",
 			secretPlaceholder: "Enter secret key",
 			secretEditPlaceholder: "Leave blank to keep current key",

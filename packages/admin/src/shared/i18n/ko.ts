@@ -1523,7 +1523,7 @@ export const ko: Messages = {
 			namePlaceholder: "예: 번역용",
 			baseUrl: "Base URL",
 			baseUrlPlaceholder: "https://api.moonshot.ai/v1",
-			baseUrlInvalid: "https://로 시작하는 공개 주소를 적어 주세요.",
+			baseUrlInvalid: "계정 정보·쿼리·해시 없이 https://로 시작하는 공개 주소를 적어 주세요.",
 			secret: "비밀 키",
 			secretPlaceholder: "비밀 키 입력",
 			secretEditPlaceholder: "바꿀 때만 입력",

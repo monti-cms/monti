@@ -132,7 +132,7 @@ export function KeysTab({ pluginTabs, onNotify }: KeysTabProps) {
 					onEdit: (item) => setDialog({ kind: "edit", item, service: findService(servicesQuery.data, item.service) }),
 					onDelete: (item) => setDeleteTarget(item),
 				}}
-				onCreate={(title, services) => setDialog({ kind: "create", title, services })}
+				onCreate={(title, services, opener) => setDialog({ kind: "create", title, services, opener })}
 			/>
 		);
 	};

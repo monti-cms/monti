@@ -1,6 +1,6 @@
 import { Button, Divider, Icon, PageSection } from "@monti-cms/ui";
 import { Plus } from "lucide-react";
-import { Fragment, type ReactNode } from "react";
+import { Fragment, type ReactNode, type RefObject, useRef } from "react";
 import type { ApiKey, KeyServiceInfo } from "../../../data/types.ts";
 import { useMessages } from "../../../shared/i18n/i18n.tsx";
 import { type KeyGroups, keyProvider, type PluginKeys } from "../model/key-groups.ts";
@@ -50,12 +50,14 @@ interface PluginKeysBodyProps extends SharedProps {
 	group: PluginKeys;
 	/** 플러그인을 부르는 이름. */
 	title: string;
-	onCreate: (title: string, services: readonly KeyServiceInfo[]) => void;
+	/** `opener`는 누른 버튼. 구역에 첫 키가 생기면 `키 등록` 대신 `+ 키 추가`를 가리킨다. */
+	onCreate: (title: string, services: readonly KeyServiceInfo[], opener: RefObject<HTMLButtonElement | null>) => void;
 }
 
 /** 플러그인 구역의 오른쪽 열: 키가 있으면 키들과 그 아래 `+ 키 추가`, 없으면 안내와 `키 등록` 한 줄. */
 function PluginKeysBody({ group: { services, keys }, title, onCreate, ...shared }: PluginKeysBodyProps) {
 	const m = useMessages().keys;
+	const opener = useRef<HTMLButtonElement>(null);
 	const [first, ...others] = services;
 	// 서비스가 하나뿐이면 플러그인보다 서비스 이름이 무슨 키인지 잘 알려 준다.
 	const name = others.length === 0 ? first.label : title;
@@ -71,11 +73,12 @@ function PluginKeysBody({ group: { services, keys }, title, onCreate, ...shared 
 					<span className="min-w-0 text-ink-soft text-type-control">{m.noPluginKeys}</span>
 				)}
 				<Button
+					ref={opener}
 					variant="secondary"
 					size="sm"
 					disabled={shared.pending}
 					aria-label={m.registerFor(name)}
-					onClick={() => onCreate(title, services)}
+					onClick={() => onCreate(title, services, opener)}
 				>
 					{m.register}
 				</Button>
@@ -88,10 +91,11 @@ function PluginKeysBody({ group: { services, keys }, title, onCreate, ...shared 
 			<Divider />
 			<div className="flex pt-2">
 				<Button
+					ref={opener}
 					variant="quiet"
 					disabled={shared.pending}
 					aria-label={m.addFor(name)}
-					onClick={() => onCreate(title, services)}
+					onClick={() => onCreate(title, services, opener)}
 				>
 					<Icon icon={Plus} size="sm" />
 					{m.add}

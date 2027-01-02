@@ -46,6 +46,7 @@ export function KeyDialog({ onClose, ...options }: KeyDialogProps) {
 			}
 			description={info?.description}
 			closeLabel={m.keys.close}
+			finalFocus={state?.kind === "create" ? state.opener : undefined}
 			actions={
 				<>
 					<Button variant="quiet" size="md" disabled={busy} onClick={onClose}>
@@ -93,7 +94,7 @@ export function KeyDialog({ onClose, ...options }: KeyDialogProps) {
 							options={choices.map((choice) => ({ value: choice.service, label: serviceName(choice, choices) }))}
 							value={draft.service}
 							disabled={busy}
-							onValueChange={(service) => form.change("service", service)}
+							onValueChange={form.changeService}
 						/>
 					</Field>
 				)}

@@ -1,6 +1,6 @@
 import { Dialog as DialogPrimitive } from "@base-ui/react/dialog";
 import { X } from "lucide-react";
-import { type ComponentProps, type ReactNode, useRef } from "react";
+import { type ComponentProps, type ReactNode, type RefObject, useRef } from "react";
 import { ScrollArea } from "../components/ui/scroll-area.tsx";
 import { Tooltip } from "../components/ui/tooltip.tsx";
 import { Button, Icon } from "../foundation.ts";
@@ -53,6 +53,8 @@ interface DialogBaseProps {
 	title: ReactNode;
 	/** 닫기 버튼의 접근성 이름(`닫기`). */
 	closeLabel?: string;
+	/** 닫힌 뒤 초점을 둘 곳. 안 주면 연 버튼으로 돌아간다. 창이 열린 사이 연 버튼이 사라질 수 있을 때 준다. */
+	finalFocus?: RefObject<HTMLElement | null>;
 	children?: ReactNode;
 }
 
@@ -103,7 +105,7 @@ const isHandledInside = (event: Event): boolean =>
 
 /** 가운데 뜨는 대화상자. 닫기 버튼 · Escape · 바깥 클릭으로 닫힌다. 안의 편집기가 쓴 Escape로는 닫히지 않는다. `side`를 주면 두 구역으로 나뉜다. */
 export function Dialog(props: DialogProps | SplitDialogProps) {
-	const { open, defaultOpen, onOpenChange } = props;
+	const { open, defaultOpen, onOpenChange, finalFocus } = props;
 	const host = useOverlayHost();
 	const popup = useRef<HTMLDivElement>(null);
 	const split = props.side !== undefined;
@@ -131,6 +133,7 @@ export function Dialog(props: DialogProps | SplitDialogProps) {
 					data-monti-surface={split ? "block" : "popover"}
 					// 두 구역 창은 읽는 창이라 창 자체가 초점을 받는다. 입력칸이나 말풍선 달린 버튼에서 시작하지 않는다.
 					initialFocus={split ? popup : undefined}
+					finalFocus={finalFocus}
 					className={cn(CONTENT, size === "lg" && WIDE_CONTENT, split && SPLIT_CONTENT)}
 				>
 					{props.side === undefined ? <SingleZone {...props} /> : <SplitZones {...props} />}
