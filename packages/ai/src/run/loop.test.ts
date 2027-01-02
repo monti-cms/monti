@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { inspect } from "node:util";
 import { defineEffect, defineRead, defineWrite, MontiError, type Plugin } from "@monti-cms/core";
 import type { UIMessage, UIMessageChunk } from "ai";
+import { sql } from "kysely";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { z } from "zod";
 import { type AiTest, countRows, mailPlugin, readAll, startAiTest, toolParts } from "../__test__/ai";
@@ -204,6 +205,99 @@ it("AI-RUN-3 승인을 보내면 도구를 순서대로 실행해 대화를 이�
 		states: ["output-available", "output-available"],
 		texts: ["둘 다 만들었어요"],
 	});
+});
+
+/** UPSERT가 실제로 UPDATE를 생략했더라도 요청받은 행 ID를 기록한다. 테스트 DB 전용 트리거다. */
+async function recordMessageWrites() {
+	await sql`create table message_write_audit (message_id uuid not null)`.execute(t.db);
+	await sql`create function record_message_write() returns trigger language plpgsql as $$
+		begin
+			insert into message_write_audit (message_id) values (new.id);
+			return new;
+		end
+	$$`.execute(t.db);
+	await sql`create trigger record_message_write before insert or update on ai.messages
+		for each row execute function record_message_write()`.execute(t.db);
+	return {
+		async ids() {
+			const { rows } = await sql<{
+				id: string;
+			}>`select distinct message_id as id from message_write_audit order by id`.execute(t.db);
+			return rows.map(({ id }) => id);
+		},
+		async clear() {
+			await sql`truncate table message_write_audit`.execute(t.db);
+		},
+	};
+}
+
+it("AI-RUN-23 저장형 대화에서 새 메시지와 내용이 바뀐 메시지만 저장한다", async () => {
+	await t.useDefault();
+	const conversation = await t.ai.conversations.create();
+	const history: UIMessage[] = Array.from({ length: 20 }, (_, index) => ({
+		id: randomUUID(),
+		role: index % 2 === 0 ? "user" : "assistant",
+		parts: [{ type: "text", text: `과거 메시지 ${index + 1}` }],
+	}));
+	await t.db
+		.insertInto("ai.messages")
+		.values(
+			history.map((message, position) => ({
+				id: message.id,
+				conversation_id: conversation.id,
+				position,
+				role: message.role as "user" | "assistant",
+				parts: JSON.stringify(message.parts),
+			})),
+		)
+		.execute();
+	const audit = await recordMessageWrites();
+	t.fake.reply(
+		inOrder([streamReply(openaiToolCalls([{ id: "call_1", name: "notes_create", input: { title: "새 메모" } }]))]),
+	);
+	await readAll(await t.ai.run({ conversationId: conversation.id, message: "메모를 만들어 줘" }));
+	const pending = (await t.ai.conversations.get({ id: conversation.id })).messages;
+	const appendTargets = await audit.ids();
+	// AI-RUN-23.1
+	expect(pending).toEqual([
+		...history,
+		{ id: expect.any(String), role: "user", parts: [{ type: "text", text: "메모를 만들어 줘" }] },
+		expect.objectContaining({
+			id: expect.any(String),
+			role: "assistant",
+			parts: expect.arrayContaining([
+				expect.objectContaining({ type: "tool-notes_create", state: "approval-requested" }),
+			]),
+		}),
+	]);
+	// AI-RUN-23.2
+	expect(appendTargets).toEqual(
+		pending
+			.slice(history.length)
+			.map((message) => message.id)
+			.sort(),
+	);
+
+	await audit.clear();
+	const approvalId = toolParts(pending).find((part) => part.state === "approval-requested")?.approval?.id ?? "";
+	t.fake.reply(inOrder([streamReply(openaiText("메모를 만들었어요"))]));
+	await readAll(await t.ai.run({ conversationId: conversation.id, approvals: [{ approvalId, approved: true }] }));
+	const after = (await t.ai.conversations.get({ id: conversation.id })).messages;
+	const afterAssistant = after.at(-1);
+	// AI-RUN-23.3
+	expect({
+		ids: after.map((message) => message.id),
+		prior: after.slice(0, -1),
+		states: toolParts(after).map((part) => part.state),
+		texts: textsOf(afterAssistant),
+	}).toEqual({
+		ids: pending.map((message) => message.id),
+		prior: pending.slice(0, -1),
+		states: ["output-available"],
+		texts: ["메모를 만들었어요"],
+	});
+	// AI-RUN-23.4
+	expect(await audit.ids()).toEqual([pending.at(-1)?.id]);
 });
 
 it("AI-RUN-4 거절을 보내면 도구를 실행하지 않고 거절 상태로 대화를 이어간다", async () => {
@@ -639,8 +733,8 @@ it("AI-RUN-22 예전 방식으로 저장된 승인 요청에 확인한 글 버�
 		})),
 	);
 	await saveMessages(t.db, conversation.id, [
-		{ id: randomUUID(), role: "user", parts: [{ type: "text", text: "글을 발행해 줘" }] },
-		{ id: randomUUID(), role: "assistant", parts },
+		{ position: 0, message: { id: randomUUID(), role: "user", parts: [{ type: "text", text: "글을 발행해 줘" }] } },
+		{ position: 1, message: { id: randomUUID(), role: "assistant", parts } },
 	]);
 	const before = await publicationCopies(id);
 	spies.publish.mockClear();

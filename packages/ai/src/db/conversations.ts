@@ -77,11 +77,15 @@ export async function deleteConversation(db: ConversationsDb, id: string): Promi
 }
 
 /**
- * 대화의 메시지들을 배열 순서를 `position`으로 삼아 저장한다. 이미 있는 메시지(같은 `id`)는 `parts`를 바꾸고, 새 메시지는 넣는다.
+ * 바뀐 메시지만 대화 안의 원래 위치에 저장한다. 같은 `id`는 달라진 `parts`만 바꾸고, 새 메시지는 넣는다.
  * 대화의 `updated_at`도 함께 갱신한다.
  */
-export async function saveMessages(db: ConversationsDb, conversationId: string, messages: UIMessage[]): Promise<void> {
-	const rows = messages.map((message, position) => ({
+export async function saveMessages(
+	db: ConversationsDb,
+	conversationId: string,
+	changes: readonly { message: UIMessage; position: number }[],
+): Promise<void> {
+	const rows = changes.map(({ message, position }) => ({
 		id: message.id,
 		conversation_id: conversationId,
 		position,
@@ -92,7 +96,12 @@ export async function saveMessages(db: ConversationsDb, conversationId: string, 
 		await tx
 			.insertInto("ai.messages")
 			.values(rows)
-			.onConflict((conflict) => conflict.column("id").doUpdateSet((eb) => ({ parts: eb.ref("excluded.parts") })))
+			.onConflict((conflict) =>
+				conflict
+					.column("id")
+					.doUpdateSet((eb) => ({ parts: eb.ref("excluded.parts") }))
+					.whereRef("ai.messages.parts", "is distinct from", "excluded.parts"),
+			)
 			.execute();
 		await tx.updateTable("ai.conversations").set({ updated_at: sql`now()` }).where("id", "=", conversationId).execute();
 	});

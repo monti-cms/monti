@@ -138,7 +138,10 @@ async function stored(
 			? answered(conversation.messages, input.approvals)
 			: continued(conversation.messages, input.message);
 	input.signal?.throwIfAborted();
-	await saveMessages(engine.db, conversation.id, messages);
+	const changes = messages.flatMap((message, position) =>
+		message === conversation.messages[position] ? [] : [{ message, position }],
+	);
+	await saveMessages(engine.db, conversation.id, changes);
 	const controller = new AbortController();
 	const signal = input.signal === undefined ? controller.signal : AbortSignal.any([controller.signal, input.signal]);
 	const turn = { model, messages, conversationId: conversation.id, signal };
@@ -160,8 +163,10 @@ async function streamed(engine: AiEngine, turn: Turn) {
 		onError: ignoreError,
 	});
 	let saving = Promise.resolve();
-	async function onEnd(event: { messages: UIMessage[] }): Promise<void> {
-		saving = saveMessages(engine.db, turn.conversationId, event.messages);
+	async function onEnd(event: { messages: UIMessage[]; responseMessage: UIMessage }): Promise<void> {
+		saving = saveMessages(engine.db, turn.conversationId, [
+			{ message: event.responseMessage, position: event.messages.length - 1 },
+		]);
 		await saving;
 	}
 	const stream = toUIMessageStream({
@@ -240,7 +245,13 @@ function answered(messages: UIMessage[], approvals: readonly ToolApprovalDecisio
 	if (ids.length !== pending.length || ids.some((id) => !pending.includes(id))) {
 		throw new MontiError("BAD_REQUEST", "대기 중인 승인 요청과 `approvalId`가 맞지 않습니다");
 	}
-	return messages.map((message) => ({ ...message, parts: message.parts.map((part) => responded(part, approvals)) }));
+	return messages.map((message) => updateParts(message, (part) => responded(part, approvals)));
+}
+
+/** 파트가 바뀐 메시지만 새로 만든다. 그러면 이미 저장한 메시지는 다시 보내지 않아도 된다. */
+function updateParts(message: UIMessage, change: (part: Part) => Part): UIMessage {
+	const parts = message.parts.map(change);
+	return parts.every((part, i) => part === message.parts[i]) ? message : { ...message, parts };
 }
 
 /** 대기 중인 도구 파트에 그 승인 결정을 반영한다. */
@@ -253,7 +264,7 @@ function responded(part: Part, approvals: readonly ToolApprovalDecision[]): Part
 
 /** 응답하지 않았거나 중단된 승인 요청을 확정하고 새 `user` 메시지를 붙인 메시지들. */
 function continued(messages: UIMessage[], text: string): UIMessage[] {
-	const settledMessages = messages.map((message) => ({ ...message, parts: message.parts.map(settled) }));
+	const settledMessages = messages.map((message) => updateParts(message, settled));
 	return [...settledMessages, { id: randomUUID(), role: "user", parts: [{ type: "text", text }] }];
 }
 
