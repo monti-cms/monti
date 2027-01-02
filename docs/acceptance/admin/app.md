@@ -812,7 +812,6 @@
 
 </details>
 
-
 <details>
 <summary><strong><code>ADM-APP-73</code></strong> <code>[story]</code> 관리자 화면의 업로드 영역 밖에 파일을 끌어 놓아도 현재 화면을 떠나지 않는다</summary>
 
