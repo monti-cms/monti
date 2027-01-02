@@ -240,6 +240,7 @@ export function createEditorSession(input: EditorSessionInput): EditorSession {
 		ensureSaved,
 		reviewPublication: () => lineage.capture(state.entry),
 		advanceReviewedDraft: (review) => lineage.advance(review, state.entry),
+		capturePublicationDeselect: (id) => (attached ? handlers.current.capturePublicationDeselect?.(id) : undefined),
 		sendSave,
 		clearTimer,
 		schedule,

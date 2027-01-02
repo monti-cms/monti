@@ -51,6 +51,14 @@ export function sessionPublication(core: SessionCore, checks: PublicationChecks)
 		return null;
 	}
 
+	/** 직접 공개·취소가 성공한 그 응답으로만 선택을 해제한다. 그사이 다시 고른 행은 목록이 지킨다. */
+	async function writePublication<T>(id: string, write: () => Promise<T>): Promise<T> {
+		const deselect = core.capturePublicationDeselect(id);
+		const result = await write();
+		deselect?.();
+		return result;
+	}
+
 	async function publish(publishedAt?: string, check?: PublishCheck, review = reviewPublication()): Promise<void> {
 		if (!canPublish() || (check && !(await passes(check)))) return;
 		await core.enqueue("publish", async () => {
@@ -65,7 +73,7 @@ export function sessionPublication(core: SessionCore, checks: PublicationChecks)
 			}
 			const at = publishedAt === undefined ? {} : { published_at: publishedAt };
 			try {
-				const published = await client.entries.publish({ ...request, ...at });
+				const published = await writePublication(request.id, () => client.entries.publish({ ...request, ...at }));
 				core.update((s) => publicationAcknowledged(s, published));
 				const latest = await client.entries
 					.get({ id: request.id, locale: request.locale, draft: true })
@@ -86,7 +94,7 @@ export function sessionPublication(core: SessionCore, checks: PublicationChecks)
 		const done = await core.enqueue("unpublish", async () => {
 			const request = core.advanceReviewedDraft(review) ?? review;
 			try {
-				const next = await client.entries.unpublish(request);
+				const next = await writePublication(request.id, () => client.entries.unpublish(request));
 				core.applyServerEntry(next);
 				await core.syncPublicationQueries();
 				core.invalidate();

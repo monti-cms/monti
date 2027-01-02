@@ -32,6 +32,8 @@ export interface SessionCore {
 	reviewPublication: () => PublicationReview;
 	/** 검토 이후 연속된 자기 저장의 마지막 작업본 버전만 반영한다. */
 	advanceReviewedDraft: (review: PublicationReview) => PublicationReview | null;
+	/** 단건 공개·취소 요청이 시작된 때의 선택 해제 동작을 잡는다. */
+	capturePublicationDeselect: (id: string) => (() => void) | undefined;
 	sendSave: (expected?: string) => Promise<Entry | null>;
 	clearTimer: () => void;
 	/** 보낼 것이 있으면 자동 저장을 다시 건다. 이미 보낸 초안이면 걸지 않는다. */
