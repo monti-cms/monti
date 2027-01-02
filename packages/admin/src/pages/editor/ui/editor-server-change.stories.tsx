@@ -25,7 +25,7 @@ export default meta;
 type Story = StoryObj<typeof EditorHarness>;
 
 /** 화면의 세션과 다른 쿼리 캐시를 가진 편집 세션 하나가 같은 글을 쓴다. */
-function scene(id: string, failure?: "stale" | "unchanged") {
+function scene(id: string, failure?: "stale" | "unchanged", changeAfter?: "publish" | "unpublish") {
 	let client: AdminClient;
 	let allowReads = !failure;
 	let failedReads = 0;
@@ -59,6 +59,12 @@ function scene(id: string, failure?: "stale" | "unchanged") {
 					publish: async (input) => {
 						const result = await base.entries.publish(input);
 						published = true;
+						if (changeAfter === "publish") await remote("다른 세션");
+						return result;
+					},
+					unpublish: async (input) => {
+						const result = await base.entries.unpublish(input);
+						if (changeAfter === "unpublish") await remote("다른 세션");
 						return result;
 					},
 					get: (input) => {
@@ -124,10 +130,10 @@ function scene(id: string, failure?: "stale" | "unchanged") {
 	};
 }
 
-const publication = scene(DRAFT_ID);
-const removal = scene(PUBLISHED_ID);
+const publication = scene(DRAFT_ID, undefined, "publish");
+const removal = scene(PUBLISHED_ID, undefined, "unpublish");
 const refreshed = scene(DRAFT_ID);
-const failedRefresh = scene(DRAFT_ID, "stale");
+const failedRefresh = scene(DRAFT_ID, "stale", "publish");
 const unchangedRefresh = scene(DRAFT_ID, "unchanged");
 
 async function editTitle(canvasElement: HTMLElement, title: string) {
@@ -137,11 +143,10 @@ async function editTitle(canvasElement: HTMLElement, title: string) {
 }
 
 export const PublishRetainsOtherContent: Story = {
-	name: "회귀: 다른 편집기가 저장한 뒤 발행하고 이어서 제목을 저장해도 다른 요약과 본문이 보존된다",
+	name: "회귀: 발행 성공 직후 다른 편집기가 저장한 뒤 이어서 제목을 저장해도 다른 요약과 본문이 보존된다",
 	render: publication.render,
 	play: async ({ canvas, canvasElement }) => {
 		await canvas.findByRole("textbox", { name: "제목" });
-		await publication.remote("다른 세션");
 		await userEvent.click(canvas.getByRole("button", { name: "발행하기" }));
 		await waitFor(() => expect(canvas.getByRole("textbox", { name: "제목" })).toHaveValue("다른 세션 제목"));
 		await expect(canvas.getByText("다른 세션 본문")).toBeVisible();
@@ -155,12 +160,11 @@ export const PublishRetainsOtherContent: Story = {
 };
 
 export const UnpublishRetainsOtherContent: Story = {
-	name: "회귀: 다른 편집기의 저장 뒤 발행을 취소하고 제목을 고쳐도 요약과 본문이 보존된다",
+	name: "회귀: 발행 취소 성공 직후 다른 편집기가 저장하고 제목을 고쳐도 요약과 본문이 보존된다",
 	render: removal.render,
 	play: async ({ canvas, canvasElement }) => {
 		const body = within(document.body);
 		await canvas.findByRole("textbox", { name: "제목" });
-		await removal.remote("다른 세션");
 		await userEvent.click(canvas.getByRole("button", { name: "발행 및 글 작업" }));
 		await userEvent.click(await body.findByRole("menuitem", { name: "발행 취소" }));
 		await userEvent.click(await body.findByRole("button", { name: "발행 취소" }));
@@ -208,7 +212,6 @@ export const PublishedRefreshFailureConflict: Story = {
 		const title = await canvas.findByRole("textbox", { name: "제목" });
 		const was = (title as HTMLTextAreaElement).value;
 		const original = await failedRefresh.read();
-		await failedRefresh.remote("다른 세션");
 		await userEvent.click(canvas.getByRole("button", { name: "발행하기" }));
 		await waitFor(() => expect(body.getByText(/발행했어요/)).toBeVisible());
 		await expect(canvas.getByRole("textbox", { name: "제목" })).toHaveValue(was);

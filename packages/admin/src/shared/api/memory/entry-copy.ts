@@ -18,13 +18,21 @@ export const nextTime = (copy: EntryCopy): Date => new Date(Math.max(Date.now(),
 
 /** 글의 `locale` 작업본. 글에 없는 언어면 `NOT_FOUND`. */
 export function draftOf(state: Fixtures, entry: Entry, locale: string): Entry {
-	if (locale === entry.source_locale) return entry;
 	if (!Object.hasOwn(entry.locales, locale)) {
 		throw new AdminClientError("NOT_FOUND", `글에 없는 언어다: ${locale}`);
 	}
-	const copy = state.translations[entry.id]?.[locale];
-	const published_at = copy?.published_at ?? snapshotOf(state, entry, locale)?.published_at ?? entry.published_at;
-	return { ...entry, ...copy, locale, published_at: isLive(entry, locale) ? published_at : null };
+	const copy = locale === entry.source_locale ? entry : state.translations[entry.id]?.[locale];
+	const snapshot = snapshotOf(state, entry, locale);
+	const published_at = snapshot?.published_at ?? copy?.published_at ?? entry.published_at;
+	const published_updated_at =
+		snapshot?.updated_at ?? copy?.published_updated_at ?? copy?.updated_at ?? entry.updated_at;
+	return {
+		...entry,
+		...copy,
+		locale,
+		published_at: isLive(entry, locale) ? (published_at ?? entry.updated_at) : null,
+		published_updated_at: isLive(entry, locale) ? published_updated_at : null,
+	};
 }
 
 /** 모든 번역 언어의 작업본. 제 작업본이 없던 언어는 지금 보이는 값으로 만든다. */
@@ -35,8 +43,8 @@ export function translationsOf(state: Fixtures, entry: Entry): Record<string, En
 
 /** 글에서 언어마다 따로 갖는 값만 고른 것. */
 export function copyFrom(entry: Entry): EntryCopy {
-	const { slug, fields, body, published_at, created_at, updated_at } = entry;
-	return { slug, fields, body, published_at, created_at, updated_at };
+	const { slug, fields, body, published_at, published_updated_at, created_at, updated_at } = entry;
+	return { slug, fields, body, published_at, published_updated_at, created_at, updated_at };
 }
 
 /**
@@ -77,9 +85,13 @@ export function withoutSnapshot(state: Fixtures, entry: Entry, locale: string): 
 }
 
 /** 한 언어의 작업본 `draft`를 그대로 옮긴 발행본 스냅샷 하나. */
-export function newSnapshot(draft: Entry, published_at: Date): Fixtures["publishedSnapshots"] {
+export function newSnapshot(
+	draft: Entry,
+	published_at: Date,
+	updated_at = draft.updated_at,
+): Fixtures["publishedSnapshots"] {
 	const { slug, fields, body = null } = draft;
-	return { [snapshotKey(draft.id, draft.locale)]: structuredClone({ slug, fields, body, published_at }) };
+	return { [snapshotKey(draft.id, draft.locale)]: structuredClone({ slug, fields, body, published_at, updated_at }) };
 }
 
 /** 글의 `locale` 발행본. 발행하지 않은 언어면 `NOT_FOUND`이고, 픽스처에 스냅샷이 없으면 작업본과 같다고 본다. */
@@ -87,9 +99,9 @@ export function publishedOf(state: Fixtures, entry: Entry, locale: string): Entr
 	if (!isLive(entry, locale)) throw new AdminClientError("NOT_FOUND", `발행본이 없다: ${entry.id}`);
 	const draft = draftOf(state, entry, locale);
 	const snapshot = snapshotOf(state, entry, locale);
-	if (snapshot === undefined) return draft;
+	if (snapshot === undefined) return { ...draft, updated_at: draft.published_updated_at ?? draft.updated_at };
 	const { body, ...rest } = structuredClone(snapshot);
-	return { ...draft, ...rest, body: body ?? undefined };
+	return { ...draft, ...rest, published_updated_at: rest.updated_at, body: body ?? undefined };
 }
 
 /** 컬렉션에서 `locale` 작업본들이 쓰는 슬러그. 글 `exceptId`의 것은 뺀다. */

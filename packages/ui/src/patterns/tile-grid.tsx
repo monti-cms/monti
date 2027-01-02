@@ -68,6 +68,8 @@ export interface TileCardProps {
 	moreMenu: ReactNode;
 	/** 우클릭 메뉴 항목. */
 	contextMenu: ReactNode;
+	/** 우클릭 메뉴를 열고 닫은 순간을 호출자에게 알린다. */
+	onContextMenuOpenChange?: (open: boolean) => void;
 	/** 끌어 옮기기 대상 등록. */
 	tileRef?: Ref<HTMLElement>;
 	tileListeners?: Omit<HTMLAttributes<HTMLElement>, "className" | "style">;
@@ -92,12 +94,14 @@ export function TileCard({
 	onToggleSelect,
 	moreMenu,
 	contextMenu,
+	onContextMenuOpenChange,
 	tileRef,
 	tileListeners,
 	dragging = false,
 }: TileCardProps) {
 	return (
 		<ContextMenu
+			onOpenChange={onContextMenuOpenChange}
 			trigger={
 				<article
 					ref={tileRef}

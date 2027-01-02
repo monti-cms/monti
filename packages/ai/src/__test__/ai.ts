@@ -1,6 +1,6 @@
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { type Database, migrateMonti, type Plugin, startMonti } from "@monti-cms/core";
+import { type Database, migrateMonti, type Plugin, type Schema, startMonti } from "@monti-cms/core";
 import type { UIMessage, UIMessageChunk } from "ai";
 import type { Kysely } from "kysely";
 import type { AiDatabase } from "../db/types";
@@ -36,11 +36,14 @@ export const keyServicesPlugin: Plugin = {
 };
 
 /** 테스트 DB에 코어와 `plugins`의 마이그레이션을 적용하고 시작한 `monti`. */
-export async function startTestMonti(testDb: TestDatabase, plugins: Plugin[]) {
+export async function startTestMonti(
+	testDb: TestDatabase,
+	plugins: Plugin[],
+	schema: Schema = { locales: ["ko"], collections: {} },
+) {
 	const db = testDb.db as Kysely<Database>;
-	const schema = { locales: ["ko"], collections: {} };
 	const config = { name: "테스트 사이트", plugins };
-	await migrateMonti({ db, schema, config });
+	await migrateMonti({ db, schema, config: { ...config, dev: true } });
 	const dir = tmpdir();
 	const schemaFile = path.join(dir, "monti.schema.ts");
 	const configFile = path.join(dir, "monti.config.ts");
@@ -48,11 +51,11 @@ export async function startTestMonti(testDb: TestDatabase, plugins: Plugin[]) {
 }
 
 /** 빈 테스트 DB에 `plugins`(맨 앞이 `ai()`)로 시작한 AI 엔진. 전역 `fetch`는 LLM 대역으로 간다. */
-export async function startAiTest(plugins: Plugin[]): Promise<AiTest> {
+export async function startAiTest(plugins: Plugin[], schema?: Schema): Promise<AiTest> {
 	const testDb = await createTestDatabase();
 	const fake = await startFakeLlm();
 	fake.routeGlobalFetch();
-	const monti = await startTestMonti(testDb, plugins);
+	const monti = await startTestMonti(testDb, plugins, schema);
 	const ai = await startAi({ db: testDb.db as Kysely<Database>, monti });
 	async function createKey(service: string, secret = `sk-${service}-secret`): Promise<string> {
 		return (await monti.keys.create({ service, name: `${service} 키`, secret })).id;

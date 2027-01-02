@@ -45,6 +45,7 @@ export const entry = (change: Partial<Entry> = {}): Entry =>
 		locale: "ko",
 		locales: { ko: "published" },
 		published_at: "2026-12-01T00:00:00.000Z",
+		published_updated_at: UPDATED_AT,
 		updated_at: UPDATED_AT,
 		...change,
 	}) as Entry;

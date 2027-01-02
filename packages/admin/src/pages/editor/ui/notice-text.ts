@@ -39,6 +39,10 @@ export function noticeText(
 			return { message: copy.published, tone: "neutral" };
 		case "unpublished":
 			return { message: copy.unpublished, tone: "neutral" };
+		case "publishStale":
+			return { message: copy.publishStale, tone: "danger" };
+		case "unpublishStale":
+			return { message: copy.unpublishStale, tone: "danger" };
 		case "reverted":
 			return { message: copy.reverted, tone: "neutral" };
 		case "duplicated":

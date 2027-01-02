@@ -25,7 +25,7 @@ import {
 	useFolderDragAndDrop,
 	useFolderDroppable,
 } from "./list-dnd.tsx";
-import { EntryMenuItems, EntryMoreMenu } from "./list-menus.tsx";
+import { EntryMenuItems, EntryMoreMenu, usePublicationMenu } from "./list-menus.tsx";
 
 function formatFieldValue(
 	entry: Entry,
@@ -94,7 +94,6 @@ export const FolderTableRow = memo(function FolderTableRow({
 
 /** 표의 글 한 줄(행 전체 클릭 열기 · 체크박스 · 스키마 기반 열 · 미번역 라벨 · 우클릭/`…` 메뉴 · `@dnd-kit/core` 드래그 이동). */
 export const EntryTableRow = memo(function EntryTableRow({
-	collection,
 	entry,
 	schema,
 	visibleColumns,
@@ -113,9 +112,11 @@ export const EntryTableRow = memo(function EntryTableRow({
 	const { rawTitle, displayTitle, status, statusLabel, isFallback, sourceLocale, listeners, setNodeRef, isDragging } =
 		useEntryItemDrag({ entry, schema, selectedLocale });
 	const toggle = (checked: boolean, shiftKey: boolean) => onToggleSelect(entry.id, checked, shiftKey);
+	const reviewed = usePublicationMenu(entry, status);
 
 	return (
 		<ContextMenu
+			onOpenChange={reviewed.onOpenChange}
 			trigger={
 				<TableRow
 					ref={setNodeRef}
@@ -211,7 +212,15 @@ export const EntryTableRow = memo(function EntryTableRow({
 		>
 			<RowContextMenu
 				selected={selected}
-				single={<EntryMenuItems entry={entry} status={status} kind="context" actions={actions} />}
+				single={
+					<EntryMenuItems
+						entry={entry}
+						review={reviewed.review}
+						status={reviewed.status}
+						kind="context"
+						actions={actions}
+					/>
+				}
 			/>
 		</ContextMenu>
 	);

@@ -15,6 +15,7 @@ import {
 } from "./entry-copy.ts";
 import { listEntries } from "./entry-list.ts";
 import { addLocale, removeLocale, setSourceLocale } from "./entry-locales.ts";
+import { rejectInvalidPublication, rejectStalePublication } from "./publication-guard.ts";
 import { rejectUnpublishable } from "./publish-check.ts";
 import { found, type Handlers, type Step } from "./store.ts";
 
@@ -40,13 +41,24 @@ function swapped(value: unknown, from: string, into: string): unknown {
 
 /** 글의 `locale` 발행 상태를 바꾼다: `publishedAt`이 있으면 지금 작업본을 발행본으로 남기고, `null`이면 발행본을 지운다. */
 function setPublication(state: Fixtures, entry: Entry, locale: string, publishedAt: Date | null): Step<Entry> {
-	const draft = { ...draftOf(state, entry, locale), published_at: publishedAt };
+	const draft = draftOf(state, entry, locale);
 	const status = publishedAt === null ? ("draft" as const) : ("published" as const);
 	const locales = { ...entry.locales, [locale]: status };
-	const { out, next } = withCopy(state, entry, locale, { published_at: publishedAt }, { locales });
+	const { next } = withCopy(
+		state,
+		entry,
+		locale,
+		{ published_at: publishedAt, published_updated_at: publishedAt === null ? null : draft.updated_at },
+		{ locales },
+	);
 	const rest = withoutSnapshot(state, entry, locale);
 	const publishedSnapshots = publishedAt === null ? rest : { ...rest, ...newSnapshot(draft, publishedAt) };
-	return { out, next: { ...next, publishedSnapshots } };
+	const updated = { ...next, publishedSnapshots };
+	const written = found(updated.entries, entry.id, "글");
+	return {
+		out: publishedAt === null ? draftOf(updated, written, locale) : publishedOf(updated, written, locale),
+		next: updated,
+	};
 }
 
 /** 새 글(원문 언어의 초안)을 맨 앞에 더한다. 주소가 겹치면 거절한다. */
@@ -61,6 +73,7 @@ function created(state: Fixtures, input: In<"entries", "create">) {
 		folder_id: input.folder_id ?? null,
 		slug: input.slug ?? null,
 		published_at: null,
+		published_updated_at: null,
 		created_at: now,
 		updated_at: now,
 		locales: { [input.locale]: "draft" },
@@ -102,7 +115,7 @@ function updatedOne(state: Fixtures, input: Exclude<In<"entries", "update">, { i
 	);
 	// 픽스처에 발행본이 따로 없으면 고치기 전의 작업본이 발행본이다.
 	if (!live || snapshotOf(state, entry, locale) !== undefined) return { out, next };
-	const kept = newSnapshot(prev, prev.published_at ?? prev.updated_at);
+	const kept = newSnapshot(prev, prev.published_at ?? prev.updated_at, prev.published_updated_at ?? prev.updated_at);
 	return { out, next: { ...next, publishedSnapshots: { ...state.publishedSnapshots, ...kept } } };
 }
 
@@ -147,9 +160,11 @@ export const entries: Handlers<"entries"> = {
 		return { out, next: { ...state, entries: moved } };
 	},
 	publish: (state, input) => {
+		rejectInvalidPublication(input, true);
 		const entry = found(state.entries, input.id, "글");
-		const locale = input.locale ?? entry.source_locale;
+		const { locale } = input;
 		const draft = draftOf(state, entry, locale);
+		rejectStalePublication(input, draft);
 		rejectUnpublishable(state, draft, locale);
 		// core처럼 시각 없이 다시 발행하면 그 언어가 처음 발행된 시각을 둔다. 처음 발행이면 지금이다.
 		const kept = isLive(entry, locale) ? draft.published_at : null;
@@ -157,8 +172,10 @@ export const entries: Handlers<"entries"> = {
 		return setPublication(state, entry, locale, at);
 	},
 	unpublish: (state, input) => {
+		rejectInvalidPublication(input, false);
 		const entry = found(state.entries, input.id, "글");
-		return setPublication(state, entry, input.locale ?? entry.source_locale, null);
+		rejectStalePublication(input, draftOf(state, entry, input.locale));
+		return setPublication(state, entry, input.locale, null);
 	},
 	duplicate: (state, input) => {
 		const { collection, source_locale, folder_id, slug, fields, body } = found(state.entries, input.id, "글");

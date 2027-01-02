@@ -5,17 +5,17 @@
 | 액션 | 하는 일 | 주요 거절 |
 |---|---|---|
 | `entries.create` | 원문 언어 초안(`status: "draft"`) 생성(`slug`·`required` 빈칸 허용) 및 `media_uses` 기록 | 스키마·필드·본문·휴지통 참조 오류 `BAD_REQUEST`, 슬러그 중복(동시 생성 포함) `CONFLICT` |
-| `entries.get` · `list` | `draft`(기본 `false` 발행본 / `true` 작업본) 조회. 발행본은 휴지통 참조를 `fields`에서 제외하고 초안은 원래 ID를 유지한다. `list`는 `{ items, total }` 반환과 `fallback`·`publication`·`search`·`search_in`·`where`·`sort`·`order`·`limit`·`offset`을 지원한다 | 없는 컬렉션·잘못된 `fallback`/검색/필터/정렬/페이지·컬렉션 없는 필드 지정 `BAD_REQUEST`, 미발행·휴지통·없는 언어 `NOT_FOUND` |
+| `entries.get` · `list` | `draft`(기본 `false` 발행본 / `true` 작업본) 조회. 발행본은 휴지통 참조를 `fields`에서 제외하고 초안은 원래 ID를 유지한다. 실제 반환 언어의 발행본 수정 시각 `published_updated_at`(없으면 `null`)도 반환한다. `list`는 `{ items, total }` 반환과 `fallback`·`publication`·`search`·`search_in`·`where`·`sort`·`order`·`limit`·`offset`을 지원한다 | 없는 컬렉션·잘못된 `fallback`/검색/필터/정렬/페이지·컬렉션 없는 필드 지정 `BAD_REQUEST`, 미발행·휴지통·없는 언어 `NOT_FOUND` |
 | `entries.update` | 단건은 전달된 `slug`·`fields`·`body`·`folder_id`만 갱신(`slug`·`fields`·`body` 변경 시 작업본 `updated_at` 갱신, `expected_updated_at` 충돌 확인, 기존 경로의 휴지통 참조 유지 허용, 독립 필드·다언어 동시 수정 보존, 휴지통 이동과 겹쳐도 사용처 보존), 다건은 폴더 일괄 이동(폴더의 휴지통 이동이 먼저 적용되면 글은 폴더와 함께 휴지통에 들어감) | 형식·새 휴지통 참조·폴더 범위 오류 `BAD_REQUEST`, 휴지통·없는 언어 `NOT_FOUND`, 슬러그 중복·수정 시각 불일치 `CONFLICT` |
-| `entries.publish` | 초안을 발행본(`status: "published"`)으로 저장(`slug`·필수값·모든 참조 필드와 본문의 활성 상태 검사) | 빈 슬러그·필수값·휴지통 참조·사라진 분기 `BAD_REQUEST`, 휴지통·없는 언어 `NOT_FOUND`, 발행 슬러그 중복 `CONFLICT` |
-| `entries.unpublish` | 해당 언어 발행본만 삭제하고 초안과 `media_uses`는 유지(이미 미발행이어도 성공) | 휴지통·없는 언어 `NOT_FOUND` |
+| `entries.publish` | 명시한 해당 언어의 검토한 작업본 및 발행본 상태·시각이 모두 현재와 일치할 때 초안을 발행본(`status: "published"`)으로 저장(`slug`·필수값·모든 참조 필드와 본문의 활성 상태 검사) | 필수 버전·언어 입력 누락/형식 오류·빈 슬러그·필수값·휴지통 참조·사라진 분기 `BAD_REQUEST`, 휴지통·없는 언어 `NOT_FOUND`, 검토본 불일치·발행 슬러그 중복 `CONFLICT` |
+| `entries.unpublish` | 명시한 해당 언어의 검토한 작업본 및 발행본 상태·시각이 모두 현재와 일치할 때 발행본만 삭제하고 초안과 `media_uses` 유지(현재 미발행임을 명시한 경우에도 성공) | 필수 버전·언어 입력 누락/형식 오류 `BAD_REQUEST`, 휴지통·없는 언어 `NOT_FOUND`, 검토본 불일치 `CONFLICT` |
 | `entries.duplicate` | 원문 언어 초안만 미발행 새 글로 복제(`slug` 생략 시 `-copy` 자동 부여, 동시 복제 시 서로 다른 번호 슬러그 배정, `null` 유지) | 형식 오류·휴지통 참조 `BAD_REQUEST`, 휴지통 `NOT_FOUND`, 슬러그 중복 `CONFLICT` |
 | `entries.replaceReferences` | `from_id`를 가리키는 모든 언어·상태·휴지통 글의 `relation`을 `into_id`로 일괄 교체(그사이 새로 생긴 `from_id` 참조도 교체) | 자기 자신·다른 컬렉션 `BAD_REQUEST`, 없는 ID·휴지통 `into_id` `NOT_FOUND` |
 | `entries.addLocale` | 비원문 언어 초안 추가(`slug` 생략 시 원문 슬러그 복사) 및 `media_uses` 갱신 | 없는 언어·형식·휴지통 참조 `BAD_REQUEST`, 휴지통 `NOT_FOUND`, 중복 언어(동시 추가 포함)·슬러그 `CONFLICT` |
 | `entries.removeLocale` | 비원문 언어의 초안·발행본 즉시 삭제 및 남은 언어 기준 `media_uses` 갱신(원문 언어 변경·수정·발행과 겹쳐도 원문 작업본 보존 및 삭제 언어 잔존 방지) | 원문 언어 삭제 `BAD_REQUEST`, 휴지통·없는 언어 `NOT_FOUND` |
 | `entries.setSourceLocale` | 기준 언어 변경 및 모든 언어의 `translation_seen` 초기화(원문 언어 삭제와 겹쳐도 원문 작업본 보존) | 휴지통·없는 언어 `NOT_FOUND` |
 
-> **공통 계약**: 반환 모양은 `{ id, collection, locale, source_locale, folder_id, slug, fields, body?, published_at, created_at, updated_at, locales }`이며, `entries.list`는 `{ items, total }`를 돌려준다. `locales`는 해당 글의 언어별 발행 상태(`"draft"` \| `"published"` \| `"changed"`)이다. `media_uses.field_path`는 최상위 `"<필드키>"`, 조건부 하위 `"<조건필드키>.<분기>.<하위필드키>"`, 본문 `"body"`를 사용한다.
+> **공통 계약**: 반환 모양은 `{ id, collection, locale, source_locale, folder_id, slug, fields, body?, published_at, published_updated_at, created_at, updated_at, locales }`이며, `entries.list`는 `{ items, total }`를 돌려준다. `published_updated_at`은 실제 반환 언어의 발행본 수정 시각이며 미발행이면 `null`이다. 공개 발행본 조회에서는 같은 언어의 발행본 자체의 시각이며 작업본의 버전·내용은 드러내지 않는다. `locales`는 해당 글의 언어별 발행 상태(`"draft"` \| `"published"` \| `"changed"`)이다. `media_uses.field_path`는 최상위 `"<필드키>"`, 조건부 하위 `"<조건필드키>.<분기>.<하위필드키>"`, 본문 `"body"`를 사용한다.
 
 ---
 
@@ -29,7 +29,7 @@
 - **전제**: 스키마에 `body`가 없고 `required: true` 필드가 있는 컬렉션과 `locale`이 있고 컬렉션 테이블들이 비어 있다
 - **행동**: 해당 `collection`과 `locale`만으로 `entries.create`를 실행한다
 - **결과**:
-  - `ENT-CRT-1.1` 반환값의 `id`가 UUID 형식이고 `collection`과 `locale`이 입력과 같으며 `source_locale`이 입력 `locale`, `slug`는 `null`, `fields`는 `{}`, `folder_id`와 `published_at`은 `null`이며 `body` 키는 없다
+  - `ENT-CRT-1.1` 반환값의 `id`가 UUID 형식이고 `collection`과 `locale`이 입력과 같으며 `source_locale`이 입력 `locale`, `slug`는 `null`, `fields`는 `{}`, `folder_id`와 `published_at`·`published_updated_at`은 `null`이며 `body` 키는 없다
   - `ENT-CRT-1.2` `<collection>` 테이블에 `id`, `source_locale`이 반환값과 같고 `folder_id`와 `trashed_at`이 `null`인 행이 하나 생긴다
   - `ENT-CRT-1.3` `<collection>_data` 테이블에 `entry_id`, `locale`, `status: "draft"`, `slug: null`, `translation_seen: {}`인 행이 하나 생기고 `status: "published"` 행은 없다
   - `ENT-CRT-1.4` 반환값의 `created_at`과 `updated_at`이 실행 전후 시각 사이이고 `locales`가 `{ [locale]: "draft" }`이다
@@ -240,6 +240,7 @@
 - **결과**:
   - `ENT-READ-1.1` 반환값의 `id`, `collection`, `source_locale`, `folder_id`가 `<collection>` 행과 같고 `locale`이 `source_locale`이다
   - `ENT-READ-1.2` 반환값의 `slug`, `fields`, `published_at`이 `status = 'published'` 행과 같다
+  - `ENT-READ-1.3` 반환값의 `updated_at`과 `published_updated_at`이 해당 언어 발행본의 `updated_at`과 같다
 
 </details>
 
@@ -261,6 +262,7 @@
 - **결과**:
   - `ENT-READ-3.1` 반환값의 `slug`와 `fields`가 `status = 'draft'` 작업본과 같다
   - `ENT-READ-3.2` 반환값의 `published_at`이 `status = 'published'` 행의 `published_at`과 같다
+  - `ENT-READ-3.3` 반환값 `updated_at`이 해당 언어 작업본의 `updated_at`, `published_updated_at`이 같은 언어 발행본의 `updated_at`과 같다
 
 </details>
 
@@ -272,6 +274,7 @@
 - **결과**:
   - `ENT-READ-6.1` 반환값의 `items`에 첫 번째 글의 원문 언어(`"ko"`) 행 하나만 있고 `total`이 `1`이다
   - `ENT-READ-6.2` 반환된 항목의 `slug`, `fields`, `published_at`이 첫 번째 글 `"ko"`의 발행본 행과 같다
+  - `ENT-READ-6.3` 반환된 행의 `published_updated_at`이 그 발행본의 `updated_at`과 같다
 
 </details>
 
@@ -285,6 +288,8 @@
   - `ENT-READ-7.2` 발행된 글의 `published_at`이 발행본 행의 시각이다
   - `ENT-READ-7.3` 미발행 글의 `published_at`이 `null`이다
   - `ENT-READ-7.4` `items`가 나중에 수정된 글, 먼저 수정된 글 순서(`updated_at` 내림차순)이다
+  - `ENT-READ-7.5` 두 행의 `updated_at`이 각각 실제 작업본의 시각과 같다
+  - `ENT-READ-7.6` 발행된 행의 `published_updated_at`은 해당 발행본의 `updated_at`이고 미발행 행의 `published_updated_at`은 `null`이다
 
 </details>
 
@@ -487,12 +492,13 @@
 <details>
 <summary><strong><code>ENT-READ-31</code></strong> 원문 대체 옵션으로 특정 언어 목록을 조회하면 번역본이 없는 글도 원문으로 함께 돌려주고 선택된 행 기준으로 검색·필터·정렬한다</summary>
 
-- **전제**: 텍스트 필드(`title`)와 다국어(`ko`, `en`)를 가진 컬렉션에 `"ko"`(`title: "한국어 A"`)와 `"en"`(`title: "Alpha EN"`)이 모두 있는 글 A, `"ko"`(`title: "Beta 원문"`)만 있고 `"en"`이 없는 글 B가 있다
+- **전제**: 텍스트 필드(`title`)와 다국어(`ko`, `en`)를 가진 컬렉션에 `"ko"`(`title: "한국어 A"`)와 `"en"`(`title: "Alpha EN"`)이 모두 있는 글 A, `"ko"`(`title: "Beta 원문"`)만 있고 `"en"`이 없는 글 B가 있으며, 글 A의 한국어·영어 작업본과 발행본의 시각은 서로 다르고 글 B는 미발행이다
 - **행동**: `collection`, `locale: "en"`, `draft: true`, `fallback: true`로 전체 조회, `sort: "title"`, `order: "asc"`, `search: "Beta 원문"`, `search: "한국어 A"`를 각각 실행한다
 - **결과**:
   - `ENT-READ-31.1` 전체 조회의 `items`에 글 A(`locale: "en"`, `title: "Alpha EN"`, `locales`에 `"en"` 포함)와 글 B(`locale: "ko"`, `title: "Beta 원문"`, `locales`에 `"en"` 없음)가 모두 담기고 `total`이 `2`이다
   - `ENT-READ-31.2` `sort: "title"`, `order: "asc"` 조회의 `items`가 `"Alpha EN"`(글 A), `"Beta 원문"`(글 B) 순서이다
   - `ENT-READ-31.3` `search: "Beta 원문"`은 글 B 하나를 돌려주고, `search: "한국어 A"`는 글 A의 선택된 `"en"` 행(`"Alpha EN"`)에 일치하지 않아 빈 목록(`total: 0`)을 돌려준다
+  - `ENT-READ-31.4` 전체 조회의 글 A가 돌려준 `updated_at`·`published_updated_at`·`published_at`은 영어 작업본·발행본에서 가져온 값이고, 대체된 글 B의 `updated_at`은 한국어 작업본의 값이며 `published_updated_at`·`published_at`은 `null`이다
 
 </details>
 
@@ -714,6 +720,7 @@
   - `ENT-UPD-24.1` 반환값의 `fields`가 새 값이다
   - `ENT-UPD-24.2` 반환값의 `created_at`이 원래 그대로이고 `updated_at`이 이전보다 뒤 시각이다
   - `ENT-UPD-24.3` 반환값의 `locales[locale]`이 `"changed"`이다
+  - `ENT-UPD-24.4` 반환값의 `published_updated_at`과 `published_at`은 수정 전 해당 언어 발행본의 값과 같다
 
 </details>
 
@@ -925,16 +932,22 @@
 
 ## 4. 발행 (`publish`)
 
+> **발행·취소 공통 계약**: `entries.publish({ id, locale, expected_updated_at, expected_published, published_at? })`와 `entries.unpublish({ id, locale, expected_updated_at, expected_published })`에서 `id`, `locale`, `expected_updated_at`, `expected_published`는 필수이다. `expected_updated_at`은 검토한 해당 글·언어 작업본의 `updated_at`이고, `expected_published`는 검토한 발행본이 없으면 명시적 `null`, 있으면 `{ updated_at, published_at }`(두 시각 필수)이다. 시각은 타임존 포함 ISO 8601 문자열이며 밀리초 정밀도로 비교한다. `entries.get({ id, locale, draft: true })` 또는 작업본 목록의 실제 반환 행에서 확인한 값을 사용한다. 원문으로 대체된 행의 버전은 실제 반환 언어에만 해당한다.
+> - 필수 값 누락·형식 오류(빈 언어 문자열 포함)는 `BAD_REQUEST`, 형식이 유효하지만 대상 글·언어가 없거나 휴지통에 있으면 `NOT_FOUND`이다. 같은 쓰기 트랜잭션에서 대상 글을 잠근 뒤 변경하기 직전에 두 버전을 비교해 어긋나면 `CONFLICT`를 던지며 작업본·발행본·연결·미디어 사용처와 성공 이벤트는 바꾸지 않는다. 비교 통과 뒤 기존 발행 검사를 진행한다.
+> - 현재의 검토 버전이 모두 같으면 기존 발행 시각 유지·지정 및 미발행 취소의 멱등성 계약은 그대로다. 중간에 변경이 있었다가 같은 검토 버전·발행 상태·시각으로 돌아온 이력 자체는 별도로 추적하지 않는다. 화면·승인 등에서 이미 검토한 버전을 실행 직전에 다른 최신 버전으로 대체하거나 자동 재요청하지 않는다. 최신 저장본을 발행하는 것이 명시적인 자동화와 대상 데이터를 같은 쓰기 트랜잭션에서 방금 복원한 Transfer는 실행 직전의 실제 값을 사용할 수 있다.
+
 ### 핵심 요구사항
 
 <details>
 <summary><strong><code>ENT-PUB-1</code></strong> 슬러그와 필수 필드가 채워진 작업본으로 발행본을 만든다</summary>
 
 - **전제**: 유효한 `slug`와 필수(`required: true`)인 `text`, `number`(값 `0`), `boolean`(값 `false`) 필드가 채워져 있고 미발행 상태인 활성 글이 하나 있다
-- **행동**: 해당 글의 `id`만으로 `entries.publish`를 실행한다
+- **행동**: 해당 글의 `id`, 명시한 `locale`, 검토한 `expected_updated_at`과 `expected_published`로 `entries.publish`를 실행한다
 - **결과**:
   - `ENT-PUB-1.1` 반환값의 `slug`와 `fields`가 작업본과 같고 `published_at`이 실행 전후 시각 사이이다
   - `ENT-PUB-1.2` `<collection>_data` 테이블에 `status = 'published'`이고 `slug`, 필드 값, `published_at`이 반환값과 같은 행이 생긴다
+  - `ENT-PUB-1.3` 작업본 행의 `updated_at`과 필드·본문은 발행 전 그대로이다
+  - `ENT-PUB-1.4` 반환값의 `updated_at`·`published_updated_at`은 새 발행본 행의 `updated_at`과 같다
 
 </details>
 
@@ -942,7 +955,7 @@
 <summary><strong><code>ENT-PUB-2</code></strong> 이미 발행된 글을 다시 발행하면 기존 발행 시각을 유지한다</summary>
 
 - **전제**: 발행된 글의 작업본 `slug`와 필드 값을 다른 값으로 바꾼 상태이다
-- **행동**: 해당 글의 `id`만으로 `entries.publish`를 실행한다
+- **행동**: 해당 글의 `id`, 명시한 `locale`, 검토한 `expected_updated_at`과 `expected_published`로 `entries.publish`를 실행한다
 - **결과**:
   - `ENT-PUB-2.1` 반환값의 `slug`와 `fields`가 새 작업본과 같고 `published_at`이 기존 발행 시각과 같다
   - `ENT-PUB-2.2` `<collection>_data` 테이블에서 `status = 'published'` 행의 `slug`와 필드 값이 갱신되고 `published_at`은 원래 그대로이다
@@ -953,7 +966,7 @@
 <summary><strong><code>ENT-PUB-14</code></strong> 발행 뒤 고친 글을 다시 발행하면 바뀜 상태가 발행됨으로 돌아오고 생성 시각을 유지한다</summary>
 
 - **전제**: 발행된 글의 작업본을 수정해 해당 언어 상태가 `"changed"`인 활성 글이 하나 있다
-- **행동**: 해당 글의 `id`만으로 `entries.publish`를 실행한다
+- **행동**: 해당 글의 `id`, 명시한 `locale`, 검토한 `expected_updated_at`과 `expected_published`로 `entries.publish`를 실행한다
 - **결과**:
   - `ENT-PUB-14.1` 반환값의 `locales[locale]`이 `"published"`이고 `created_at`이 작업본의 `created_at`과 같다
   - `ENT-PUB-14.2` 작업본을 다시 조회(`draft: true`)해도 `locales[locale]`이 `"published"`이다
@@ -964,7 +977,7 @@
 <summary><strong><code>ENT-PUB-3</code></strong> 발행 시각을 지정해 발행하면 그 시각으로 저장한다</summary>
 
 - **전제**: 이미 발행된 활성 글이 하나 있다
-- **행동**: 해당 글의 `id`와 기존과 다른 타임존 포함 ISO 8601 `published_at`으로 `entries.publish`를 실행한다
+- **행동**: 해당 글의 `id`, 명시한 `locale`, 검토한 `expected_updated_at`·`expected_published`와 기존과 다른 타임존 포함 ISO 8601 `published_at`으로 `entries.publish`를 실행한다
 - **결과**:
   - `ENT-PUB-3.1` 반환값의 `published_at`이 전달한 시각과 같다
   - `ENT-PUB-3.2` `<collection>_data` 테이블에서 `status = 'published'` 행의 `published_at`이 전달한 시각과 같다
@@ -975,7 +988,7 @@
 <summary><strong><code>ENT-PUB-9</code></strong> 비원문 언어를 지정해 발행하면 그 언어의 발행본만 만들고 원문 언어는 건드리지 않는다</summary>
 
 - **전제**: 원문 언어(`ko`)와 비원문 언어(`en`) 작업본이 모두 있고 둘 다 미발행 상태인 활성 글이 하나 있다
-- **행동**: 해당 글의 `id`와 `locale: "en"`으로 `entries.publish`를 실행한다
+- **행동**: 해당 글의 `id`, `locale: "en"`, 영어 작업본·발행본을 검토한 `expected_updated_at`·`expected_published`로 `entries.publish`를 실행한다
 - **결과**:
   - `ENT-PUB-9.1` 반환값의 `locale`이 `"en"`, `source_locale`이 `"ko"`이며 `slug`와 `fields`가 `"en"` 작업본과 같다
   - `ENT-PUB-9.2` `<collection>_data` 테이블에 해당 글의 `"en"` `status = 'published'` 행 하나만 생긴다
@@ -986,7 +999,7 @@
 <summary><strong><code>ENT-PUB-11</code></strong> 참조 필드나 본문이 가리키던 대상이 휴지통에 들어가 있으면 필수 여부와 관계없이 발행할 수 없다</summary>
 
 - **전제**: 유효한 `slug`와 필수값이 모두 채워진 미발행 글의 참조 필드나 `body` 블록이 가리키던 대상이 휴지통으로 이동했다(`trashed_at` 설정)
-- **행동**: 해당 글의 `id`로 `entries.publish`를 실행한다
+- **행동**: 해당 글의 `id`, 명시한 `locale`, 현재 작업본·발행본과 일치하는 `expected_updated_at`·`expected_published`로 `entries.publish`를 실행한다
 - **결과**:
   - `ENT-PUB-11.1` 필드의 필수 여부와 관계없이 `BAD_REQUEST` 오류를 던진다
   - `ENT-PUB-11.2` `<collection>_data` 테이블에 `status = 'published'` 행이 없다
@@ -999,7 +1012,7 @@
 <summary><strong><code>ENT-PUB-4</code></strong> 슬러그가 비어 있으면 글을 발행할 수 없다</summary>
 
 - **전제**: `slug`가 `null`인 미발행 활성 글이 하나 있다
-- **행동**: 해당 글의 `id`로 `entries.publish`를 실행한다
+- **행동**: 해당 글의 `id`, 명시한 `locale`, 현재 작업본·발행본과 일치하는 `expected_updated_at`·`expected_published`로 `entries.publish`를 실행한다
 - **결과**:
   - `ENT-PUB-4.1` `BAD_REQUEST` 오류를 던진다
   - `ENT-PUB-4.2` `<collection>_data` 테이블에 `status = 'published'` 행이 없다
@@ -1010,7 +1023,7 @@
 <summary><strong><code>ENT-PUB-5</code></strong> 필수 필드가 비어 있으면 글을 발행할 수 없다</summary>
 
 - **전제**: 유효한 `slug`는 있지만 필수(`required: true`) 필드가 비어 있는(생략, 빈 문자열, 빈 배열) 미발행 글이 있다
-- **행동**: 그 글의 `id`로 `entries.publish`를 실행한다
+- **행동**: 해당 글의 `id`, 명시한 `locale`, 현재 작업본·발행본과 일치하는 `expected_updated_at`·`expected_published`로 `entries.publish`를 실행한다
 - **결과**:
   - `ENT-PUB-5.1` `BAD_REQUEST` 오류를 던진다
   - `ENT-PUB-5.2` `<collection>_data` 테이블에 `status = 'published'` 행이 없다
@@ -1021,7 +1034,7 @@
 <summary><strong><code>ENT-PUB-6</code></strong> 선택한 조건부 분기의 필수 하위 필드가 비어 있으면 글을 발행할 수 없다</summary>
 
 - **전제**: 두 분기를 가진 `conditional` 필드의 첫 번째 분기에 필수(`required: true`) 하위 필드가 있고, 첫 번째 분기를 선택했지만 그 하위 필드를 비워 둔 미발행 글이 하나 있다
-- **행동**: 해당 글의 `id`로 `entries.publish`를 실행한다
+- **행동**: 해당 글의 `id`, 명시한 `locale`, 현재 작업본·발행본과 일치하는 `expected_updated_at`·`expected_published`로 `entries.publish`를 실행한다
 - **결과**:
   - `ENT-PUB-6.1` `BAD_REQUEST` 오류를 던진다
   - `ENT-PUB-6.2` `<collection>_data` 테이블에 `status = 'published'` 행이 없다
@@ -1032,7 +1045,7 @@
 <summary><strong><code>ENT-PUB-7</code></strong> 같은 슬러그로 이미 발행된 다른 활성 글이 있으면 발행할 수 없다</summary>
 
 - **전제**: 같은 `collection`과 `locale`에, 첫 번째 글은 옛 `slug`로 발행된 뒤 작업본 `slug`를 바꿨고 두 번째 미발행 글의 작업본 `slug`가 그 옛 `slug`와 같다
-- **행동**: 두 번째 글의 `id`로 `entries.publish`를 실행한다
+- **행동**: 두 번째 글의 `id`, 명시한 `locale`, 두 번째 글과 일치하는 `expected_updated_at`·`expected_published`로 `entries.publish`를 실행한다
 - **결과**:
   - `ENT-PUB-7.1` `CONFLICT` 오류를 던진다
   - `ENT-PUB-7.2` `<collection>_data` 테이블에 첫 번째 글의 `status = 'published'` 행만 그대로 남아 있다
@@ -1042,8 +1055,8 @@
 <details>
 <summary><strong><code>ENT-PUB-8</code></strong> 휴지통에 있는 글은 발행할 수 없다</summary>
 
-- **전제**: 휴지통에 들어가 있는(`trashed_at` 설정) 미발행 글이 하나 있다
-- **행동**: 해당 글의 `id`로 `entries.publish`를 실행한다
+- **전제**: 휴지통에 들어가 있는(`trashed_at` 설정) 미발행 글이 하나 있고 휴지통 이동 전에 작업본을 조회했다
+- **행동**: 휴지통 이동 전에 읽은 해당 글의 `id`, 명시한 `locale`, 당시의 `expected_updated_at`·`expected_published`로 `entries.publish`를 실행한다
 - **결과**:
   - `ENT-PUB-8.1` `NOT_FOUND` 오류를 던진다
   - `ENT-PUB-8.2` `<collection>_data` 테이블에 `status = 'published'` 행이 없다
@@ -1054,7 +1067,7 @@
 <summary><strong><code>ENT-PUB-10</code></strong> 글에 없는 언어를 지정하면 발행할 수 없다</summary>
 
 - **전제**: 원문 언어(`ko`)만 있는 미발행 활성 글이 하나 있다
-- **행동**: 해당 글의 `id`와 `locale: "en"`으로 `entries.publish`를 실행한다
+- **행동**: 해당 글의 `id`와 `locale: "en"`, 존재하는 한국어 사본의 형식이 유효한 `expected_updated_at`·`expected_published`로 `entries.publish`를 실행한다
 - **결과**:
   - `ENT-PUB-10.1` `NOT_FOUND` 오류를 던진다
   - `ENT-PUB-10.2` `<collection>_data` 테이블에 `status = 'published'` 행이 없다
@@ -1065,10 +1078,60 @@
 <summary><strong><code>ENT-PUB-13</code></strong> 조건부 필드에 스키마에서 사라진 분기가 저장되어 있으면 발행할 수 없다</summary>
 
 - **전제**: `conditional` 필드의 분기를 선택해 저장한 미발행 글이 있고, 그 뒤 스키마에서 그 분기가 제거되었다
-- **행동**: 해당 글의 `id`로 `entries.publish`를 실행한다
+- **행동**: 해당 글의 `id`, 명시한 `locale`, 현재 작업본·발행본과 일치하는 `expected_updated_at`·`expected_published`로 `entries.publish`를 실행한다
 - **결과**:
   - `ENT-PUB-13.1` `BAD_REQUEST` 오류를 던진다
   - `ENT-PUB-13.2` `<collection>_data` 테이블에 `status = 'published'` 행이 없다
+
+</details>
+
+<details>
+<summary><strong><code>ENT-PUB-15</code></strong> 검토한 초안이나 발행본이 바뀌면 지금 보려던 글을 발행할 수 없다</summary>
+
+- **전제**: 발행 가능한 활성 글의 작업본과 발행본을 한 번 조회했다. 그 뒤 현재 DB와 어긋나는 버전 입력 경계별로 ① 작업본 내용만 변경 ② 작업본은 그대로이고 이미 저장됐던 변경본만 발행 ③ 발행일만 변경 ④ 미발행에서 발행됨 또는 발행됨에서 미발행으로 변경된 상태를 준비한다. 각 경계에서 나머지 현재 DB 값은 그대로 두고 비교 대상 입력만 검사한다.
+- **행동**: 해당 글의 `id`, 명시한 `locale`, 변경 전 조회해 둔 `expected_updated_at`·`expected_published`로 `entries.publish`를 실행한다.
+- **결과**:
+  - `ENT-PUB-15.1` 모든 경계에서 `CONFLICT` 오류를 던진다.
+  - `ENT-PUB-15.2` 발행 요청 직전의 해당 언어 작업본 행과 다건 연결 행이 그대로이다.
+  - `ENT-PUB-15.3` 발행 요청 직전의 해당 언어 발행본 행(없다면 없음)과 다건 연결 행이 그대로이다.
+  - `ENT-PUB-15.4` 해당 글의 `media_uses` 행이 그대로이다.
+  - `ENT-PUB-15.5` 거절된 `entries.publish` 성공 이벤트가 발행되지 않는다.
+
+</details>
+
+<details>
+<summary><strong><code>ENT-PUB-16</code></strong> 검토한 초안과 발행본의 정보를 빠뜨린 발행 요청은 실행하지 않는다</summary>
+
+- **전제**: 유효한 슬러그와 필수값을 갖춘 미발행 활성 글 하나가 있고, 정상 발행이라면 그 글의 실제 작업본 수정 시각과 `expected_published: null`이 들어갈 수 있다.
+- **행동**: `entries.publish`의 `locale` 누락·빈 문자열·문자열 아닌 값, `expected_updated_at` 누락·잘못된 시각, `expected_published` 누락·잘못된 형식·객체 내 한 시각 누락/잘못된 시각을 각각 주어 실행한다.
+- **결과**:
+  - `ENT-PUB-16.1` 각 호출이 `BAD_REQUEST` 오류를 던진다.
+  - `ENT-PUB-16.2` 해당 언어 작업본·연결 행이 호출 전과 같다.
+  - `ENT-PUB-16.3` 발행본 행과 발행본 연결 행이 생기지 않는다.
+
+</details>
+
+<details>
+<summary><strong><code>ENT-PUB-17</code></strong> 다른 편집기의 수정이 먼저 저장되면 예전 검토본으로 발행하지 못한다</summary>
+
+- **전제**: 편집자가 자기 저장을 끝내 반환된 작업본 버전과 확인해 둔 발행본 버전을 확보했다. 다른 편집기가 같은 글·언어를 수정해 저장하는 트랜잭션이 커밋 전에 대기하도록 준비했다.
+- **행동**: 편집자의 두 검토 버전으로 `entries.publish`를 시작하고, 다른 편집기의 수정이 먼저 커밋되도록 두 호출을 겹쳐 실행한다.
+- **결과**:
+  - `ENT-PUB-17.1` 다른 편집기의 저장만 성공하고 발행 호출이 `CONFLICT`를 던진다.
+  - `ENT-PUB-17.2` 작업본 행은 다른 편집기의 저장 내용과 같다.
+  - `ENT-PUB-17.3` 발행본 행(없다면 없음)과 연결 행은 발행 요청 전 그대로이다.
+
+</details>
+
+<details>
+<summary><strong><code>ENT-PUB-18</code></strong> 미발행 글을 두 곳에서 동시에 처음 발행하면 한 곳의 발행만 반영된다</summary>
+
+- **전제**: 발행 가능한 미발행 글 한 편을 두 편집기가 조회해 같은 `expected_updated_at`과 `expected_published: null`을 확보했다.
+- **행동**: 별도 DB 연결에서 같은 `id`·`locale`·검토 버전으로 `entries.publish` 두 건을 동시에 실행한다.
+- **결과**:
+  - `ENT-PUB-18.1` 한 건만 성공하고 나머지는 `CONFLICT` 오류를 던진다.
+  - `ENT-PUB-18.2` 해당 언어 발행본 행 하나가 성공한 호출의 값으로 생긴다.
+  - `ENT-PUB-18.3` 해당 언어 작업본 행은 원래 그대로이다.
 
 </details>
 
@@ -1080,9 +1143,9 @@
 <summary><strong><code>ENT-UNPUB-1</code></strong> 발행을 취소하면 발행본만 지우고 작업본과 미디어 사용처는 남긴다</summary>
 
 - **전제**: 미디어를 참조해 `media_uses` 행과 발행본 행이 있는 활성 글이 하나 있다
-- **행동**: 해당 글의 `id`로 `entries.unpublish`를 실행한다
+- **행동**: 해당 글의 `id`, 명시한 `locale`, 검토한 `expected_updated_at`·`expected_published`로 `entries.unpublish`를 실행한다
 - **결과**:
-  - `ENT-UNPUB-1.1` 반환값의 `slug`와 `fields`가 작업본과 같고 `published_at`이 `null`이다
+  - `ENT-UNPUB-1.1` 반환값의 `slug`와 `fields`가 작업본과 같고 `published_at`과 `published_updated_at`이 `null`이다
   - `ENT-UNPUB-1.2` `<collection>_data` 테이블에 `status = 'published'` 행이 없다
   - `ENT-UNPUB-1.3` `<collection>_data` 테이블의 `status = 'draft'` 작업본 행이 원래 그대로이다
   - `ENT-UNPUB-1.4` `media_uses`의 해당 글 참조가 원래 그대로이다
@@ -1093,7 +1156,7 @@
 <summary><strong><code>ENT-UNPUB-4</code></strong> 비원문 언어를 지정해 발행을 취소하면 그 언어의 발행본만 지우고 다른 언어 발행본은 유지한다</summary>
 
 - **전제**: 원문 언어(`ko`)와 비원문 언어(`en`)가 모두 발행된 활성 글이 하나 있다
-- **행동**: 해당 글의 `id`와 `locale: "en"`으로 `entries.unpublish`를 실행한다
+- **행동**: 해당 글의 `id`, `locale: "en"`, 영어 작업본·발행본을 검토한 `expected_updated_at`·`expected_published`로 `entries.unpublish`를 실행한다
 - **결과**:
   - `ENT-UNPUB-4.1` 반환값의 `locale`이 `"en"`, `published_at`이 `null`이다
   - `ENT-UNPUB-4.2` `<collection>_data` 테이블에 `"ko"`의 `status = 'published'` 행만 그대로 남아 있다
@@ -1106,17 +1169,17 @@
 <summary><strong><code>ENT-UNPUB-2</code></strong> 이미 미발행 상태인 글도 오류 없이 발행 취소된다</summary>
 
 - **전제**: `status = 'published'` 행이 없는 활성 글이 하나 있다
-- **행동**: 해당 글의 `id`로 `entries.unpublish`를 실행한다
+- **행동**: 해당 글의 `id`, 명시한 `locale`, 현재 작업본의 `expected_updated_at`, `expected_published: null`로 `entries.unpublish`를 실행한다
 - **결과**:
-  - `ENT-UNPUB-2.1` 반환값의 `id`, `slug`, `fields`가 작업본과 같고 `published_at`이 `null`이다
+  - `ENT-UNPUB-2.1` 반환값의 `id`, `slug`, `fields`가 작업본과 같고 `published_at`과 `published_updated_at`이 `null`이다
 
 </details>
 
 <details>
 <summary><strong><code>ENT-UNPUB-3</code></strong> 휴지통에 있는 글은 발행을 취소할 수 없다</summary>
 
-- **전제**: 발행본 행이 있고 휴지통에 들어가 있는(`trashed_at` 설정) 글이 하나 있다
-- **행동**: 해당 글의 `id`로 `entries.unpublish`를 실행한다
+- **전제**: 발행본 행이 있고 휴지통에 들어가 있는(`trashed_at` 설정) 글이 하나 있고 휴지통 이동 전에 작업본·발행본을 조회했다
+- **행동**: 휴지통 이동 전에 읽은 해당 글의 `id`, 명시한 `locale`, 당시의 `expected_updated_at`·`expected_published`로 `entries.unpublish`를 실행한다
 - **결과**:
   - `ENT-UNPUB-3.1` `NOT_FOUND` 오류를 던진다
   - `ENT-UNPUB-3.2` `<collection>_data` 테이블의 `status = 'published'` 행이 원래 그대로이다
@@ -1127,10 +1190,60 @@
 <summary><strong><code>ENT-UNPUB-5</code></strong> 글에 없는 언어를 지정하면 발행을 취소할 수 없다</summary>
 
 - **전제**: 원문 언어(`ko`)만 발행된 활성 글이 하나 있다
-- **행동**: 해당 글의 `id`와 `locale: "en"`으로 `entries.unpublish`를 실행한다
+- **행동**: 해당 글의 `id`, `locale: "en"`, 존재하는 한국어 사본의 형식이 유효한 `expected_updated_at`·`expected_published`로 `entries.unpublish`를 실행한다
 - **결과**:
   - `ENT-UNPUB-5.1` `NOT_FOUND` 오류를 던진다
   - `ENT-UNPUB-5.2` `<collection>_data` 테이블에 `"ko"`의 `status = 'published'` 행이 그대로 남아 있다
+
+</details>
+
+<details>
+<summary><strong><code>ENT-UNPUB-6</code></strong> 검토한 작업본이나 발행본이 바뀌면 보아 두었던 글의 발행을 취소하지 못한다</summary>
+
+- **전제**: 한 글의 해당 언어를 조회했다. 그 뒤 실제 DB와 어긋나는 버전 입력 경계별로 ① 작업본 내용만 변경 ② 작업본은 그대로이고 이미 저장됐던 변경본이 발행되어 공개 내용 변경 ③ 공개 발행일만 변경 ④ 발행본 존재 여부가 바뀐 상태를 준비한다.
+- **행동**: 해당 글의 `id`, 명시한 `locale`, 변경 전 조회해 둔 `expected_updated_at`·`expected_published`로 `entries.unpublish`를 실행한다.
+- **결과**:
+  - `ENT-UNPUB-6.1` 모든 경계에서 `CONFLICT` 오류를 던진다.
+  - `ENT-UNPUB-6.2` 취소 요청 직전의 해당 언어 작업본 행과 다건 연결 행이 그대로이다.
+  - `ENT-UNPUB-6.3` 취소 요청 직전의 해당 언어 발행본 행(없다면 없음)과 다건 연결 행이 그대로이다.
+  - `ENT-UNPUB-6.4` 해당 글의 `media_uses` 행이 그대로이다.
+  - `ENT-UNPUB-6.5` 거절된 `entries.unpublish` 성공 이벤트가 발행되지 않는다.
+
+</details>
+
+<details>
+<summary><strong><code>ENT-UNPUB-7</code></strong> 검토한 초안과 발행본의 정보를 빠뜨린 취소 요청은 실행하지 않는다</summary>
+
+- **전제**: 발행된 활성 글 하나가 있다.
+- **행동**: `entries.unpublish`의 `locale` 누락·빈 문자열·문자열 아닌 값, `expected_updated_at` 누락·잘못된 시각, `expected_published` 누락·잘못된 형식·객체 내 한 시각 누락/잘못된 시각을 각각 주어 실행한다.
+- **결과**:
+  - `ENT-UNPUB-7.1` 각 호출이 `BAD_REQUEST` 오류를 던진다.
+  - `ENT-UNPUB-7.2` 해당 언어 작업본의 행과 연결 행이 그대로이다.
+  - `ENT-UNPUB-7.3` 해당 언어 발행본의 행과 연결 행이 그대로이다.
+
+</details>
+
+<details>
+<summary><strong><code>ENT-UNPUB-8</code></strong> 취소를 준비하는 동안 다른 편집기가 새로운 공개본을 발행하면 그 새 공개본을 내리지 않는다</summary>
+
+- **전제**: 발행본과 작업본이 서로 다른 활성 글이 있고 취소하려는 편집기가 두 버전을 조회했다. 다른 편집기가 이미 저장된 작업본을 발행하는 트랜잭션이 커밋 전에 대기하도록 준비했다. 작업본 수정 시각은 바뀌지 않는다.
+- **행동**: 처음 조회한 두 버전으로 `entries.unpublish`를 시작하고, 다른 편집기의 발행이 먼저 커밋되도록 두 호출을 겹쳐 실행한다.
+- **결과**:
+  - `ENT-UNPUB-8.1` 다른 편집기의 발행만 성공하고 취소 호출은 `CONFLICT` 오류를 던진다.
+  - `ENT-UNPUB-8.2` 작업본 행은 원래 그대로이다.
+  - `ENT-UNPUB-8.3` 새로 발행된 해당 언어 발행본 행과 연결 행이 그 발행 결과 그대로 남는다.
+
+</details>
+
+<details>
+<summary><strong><code>ENT-UNPUB-9</code></strong> 동일한 발행 상태를 검토한 두 곳이 동시에 취소하면 한 취소만 반영된다</summary>
+
+- **전제**: 발행된 글 한 편을 두 편집기가 조회해 같은 작업본·발행본 버전을 확보했다.
+- **행동**: 별도 DB 연결에서 같은 `id`·`locale`·검토 버전으로 `entries.unpublish` 두 건을 동시에 실행한다.
+- **결과**:
+  - `ENT-UNPUB-9.1` 한 건만 성공하고 나머지는 `CONFLICT` 오류를 던진다.
+  - `ENT-UNPUB-9.2` 해당 언어의 발행본 행이 없다.
+  - `ENT-UNPUB-9.3` 해당 언어 작업본 행은원래 그대로이다.
 
 </details>
 
@@ -1553,7 +1666,7 @@
 <summary><strong><code>ENT-RLOC-8</code></strong> 번역 언어를 삭제하는 동안 그 언어의 발행이 겹쳐도 발행본만 남지 않는다</summary>
 
 - **전제**: `ko` 원문 작업본과 발행 가능한 `en` 번역 언어 작업본을 가진 활성 글 하나가 있다
-- **행동**: `locale: "en"`으로 실행한 `entries.publish`가 `"en"` 작업본을 읽은 뒤 발행본을 저장하기 전에, `entries.removeLocale({ id, locale: "en" })`이 별도 연결에서 커밋되도록 실행한다
+- **행동**: 검토한 영어 작업본·발행본의 `expected_updated_at`·`expected_published`와 `locale: "en"`으로 실행한 `entries.publish`가 `"en"` 작업본을 읽은 뒤 발행본을 저장하기 전에, `entries.removeLocale({ id, locale: "en" })`이 별도 연결에서 커밋되도록 실행한다
 - **결과**:
   - `ENT-RLOC-8.1` `removeLocale`은 성공하고 `publish`는 `NOT_FOUND` 오류를 던진다
   - `ENT-RLOC-8.2` `<collection>_data` 테이블에 `"en"` 언어의 `draft` 행과 `published` 행이 모두 없다

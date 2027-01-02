@@ -38,6 +38,7 @@ const copyOf = ({ slug = null, fields, blocks }: Copy) => ({
 	fields,
 	...(blocks ? { body: { blocks } } : {}),
 	published_at: null,
+	published_updated_at: null,
 	created_at: new Date(BASE_TIME),
 	updated_at: new Date(BASE_TIME),
 });
@@ -68,6 +69,7 @@ export function addPost(
 		fields: copy.fields,
 		body: copy.body ?? null,
 		published_at: new Date(BASE_TIME),
+		updated_at: new Date(BASE_TIME),
 	};
 }
 

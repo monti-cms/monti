@@ -10,9 +10,9 @@ import {
 	type Schema,
 	startMonti,
 } from "@monti-cms/core";
-import { afterEach, expect, it } from "vitest";
+import { afterEach, expect, it, vi } from "vitest";
 import { z } from "zod";
-import { createTestDatabase } from "./__test__/database";
+import { createTestDatabase, publicationInput, publicationRows } from "./__test__/database";
 import { createHttpClient, HttpClientError, type HttpFetch } from "./client";
 import { createHttpHandler } from "./handler/handler";
 import type { HttpHandler } from "./protocol/types";
@@ -92,9 +92,10 @@ async function setup({ admin = true, plugins = [] }: SetupOptions = {}) {
 	const files = { schemaFile: path.join(dir, "monti.schema.ts"), configFile: path.join(dir, "monti.config.ts") };
 	const monti = startMonti({ db, schema, config, ...files });
 	const handler = createHttpHandler(monti);
-	const client = createHttpClient<Monti & ToolsClient>({ fetch: memoryFetch(handler) });
+	const fetch = vi.fn(memoryFetch(handler));
+	const client = createHttpClient<Monti & ToolsClient>({ fetch });
 	if (admin) await client.admin.create({ email: EMAIL, password: PASSWORD });
-	return { monti, client };
+	return { db, monti, client, fetch };
 }
 
 /** 비동기 호출이 던진 오류를 돌려준다. 성공하면 오류를 던진다. */
@@ -144,14 +145,14 @@ it("HTTP-CLI-30 실제 서버와 붙였을 때 중첩 필터와 배열 조건으
 		slug: "published-post",
 		fields: { title: "발행됨", views: 60 },
 	});
-	await monti.entries.publish({ id: publishedExcluded.id, locale: "ko" });
+	await monti.entries.publish(publicationInput(publishedExcluded));
 	const changedOutOfRange = await monti.entries.create({
 		collection: "posts",
 		locale: "ko",
 		slug: "changed-post",
 		fields: { title: "수정됨", views: 80 },
 	});
-	await monti.entries.publish({ id: changedOutOfRange.id, locale: "ko" });
+	await monti.entries.publish(publicationInput(changedOutOfRange));
 	await monti.entries.update({ id: changedOutOfRange.id, locale: "ko", fields: { title: "범위 밖", views: 200 } });
 	const result = await client.entries.list({
 		collection: "posts",
@@ -222,4 +223,37 @@ it("HTTP-CLI-33 실제 서버가 중복 슬러그 등으로 거절하면 같은 
 		(error as HttpClientError).status,
 		(error as HttpClientError).code,
 	]).toEqual([true, 409, "CONFLICT"]);
+});
+
+it("HTTP-CLI-36 HTTP 클라이언트도 조회했던 공개본의 버전이 바뀌면 취소할 수 없다", async () => {
+	const { db, monti, client, fetch } = await setup();
+	const entry = await monti.entries.create({ collection: "posts", locale: "ko", slug: "hello" });
+	await monti.entries.publish({ ...publicationInput(entry), published_at: "2026-12-01T00:00:00.000Z" });
+	const reviewed = await client.entries.get({ id: entry.id, locale: "ko", draft: true });
+	if (reviewed.published_at === null || reviewed.published_updated_at === null) throw new Error("발행본이 없다");
+	const input = {
+		id: reviewed.id,
+		locale: reviewed.locale,
+		expected_updated_at: reviewed.updated_at,
+		expected_published: { updated_at: reviewed.published_updated_at, published_at: reviewed.published_at },
+	};
+	const current = await monti.entries.get({ id: entry.id, locale: "ko", draft: true });
+	await monti.entries.publish({ ...publicationInput(current), published_at: "2026-12-02T00:00:00.000Z" });
+	const before = await publicationRows(db, entry.id);
+	fetch.mockClear();
+
+	const error = await catchError(() => client.entries.unpublish(input));
+	const [url, init] = fetch.mock.calls[0] ?? [];
+	// HTTP-CLI-36.1
+	expect([url, init?.method, JSON.parse(String(init?.body))]).toEqual(["/api/entries/unpublish", "POST", input]);
+	// HTTP-CLI-36.2
+	expect([
+		error instanceof HttpClientError,
+		(error as HttpClientError).status,
+		(error as HttpClientError).code,
+	]).toEqual([true, 409, "CONFLICT"]);
+	// HTTP-CLI-36.3
+	expect(fetch.mock.calls).toHaveLength(1);
+	// HTTP-CLI-36.4
+	expect(await publicationRows(db, entry.id)).toEqual(before);
 });

@@ -3,6 +3,7 @@ import { RotateCcw, Upload } from "lucide-react";
 import { MixedBulkBar, MixedBulkContextMenu } from "../../../entities/folder/ui/mixed-bulk-bar.tsx";
 import { StatusBarStart, useStatusBarContext } from "../../../entities/plugin/ui/status-bar-scope.tsx";
 import { usePublishCopy } from "../../../entities/schema/ui/publish-copy.tsx";
+import type { PublicationReview } from "../../../shared/api/publication-review.ts";
 import { localeName } from "../../../shared/i18n/format.ts";
 import { useMessages } from "../../../shared/i18n/i18n.tsx";
 
@@ -38,12 +39,12 @@ export interface ListBulkBarProps {
 	count: number;
 	pending: boolean;
 	/** 고른 글 가운데 발행할 수 있는 것. 폴더는 들어가지 않는다. */
-	publishIds: string[];
-	unpublishIds: string[];
+	publishReviews: PublicationReview[];
+	unpublishReviews: PublicationReview[];
 	onClear: () => void;
 	onBulkMove: () => void;
-	onBulkPublish: (ids: string[]) => void;
-	onBulkUnpublish: (ids: string[]) => void;
+	onBulkPublish: (reviews: PublicationReview[]) => void;
+	onBulkUnpublish: (reviews: PublicationReview[]) => void;
 	onBulkTrash: () => void;
 }
 
@@ -51,8 +52,8 @@ export interface ListBulkBarProps {
 export function ListBulkBar({
 	count,
 	pending,
-	publishIds,
-	unpublishIds,
+	publishReviews,
+	unpublishReviews,
 	onClear,
 	onBulkMove,
 	onBulkPublish,
@@ -65,16 +66,16 @@ export function ListBulkBar({
 			<Button
 				variant="quiet"
 				size="md"
-				disabled={pending || publishIds.length === 0}
-				onClick={() => onBulkPublish(publishIds)}
+				disabled={pending || publishReviews.length === 0}
+				onClick={() => onBulkPublish(publishReviews)}
 			>
 				{copy.publish}
 			</Button>
 			<Button
 				variant="quiet"
 				size="md"
-				disabled={pending || unpublishIds.length === 0}
-				onClick={() => onBulkUnpublish(unpublishIds)}
+				disabled={pending || unpublishReviews.length === 0}
+				onClick={() => onBulkUnpublish(unpublishReviews)}
 			>
 				{copy.unpublish}
 			</Button>
@@ -86,8 +87,8 @@ export function ListBulkBar({
 export function ListBulkContextMenu({
 	count,
 	pending,
-	publishIds,
-	unpublishIds,
+	publishReviews,
+	unpublishReviews,
 	onBulkMove,
 	onBulkPublish,
 	onBulkUnpublish,
@@ -96,14 +97,14 @@ export function ListBulkContextMenu({
 	const copy = usePublishCopy();
 	return (
 		<MixedBulkContextMenu count={count} pending={pending} onBulkMove={onBulkMove} onBulkTrash={onBulkTrash}>
-			{publishIds.length > 0 ? (
-				<ContextMenuItem disabled={pending} onClick={() => onBulkPublish(publishIds)}>
+			{publishReviews.length > 0 ? (
+				<ContextMenuItem disabled={pending} onClick={() => onBulkPublish(publishReviews)}>
 					<Icon icon={Upload} size="sm" />
 					<span>{copy.publish}</span>
 				</ContextMenuItem>
 			) : null}
-			{unpublishIds.length > 0 ? (
-				<ContextMenuItem disabled={pending} onClick={() => onBulkUnpublish(unpublishIds)}>
+			{unpublishReviews.length > 0 ? (
+				<ContextMenuItem disabled={pending} onClick={() => onBulkUnpublish(unpublishReviews)}>
 					<Icon icon={RotateCcw} size="sm" />
 					<span>{copy.unpublish}</span>
 				</ContextMenuItem>

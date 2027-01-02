@@ -24,7 +24,9 @@ import {
 	uploadEnded,
 	uploadStarted,
 } from "../model/editor-session.ts";
-import { type SessionCore, sessionTasks, singleEntry } from "./editor-session-tasks.ts";
+import { createPublicationLineage, isOwnSaveResult } from "./editor-publication-lineage.ts";
+import type { SessionCore } from "./editor-session-core.ts";
+import { sessionTasks, singleEntry } from "./editor-session-tasks.ts";
 import type { EditorSession, EditorSessionInput } from "./editor-session-types.ts";
 
 export type { EditorSession, EditorSessionInput, SessionHandlers } from "./editor-session-types.ts";
@@ -42,13 +44,16 @@ export function createEditorSession(input: EditorSessionInput): EditorSession {
 	let timer: ReturnType<typeof setTimeout> | null = null;
 	let line: Promise<unknown> = Promise.resolve();
 	let reads = 0;
+	const lineage = createPublicationLineage();
 	let waitingSave: { promise: Promise<Entry | null>; reason: SaveReason } | null = null;
 
 	const emit = () => {
 		if (attached) for (const listener of listeners) listener();
 	};
-	const update = (change: (s: SessionState) => SessionState) => {
-		state = change(state);
+	const update = (change: (s: SessionState) => SessionState, ownSave = false) => {
+		const next = change(state);
+		lineage.changed(state, next, ownSave);
+		state = next;
 		emit();
 	};
 	const notify = (notice: SessionNotice) => {
@@ -140,6 +145,7 @@ export function createEditorSession(input: EditorSessionInput): EditorSession {
 
 	async function sendSave(expected?: string): Promise<Entry | null> {
 		const sent = state.draft;
+		const from = state.entry;
 		const request = saveRequest(state, collectionKey, hasBody, expected);
 		update(sendStarted);
 		try {
@@ -147,7 +153,10 @@ export function createEditorSession(input: EditorSessionInput): EditorSession {
 				"create" in request
 					? await client.entries.create(request.create)
 					: singleEntry(await client.entries.update(request.update), state.entry);
-			update((s) => afterSave(s, sent, entry));
+			const ownSave =
+				expected === undefined && state.entry === from && isOwnSaveResult(from, entry, "create" in request);
+			if (!ownSave) lineage.reset();
+			update((s) => afterSave(s, sent, entry), ownSave);
 			invalidate();
 			if ("create" in request) {
 				handlers.current.entryCreated?.(entry);
@@ -161,11 +170,15 @@ export function createEditorSession(input: EditorSessionInput): EditorSession {
 		}
 	}
 
-	async function ensureSaved(): Promise<Entry | null> {
+	const canEnsureSaved = () => {
 		const step = saveStep(state, "action");
+		return step === "clean" || (step === "send" && !discarded);
+	};
+
+	async function ensureSaved(): Promise<Entry | null> {
 		// 줄에 선 발행 · 복제 · 미리보기도 버린 글을 저장하지 않는다. 저장할 것이 없으면 그대로 이어 간다.
-		if (discarded && step === "send") return null;
-		return step === "send" ? sendSave() : step === "clean" ? state.entry : null;
+		if (!canEnsureSaved()) return null;
+		return saveStep(state, "action") === "send" ? sendSave() : state.entry;
 	}
 
 	/** 기다리는 저장은 하나로 합친다. 차례가 오면 그때의 상태로 보낼지 정한다. */
@@ -206,7 +219,10 @@ export function createEditorSession(input: EditorSessionInput): EditorSession {
 		forgetLocale,
 		inLine,
 		enqueue,
+		canEnsureSaved,
 		ensureSaved,
+		reviewPublication: () => lineage.capture(state.entry),
+		advanceReviewedDraft: (review) => lineage.advance(review, state.entry),
 		sendSave,
 		clearTimer,
 		schedule,

@@ -22,8 +22,13 @@ export const said = (text: string) => message("user", textPart(text));
 export const answered = (text: string, ...parts: Part[]) => message("assistant", ...parts, textPart(text));
 
 /** 승인을 묻는(또는 이미 답한) 쓰기 도구 파트. */
-export function toolPart(toolName: string, approvalId: string, state: ToolState = "approval-requested"): Part {
-	const base = { type: "dynamic-tool", toolName, toolCallId: `call-${approvalId}`, input: { id: "e1" } } as const;
+export function toolPart(
+	toolName: string,
+	approvalId: string,
+	state: ToolState = "approval-requested",
+	input = { id: "e1" },
+): Part {
+	const base = { type: "dynamic-tool", toolName, toolCallId: `call-${approvalId}`, input } as const;
 	if (state === "approval-requested") return { ...base, state, approval: { id: approvalId } };
 	const approval = { id: approvalId, approved: true } as const;
 	return state === "approval-responded" ? { ...base, state, approval } : { ...base, state, approval, output: {} };
@@ -87,10 +92,10 @@ export class FakeRun {
 	}
 
 	/** 승인을 묻는 도구 하나. */
-	ask(toolName: string, approvalId: string): void {
+	ask(toolName: string, approvalId: string, input = { id: "e1" }): void {
 		const toolCallId = `call-${approvalId}`;
 		this.send(
-			{ type: "tool-input-available", toolCallId, toolName, input: { id: "e1" }, dynamic: true },
+			{ type: "tool-input-available", toolCallId, toolName, input, dynamic: true },
 			{ type: "tool-approval-request", toolCallId, approvalId },
 		);
 	}

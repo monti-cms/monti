@@ -224,9 +224,15 @@ async function runContentWorkflow(ws: Workspace): Promise<void> {
 	});
 	const entryRes = runBin(ws.dir, ["entries", "create", "--input", "-"], payload);
 	expect(entryRes.status).toBe(0);
-	const entry = parseOutput(entryRes.stdout) as { id: string };
+	const entry = parseOutput(entryRes.stdout) as { id: string; locale: string; updated_at: string };
+	const publication = JSON.stringify({
+		id: entry.id,
+		locale: entry.locale,
+		expected_updated_at: entry.updated_at,
+		expected_published: null,
+	});
 
-	const dryPub = runBin(ws.dir, ["entries", "publish", "--id", entry.id, "--dry-run"]);
+	const dryPub = runBin(ws.dir, ["entries", "publish", "--input", publication, "--dry-run"]);
 	expect(dryPub.status).toBe(0);
 	expect(parseOutput(dryPub.stdout)).toMatchObject({
 		id: entry.id,
@@ -239,7 +245,7 @@ async function runContentWorkflow(ws: Workspace): Promise<void> {
 	`.execute(ws.testDb.db);
 	expect(pubRows.rows[0]?.count).toBe("0");
 
-	const pub = runBin(ws.dir, ["entries", "publish", "--id", entry.id]);
+	const pub = runBin(ws.dir, ["entries", "publish", "--input", publication]);
 	expect(pub.status).toBe(0);
 	const live = runBin(ws.dir, ["entries", "get", "--id", entry.id]);
 	expect(live.status).toBe(0);

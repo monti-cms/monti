@@ -29,9 +29,19 @@ export function copyJoin(ctx: ReadContext, name: string, status: Status) {
 		.where("d.status", "=", status);
 }
 
-/** `copyJoin`의 조회에서 `status` 행 전체와 글의 열을 고른다. `live_at`은 같은 글·언어의 발행본이 발행된 시각이다. */
+/**
+ * `copyJoin`의 조회에서 `status` 행 전체와 글의 열, 같은 글·언어의 발행본이 발행·수정된 시각을 함께 고른다.
+ * 발행본의 별칭에는 스키마 필드 키에 쓸 수 없는 점을 넣어 사용자가 만든 필드 열과 겹치지 않게 한다.
+ */
 export function selectCopies(query: ReturnType<typeof copyJoin>) {
-	return query.selectAll("d").select(["e.source_locale", "e.folder_id", "p.published_at as live_at"]);
+	return query
+		.selectAll("d")
+		.select([
+			"e.source_locale",
+			"e.folder_id",
+			"p.published_at as live.published_at",
+			"p.updated_at as live.updated_at",
+		]);
 }
 
 /** 컬렉션 `name`의 활성 글들의 `status` 행 전체와 글의 열. */
@@ -120,7 +130,8 @@ export async function entriesOf(ctx: ReadContext, name: string, rows: Row[]): Pr
 		folder_id: row.folder_id as string | null,
 		slug: row.slug as string | null,
 		...data[index],
-		published_at: row.live_at as Date | null,
+		published_at: row["live.published_at"] as Date | null,
+		published_updated_at: row["live.updated_at"] as Date | null,
 		created_at: row.created_at as Date,
 		updated_at: row.updated_at as Date,
 		locales: localesOf(copies, String(row.entry_id), row.status as Status),

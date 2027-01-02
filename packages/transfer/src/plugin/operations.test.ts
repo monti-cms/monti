@@ -1,8 +1,8 @@
 import { randomUUID } from "node:crypto";
-import { type Doc, type Schema, specOf } from "@monti-cms/core";
+import { type Doc, type Entry, type MontiEvent, type Schema, specOf } from "@monti-cms/core";
 import { sql } from "kysely";
 import { afterEach, expect, it, vi } from "vitest";
-import { createTestSite, errorCodeOf, type TestSite, uploadAndCreateMedia } from "../__test__/env";
+import { createTestSite, errorCodeOf, publishFixture, type TestSite, uploadAndCreateMedia } from "../__test__/env";
 import { dataOf } from "../files/run";
 import type { TransferBundle } from "../types";
 import { transfer } from "./plugin";
@@ -81,7 +81,7 @@ it("TRF-OP-1 `data.export`가 활성 폴더, 미디어 메타데이터, 템플�
 		fields: { title: "발행 제목" },
 		body: paragraphDoc("발행 본문"),
 	});
-	await monti.entries.publish({ id: pubEntry.id, locale: "ko", published_at: "2026-12-01T00:00:00.000Z" });
+	await publishFixture(monti, { id: pubEntry.id, locale: "ko", published_at: "2026-12-01T00:00:00.000Z" });
 	const changedEntry = await monti.entries.create({
 		collection: "posts",
 		locale: "ko",
@@ -89,7 +89,7 @@ it("TRF-OP-1 `data.export`가 활성 폴더, 미디어 메타데이터, 템플�
 		fields: { title: "원래 발행" },
 		body: paragraphDoc("발행 원문"),
 	});
-	await monti.entries.publish({ id: changedEntry.id, locale: "ko", published_at: "2026-12-02T00:00:00.000Z" });
+	await publishFixture(monti, { id: changedEntry.id, locale: "ko", published_at: "2026-12-02T00:00:00.000Z" });
 	await monti.entries.update({
 		id: changedEntry.id,
 		locale: "ko",
@@ -103,7 +103,7 @@ it("TRF-OP-1 `data.export`가 활성 폴더, 미디어 메타데이터, 템플�
 		fields: { title: "English Live" },
 		body: paragraphDoc("English body"),
 	});
-	await monti.entries.publish({ id: changedEntry.id, locale: "en", published_at: "2026-12-03T00:00:00.000Z" });
+	await publishFixture(monti, { id: changedEntry.id, locale: "en", published_at: "2026-12-03T00:00:00.000Z" });
 
 	const bundle = await dataOf(monti).export();
 	const byId = new Map(bundle.entries.map((entry) => [entry.id, entry]));
@@ -344,7 +344,7 @@ it("TRF-IMP-1 `data.import`가 폴더, `mediaKeys`로 올린 미디어, 템플�
 		fields: { title: "발행 제목", cover: media.id, kind: { option: "gallery", fields: { photo: media.id } } },
 		body: tplDoc,
 	});
-	await src.monti.entries.publish({ id: entry.id, locale: "ko", published_at: "2026-12-05T00:00:00.000Z" });
+	await publishFixture(src.monti, { id: entry.id, locale: "ko", published_at: "2026-12-05T00:00:00.000Z" });
 	await src.monti.entries.update({
 		id: entry.id,
 		locale: "ko",
@@ -356,12 +356,17 @@ it("TRF-IMP-1 `data.import`가 폴더, `mediaKeys`로 올린 미디어, 템플�
 		slug: "roundtrip-en",
 		fields: { title: "English Live", cover: media.id },
 	});
-	await src.monti.entries.publish({ id: entry.id, locale: "en", published_at: "2026-12-06T00:00:00.000Z" });
+	await publishFixture(src.monti, { id: entry.id, locale: "en", published_at: "2026-12-06T00:00:00.000Z" });
 
 	const bundle = await dataOf(src.monti).export();
 	const ticket = await dst.monti.media.startUpload({ mime_type: "image/png", size: mediaBytes.byteLength });
 	await fetch(ticket.url, { method: "PUT", headers: ticket.headers, body: Uint8Array.from(mediaBytes).buffer });
+	const events: MontiEvent[] = [];
+	dst.monti.onEvent((event) => {
+		events.push(event);
+	});
 	const result = await dataOf(dst.monti).import({ bundle, mediaKeys: { [media.id]: ticket.key } });
+	await dst.monti.flushEvents();
 
 	const newMediaId = result.idMap.media[media.id];
 	const newEntryId = result.idMap.entries[entry.id];
@@ -404,6 +409,30 @@ it("TRF-IMP-1 `data.import`가 폴더, `mediaKeys`로 올린 미디어, 템플�
 		enPubAt: "2026-12-06T00:00:00.000Z",
 		enState: "published",
 	});
+	const publishEvents = events.filter((event) => event.operation === "entries.publish");
+	// TRF-IMP-1.4
+	expect(publishEvents.map((event) => event.input)).toEqual(
+		["en", "ko"].map((locale) => {
+			const publishIndex = events.findIndex(
+				(event) => event.operation === "entries.publish" && (event.input as { locale: string }).locale === locale,
+			);
+			const previousUpdate = events
+				.slice(0, Math.max(0, publishIndex))
+				.findLast(
+					(event) =>
+						event.operation === "entries.update" &&
+						(event.output as Entry).id === newEntryId &&
+						(event.output as Entry).locale === locale,
+				);
+			return {
+				id: newEntryId,
+				locale,
+				expected_updated_at: (previousUpdate?.output as Entry | undefined)?.updated_at.toISOString(),
+				expected_published: null,
+				published_at: locale === "en" ? "2026-12-06T00:00:00.000Z" : "2026-12-05T00:00:00.000Z",
+			};
+		}),
+	);
 });
 
 it("TRF-IMP-2 서로 가리키는 순환 관계와 자기 자신 관계, 조건부 하위 관계 필드를 가진 글들을 한 트랜잭션에 복원한다", async () => {

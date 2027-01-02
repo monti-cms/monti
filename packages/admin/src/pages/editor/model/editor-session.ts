@@ -27,6 +27,8 @@ export interface ConflictState {
 type NoticeKind =
 	| "published"
 	| "unpublished"
+	| "publishStale"
+	| "unpublishStale"
 	| "reverted"
 	| "duplicated"
 	| "resolved"
@@ -191,6 +193,7 @@ export function publicationAcknowledged(s: SessionState, published: Entry): Sess
 		entry: {
 			...s.entry,
 			published_at: published.published_at,
+			published_updated_at: published.published_updated_at,
 			locales: { ...s.entry.locales, [published.locale]: "published" },
 		},
 	};

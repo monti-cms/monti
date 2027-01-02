@@ -44,10 +44,10 @@ pnpm exec monti admin create --email you@example.com
 pnpm exec monti entries create --input '{"collection":"post","locale":"ko","slug":"hello","fields":{"title":"Hello Monti","summary":"First post"}}'
 ```
 
-결과 JSON의 `id`를 복사하여 아래 `POST_ID` 대신 넣는다. 빌드가 DB에서 첫 화면과 글 목록을 읽으므로 먼저 글을 발행한다.
+새 작업본 결과 JSON의 `id`와 `updated_at`을 복사하여 아래 `POST_ID`와 `DRAFT_UPDATED_AT` 대신 넣는다. 아직 발행본이 없으므로 `expected_published: null`을 명시한다. 빌드가 DB에서 첫 화면과 글 목록을 읽으므로 먼저 글을 발행한다. 버전 충돌이 나면 자동으로 재시도하지 말고 최신 작업본을 확인한다.
 
 ```sh
-pnpm exec monti entries publish --id POST_ID
+pnpm exec monti entries publish --input '{"id":"POST_ID","locale":"ko","expected_updated_at":"DRAFT_UPDATED_AT","expected_published":null}'
 pnpm build
 pnpm start --hostname 127.0.0.1
 ```

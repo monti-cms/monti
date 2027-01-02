@@ -40,6 +40,7 @@ function entry(change: Partial<Entry> = {}): Entry {
 		folder_id: null,
 		slug: "post",
 		published_at: null,
+		published_updated_at: null,
 		created_at: AT,
 		updated_at: AT,
 		locales: { ko: "draft" },

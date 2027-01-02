@@ -24,6 +24,7 @@ import {
 	testServer,
 	waitForLockWaits,
 } from "../__test__/database";
+import { reviewedPublication } from "../__test__/publication";
 import { revisions, revisionsOf } from "../plugin";
 import type { RevisionsDatabase } from "../types";
 
@@ -132,10 +133,10 @@ it("REV-LST-1 특정 글과 언어의 발행 이력 요약 목록과 전체 개�
 	});
 	for (const n of [1, 2, 3]) {
 		await monti.entries.update({ id: target.id, locale: "ko", fields: { title: `v${n}` } });
-		await monti.entries.publish({ id: target.id, locale: "ko" });
+		await monti.entries.publish(await reviewedPublication(monti, target.id, "ko"));
 	}
-	await monti.entries.publish({ id: target.id, locale: "en" });
-	await monti.entries.publish({ id: other.id, locale: "ko" });
+	await monti.entries.publish(await reviewedPublication(monti, target.id, "en"));
+	await monti.entries.publish(await reviewedPublication(monti, other.id, "ko"));
 	await monti.flushEvents();
 
 	const result = await revisionsOf(monti).list({ entry_id: target.id, locale: "ko" });
@@ -280,7 +281,7 @@ it("REV-GET-1 이력 ID로 발행 당시의 전체 필드와 본문 스냅샷을
 		fields: { title: "발행 제목" },
 		body: paragraph("발행 본문"),
 	});
-	const published = await monti.entries.publish({ id: created.id, locale: "ko" });
+	const published = await monti.entries.publish(await reviewedPublication(monti, created.id, "ko"));
 	await monti.flushEvents();
 	await monti.entries.update({
 		id: created.id,
@@ -327,7 +328,7 @@ it("REV-GET-2 본문이 없는 이력을 조회하면 반환 결과에 본문 �
 		slug: "note-slug",
 		fields: { title: "메모" },
 	});
-	await monti.entries.publish({ id: created.id, locale: "ko" });
+	await monti.entries.publish(await reviewedPublication(monti, created.id, "ko"));
 	await monti.flushEvents();
 	const stored = await revisionsDb().selectFrom("revisions.revisions").select("id").executeTakeFirstOrThrow();
 

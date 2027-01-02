@@ -103,6 +103,7 @@ function defaultFixtures(): Fixtures {
 						? structuredClone(post.body)
 						: null,
 			published_at: post.published_at,
+			updated_at: post.published_updated_at ?? post.updated_at,
 		};
 	}
 	const english = demoTranslationData({ clean: posts[15], outdated: posts[18] });

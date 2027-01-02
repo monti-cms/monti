@@ -4,6 +4,7 @@ import { expect, fireEvent, fn, mocked, screen, userEvent, waitFor, within } fro
 import type { Doc, Entry } from "../../../data/types.ts";
 import type { Fixtures } from "../../../fixtures/scenarios.ts";
 import { type AdminClient, AdminClientError } from "../../../shared/api/client.ts";
+import { publicationReview } from "../../../shared/api/publication-review.ts";
 import { EditorPage } from "./editor-page.tsx";
 import {
 	BASE_TIME,
@@ -776,7 +777,7 @@ export const PublishSavesUnsavedDraftFirst: Story = {
 			]);
 		});
 		// ADM-EDT-13.1
-		expect(calls["entries.publish"]).toEqual([{ id: DRAFT_ID, locale: "ko" }]);
+		expect(calls["entries.publish"]).toEqual([publicationReview(writes[0]?.result as Entry)]);
 		await waitFor(() => {
 			// ADM-EDT-13.2
 			expect(canvas.getByText("발행됨")).toBeTruthy();
@@ -858,7 +859,7 @@ export const PublishUnsavedNewEntry: Story = {
 		});
 		const created = bag.recorder.writes[0]?.result as Entry;
 		// ADM-EDT-14.1
-		expect(bag.recorder.calls["entries.publish"]).toEqual([{ id: created.id, locale: "ko" }]);
+		expect(bag.recorder.calls["entries.publish"]).toEqual([publicationReview(created)]);
 		await waitFor(() => {
 			// ADM-EDT-14.2
 			expect(bag.openCalls[0]).toMatchObject({ id: created.id, replace: true });
@@ -883,13 +884,20 @@ export const UnpublishEntry: Story = {
 				},
 			},
 		};
-		(globalThis as Record<string, unknown>).__edt15 = unpublishCalls;
+		(globalThis as Record<string, unknown>).__edt15 = {
+			calls: unpublishCalls,
+			review: async () => publicationReview(await base.entries.get({ id: PUBLISHED_ID, locale: "ko", draft: true })),
+		};
 		return <EditorHarness client={client} collection="posts" id={PUBLISHED_ID} autosaveDelayMs={60_000} />;
 	},
 	play: async ({ canvasElement }) => {
 		const canvas = within(canvasElement);
 		const body = within(document.body);
-		const unpublishCalls = (globalThis as Record<string, unknown>).__edt15 as Record<string, unknown>[];
+		const { calls: unpublishCalls, review } = (globalThis as Record<string, unknown>).__edt15 as {
+			calls: unknown[];
+			review: () => Promise<ReturnType<typeof publicationReview>>;
+		};
+		const reviewed = await review();
 		await userEvent.click(await canvas.findByRole("button", { name: "발행 및 글 작업" }));
 		await userEvent.click(await body.findByRole("menuitem", { name: "발행 취소" }));
 		const confirmBtn = await body.findByRole("button", { name: "발행 취소" });
@@ -897,9 +905,9 @@ export const UnpublishEntry: Story = {
 		await userEvent.click(confirmBtn);
 		await waitFor(() => {
 			// ADM-EDT-15.1
-			expect({ beforeConfirmCount, firstCall: unpublishCalls[0] }).toMatchObject({
+			expect({ beforeConfirmCount, firstCall: unpublishCalls[0] }).toEqual({
 				beforeConfirmCount: 0,
-				firstCall: { id: PUBLISHED_ID, locale: "ko" },
+				firstCall: reviewed,
 			});
 		});
 		await waitFor(() => {
@@ -1803,6 +1811,7 @@ export const SideEditorPublishedRetry: Story = {
 				fields: { name: "공개한 이름" },
 				body: null,
 				published_at,
+				updated_at: published_at,
 			};
 		};
 		const client = seedFixtures(publishedTag, {
@@ -1879,7 +1888,7 @@ export const SideEditorLoadRetry: Story = {
 
 /** 단일 언어 사이트에서 `상태`인 태그 하나를 상세 패널로 연 장면과 부른 작업의 기록. */
 function sideTagScene(state: "draft" | "published" | "changed") {
-	const bag: { calls: Recorder["calls"] } = { calls: {} };
+	const bag: { calls: Recorder["calls"]; client?: AdminClient } = { calls: {} };
 	const render = () => {
 		const { client, calls } = recordCalls(
 			seedFixtures((fixtures) => {
@@ -1889,13 +1898,27 @@ function sideTagScene(state: "draft" | "published" | "changed") {
 				const published_at = new Date(BASE_TIME);
 				Object.assign(tag, { locales: { ko: state }, published_at });
 				const name = state === "changed" ? "옛 이름" : "리뷰";
-				fixtures.publishedSnapshots[TAG_ID] = { slug: "review", fields: { name }, body: null, published_at };
+				fixtures.publishedSnapshots[TAG_ID] = {
+					slug: "review",
+					fields: { name },
+					body: null,
+					published_at,
+					updated_at: published_at,
+				};
 			}),
 		);
 		bag.calls = calls;
+		bag.client = client;
 		return <SideEditorHarness client={client} collection="tags" id={TAG_ID} autosaveDelayMs={60_000} />;
 	};
-	return { render, calls: (op: string) => bag.calls[op] ?? [] };
+	return {
+		render,
+		calls: (op: string) => bag.calls[op] ?? [],
+		review: async () => {
+			if (!bag.client) throw new Error("태그 장면이 아직 열리지 않았다");
+			return publicationReview(await bag.client.entries.get({ id: TAG_ID, locale: "ko", draft: true }));
+		},
+	};
 }
 
 /** 상세 패널 제목 옆의 상태 표시. */
@@ -1913,9 +1936,11 @@ export const SidePanelPublish: Story = {
 	name: "ADM-EDT-42 본문이 없는 컬렉션 상세 패널에서 공개하기를 누르면 항목을 공개하고 공개됨으로 표시한다",
 	render: draftTag.render,
 	play: async ({ canvas }) => {
-		await userEvent.click(await canvas.findByRole("button", { name: "공개하기" }));
+		const button = await canvas.findByRole("button", { name: "공개하기" });
+		const review = await draftTag.review();
+		await userEvent.click(button);
 		// ADM-EDT-42.1
-		await waitFor(() => expect(draftTag.calls("entries.publish")).toEqual([{ id: TAG_ID, locale: "ko" }]));
+		await waitFor(() => expect(draftTag.calls("entries.publish")).toEqual([review]));
 		const header = await sidePanelHeader();
 		// ADM-EDT-42.2
 		expect(await header.findByText("공개됨")).toBeVisible();
@@ -1946,13 +1971,14 @@ export const SidePanelUnpublish: Story = {
 		await openTagMenu();
 		await userEvent.click(await screen.findByRole("menuitem", { name: "공개 취소" }));
 		const dialog = await screen.findByRole("alertdialog");
+		const review = await publicTag.review();
 		// ADM-EDT-44.1
 		await waitFor(() => expect(within(dialog).getByRole("heading", { name: "공개를 취소할까요?" })).toBeVisible());
 		// ADM-EDT-44.2
 		expect(publicTag.calls("entries.unpublish")).toEqual([]);
 		await userEvent.click(within(dialog).getByRole("button", { name: "공개 취소" }));
 		// ADM-EDT-44.3
-		await waitFor(() => expect(publicTag.calls("entries.unpublish")).toEqual([{ id: TAG_ID, locale: "ko" }]));
+		await waitFor(() => expect(publicTag.calls("entries.unpublish")).toEqual([review]));
 		const header = await sidePanelHeader();
 		// ADM-EDT-44.4
 		expect(await header.findByText("초안")).toBeVisible();

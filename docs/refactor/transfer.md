@@ -321,7 +321,7 @@ export function importFrom(monti: Monti, source: TransferSource, options?: Impor
      - *(동시 가져오기가 같은 새 폴더를 만들면 뒤쪽은 `CONFLICT`로 롤백한다.)*
    - 모든 범위 잠금과 미디어·글 껍데기가 확보된 뒤:
      - 살아남은 템플릿을 컬렉션 사전순으로 `ctx.core.templates.create`로 저장한다(중복 `(collection, name)`은 코어 엔진이 `CONFLICT`로 롤백).
-     - **2단계(발행본 복원)**: 컬렉션 사전순·`id` 사전순으로 발행 대상 `(entry, locale)`마다 발행본 내용의 미디어·관계 ID를 치환해 `ctx.core.entries.update` → `ctx.core.entries.publish({ id, locale, published_at })`를 실행한다. `published.copy`가 있는 변경본이면 다음 글의 발행 슬러그와 겹치지 않도록 작업본 슬러그를 일시적으로 `null`로 비운다.
+     - **2단계(발행본 복원)**: 컬렉션 사전순·`id` 사전순으로 발행 대상 `(entry, locale)`마다 발행본 내용의 미디어·관계 ID를 치환해 `ctx.core.entries.update` 성공 반환값의 작업본 `updated_at`을 ISO 8601 문자열로 바꿔 같은 트랜잭션에서 `ctx.core.entries.publish({ id, locale, expected_updated_at, expected_published: null, published_at })`를 실행한다. 원본 번들의 수정 시각이 아닌 대상 DB의 직전 저장 버전을 사용한다. `published.copy`가 있는 변경본이면 다음 글의 발행 슬러그와 겹치지 않도록 작업본 슬러그를 일시적으로 `null`로 비운다.
        - *공개 API 경계*: 대상 DB에 이미 같은 슬러그의 미발행 초안이 있고 번들에 그 슬러그를 발행본으로 가진 변경본이 있으면, 발행 직전 작업본을 거치는 core 구조상 `CONFLICT`로 거절된다.
      - **3단계(최종 작업본 복원)**: 컬렉션 사전순·`id` 사전순으로 초안 전용과 변경본(`published.copy` 있음) `(entry, locale)`마다 `draft`의 미디어·관계 ID를 치환해 `ctx.core.entries.update`를 실행한다.
 

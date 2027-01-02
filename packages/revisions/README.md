@@ -36,7 +36,20 @@ import { revisionsOf } from "@monti-cms/revisions";
 const rev = revisionsOf(monti);
 
 // Wait for background onEvent recording in short-lived scripts or tests
-await monti.entries.publish({ id: postId, locale: "ko" });
+// Read and verify the saved draft for an intentional publish; do not replace the versions on conflict.
+const reviewed = await monti.entries.get({ id: postId, locale: "ko", draft: true });
+await monti.entries.publish({
+	id: reviewed.id,
+	locale: reviewed.locale,
+	expected_updated_at: reviewed.updated_at.toISOString(),
+	expected_published:
+		reviewed.published_at === null || reviewed.published_updated_at === null
+			? null
+			: {
+					updated_at: reviewed.published_updated_at.toISOString(),
+					published_at: reviewed.published_at.toISOString(),
+				},
+});
 await monti.flushEvents();
 
 const { items, total } = await rev.list({ entry_id: postId, locale: "ko" });

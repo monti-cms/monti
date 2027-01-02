@@ -6,6 +6,7 @@ import { type Kysely, sql } from "kysely";
 import { afterEach, beforeEach, expect, it } from "vitest";
 import { columnsOf, createTestDatabase, type TestDatabase, tableExists } from "../../__test__/database";
 import { createMemoryStorage } from "../../__test__/memory-storage";
+import { reviewedPublication } from "../../__test__/publication";
 import { codeOf, overlap } from "../../__test__/race";
 import { migrate } from "../../db/migrate";
 import { initial } from "../../db/migrations/0001-initial";
@@ -494,7 +495,9 @@ it("SCH-UPD-17 값이 들어 있는 다건 관계 필드의 대상을 바꿔도 
 	expect(draft.fields).not.toHaveProperty("contributors");
 
 	await monti.entries.update({ id: post.id, fields: { ...draft.fields, title: "새 제목" } });
-	const published = await monti.entries.publish({ id: post.id });
+	const published = await monti.entries.publish(
+		reviewedPublication(await monti.entries.get({ id: post.id, locale: "ko", draft: true })),
+	);
 
 	// SCH-UPD-17.2
 	expect(published).toMatchObject({ fields: { title: "새 제목" }, published_at: expect.any(Date) });

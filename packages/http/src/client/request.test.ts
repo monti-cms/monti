@@ -219,7 +219,12 @@ it("HTTP-CLI-9 로그아웃처럼 입력 없이 삭제할 때는 `DELETE /api/<�
 it("HTTP-CLI-10 발행(`publish`) 같은 고유 액션은 입력에 `id`가 있어도 `POST /api/<리소스>/<액션>` 본문으로 보낸다", async () => {
 	const { calls, fetch } = recorder(200, { id: "entry-1" });
 	const client = createHttpClient({ fetch });
-	await client.entries.publish({ id: "entry-1", locale: "ko" });
+	await client.entries.publish({
+		id: "entry-1",
+		locale: "ko",
+		expected_updated_at: "2026-12-01T00:00:00.000Z",
+		expected_published: null,
+	});
 	const [req] = calls;
 	// HTTP-CLI-10.1
 	expect(req.method).toBe("POST");
@@ -228,7 +233,12 @@ it("HTTP-CLI-10 발행(`publish`) 같은 고유 액션은 입력에 `id`가 있�
 	// HTTP-CLI-10.3
 	expect(req.headers.get("content-type")).toBe("application/json");
 	// HTTP-CLI-10.4
-	expect(JSON.parse(String(req.body))).toEqual({ id: "entry-1", locale: "ko" });
+	expect(JSON.parse(String(req.body))).toEqual({
+		id: "entry-1",
+		locale: "ko",
+		expected_updated_at: "2026-12-01T00:00:00.000Z",
+		expected_published: null,
+	});
 });
 
 it("HTTP-CLI-11 `client.dryRun`으로 쓰기 작업을 부르면 `?dryRun=true`를 붙여 보낸다", async () => {

@@ -26,10 +26,14 @@ export interface PublishedSnapshot {
 	fields: Record<string, unknown>;
 	body: Doc | null;
 	published_at: Date;
+	updated_at: Date;
 }
 
 /** 글이 언어마다 따로 갖는 값(core `<collection>_data`의 작업본 한 줄). */
-export type EntryCopy = Pick<Entry, "slug" | "fields" | "body" | "published_at" | "created_at" | "updated_at">;
+export type EntryCopy = Pick<
+	Entry,
+	"slug" | "fields" | "body" | "published_at" | "published_updated_at" | "created_at" | "updated_at"
+>;
 
 /** 번역하는 사람이 확인한 원문 값을 그때 모습 그대로 적은 기록(core `translation_seen`). */
 export interface TranslationSeen {
@@ -118,6 +122,7 @@ export function entry(input: {
 		folder_id: input.folder ?? null,
 		slug: input.slug === undefined ? `${input.collection}-${input.n}` : input.slug,
 		published_at: published ? before(input.age + 30) : null,
+		published_updated_at: published ? before(input.age + (input.locales[source] === "changed" ? 15 : 0)) : null,
 		created_at: before(input.age + 48),
 		updated_at: before(input.age),
 		locales: input.locales,

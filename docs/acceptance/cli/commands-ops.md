@@ -7,7 +7,7 @@
 | `--help` · `--version` · `spec` | DB 연결 없이 도움말(인자 없는 실행 포함)·버전·`specOf(plugins)` JSON을 `stdout`에 출력한다 | 알 수 없는 리소스·작업의 `--help` 시 사용법 오류(`2`) |
 | `monti <resource> <action>` | 코어·플러그인 작업을 실행해 안전한 JSON(반환값 없으면 `null`)을 `stdout`에 출력하고, 쓰기 `--dry-run`과 대화형 필수 민감 필드 숨김 입력을 처리한다 | 읽기·외부 효과 `--dry-run`·알 수 없는 명령·잘못된 플래그 조합 시 `2`, 비대화형 필수 민감 필드 누락·코어 오류 시 `[코드] 메시지`를 `stderr`에 출력하고 `1` |
 
-> **공통 계약**: 어떤 명령이든 오류 출력(`stderr`)에는 `DATABASE_URL`의 연결 비밀번호와 `MONTI_SECRET` 원문이 나오지 않는다([`commands-tools.md`](commands-tools.md)의 `CLI-TLS-17`).
+> **공통 계약**: 발행·취소의 명시한 언어와 두 비교 입력은 필수이다. 객체형 `expected_published`를 포함한 전체 JSON은 `--input`으로 전달하며 CLI가 값을 자동으로 조회·채우거나 재시도하지 않는다. 명시적으로 최신 저장본을 발행하는 스크립트는 직전 조회값을 넣는다. 어떤 명령이든 오류 출력(`stderr`)에는 `DATABASE_URL`의 연결 비밀번호와 `MONTI_SECRET` 원문이 나오지 않는다([`commands-tools.md`](commands-tools.md)의 `CLI-TLS-17`).
 
 ---
 
@@ -72,6 +72,7 @@
   - `CLI-OPS-5.1` 반환 종료 코드가 `0`이다
   - `CLI-OPS-5.2` `stdout`을 파싱한 JSON이 `specOf(config.plugins)`와 같다
   - `CLI-OPS-5.3` `stderr`가 비어 있다
+  - `CLI-OPS-5.4` `spec` JSON의 `entries.publish`·`entries.unpublish` 입력에 `locale`, `expected_updated_at`, `expected_published`가 필수 속성으로 표시된다
 
 </details>
 
@@ -258,5 +259,31 @@
 - **결과**:
   - `CLI-OPS-20.1` 반환 종료 코드가 `2`이다
   - `CLI-OPS-20.2` `stderr`에 오류 메시지가 출력되고 `stdout`이 비어 있다
+
+</details>
+
+<details>
+<summary><strong><code>CLI-OPS-21</code></strong> CLI에서 검토했던 버전과 다른 글을 발행할 수 없다</summary>
+
+- **전제**: 실제 PostgreSQL `DATABASE_URL`과 프로젝트가 있으며 글의 작업본·발행본을 조회한 뒤 다른 편집기에서 공개본만 변경했다.
+- **행동**: 최초 조회에서 구성한 두 버전, `id`, `locale`을 JSON 입력으로 `runCli(["entries","publish","--input",JSON문자열], io)`를 실행한다.
+- **결과**:
+  - `CLI-OPS-21.1` 종료 코드가 `1`이다.
+  - `CLI-OPS-21.2` `stderr`가 `[CONFLICT] `로 시작한다.
+  - `CLI-OPS-21.3` `stdout`이 비어 있다.
+  - `CLI-OPS-21.4` DB의 최신 작업본·발행본이 실행 전 그대로이다.
+
+</details>
+
+<details>
+<summary><strong><code>CLI-OPS-22</code></strong> 이전 방식의 버전 없는 발행 취소 명령은 거절한다</summary>
+
+- **전제**: 실제 PostgreSQL `DATABASE_URL`과 프로젝트에 발행된 활성 글이 있다.
+- **행동**: `{id,locale}`만 담은 `--input`으로 `runCli(["entries","unpublish","--input",JSON문자열], io)`를 실행한다.
+- **결과**:
+  - `CLI-OPS-22.1` 종료 코드가 `1`이다.
+  - `CLI-OPS-22.2` `stderr`가 `[BAD_REQUEST] `로 시작한다.
+  - `CLI-OPS-22.3` `stdout`이 비어 있다.
+  - `CLI-OPS-22.4` 작업본과 발행본 행이 실행 전 그대로이다.
 
 </details>

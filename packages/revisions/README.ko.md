@@ -36,7 +36,20 @@ import { revisionsOf } from "@monti-cms/revisions";
 const rev = revisionsOf(monti);
 
 // 단기 스크립트나 테스트에서는 flushEvents()로 비동기 이력 기록 완료를 기다립니다
-await monti.entries.publish({ id: postId, locale: "ko" });
+// 의도적으로 발행할 저장된 작업본을 읽고 확인합니다. 충돌이 나면 비교 버전을 임의로 갱신하지 않습니다.
+const reviewed = await monti.entries.get({ id: postId, locale: "ko", draft: true });
+await monti.entries.publish({
+	id: reviewed.id,
+	locale: reviewed.locale,
+	expected_updated_at: reviewed.updated_at.toISOString(),
+	expected_published:
+		reviewed.published_at === null || reviewed.published_updated_at === null
+			? null
+			: {
+					updated_at: reviewed.published_updated_at.toISOString(),
+					published_at: reviewed.published_at.toISOString(),
+				},
+});
 await monti.flushEvents();
 
 const { items, total } = await rev.list({ entry_id: postId, locale: "ko" });

@@ -3,7 +3,7 @@
 | 영역 | 하는 일 | 주요 거절 · 경계 |
 |---|---|---|
 | `data.export` (`defineRead`) | 활성 폴더·미디어(메타데이터+`url`)·템플릿·글(다국어, 초안·발행본·변경본, 200건 초과 글·미디어 페이지네이션)을 `ctx.core` 공개 읽기로 수집해 JSON 번들로 반환한다 | 휴지통 항목·민감 정보(`admin`·`session`·`api_keys`·`storage`·`plugins`) 미포함, 스토리지 미설정 시 정상 완료, 빈·중복·없는 `collections` `BAD_REQUEST` |
-| `data.import` (`defineWrite`) | JSON 번들과 선택 `mediaKeys`를 받아 새 ID로 매핑해 한 트랜잭션에 복원한다(순환·자기 관계, 변경본 슬러그 맞물림, 대문자 UUID 정규화, 동일 경로 폴더 재사용) | 기존 템플릿 이름·글 슬러그 충돌 `CONFLICT` 및 전체 롤백, `mediaKeys` 없는 미디어 ID·빈 키·스토리지 미설정 `BAD_REQUEST` |
+| `data.import` (`defineWrite`) | JSON 번들과 선택 `mediaKeys`를 받아 새 ID로 매핑해 한 트랜잭션에 복원한다(순환·자기 관계, 변경본 슬러그 맞물림, 대문자 UUID 정규화, 동일 경로 폴더 재사용). 복원 발행은 대상 DB에서 같은 트랜잭션의 직전 저장 결과로 얻은 검토 버전을 쓴다 | 기존 템플릿 이름·글 슬러그 충돌 `CONFLICT` 및 전체 롤백, `mediaKeys` 없는 미디어 ID·빈 키·스토리지 미설정 `BAD_REQUEST` |
 | 스키마 변화 · 본문 검사 건너뛰기 | 지워진 필드·조건부 분기·비활성 본문과 매핑 불가(`relation.to` 불일치·`mediaKeys` 미포함 미디어 포함) 참조를 정리하고 `warnings`에 기록하며, 필수 참조가 빠진 발행본은 초안으로 낮춰 보존한다. `validateDoc` 실패(32단계 초과 포함)·없는 컬렉션·없는 원문 언어만 `skipped`로 건너뛴다 | 남아 있는 필드의 타입·제약 불일치는 번들 글 ID를 밝혀 `BAD_REQUEST` 및 롤백 |
 | 시험 실행 (`monti.dryRun`) · 명세 · 경계 · 동시성 | `data.import`가 `defineWrite`이므로 `monti.dryRun`에서 DB 변경과 이벤트 없이 실제와 같이 검증하고 롤백하며(`mediaKeys` 포함 시 `loose_files` 티켓 유지), `specOf([transfer()])`·`monti.spec()` JSON Schema로 정상 노출된다 | 폴더 순환·고아·범위 불일치·중복 ID·NUL 문자·깊이 초과(64단계)·발행본 전용 본문 `BAD_REQUEST`, 같은 슬러그 동시 `data.import` 중 하나만 커밋 |
 
@@ -109,12 +109,13 @@
 <details>
 <summary><strong><code>TRF-IMP-1</code></strong> `data.import`가 폴더, `mediaKeys`로 올린 미디어, 템플릿, 다국어·발행 상태 글을 새 ID로 매핑해 복원한다</summary>
 
-- **전제**: 원본 DB에서 `data.export`로 얻은 번들(중첩 폴더, 미디어 1건, 미디어 참조 템플릿 1건, 미디어 필드·본문 이미지·조건부 필드가 있는 초안·발행본·변경본 다국어 글)이 있고, 빈 대상 DB에 미디어 파일을 `media.startUpload` + `PUT`으로 미리 올려 `mediaKeys`를 준비했다
-- **행동**: 대상 DB에서 `dataOf(monti).import({ bundle, mediaKeys })`를 호출한다
+- **전제**: 원본 DB에서 `data.export`로 얻은 번들(중첩 폴더, 미디어 1건, 미디어 참조 템플릿 1건, 미디어 필드·본문 이미지·조건부 필드가 있는 초안·발행본·변경본 다국어 글)이 있고, 빈 대상 DB에 미디어 파일을 `media.startUpload` + `PUT`으로 미리 올려 `mediaKeys`를 준비했고, 대상 DB 성공 쓰기 이벤트를 기록한다
+- **행동**: 대상 DB에서 `dataOf(monti).import({ bundle, mediaKeys })`를 호출하고 `monti.flushEvents()`를 실행한다
 - **결과**:
   - `TRF-IMP-1.1` `counts`의 생성 폴더·미디어·템플릿·글 수가 원본과 일치하고 `skipped`·`warnings`가 비어 있다
   - `TRF-IMP-1.2` `idMap`의 모든 새 ID가 대상 DB에 존재하며 폴더 계층·미디어·템플릿 본문 참조가 새 ID로 연결되어 있다
   - `TRF-IMP-1.3` 초안, 발행본(`published_at` 일치), 변경본(발행본과 최신 작업본 모두 보존) 상태와 모든 번역 언어가 원본과 같은 내용으로 조회된다
+  - `TRF-IMP-1.4` 각 복원 발행 성공 이벤트 입력의 `id`·`locale`은 새 대상 글·언어, `expected_updated_at`은 그 발행 직전 같은 대상 글·언어에 대한 `entries.update` 성공 이벤트 출력의 작업본 `updated_at`을 ISO 8601로 바꾼 값, `expected_published`는 `null`, `published_at`은 번들의 기존 발행 시각과 같다
 
 </details>
 

@@ -9,6 +9,7 @@ import type {
 	Schema,
 	CoreTemplate as Template,
 } from "../../../data/types.ts";
+import { entryQueries } from "../../../entities/entry/api/queries.ts";
 import type { AdminPlugin } from "../../../entities/plugin/plugin.ts";
 import { PluginsProvider } from "../../../entities/plugin/ui/plugins-provider.tsx";
 import {
@@ -33,6 +34,7 @@ import {
 	memoryTransport,
 } from "../../../shared/api/memory-client.ts";
 import { AdminClientProvider } from "../../../shared/api/provider.tsx";
+import { publicationReview } from "../../../shared/api/publication-review.ts";
 import { I18nProvider } from "../../../shared/i18n/i18n.tsx";
 import type { ListSearch } from "../model/query.ts";
 import { type CreateEntryRequest, ListPage, type OpenEntryRequest } from "./list-page.tsx";
@@ -187,6 +189,7 @@ function makeEntry(
 		folder_id: options.folderId ?? null,
 		slug: options.slug ?? id,
 		published_at: Object.values(locales).some((st) => st !== "draft") ? at : null,
+		published_updated_at: Object.values(locales).some((st) => st !== "draft") ? at : null,
 		created_at: at,
 		updated_at: at,
 		locales,
@@ -226,6 +229,7 @@ interface StoryHarnessProps {
 	/** 목록을 여는 주소 조건. */
 	initialSearch?: ListSearch;
 	onSearchChange?: (next: ListSearch) => void;
+	onQueryClient?: (queryClient: QueryClient) => void;
 	allowSwitchCollection?: boolean;
 	onOpenEntry?: (req: OpenEntryRequest) => void;
 	onCreateEntry?: (req: CreateEntryRequest) => void;
@@ -239,6 +243,7 @@ function ListStoryHarness({
 	collection = "posts",
 	initialSearch = {},
 	onSearchChange,
+	onQueryClient,
 	allowSwitchCollection = false,
 	onOpenEntry,
 	onCreateEntry,
@@ -260,6 +265,7 @@ function ListStoryHarness({
 			}),
 	);
 
+	onQueryClient?.(queryClient);
 	return (
 		<QueryClientProvider client={queryClient}>
 			<I18nProvider language="ko">
@@ -764,6 +770,8 @@ export const CreateEntryAndFolderLifecycle: Story = {
 	},
 };
 
+let rowPublicationClient: MemoryClient;
+
 export const RowOpenAndPublicationActions: Story = {
 	name: "ADM-LST-9 행 클릭으로 일반·미번역 글을 열고 우클릭·더보기 메뉴로 상태별 발행과 발행 취소를 실행한다",
 	args: {
@@ -782,6 +790,9 @@ export const RowOpenAndPublicationActions: Story = {
 				makeEntry("p-untr", "미번역 글", { locales: { ko: "published" }, hoursAgo: 4 }),
 			],
 		}));
+		rowPublicationClient = client;
+		spyOn(client.entries, "publish");
+		spyOn(client.entries, "unpublish");
 		return <ListStoryHarness client={client} onOpenEntry={args.onOpenEntry} />;
 	},
 	play: async ({ args, canvas }) => {
@@ -801,6 +812,9 @@ export const RowOpenAndPublicationActions: Story = {
 		// ADM-LST-9.1
 		expect(args.onOpenEntry).toHaveBeenLastCalledWith({ id: "p-untr", locale: "en", untranslated: true });
 
+		const draftReview = publicationReview(
+			await rowPublicationClient.entries.get({ id: "p-draft", locale: "en", draft: true }),
+		);
 		const draftRow = canvas.getByRole("link", { name: "초안 글" }).closest("tr") as HTMLElement;
 		fireEvent.contextMenu(draftRow);
 		await within(document.body).findByRole("menuitem", { name: "발행" });
@@ -811,8 +825,13 @@ export const RowOpenAndPublicationActions: Story = {
 			// ADM-LST-9.3
 			expect(within(draftRow).getByText("발행됨")).toBeVisible();
 		});
+		// ADM-LST-9.3
+		expect(rowPublicationClient.entries.publish).toHaveBeenCalledWith(draftReview);
 		await waitForMenuClosed();
 
+		const pubReview = publicationReview(
+			await rowPublicationClient.entries.get({ id: "p-pub", locale: "en", draft: true }),
+		);
 		const pubRow = canvas.getByRole("link", { name: "발행 글" }).closest("tr") as HTMLElement;
 		await userEvent.click(within(pubRow).getByRole("button", { name: /더보기/ }));
 		await within(document.body).findByRole("menuitem", { name: "발행 취소" });
@@ -828,6 +847,8 @@ export const RowOpenAndPublicationActions: Story = {
 			// ADM-LST-9.3
 			expect(within(pubRow).getByText("초안")).toBeVisible();
 		});
+		// ADM-LST-9.3
+		expect(rowPublicationClient.entries.unpublish).toHaveBeenCalledWith(pubReview);
 		await waitForMenuClosed();
 
 		const chgRow = canvas.getByRole("link", { name: "바뀜 글" }).closest("tr") as HTMLElement;
@@ -963,6 +984,11 @@ export const TrashUndoAndPublishedConfirm: Story = {
 
 let bulkClient: MemoryClient | null = null;
 
+const bulkReviews = (client: MemoryClient) =>
+	Promise.all(
+		["p-d1", "p-d2"].map(async (id) => publicationReview(await client.entries.get({ id, locale: "ko", draft: true }))),
+	);
+
 export const BulkActionsAndSelectAll: Story = {
 	name: "ADM-LST-12 여러 글을 골라 일괄 폴더 이동·발행·발행 취소·휴지통 이동과 Shift 구간 선택·선택 해제를 수행한다",
 	render: () => {
@@ -987,6 +1013,8 @@ export const BulkActionsAndSelectAll: Story = {
 	},
 	play: async ({ canvas, userEvent }) => {
 		await canvas.findByRole("link", { name: "초안 1" });
+		if (!bulkClient) throw new Error("missing bulk client");
+		const publicationReviews = await bulkReviews(bulkClient);
 		await userEvent.click(canvas.getByRole("checkbox", { name: "초안 1 고르기" }));
 		await userEvent.click(canvas.getByRole("checkbox", { name: "초안 2 고르기" }));
 		// ADM-LST-12.1
@@ -1008,9 +1036,10 @@ export const BulkActionsAndSelectAll: Story = {
 		// ADM-LST-12.2
 		expect(within(row2).getByText("발행됨")).toBeVisible();
 		// ADM-LST-12.2
-		expect(bulkClient?.entries.publish).toHaveBeenCalledWith({ id: "p-d1", locale: "ko" });
+		expect(bulkClient?.entries.publish).toHaveBeenCalledWith(publicationReviews[0]);
 		// ADM-LST-12.2
-		expect(bulkClient?.entries.publish).toHaveBeenCalledWith({ id: "p-d2", locale: "ko" });
+		expect(bulkClient?.entries.publish).toHaveBeenCalledWith(publicationReviews[1]);
+		const unpublicationReviews = await bulkReviews(bulkClient);
 
 		await userEvent.click(canvas.getByRole("checkbox", { name: "초안 1 고르기" }));
 		await userEvent.click(canvas.getByRole("checkbox", { name: "초안 2 고르기" }));
@@ -1027,9 +1056,9 @@ export const BulkActionsAndSelectAll: Story = {
 			expect(within(row2).getByText("초안")).toBeVisible();
 		});
 		// ADM-LST-12.2
-		expect(bulkClient?.entries.unpublish).toHaveBeenCalledWith({ id: "p-d1", locale: "ko" });
+		expect(bulkClient?.entries.unpublish).toHaveBeenCalledWith(unpublicationReviews[0]);
 		// ADM-LST-12.2
-		expect(bulkClient?.entries.unpublish).toHaveBeenCalledWith({ id: "p-d2", locale: "ko" });
+		expect(bulkClient?.entries.unpublish).toHaveBeenCalledWith(unpublicationReviews[1]);
 
 		await userEvent.click(canvas.getByRole("checkbox", { name: "초안 1 고르기" }));
 		await userEvent.click(canvas.getByRole("checkbox", { name: "초안 2 고르기" }));
@@ -1334,6 +1363,8 @@ export const DoubleSubmitGuard: Story = {
 	},
 };
 
+let scopeUnpublish: { started: PromiseWithResolvers<void>; release: PromiseWithResolvers<void> };
+
 export const ResetOnScopeChange: Story = {
 	name: "ADM-LST-20 목록에서 보는 범위를 바꾸면 전에 골라 둔 글 선택이 남지 않는다",
 	render: () => {
@@ -1349,6 +1380,13 @@ export const ResetOnScopeChange: Story = {
 				makeEntry("p-guide", "안내 안 글", { folderId: "f-guide", locales: { ko: "published", en: "published" } }),
 			],
 		}));
+		scopeUnpublish = { started: Promise.withResolvers<void>(), release: Promise.withResolvers<void>() };
+		const unpublish = client.entries.unpublish;
+		spyOn(client.entries, "unpublish").mockImplementation(async (input) => {
+			scopeUnpublish.started.resolve();
+			await scopeUnpublish.release.promise;
+			return unpublish(input);
+		});
 		return <ListStoryHarness client={client} />;
 	},
 	play: async ({ canvas }) => {
@@ -1370,17 +1408,30 @@ export const ResetOnScopeChange: Story = {
 
 		await userEvent.click(canvas.getByRole("button", { name: "글" }));
 		await select("글 1");
-		await userEvent.click(canvas.getByRole("button", { name: /^언어: / }));
-		await userEvent.click(await within(document.body).findByRole("menuitemradio", { name: "English" }));
-		await waitFor(() => {
-			if (!canvas.getByRole("button", { name: /^언어: / }).textContent?.includes("English"))
-				throw new Error("아직 언어가 바뀌지 않았다");
-			canvas.getByRole("link", { name: "글 1" });
-		});
-		// ADM-LST-20.1
-		expect(leftSelection()).toEqual([0, null]);
+		const row = canvas.getByRole("link", { name: "글 1" }).closest("tr") as HTMLElement;
+		await userEvent.click(within(row).getByRole("button", { name: /더보기/ }));
+		await userEvent.click(await screen.findByRole("menuitem", { name: "발행 취소" }));
+		await userEvent.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: "발행 취소" }));
+		await scopeUnpublish.started.promise;
+		try {
+			await userEvent.click(canvas.getByRole("button", { name: /^언어: / }));
+			await userEvent.click(await within(document.body).findByRole("menuitemradio", { name: "English" }));
+			await waitFor(() => {
+				if (!canvas.getByRole("button", { name: /^언어: / }).textContent?.includes("English"))
+					throw new Error("아직 언어가 바뀌지 않았다");
+				canvas.getByRole("link", { name: "글 1" });
+			});
+			// ADM-LST-20.1
+			expect(leftSelection()).toEqual([0, null]);
 
-		await select("글 1");
+			await select("글 1");
+		} finally {
+			scopeUnpublish.release.resolve();
+		}
+		await canvas.findByText("발행을 취소했어요");
+		// 검색으로 선택 초기화를 검증하려면 새 언어에서 고른 글이 이전 응답 이후에도 남아 있어야 한다.
+		await canvas.findByRole("checkbox", { name: "글 1 고르기", checked: true });
+		await canvas.findByText("1개 선택");
 		await userEvent.type(canvas.getByPlaceholderText("검색"), "글{Enter}");
 		// 폴더 안의 글까지 3편이 맞는다.
 		await waitFor(() => {
@@ -2747,9 +2798,11 @@ export const TagPublishFromMenu: Story = {
 	render: renderTags,
 	play: async () => {
 		const row = await findTagRow("메모");
+		if (!tagsClient) throw new Error("missing tags client");
+		const review = publicationReview(await tagsClient.entries.get({ id: TAG.note, locale: "ko", draft: true }));
 		await pickInTagMenu(row, "공개");
 		// ADM-LST-33.1
-		await waitFor(() => expect(tagsClient?.entries.publish).toHaveBeenCalledWith({ id: TAG.note, locale: "ko" }));
+		await waitFor(() => expect(tagsClient?.entries.publish).toHaveBeenCalledWith(review));
 		// ADM-LST-33.2
 		await waitFor(() => expect(within(row).getByText("공개됨")).toBeVisible());
 	},
@@ -2775,6 +2828,8 @@ export const TagUnpublishAsksFirst: Story = {
 	render: renderTags,
 	play: async () => {
 		const row = await findTagRow("디자인");
+		if (!tagsClient) throw new Error("missing tags client");
+		const review = publicationReview(await tagsClient.entries.get({ id: TAG.design, locale: "ko", draft: true }));
 		await pickInTagMenu(row, "공개 취소");
 		const dialog = await screen.findByRole("alertdialog");
 		// ADM-LST-35.1
@@ -2783,7 +2838,7 @@ export const TagUnpublishAsksFirst: Story = {
 		expect(tagsClient?.entries.unpublish).not.toHaveBeenCalled();
 		await userEvent.click(within(dialog).getByRole("button", { name: "공개 취소" }));
 		// ADM-LST-35.3
-		await waitFor(() => expect(tagsClient?.entries.unpublish).toHaveBeenCalledWith({ id: TAG.design, locale: "ko" }));
+		await waitFor(() => expect(tagsClient?.entries.unpublish).toHaveBeenCalledWith(review));
 		// ADM-LST-35.4
 		await waitFor(() => expect(within(row).getByText("초안")).toBeVisible());
 	},
@@ -2816,5 +2871,177 @@ export const RegressionBulkContextMenuAndDraftUndo: Story = {
 
 		await user.click(await canvas.findByRole("button", { name: "되돌리기" }));
 		await waitFor(() => expect(canvas.getByText("되돌렸어요 (발행된 글은 초안으로 돌아가요)")).toBeVisible());
+	},
+};
+
+let guardClient: MemoryClient;
+let guardQueries: QueryClient;
+
+function guardHarness(entries: Entry[], locale = "ko") {
+	localStorage.clear();
+	guardClient = createStoryClient(() => ({ schema: makeBlogSchema(["ko", "en"]), entries }));
+	spyOn(guardClient.entries, "publish");
+	spyOn(guardClient.entries, "unpublish");
+	return (
+		<ListStoryHarness
+			client={guardClient}
+			initialSearch={{ locale }}
+			onQueryClient={(client) => {
+				guardQueries = client;
+			}}
+		/>
+	);
+}
+
+async function readGuard(id: string, locale = "ko") {
+	return publicationReview(await guardClient.entries.get({ id, locale, draft: true }));
+}
+
+async function remoteDraftChange(id: string, locale = "ko") {
+	const row = await guardClient.entries.get({ id, locale, draft: true });
+	await guardClient.entries.update({
+		id,
+		locale,
+		fields: { ...row.fields, title: "최신 작업본" },
+		expected_updated_at: row.updated_at,
+	});
+	await guardQueries.invalidateQueries({ queryKey: entryQueries.all });
+}
+
+async function remoteRepublish(id: string) {
+	await guardClient.entries.publish({ ...(await readGuard(id)), published_at: "2026-12-11T09:00:00.000Z" });
+	await guardQueries.invalidateQueries({ queryKey: entryQueries.all });
+}
+
+export const GuardOpenPublicationMenu: Story = {
+	name: "ADM-LST-47 열린 발행 메뉴의 검토 버전을 보존한다",
+	render: () => guardHarness([makeEntry("p-stale", "검토한 글", { locales: { ko: "draft" } })]),
+	play: async ({ canvas, userEvent }) => {
+		const row = (await canvas.findByRole("link", { name: "검토한 글" })).closest("tr") as HTMLElement;
+		const review = await readGuard("p-stale");
+		await userEvent.click(within(row).getByRole("button", { name: /더보기/ }));
+		const menu = await screen.findByRole("menuitem", { name: "발행" });
+		await remoteDraftChange("p-stale");
+		await canvas.findByRole("link", { name: "최신 작업본" });
+		await userEvent.click(menu);
+		// ADM-LST-47.1
+		await waitFor(() => expect(mocked(guardClient.entries.publish).mock.calls).toEqual([[review]]));
+		// ADM-LST-47.2
+		expect(await canvas.findByText("다른 곳에서 글이 바뀌어 발행하지 못했어요.")).toBeVisible();
+		const latest = canvas.getByRole("link", { name: "최신 작업본" }).closest("tr") as HTMLElement;
+		// ADM-LST-47.3
+		expect(within(latest).getByText("초안")).toBeVisible();
+	},
+};
+
+export const GuardOpenUnpublicationDialog: Story = {
+	name: "ADM-LST-48 열린 발행 취소 확인 창의 검토 버전을 보존한다",
+	render: () => guardHarness([makeEntry("p-stale", "공개 글", { locales: { ko: "published" } })]),
+	play: async ({ canvas, userEvent }) => {
+		const row = (await canvas.findByRole("link", { name: "공개 글" })).closest("tr") as HTMLElement;
+		const review = await readGuard("p-stale");
+		await userEvent.click(within(row).getByRole("button", { name: /더보기/ }));
+		await userEvent.click(await screen.findByRole("menuitem", { name: "발행 취소" }));
+		const dialog = await screen.findByRole("alertdialog");
+		await remoteRepublish("p-stale");
+		await userEvent.click(within(dialog).getByRole("button", { name: "발행 취소" }));
+		// ADM-LST-48.1
+		await waitFor(() => expect(mocked(guardClient.entries.unpublish).mock.calls).toEqual([[review]]));
+		// ADM-LST-48.2
+		expect(await canvas.findByText("다른 곳에서 글이 바뀌어 발행을 취소하지 못했어요.")).toBeVisible();
+		// ADM-LST-48.3
+		expect(within(row).getByText("발행됨")).toBeVisible();
+	},
+};
+
+export const GuardBulkPublication: Story = {
+	name: "ADM-LST-49 일괄 발행은 선택할 때의 검토 버전을 보존한다",
+	render: () =>
+		guardHarness(
+			[
+				makeEntry("p-ok", "정상 초안", { locales: { ko: "draft", en: "draft" }, hoursAgo: 1 }),
+				makeEntry("p-stale", "검토한 초안", { locales: { ko: "draft", en: "draft" }, hoursAgo: 2 }),
+				makeEntry("p-fallback", "원문 대체 글", { locales: { ko: "draft" }, hoursAgo: 3 }),
+				makeEntry("p-own", "직접 발행할 글", { locales: { ko: "draft", en: "draft" }, hoursAgo: 4 }),
+			],
+			"en",
+		),
+	play: async ({ canvas, userEvent }) => {
+		await canvas.findByRole("link", { name: "원문 대체 글" });
+		const okReview = await readGuard("p-ok", "en");
+		const staleReview = await readGuard("p-stale", "en");
+		for (const title of ["정상 초안", "검토한 초안", "원문 대체 글", "직접 발행할 글"]) {
+			await userEvent.click(canvas.getByRole("checkbox", { name: `${title} 고르기` }));
+		}
+		const own = canvas.getByRole("link", { name: "직접 발행할 글" }).closest("tr") as HTMLElement;
+		await userEvent.click(within(own).getByRole("button", { name: /더보기/ }));
+		await userEvent.click(await screen.findByRole("menuitem", { name: "발행" }));
+		await within(own).findByText("발행됨");
+		mocked(guardClient.entries.publish).mockClear();
+		await remoteDraftChange("p-stale", "en");
+		await canvas.findByRole("link", { name: "최신 작업본" });
+		await userEvent.click(canvas.getByRole("button", { name: "발행" }));
+		// ADM-LST-49.1
+		await waitFor(() =>
+			expect(mocked(guardClient.entries.publish).mock.calls).toEqual(
+				expect.arrayContaining([[okReview], [staleReview]]),
+			),
+		);
+		// ADM-LST-49.2
+		expect(mocked(guardClient.entries.publish).mock.calls.some(([input]) => input.id === "p-fallback")).toBe(false);
+		// ADM-LST-49.3
+		expect(await canvas.findByText("1건 완료, 1건 실패")).toBeVisible();
+		const ok = canvas.getByRole("link", { name: "정상 초안" }).closest("tr") as HTMLElement;
+		const stale = canvas.getByRole("link", { name: "최신 작업본" }).closest("tr") as HTMLElement;
+		// ADM-LST-49.4
+		expect(within(ok).getByText("발행됨")).toBeVisible();
+		// ADM-LST-49.4
+		expect(within(stale).getByText("초안")).toBeVisible();
+		// ADM-LST-49.5
+		expect(guardClient.entries.publish).toHaveBeenCalledTimes(2);
+	},
+};
+
+export const GuardBulkUnpublication: Story = {
+	name: "ADM-LST-50 일괄 취소는 확인 중 바뀐 공개 글만 건너뛴다",
+	render: () =>
+		guardHarness([
+			makeEntry("p-ok", "정상 공개 글", { locales: { ko: "published" }, hoursAgo: 1 }),
+			makeEntry("p-stale", "바뀔 공개 글", { locales: { ko: "published" }, hoursAgo: 2 }),
+			makeEntry("p-own", "직접 취소할 글", { locales: { ko: "published" }, hoursAgo: 3 }),
+		]),
+	play: async ({ canvas, userEvent }) => {
+		await canvas.findByRole("link", { name: "정상 공개 글" });
+		const okReview = await readGuard("p-ok");
+		const staleReview = await readGuard("p-stale");
+		await userEvent.click(canvas.getByRole("checkbox", { name: "정상 공개 글 고르기" }));
+		await userEvent.click(canvas.getByRole("checkbox", { name: "바뀔 공개 글 고르기" }));
+		await userEvent.click(canvas.getByRole("checkbox", { name: "직접 취소할 글 고르기" }));
+		const own = canvas.getByRole("link", { name: "직접 취소할 글" }).closest("tr") as HTMLElement;
+		await userEvent.click(within(own).getByRole("button", { name: /더보기/ }));
+		await userEvent.click(await screen.findByRole("menuitem", { name: "발행 취소" }));
+		await userEvent.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: "발행 취소" }));
+		await within(own).findByText("초안");
+		mocked(guardClient.entries.unpublish).mockClear();
+		await userEvent.click(canvas.getByRole("button", { name: "발행 취소" }));
+		const dialog = await screen.findByRole("alertdialog");
+		await remoteRepublish("p-stale");
+		await userEvent.click(within(dialog).getByRole("button", { name: "발행 취소" }));
+		// ADM-LST-50.1
+		await waitFor(() =>
+			expect(mocked(guardClient.entries.unpublish).mock.calls).toEqual(
+				expect.arrayContaining([[okReview], [staleReview]]),
+			),
+		);
+		// ADM-LST-50.2
+		expect(await canvas.findByText("1건 완료, 1건 실패")).toBeVisible();
+		const ok = canvas.getByRole("link", { name: "정상 공개 글" }).closest("tr") as HTMLElement;
+		const stale = canvas.getByRole("link", { name: "바뀔 공개 글" }).closest("tr") as HTMLElement;
+		// ADM-LST-50.3
+		expect(within(ok).getByText("초안")).toBeVisible();
+		// ADM-LST-50.3
+		expect(within(stale).getByText("발행됨")).toBeVisible();
+		// ADM-LST-50.4
+		expect(guardClient.entries.unpublish).toHaveBeenCalledTimes(2);
 	},
 };
