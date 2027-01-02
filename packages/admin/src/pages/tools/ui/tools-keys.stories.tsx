@@ -6,6 +6,7 @@ import { type AdminPlugin, defineAdminPlugin } from "../../../entities/plugin/pl
 import { createPendingGate } from "../../../fixtures/story-helpers.ts";
 import { AdminClientError } from "../../../shared/api/client.ts";
 import { createMemoryClient, type MemoryClient, type MemoryClientOptions } from "../../../shared/api/memory-client.ts";
+import type { Language } from "../../../shared/i18n/i18n.tsx";
 import type { ToolsActiveTab } from "./tools-page.tsx";
 import { ToolsStoryHost } from "./tools-story-host.tsx";
 
@@ -80,12 +81,14 @@ function ToolsKeysHost({
 	client,
 	plugins = [],
 	initialTab = { kind: "builtin", tab: "keys" },
+	language,
 }: {
 	client: MemoryClient;
 	plugins?: readonly AdminPlugin[];
 	initialTab?: ToolsActiveTab;
+	language?: Language;
 }) {
-	return <ToolsStoryHost client={client} plugins={plugins} initialTab={initialTab} />;
+	return <ToolsStoryHost client={client} plugins={plugins} initialTab={initialTab} language={language} />;
 }
 
 const dataPlugin = defineAdminPlugin({
@@ -683,5 +686,204 @@ export const AdmTls36: Story = {
 		expect(await serviceOf(canvas, "OpenAI").findByText("복구된 키")).toBeVisible();
 		// ADM-TLS-36.3
 		expect(readCount()).toBeGreaterThan(before);
+	},
+};
+
+const TWIN_PREFIX = "editorial-assistant-long-form-drafting-and-translation-service";
+const PRODUCTION = `${TWIN_PREFIX}-production`;
+const STAGING = `${TWIN_PREFIX}-staging`;
+const TWIN_SERVICES: readonly KeyServiceInfo[] = [
+	{ service: PRODUCTION, label: "Editorial AI", plugin: "editorial" },
+	{ service: STAGING, label: "Editorial AI", plugin: "editorial" },
+];
+
+/** 글이 끝까지 보이는지. 아직 열리는 중이거나, 말줄임이거나, 넘쳐 잘리면 거짓이다. */
+function isWhole(element: HTMLElement): boolean {
+	if (!element.checkVisibility({ opacityProperty: true })) return false;
+	const text = document.createRange();
+	text.selectNodeContents(element);
+	const { left, right, top, bottom } = text.getBoundingClientRect();
+	for (let node = element.parentElement; node !== null; node = node.parentElement) {
+		if (getComputedStyle(node).overflowX === "visible") continue;
+		const box = node.getBoundingClientRect();
+		if (left < box.left || right > box.right + 1 || top < box.top || bottom > box.bottom + 1) return false;
+	}
+	return getComputedStyle(element).textOverflow !== "ellipsis";
+}
+
+/** 클라이언트의 `keys.create`가 받은 값을 모으며 실제로도 저장한다. */
+function recordCreates(client: MemoryClient) {
+	const calls: unknown[] = [];
+	const orig = client.keys.create;
+	client.keys.create = async (input) => {
+		calls.push(input);
+		return orig(input);
+	};
+	return calls;
+}
+
+/** 스토리의 `render`가 모으는 `keys.create` 호출을 `play`에서 꺼내 쓰는 자리. */
+const twinCreates: { calls: unknown[] } = { calls: [] };
+const enterCreates: { calls: unknown[] } = { calls: [] };
+
+export const RegressionTwinServices: Story = {
+	name: "회귀: 이름이 같고 끝만 다른 두 서비스를 버튼과 대화창에서 끝까지 구분할 수 있다",
+	render: () => {
+		const [client] = useState(() => {
+			const created = createKeysClient([makeKey("k-prod", PRODUCTION, "운영 키", "1111", 1)], {
+				keyServices: TWIN_SERVICES,
+			});
+			twinCreates.calls = recordCreates(created);
+			return created;
+		});
+		return <ToolsKeysHost client={client} />;
+	},
+	play: async ({ canvas }) => {
+		await canvas.findByText("운영 키");
+		await waitFor(() => expect(isWhole(canvas.getByText(PRODUCTION))).toBe(true));
+		await waitFor(() => expect(isWhole(canvas.getByText(STAGING))).toBe(true));
+		expect(canvas.getByRole("button", { name: `Editorial AI (${PRODUCTION}) 키 추가` })).toHaveTextContent(/^키 추가$/);
+
+		const editing = await openEditKeyDialog(canvas, "운영 키");
+		await waitFor(() => expect(isWhole(within(editing).getByText(PRODUCTION))).toBe(true));
+		await userEvent.click(within(editing).getByRole("button", { name: "취소" }));
+		await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+
+		const creating = await openCreateKeyDialog(canvas, `Editorial AI (${STAGING}) 키 등록`);
+		await waitFor(() => expect(isWhole(within(creating).getByText(STAGING))).toBe(true));
+		await userEvent.type(within(creating).getByLabelText("이름"), "시험 키");
+		await userEvent.type(within(creating).getByLabelText("비밀 키"), "sk-staging-2222");
+		await userEvent.click(within(creating).getByRole("button", { name: "등록" }));
+		await waitFor(() =>
+			expect(twinCreates.calls).toEqual([{ service: STAGING, name: "시험 키", secret: "sk-staging-2222" }]),
+		);
+	},
+};
+
+export const RegressionDialogFocus: Story = {
+	name: "회귀: 저장이나 연결 확인이 끝나면 초점이 고칠 칸이나 누른 버튼에 남는다",
+	render: () => {
+		const [client] = useState(() => {
+			const base = createKeysClient([]);
+			let creates = 0;
+			base.keys.create = async () => {
+				creates += 1;
+				throw new AdminClientError(creates === 1 ? "CONFLICT" : "INTERNAL_ERROR", "failed");
+			};
+			let checks = 0;
+			base.keys.check = async () => {
+				checks += 1;
+				if (checks === 1) throw new AdminClientError("BAD_REQUEST", "rejected");
+				return { ok: true };
+			};
+			return base;
+		});
+		return <ToolsKeysHost client={client} />;
+	},
+	play: async ({ canvas }) => {
+		const dialog = within(await openCreateKeyDialog(canvas, "OpenAI 키 등록"));
+		const name = dialog.getByLabelText("이름");
+		const secret = dialog.getByLabelText("비밀 키");
+		const check = dialog.getByRole("button", { name: "연결 확인" });
+		const submit = dialog.getByRole("button", { name: "등록" });
+
+		await userEvent.click(submit);
+		await waitFor(() => expect(name).toHaveFocus());
+		await userEvent.click(check);
+		await waitFor(() => expect(secret).toHaveFocus());
+		await userEvent.type(name, "겹치는 이름");
+		await userEvent.click(submit);
+		await waitFor(() => expect(secret).toHaveFocus());
+
+		await userEvent.type(secret, "sk-focus-1234");
+		await userEvent.click(check);
+		await dialog.findByText("키를 확인하지 못했어요. 키 값이나 서버 설정을 확인해 주세요.");
+		await waitFor(() => expect(check).toHaveFocus());
+		await userEvent.click(check);
+		await dialog.findByText("연결을 확인했어요");
+		await waitFor(() => expect(check).toHaveFocus());
+
+		await userEvent.click(submit);
+		await dialog.findByText("같은 이름의 키가 이미 있어요.");
+		await waitFor(() => expect(name).toHaveFocus());
+		await userEvent.click(submit);
+		await waitFor(() => expect(dialog.queryByText("같은 이름의 키가 이미 있어요.")).toBeNull());
+		await waitFor(() => expect(submit).toHaveFocus());
+	},
+};
+
+export const RegressionEnterSubmits: Story = {
+	name: "회귀: 키 대화창의 칸에서 Enter로 한 번만 등록되고 한글 조합을 끝내는 Enter로는 등록되지 않는다",
+	render: () => {
+		const [client] = useState(() => {
+			const created = createKeysClient([]);
+			enterCreates.calls = recordCreates(created);
+			return created;
+		});
+		return <ToolsKeysHost client={client} />;
+	},
+	play: async ({ canvas }) => {
+		const dialog = within(await openCreateKeyDialog(canvas, "OpenAI 키 등록"));
+		await userEvent.type(dialog.getByLabelText("비밀 키"), "sk-enter-1234");
+		const name = dialog.getByLabelText("이름");
+		await userEvent.type(name, "번역용");
+		// 조합을 끝내는 Enter가 기본 제출로도 이어지지 않는다.
+		expect(fireEvent.keyDown(name, { key: "Enter", keyCode: 229 })).toBe(false);
+		expect(enterCreates.calls).toEqual([]);
+		await userEvent.keyboard("{Enter}");
+		await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+		expect(enterCreates.calls).toEqual([{ service: "openai", name: "번역용", secret: "sk-enter-1234" }]);
+	},
+};
+
+export const RegressionEnglishDialog: Story = {
+	name: "회귀: 영어 화면에서는 키 대화창의 닫기와 값 보기 버튼 이름도 영어다",
+	render: () => {
+		const [client] = useState(() => createKeysClient([]));
+		return <ToolsKeysHost client={client} language="en" />;
+	},
+	play: async ({ canvas }) => {
+		const dialog = within(await openCreateKeyDialog(canvas, "Add OpenAI key"));
+		const toggle = dialog.getByRole("button", { name: "Show value" });
+		await userEvent.click(toggle);
+		expect(toggle).toHaveAccessibleName("Hide value");
+		await userEvent.click(dialog.getByRole("button", { name: "Close" }));
+		await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+	},
+};
+
+const LONG_KEY_NAME = `${"editorial-team-shared-long-form-translation-".repeat(3)}2027-backup`;
+const deleteGate = createPendingGate();
+
+export const RegressionDeleteLongName: Story = {
+	name: "회귀: 키 삭제 확인 창에 긴 이름과 서비스와 끝 네 자리가 다 보이고 지우는 동안 두 버튼이 막힌다",
+	render: () => {
+		const [client] = useState(() => {
+			const base = createKeysClient([makeKey("k-long", PRODUCTION, LONG_KEY_NAME, "7f3K", 1)], {
+				keyServices: TWIN_SERVICES,
+			});
+			const orig = base.keys.delete;
+			base.keys.delete = async (input) => {
+				await deleteGate.wait();
+				return orig(input);
+			};
+			return base;
+		});
+		return <ToolsKeysHost client={client} />;
+	},
+	play: async ({ canvas }) => {
+		await userEvent.click(await canvas.findByRole("button", { name: `${LONG_KEY_NAME} 더 보기` }));
+		await userEvent.click(await screen.findByRole("menuitem", { name: "삭제" }));
+		const dialog = within(await screen.findByRole("alertdialog", { name: "API 키를 삭제할까요?" }));
+		for (const text of [LONG_KEY_NAME, "Editorial AI", PRODUCTION, "••••7f3K"])
+			await waitFor(() => expect(isWhole(dialog.getByText(text))).toBe(true));
+		expect(dialog.getByText("이 키를 쓰는 기능이 멈출 수 있어요.")).toBeVisible();
+
+		await userEvent.click(dialog.getByRole("button", { name: "삭제" }));
+		await waitFor(() => expect(dialog.getByRole("button", { name: "삭제" })).toBeDisabled());
+		expect(dialog.getByRole("button", { name: "취소" })).toBeDisabled();
+		deleteGate.release();
+		await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
+		await waitFor(() => expect(canvas.queryByText(LONG_KEY_NAME)).toBeNull());
 	},
 };

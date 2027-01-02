@@ -5,7 +5,7 @@ import { PluginsProvider } from "../../../entities/plugin/ui/plugins-provider.ts
 import { createStoryQueryClient } from "../../../fixtures/story-helpers.ts";
 import { type MemoryClient, memoryTransport } from "../../../shared/api/memory-client.ts";
 import { AdminClientProvider } from "../../../shared/api/provider.tsx";
-import { I18nProvider } from "../../../shared/i18n/i18n.tsx";
+import { I18nProvider, type Language } from "../../../shared/i18n/i18n.tsx";
 import { type ToolsActiveTab, ToolsPage } from "./tools-page.tsx";
 
 export interface ToolsStoryHostProps {
@@ -13,6 +13,7 @@ export interface ToolsStoryHostProps {
 	queryClient?: QueryClient;
 	plugins?: readonly AdminPlugin[];
 	initialTab: ToolsActiveTab;
+	language?: Language;
 	onCreateTemplate?: () => void;
 	onEditTemplate?: (id: string) => void;
 }
@@ -23,13 +24,14 @@ export function ToolsStoryHost({
 	queryClient: providedQueryClient,
 	plugins = [],
 	initialTab,
+	language = "ko",
 	onCreateTemplate = () => undefined,
 	onEditTemplate = () => undefined,
 }: ToolsStoryHostProps) {
 	const [tab, setTab] = useState<ToolsActiveTab>(initialTab);
 	const [queryClient] = useState(() => providedQueryClient ?? createStoryQueryClient());
 	return (
-		<I18nProvider language="ko">
+		<I18nProvider language={language}>
 			<QueryClientProvider client={queryClient}>
 				<AdminClientProvider client={client} transport={memoryTransport}>
 					<PluginsProvider plugins={plugins}>

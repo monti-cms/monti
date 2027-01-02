@@ -18,10 +18,10 @@ export interface KeyRowProps {
 	actions: KeyActions;
 }
 
-/** 서비스 식별자처럼 코드에 적는 이름을 이름 옆에 흐린 고정폭 글자로 잇는다. */
+/** 서비스 식별자처럼 코드에 적는 이름의 흐린 고정폭 글자. 끝만 다른 이름을 가려볼 수 있게 줄이지 않고 줄을 바꾼다. */
 export function CodeName({ children }: { children: string }) {
 	return (
-		<span className="min-w-0 shrink-3 truncate font-mono font-normal text-ink-soft text-type-caption">{children}</span>
+		<span className="wrap-anywhere min-w-0 font-mono font-normal text-ink-soft text-type-caption">{children}</span>
 	);
 }
 
@@ -56,7 +56,7 @@ export function KeyRow(props: KeyRowProps) {
 				<li data-slot="api-key-row" className="flex min-h-8 items-center gap-3">
 					<span className="flex min-w-0 flex-1 items-center gap-2">
 						<Icon icon={KeyRound} size="sm" soft />
-						<span className="inline-flex min-w-0 items-baseline gap-2">
+						<span className="inline-flex min-w-0 flex-wrap items-baseline gap-x-2">
 							<span className="min-w-0 truncate text-ink text-type-control">{item.name}</span>
 							{orphan ? <CodeName>{item.service}</CodeName> : null}
 						</span>

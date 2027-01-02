@@ -40,6 +40,12 @@ export function groupKeys(services: readonly KeyServiceInfo[], keys: readonly Ap
 	};
 }
 
+/** 둘 이상의 서비스가 함께 쓰는 표시 이름. 이 이름만으로는 서비스를 가려볼 수 없다. */
+export function sharedLabelsOf(groups: KeyGroups): Set<string> {
+	const labels = groups.plugins.flatMap(({ services }) => services.map(({ info }) => info.label));
+	return new Set(labels.filter((label, index) => labels.indexOf(label) !== index));
+}
+
 /**
  * 플러그인을 화면에 부르는 이름: 같은 이름(`@monti-cms/` 범위는 빼고 견준다)의 관리자 플러그인이 떠 있으면 그 플러그인 탭의
  * 첫 라벨, 없으면 패키지 이름 그대로다.

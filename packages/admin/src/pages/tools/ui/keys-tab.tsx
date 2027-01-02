@@ -1,4 +1,4 @@
-import { Banner, Button, ConfirmDialog, EmptyState, MontiMotion } from "@monti-cms/ui";
+import { Banner, Button, EmptyState, MontiMotion } from "@monti-cms/ui";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
 import type { ApiKey } from "../../../data/types.ts";
@@ -8,6 +8,7 @@ import { useAdminClient } from "../../../shared/api/provider.tsx";
 import { errorMessage, useMessages } from "../../../shared/i18n/i18n.tsx";
 import { useWriteLock } from "../../../shared/lib/use-write-lock.ts";
 import { groupKeys, pluginLabel } from "../model/key-groups.ts";
+import { KeyDeleteDialog } from "./key-delete-dialog.tsx";
 import { KeyDialog, type KeyDialogState } from "./key-dialog.tsx";
 import { KeySections } from "./key-sections.tsx";
 
@@ -156,16 +157,11 @@ export function KeysTab({ pluginTabs, onNotify }: KeysTabProps) {
 					}
 				}}
 			/>
-			<ConfirmDialog
-				open={deleteTarget !== null}
-				onOpenChange={(open) => {
-					if (!open && !lock.pending) setDeleteTarget(null);
-				}}
-				title={deleteTarget ? m.keys.removeTitle(deleteTarget.name) : ""}
-				description={m.keys.removeNote}
-				confirmLabel={m.keys.remove}
-				cancelLabel={m.cancel}
-				danger
+			<KeyDeleteDialog
+				target={deleteTarget}
+				services={servicesQuery.data ?? []}
+				pending={lock.pending}
+				onClose={() => setDeleteTarget(null)}
 				onConfirm={handleConfirmDelete}
 			/>
 		</>

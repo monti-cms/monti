@@ -1,9 +1,10 @@
 import { Banner, Button, Dialog, Field, Input, SecretInput } from "@monti-cms/ui";
-import { useEffect, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import type { ApiKey, KeyServiceInfo } from "../../../data/types.ts";
 import { AdminClientError } from "../../../shared/api/client.ts";
 import { errorMessage, useMessages } from "../../../shared/i18n/i18n.tsx";
 import type { Messages } from "../../../shared/i18n/ko.ts";
+import { isComposingKey } from "../../../shared/lib/keyboard.ts";
 import { type KeyFormErrors, validateKeyForm } from "../model/tools-model.ts";
 import { CodeName } from "./key-row.tsx";
 
@@ -28,6 +29,29 @@ function keyCheckErrorMessage(m: Messages, error: unknown, stored: boolean): str
 		if (error.code === "NOT_FOUND") return stored ? m.keys.checkStoredNotFound : m.keys.checkNotFound;
 	}
 	return m.keys.checkError;
+}
+
+type FocusTarget = "name" | "secret" | "check" | "submit";
+
+/**
+ * 요청하는 동안 꺼진 칸과 버튼은 초점을 잃는다. 돌려주는 `setTarget`에 초점을 둘 곳을 정하면, `busy`가 풀려 다시 켜진 뒤
+ * 그곳으로 초점을 옮긴다.
+ */
+function useFocusWhenIdle(busy: boolean) {
+	const [target, setTarget] = useState<FocusTarget | null>(null);
+	const controls = {
+		name: useRef<HTMLInputElement>(null),
+		secret: useRef<HTMLInputElement>(null),
+		check: useRef<HTMLButtonElement>(null),
+		submit: useRef<HTMLButtonElement>(null),
+	};
+	const control = target === null ? null : controls[target];
+	useEffect(() => {
+		if (busy || control === null) return;
+		control.current?.focus();
+		setTarget(null);
+	}, [busy, control]);
+	return { controls, setTarget };
 }
 
 /** 서비스가 정해진 API 키 등록·수정 대화창. 저장 전 연결 확인과 인라인 검증·중복 오류를 함께 처리한다. */
@@ -60,6 +84,8 @@ export function KeyDialog({ state: openState, pending, onClose, onCreate, onUpda
 
 	const service = state?.kind === "edit" ? state.item.service : (state?.service.service ?? "");
 	const busy = pending || checking;
+	const formId = useId();
+	const { controls, setTarget: focusWhenIdle } = useFocusWhenIdle(busy);
 
 	const handleCheck = async () => {
 		if (busy || openState === null) return;
@@ -67,6 +93,7 @@ export function KeyDialog({ state: openState, pending, onClose, onCreate, onUpda
 		const checkingStored = editingItem !== null && typedSecret.length === 0;
 		if (!checkingStored && typedSecret.length === 0) {
 			setErrors((prev) => ({ ...prev, secret: true }));
+			focusWhenIdle("secret");
 			return;
 		}
 		setErrors((prev) => ({ ...prev, secret: undefined }));
@@ -79,6 +106,7 @@ export function KeyDialog({ state: openState, pending, onClose, onCreate, onUpda
 			setCheckFeedback({ tone: "error", message: keyCheckErrorMessage(m, error, checkingStored) });
 		} finally {
 			setChecking(false);
+			focusWhenIdle("check");
 		}
 	};
 
@@ -89,6 +117,7 @@ export function KeyDialog({ state: openState, pending, onClose, onCreate, onUpda
 		const validated = validateKeyForm(state.kind, { name, secret });
 		if (!validated.ok) {
 			setErrors(validated.errors);
+			focusWhenIdle(validated.errors.name ? "name" : "secret");
 			return;
 		}
 		setErrors({});
@@ -98,8 +127,10 @@ export function KeyDialog({ state: openState, pending, onClose, onCreate, onUpda
 		} catch (error) {
 			if (error instanceof AdminClientError && error.code === "CONFLICT") {
 				setDuplicateError(m.keys.duplicateError);
+				focusWhenIdle("name");
 			} else {
 				setSubmitError(errorMessage(m, error));
+				focusWhenIdle("submit");
 			}
 		}
 	};
@@ -111,35 +142,50 @@ export function KeyDialog({ state: openState, pending, onClose, onCreate, onUpda
 				if (!open && !busy) onClose();
 			}}
 			title={
-				<span className="inline-flex min-w-0 max-w-full items-baseline gap-2">
-					<span className="min-w-0 truncate">
+				// 비밀 키를 넣기 전에 어느 서비스인지 끝까지 읽을 수 있게, 길면 줄이지 않고 줄을 바꾼다.
+				<span className="flex flex-wrap items-baseline gap-x-2 whitespace-normal">
+					<span className="wrap-anywhere min-w-0">
 						{state?.kind === "create" ? m.keys.registerFor(state.service.label) : m.keys.editTitle}
 					</span>
 					<CodeName>{service}</CodeName>
 				</span>
 			}
+			closeLabel={m.keys.close}
 			actions={
 				<>
 					<Button variant="quiet" size="md" disabled={busy} onClick={onClose}>
 						{m.cancel}
 					</Button>
 					{state?.kind === "edit" && !state.checkable ? null : (
-						<Button variant="secondary" size="md" disabled={busy} onClick={() => void handleCheck()}>
+						<Button
+							ref={controls.check}
+							variant="secondary"
+							size="md"
+							disabled={busy}
+							onClick={() => void handleCheck()}
+						>
 							{checking ? m.keys.checking : m.keys.check}
 						</Button>
 					)}
-					<Button variant="primary" size="md" disabled={busy} onClick={() => void handleSubmit()}>
+					<Button ref={controls.submit} type="submit" form={formId} variant="primary" size="md" disabled={busy}>
 						{isEdit ? m.keys.form.save : m.keys.form.submit}
 					</Button>
 				</>
 			}
 		>
 			<form
+				id={formId}
 				noValidate
 				className="flex flex-col gap-4"
 				onSubmit={(event) => {
 					event.preventDefault();
 					void handleSubmit();
+				}}
+				onKeyDown={(event) => {
+					// 한글 조합을 끝내는 Enter로 등록되지 않도록 칸의 Enter를 직접 받는다. 보기 버튼의 Enter는 그대로 둔다.
+					if (event.key !== "Enter" || !(event.target instanceof HTMLInputElement)) return;
+					event.preventDefault();
+					if (!isComposingKey(event)) void handleSubmit();
 				}}
 			>
 				{submitError ? <Banner tone="error">{submitError}</Banner> : null}
@@ -147,6 +193,7 @@ export function KeyDialog({ state: openState, pending, onClose, onCreate, onUpda
 
 				<Field label={m.keys.form.name} error={duplicateError ?? (errors.name ? m.keys.form.required : undefined)}>
 					<Input
+						ref={controls.name}
 						placeholder={m.keys.form.namePlaceholder}
 						value={name}
 						disabled={busy}
@@ -160,6 +207,9 @@ export function KeyDialog({ state: openState, pending, onClose, onCreate, onUpda
 
 				<Field label={m.keys.form.secret} error={errors.secret ? m.keys.form.required : undefined}>
 					<SecretInput
+						ref={controls.secret}
+						showLabel={m.keys.form.showSecret}
+						hideLabel={m.keys.form.hideSecret}
 						placeholder={isEdit ? m.keys.form.secretEditPlaceholder : m.keys.form.secretPlaceholder}
 						value={secret}
 						disabled={busy}

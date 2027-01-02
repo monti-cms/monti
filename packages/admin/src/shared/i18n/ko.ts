@@ -655,11 +655,15 @@ export interface Messages {
 	keys: {
 		count: (count: number) => string;
 		register: string;
+		/** 표시 이름이 같은 서비스가 또 있을 때, 식별자까지 붙여 부르는 이름. */
+		serviceName: (label: string, service: string) => string;
 		registerFor: (service: string) => string;
 		add: string;
 		addFor: (service: string) => string;
 		noKeys: string;
 		editTitle: string;
+		close: string;
+		service: string;
 		more: (name: string) => string;
 		check: string;
 		checking: string;
@@ -671,7 +675,7 @@ export interface Messages {
 		edit: string;
 		updated: string;
 		remove: string;
-		removeTitle: (name: string) => string;
+		removeTitle: string;
 		removeNote: string;
 		removed: string;
 		added: string;
@@ -683,6 +687,8 @@ export interface Messages {
 			secret: string;
 			secretPlaceholder: string;
 			secretEditPlaceholder: string;
+			showSecret: string;
+			hideSecret: string;
 			submit: string;
 			save: string;
 			required: string;
@@ -1479,11 +1485,14 @@ export const ko: Messages = {
 	keys: {
 		count: (count) => `키 ${count.toLocaleString("ko")}개`,
 		register: "키 등록",
+		serviceName: (label, service) => `${label} (${service})`,
 		registerFor: (service) => `${service} 키 등록`,
 		add: "키 추가",
 		addFor: (service) => `${service} 키 추가`,
 		noKeys: "등록된 키 없음",
 		editTitle: "API 키 수정",
+		close: "닫기",
+		service: "서비스",
 		more: (name) => `${name} 더 보기`,
 		check: "연결 확인",
 		checking: "확인 중…",
@@ -1495,7 +1504,7 @@ export const ko: Messages = {
 		edit: "수정",
 		updated: "키를 수정했어요",
 		remove: "삭제",
-		removeTitle: (name) => `"${name}" 키를 삭제할까요?`,
+		removeTitle: "API 키를 삭제할까요?",
 		removeNote: "이 키를 쓰는 기능이 멈출 수 있어요.",
 		removed: "키를 삭제했어요",
 		added: "키를 등록했어요",
@@ -1507,6 +1516,8 @@ export const ko: Messages = {
 			secret: "비밀 키",
 			secretPlaceholder: "비밀 키 입력",
 			secretEditPlaceholder: "바꿀 때만 입력",
+			showSecret: "값 보기",
+			hideSecret: "값 숨기기",
 			submit: "등록",
 			save: "저장",
 			required: "채워 주세요.",
