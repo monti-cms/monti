@@ -1313,3 +1313,116 @@ it("ENG-PLG-12 플러그인 쓰기 작업이 `ctx.core` 호출을 기다리지 �
 		await Promise.allSettled(started);
 	}
 });
+
+/** DB에 폴더를 넣은 뒤 지정된 오류로 실패하는 쓰기. */
+function failingFolderWrite(error: Error) {
+	return defineWrite({
+		input: folderInput,
+		run: async (input, ctx) => {
+			await insertFolder(input, ctx);
+			throw error;
+		},
+	});
+}
+
+it("ENG-TX-13 여러 쓰기 작업 중 하나가 실행 중 실패하면 호출자가 오류를 잡아도 전체를 되돌린다", async () => {
+	const { initial, cleanup } = await devInitialState("Original");
+	try {
+		const error = new MontiError("BAD_REQUEST", "폴더 쓰기 실패");
+		const core = coreTestResources();
+		const resources = { ...core, folders: { ...core.folders, fail: failingFolderWrite(error) } };
+		const monti = createMonti(db, resources, [], initial);
+		const listener = vi.fn();
+		monti.onEvent(listener);
+		const originalFile = await readFile(initial.configFile);
+
+		const outcome = await monti
+			.transaction(async (tx, trx) => {
+				await tx.folders.add(row("First"));
+				await trx
+					.insertInto("folders")
+					.values({ ...row("Raw"), scope: "media" })
+					.execute();
+				await tx.config.update({ name: "Changed" });
+				await tx.folders.fail(row("Partial")).catch(() => undefined);
+				return "ok";
+			})
+			.catch((caught: unknown) => caught);
+
+		// ENG-TX-13.1
+		expect(outcome).toBe(error);
+		// ENG-TX-13.2
+		expect(await folderNames()).toEqual([]);
+		// ENG-TX-13.3
+		expect(await monti.config.get()).toEqual({ name: "Original" });
+		// ENG-TX-13.4
+		expect(await readFile(initial.configFile)).toEqual(originalFile);
+		// ENG-TX-13.5
+		expect(listener).not.toHaveBeenCalled();
+	} finally {
+		await cleanup();
+	}
+});
+
+it("ENG-TX-14 시험 실행에서 쓰기가 실패하면 오류를 잡아도 성공으로 끝나지 않는다", async () => {
+	const error = new Error("폴더 쓰기 실패");
+	const add = defineWrite({ input: folderInput, run: insertFolder });
+	const monti = createMonti(db, { folders: { add, fail: failingFolderWrite(error) } });
+	const listener = vi.fn();
+	monti.onEvent(listener);
+
+	const outcome = await monti
+		.dryRun(async (tx) => {
+			await tx.folders.add(row("First"));
+			await tx.folders.fail(row("Partial")).catch(() => undefined);
+			return "ok";
+		})
+		.catch((caught: unknown) => caught);
+
+	// ENG-TX-14.1
+	expect(outcome).toBe(error);
+	// ENG-TX-14.2
+	expect(await folderNames()).toEqual([]);
+	// ENG-TX-14.3
+	expect(listener).not.toHaveBeenCalled();
+});
+
+it("ENG-PLG-13 플러그인이 내부 쓰기 오류를 잡아도 앞서 실행한 쓰기까지 모두 되돌린다", async () => {
+	const { initial, cleanup } = await devInitialState("Original");
+	try {
+		const error = new MontiError("CONFLICT", "폴더 쓰기 실패");
+		const core = coreTestResources();
+		const resources = { ...core, folders: { ...core.folders, fail: failingFolderWrite(error) } };
+		type ExtendedCore = typeof resources;
+		const swallowError = defineWrite<Record<string, never>, string, ExtendedCore>({
+			input: emptyInput,
+			run: async (_input, ctx) => {
+				await ctx.core.folders.add(row("First"));
+				await ctx.core.config.update({ name: "Changed" });
+				await ctx.core.folders.fail(row("Partial")).catch(() => undefined);
+				return "ok";
+			},
+		});
+		const plugin: Plugin<ExtendedCore> = { name: "helper", operations: { extra: { swallowError } } };
+		type WithExtra = ExtendedCore & { extra: { swallowError: typeof swallowError } };
+		const monti = createMonti(db, resources, [plugin], initial) as unknown as Monti<WithExtra>;
+		const listener = vi.fn();
+		monti.onEvent(listener);
+		const originalFile = await readFile(initial.configFile);
+
+		const outcome = await monti.extra.swallowError().catch((caught: unknown) => caught);
+
+		// ENG-PLG-13.1
+		expect(outcome).toBe(error);
+		// ENG-PLG-13.2
+		expect(await folderNames()).toEqual([]);
+		// ENG-PLG-13.3
+		expect(await monti.config.get()).toEqual({ name: "Original" });
+		// ENG-PLG-13.4
+		expect(await readFile(initial.configFile)).toEqual(originalFile);
+		// ENG-PLG-13.5
+		expect(listener).not.toHaveBeenCalled();
+	} finally {
+		await cleanup();
+	}
+});
