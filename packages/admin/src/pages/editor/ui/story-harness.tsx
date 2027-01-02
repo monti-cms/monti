@@ -139,6 +139,19 @@ export function editorScene(
 	};
 }
 
+/** 자동 브라우저 시험에서는 숫자 칸의 소수점 버퍼까지 실제 글쇠로 검증한다. Storybook에서 직접 볼 때도 같은 순서로 조작한다. */
+export async function retypeNumber(input: HTMLElement, digits: string) {
+	if (import.meta.env.MODE === "test") {
+		const { userEvent: native } = await import("vitest/browser");
+		await native.clear(input);
+		await native.click(input);
+		for (const digit of digits) await native.keyboard(digit);
+	} else {
+		await userEvent.clear(input);
+		if (digits) await userEvent.type(input, digits);
+	}
+}
+
 /** 이름이 `name`인 버튼을 화면 어디서든(창 안 포함) 찾아 누른다. */
 export async function press(name: string) {
 	await userEvent.click(await screen.findByRole("button", { name }));

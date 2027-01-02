@@ -1,5 +1,6 @@
-import { Field, Input, Select, Switch, Textarea } from "@monti-cms/ui";
-import { NONE_VALUE } from "../../../entities/field/ui/choice-field.tsx";
+import { Field, Input, Switch, Textarea } from "@monti-cms/ui";
+import { NumberInput } from "../../../entities/field/ui/number-input.tsx";
+import { OptionalSelect } from "../../../entities/field/ui/optional-select.tsx";
 import { useMessages } from "../../../shared/i18n/i18n.tsx";
 import { type AttrErrors, type AttrField, typedValue } from "../model/zod-attrs.ts";
 import { useComposedField } from "./engine/use-composed-field.ts";
@@ -11,17 +12,26 @@ interface AttrInputProps {
 	onChange: (value: unknown) => void;
 }
 
-/** 글자를 치는 칸: 글과 숫자. */
+/** 글자를 치는 칸. */
 function TypedInput({ field, value, error, onChange }: AttrInputProps) {
 	const shown = typeof value === "string" || typeof value === "number" ? String(value) : "";
 	const typed = useComposedField(shown, (next) => onChange(typedValue(field, next)));
 	return (
 		<Field label={field.name} error={error}>
-			{field.multiline ? (
-				<Textarea rows={4} {...typed} />
-			) : (
-				<Input type={field.kind === "number" ? "number" : "text"} step="any" {...typed} />
-			)}
+			{field.multiline ? <Textarea rows={4} {...typed} /> : <Input {...typed} />}
+		</Field>
+	);
+}
+
+/** 숫자 칸도 공통 입력을 쓰되 빈 값은 맞춤 속성의 규칙(null 또는 undefined)을 따른다. */
+function NumberAttrInput({ field, value, error, onChange }: AttrInputProps) {
+	return (
+		<Field label={field.name} error={error}>
+			<NumberInput
+				value={value}
+				label={field.name}
+				onChange={(next) => onChange(next === undefined ? typedValue(field, "") : next)}
+			/>
 		</Field>
 	);
 }
@@ -33,13 +43,14 @@ function EnumInput({ field, value, error, onChange }: AttrInputProps) {
 	const options = (field.options ?? []).map((option) => ({ value: option, label: option }));
 	return (
 		<Field label={field.name} error={error}>
-			<Select
+			<OptionalSelect
 				aria-label={field.name}
 				invalid={Boolean(error)}
-				value={typeof value === "string" ? value : NONE_VALUE}
-				options={canSkip ? [{ value: NONE_VALUE, label: none }, ...options] : options}
+				value={typeof value === "string" ? value : undefined}
+				options={options}
+				noneLabel={canSkip ? none : undefined}
 				placeholder={none}
-				onValueChange={(next) => onChange(next === NONE_VALUE ? undefined : next)}
+				onValueChange={onChange}
 			/>
 		</Field>
 	);
@@ -48,6 +59,7 @@ function EnumInput({ field, value, error, onChange }: AttrInputProps) {
 function AttrInput(props: AttrInputProps) {
 	const { field, value, error, onChange } = props;
 	if (field.kind === "enum") return <EnumInput {...props} />;
+	if (field.kind === "number") return <NumberAttrInput {...props} />;
 	if (field.kind !== "boolean") return <TypedInput {...props} />;
 	return (
 		<Field error={error}>

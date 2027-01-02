@@ -1,9 +1,7 @@
-import { Field, MultiSelect, Select } from "@monti-cms/ui";
+import { Field, MultiSelect } from "@monti-cms/ui";
 import { type ReactNode, useRef } from "react";
 import { useMessages } from "../../../shared/i18n/i18n.tsx";
-
-/** 아무것도 고르지 않은 선택지의 값. */
-export const NONE_VALUE = "__none__";
+import { OptionalSelect } from "./optional-select.tsx";
 
 /** `select` · `relation` 필드: 하나면 고르는 칸, 여럿이면 꼬리표 칸. */
 export function ChoiceField({
@@ -74,14 +72,15 @@ export function ChoiceField({
 	}
 	return (
 		<Field label={label} error={error} help={help} source={source}>
-			<Select
+			<OptionalSelect
 				size="md"
 				aria-label={label}
 				disabled={disabled}
 				invalid={Boolean(error)}
-				value={typeof value === "string" ? value : NONE_VALUE}
-				options={[{ value: NONE_VALUE, label: noneLabel }, ...choices]}
-				onValueChange={(next) => onChange(next === NONE_VALUE ? undefined : next)}
+				value={typeof value === "string" ? value : undefined}
+				options={choices}
+				noneLabel={noneLabel}
+				onValueChange={onChange}
 			/>
 		</Field>
 	);
