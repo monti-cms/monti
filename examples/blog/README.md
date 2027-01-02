@@ -1,37 +1,85 @@
 # The example blog
 
 A complete CMS site on Next.js with Monti: posts (`/posts/:slug`), notes (`/notes/:slug`) and categories (`/categories/:slug`), in Korean
-with English and Japanese translations (`/en/…`, `/ja/…`). The admin is at `/admin`. All it needs is Node.js 24 and PostgreSQL: media files go
+with English and Japanese translations (`/en/…`, `/ja/…`). The admin is at `/admin`. It uses Node.js 24, pnpm and PostgreSQL: media files go
 to a folder on this machine.
 
 ## Run it
 
-On the dev server:
+### 1. Get the source
+
+Install Node.js 24 and pnpm 10.14.0, and have a running PostgreSQL server with a role allowed to connect to and set up the site's database.
+Clone the workspace and install from its root:
 
 ```sh
-createdb monti_blog
-cp .env.example .env.local      # DATABASE_URL, and MONTI_SECRET (openssl rand -hex 32)
-pnpm dev                        # http://localhost:3000, the admin at /admin
-pnpm monti admin create --email you@example.com   # the one admin account; asks for the password
+git clone --branch dev https://github.com/monti-cms/monti.git
+cd monti
+pnpm install --frozen-lockfile
+cd examples/blog
 ```
 
-`pnpm dev` keeps the database's tables in step with `monti.schema.ts` when it starts, and the admin's settings write `monti.schema.ts` and the
-site's name in `monti.config.ts`.
+If you have already followed the root README and are in `examples/blog`, skip this step. Run the remaining commands in this directory.
 
-As a live site, on a database of its own:
+### 2. Configure an empty database
+
+Create an empty database named `monti_blog`. For example, with a local PostgreSQL server and a role that can create databases:
 
 ```sh
-pnpm db:migrate                 # the tables, from migrations/*.sql
-pnpm monti admin create --email you@example.com
-pnpm build                      # draws the first page and the list of posts, so it needs the database
-pnpm start
+createdb -h localhost monti_blog
+cp .env.example .env.local
+openssl rand -hex 32
 ```
 
-Create the admin before the site is open to others: until there is one, anyone who reaches the API can create it. The structure is locked on a
-live site.
+Edit `.env.local`: set `DATABASE_URL` to the actual PostgreSQL connection URL (including the correct user, password and port if required),
+and paste the generated random value into `MONTI_SECRET`. If you use a database provider, create the empty database there instead of running
+`createdb`. If the database is missing or unreachable, create it or correct the URL before starting Monti.
 
-Use two databases, one for `pnpm dev` and one for the live site. `pnpm dev` changes tables directly, so a migration for the same change fails
-on that database. After changing the structure, run `pnpm db:generate <name>`, commit the new file in `migrations/`, and run `pnpm db:migrate`
+### 3. Run a live-style local site with a first post
+
+First apply the checked-in migrations, create the administrator (the command asks for a password in an interactive terminal), then create a post:
+
+```sh
+pnpm db:migrate
+pnpm exec monti admin create --email you@example.com
+pnpm exec monti entries create --input '{"collection":"post","locale":"ko","slug":"hello","fields":{"title":"Hello Monti","summary":"First post"}}'
+```
+
+Copy the `id` from the returned JSON and substitute it for `POST_ID` below. Publish the post before building: the build reads the database
+to draw the home page and post list.
+
+```sh
+pnpm exec monti entries publish --id POST_ID
+pnpm build
+pnpm start --hostname 127.0.0.1
+```
+
+Open [the first post](http://localhost:3000/posts/hello) (and [the home page](http://localhost:3000)) to see it. Sign in at
+[the admin](http://localhost:3000/admin) with the email and password you chose to edit the site and publish more content. The structure is
+locked on a live site. Create the admin before opening the site to others: until there is one, anyone who reaches the API can create it.
+
+### 4. Develop the site
+
+Use a different, empty database, for example `monti_blog_dev`, and set `DATABASE_URL` in `.env.local` to that database. Do not use the
+live site's database. From `examples/blog`:
+
+```sh
+createdb -h localhost monti_blog_dev
+# Edit DATABASE_URL in .env.local to point at monti_blog_dev.
+pnpm dev --hostname 127.0.0.1
+```
+
+Wait until `http://localhost:3000/` loads successfully (the database tables must be ready), then open a second terminal in the same
+`examples/blog` directory:
+
+```sh
+pnpm exec monti admin create --email you@example.com
+```
+
+The dev server keeps the database's tables in step with `monti.schema.ts`. The admin's settings write `monti.schema.ts` and the site's name
+in `monti.config.ts`. Sign in at `http://localhost:3000/admin` to write and publish content.
+
+Use separate databases for development and the live site. `pnpm dev` changes tables directly, so a migration for the same change fails on
+that database. After changing the structure, run `pnpm db:generate <name>`, commit the new file in `migrations/`, and run `pnpm db:migrate`
 where the site is live.
 
 ## Preview a draft
@@ -63,7 +111,7 @@ list's side panel, which has no preview button: open `/admin/api/preview?path=/c
 ## Add a plugin
 
 Install it and add it to `plugins` in `monti.config.ts`, then restart `pnpm dev`. Its admin screen and styles come with it; `app/admin/` does not
-change. `pnpm monti prepare` writes the same `.monti/admin-plugins.ts` and `.monti/admin.css` without starting Next.js and prints what it found.
+change. `pnpm exec monti prepare` writes the same `.monti/admin-plugins.ts` and `.monti/admin.css` without starting Next.js and prints what it found.
 
 ## Media files
 
@@ -77,7 +125,7 @@ HTML are refused, since they could run scripts on the site.
 
 To back up the site, back up the database (`pg_dump`) and copy the media folder, together: neither is enough without the other.
 
-`pnpm monti data export` writes the content as JSON. It has only the details of the media, so `data import` registers no media and takes
+`pnpm exec monti data export` writes the content as JSON. It has only the details of the media, so `data import` registers no media and takes
 them out of the entries, even with the folder copied along. `exportTo` and `importFrom` of
 [`@monti-cms/transfer`](../../packages/transfer) carry the files too, but need media and upload addresses that start with `http://` or
 `https://`; this storage gives addresses within the site (`/media/…`), so they do not work with it.

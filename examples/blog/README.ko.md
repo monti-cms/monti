@@ -1,36 +1,85 @@
 # 예제 블로그
 
 Next.js에 Monti를 붙인 온전한 CMS 사이트다. 글(`/posts/:slug`), 메모(`/notes/:slug`), 카테고리(`/categories/:slug`)가 있고, 한국어가
-원문이며 영어와 일본어 번역이 있다(`/en/…`, `/ja/…`). 관리자는 `/admin`이다. Node.js 24와 PostgreSQL만 있으면 된다. 미디어 파일은 이
+원문이며 영어와 일본어 번역이 있다(`/en/…`, `/ja/…`). 관리자는 `/admin`이다. Node.js 24와 pnpm, PostgreSQL을 쓴다. 미디어 파일은 이
 컴퓨터의 폴더에 둔다.
 
 ## 띄우기
 
-개발 서버로:
+### 1. 소스 받기
+
+Node.js 24, pnpm 10.14.0을 설치하고, 실행 중인 PostgreSQL 서버와 사이트 DB에 접속해 준비할 수 있는 계정을 갖춘다.
+워크스페이스를 받아 저장소 루트에서 설치한다.
 
 ```sh
-createdb monti_blog
-cp .env.example .env.local      # DATABASE_URL과 MONTI_SECRET(openssl rand -hex 32)
-pnpm dev                        # http://localhost:3000, 관리자는 /admin
-pnpm monti admin create --email you@example.com   # 하나뿐인 관리자 계정. 비밀번호를 묻는다
+git clone --branch dev https://github.com/monti-cms/monti.git
+cd monti
+pnpm install --frozen-lockfile
+cd examples/blog
 ```
 
-`pnpm dev`는 뜰 때 DB의 표를 `monti.schema.ts`에 맞춘다. 관리자의 설정에서 고친 구조는 `monti.schema.ts`에, 사이트 이름은
-`monti.config.ts`에 써진다.
+루트 README를 따라 이미 `examples/blog`에 들어왔다면 이 단계는 건너뛴다. 아래 명령은 모두 이 폴더에서 실행한다.
 
-운영 사이트로, 따로 만든 DB에서:
+### 2. 빈 DB 설정하기
+
+`monti_blog`라는 빈 DB를 만든다. 예를 들어 로컬 PostgreSQL 서버에서 DB 생성 권한이 있는 계정을 쓴다면 다음처럼 실행한다.
 
 ```sh
-pnpm db:migrate                 # migrations/*.sql로 표 만들기
-pnpm monti admin create --email you@example.com
-pnpm build                      # 첫 화면과 글 목록을 그리므로 DB가 있어야 한다
-pnpm start
+createdb -h localhost monti_blog
+cp .env.example .env.local
+openssl rand -hex 32
 ```
 
-관리자는 사이트를 공개하기 전에 만든다. 관리자가 아직 없으면 API에 닿는 누구나 만들 수 있다. 운영 사이트에서는 구조가 잠긴다.
+`.env.local`을 열어 `DATABASE_URL`에 실제 PostgreSQL 접속 주소(필요한 사용자 이름, 비밀번호, 포트 포함)를 적고,
+`MONTI_SECRET`에 생성한 무작위 값을 붙여 넣는다. 외부 DB 서비스를 쓴다면 `createdb` 대신 서비스에서 빈 DB를 만든다.
+DB가 없거나 연결되지 않으면 DB를 만들거나 주소를 고친 뒤 Monti를 시작한다.
 
-`pnpm dev`와 운영 사이트는 서로 다른 DB를 쓴다. `pnpm dev`는 표를 바로 바꾸므로, 같은 변경의 마이그레이션이 그 DB에서는 실패한다. 구조를
-바꾼 뒤에는 `pnpm db:generate <이름>`을 실행하고, `migrations/`에 생긴 파일을 커밋하고, 운영하는 곳에서 `pnpm db:migrate`를 실행한다.
+### 3. 운영 방식으로 첫 글이 있는 로컬 사이트 띄우기
+
+저장소에 포함된 마이그레이션을 적용하고 관리자를 만든 뒤 첫 글을 작성한다. 관리자 생성 명령은 대화형 터미널에서 비밀번호를 묻는다.
+
+```sh
+pnpm db:migrate
+pnpm exec monti admin create --email you@example.com
+pnpm exec monti entries create --input '{"collection":"post","locale":"ko","slug":"hello","fields":{"title":"Hello Monti","summary":"First post"}}'
+```
+
+결과 JSON의 `id`를 복사하여 아래 `POST_ID` 대신 넣는다. 빌드가 DB에서 첫 화면과 글 목록을 읽으므로 먼저 글을 발행한다.
+
+```sh
+pnpm exec monti entries publish --id POST_ID
+pnpm build
+pnpm start --hostname 127.0.0.1
+```
+
+[첫 글](http://localhost:3000/posts/hello)과 [첫 화면](http://localhost:3000)에서 글을 확인한다. [관리자](http://localhost:3000/admin)에서
+정한 이메일과 비밀번호로 로그인하여 사이트를 편집하고 다른 글을 발행할 수 있다. 운영 사이트에서는 구조가 잠긴다.
+관리자는 사이트를 공개하기 전에 만든다. 관리자가 아직 없으면 API에 닿는 누구나 만들 수 있다.
+
+### 4. 개발하기
+
+운영 사이트와 다른 빈 DB(예: `monti_blog_dev`)를 만들고 `.env.local`의 `DATABASE_URL`에 그 DB를 적는다. 운영 DB를 사용하지 않는다.
+`examples/blog`에서 실행한다.
+
+```sh
+createdb -h localhost monti_blog_dev
+# .env.local의 DATABASE_URL을 monti_blog_dev 접속 주소로 수정한다.
+pnpm dev --hostname 127.0.0.1
+```
+
+`http://localhost:3000/`가 제대로 열릴 때까지 기다린다(DB의 표가 준비되어야 한다). 그다음 같은 `examples/blog` 폴더를
+다른 터미널에서 열어 실행한다.
+
+```sh
+pnpm exec monti admin create --email you@example.com
+```
+
+개발 서버는 DB의 표를 `monti.schema.ts`에 맞춘다. 관리자의 설정에서 고친 구조는 `monti.schema.ts`에, 사이트 이름은
+`monti.config.ts`에 써진다. `http://localhost:3000/admin`에서 로그인해 글을 작성하고 발행한다.
+
+`pnpm dev`와 운영 사이트는 서로 다른 DB를 쓴다. `pnpm dev`는 표를 바로 바꾸므로, 같은 변경의 마이그레이션이 그 DB에서는 실패한다.
+구조를 바꾼 뒤에는 `pnpm db:generate <이름>`을 실행하고, `migrations/`에 생긴 파일을 커밋하고, 운영하는 곳에서
+`pnpm db:migrate`를 실행한다.
 
 ## 초안 미리보기
 
@@ -61,7 +110,7 @@ pnpm start
 ## 플러그인 더하기
 
 설치하고 `monti.config.ts`의 `plugins`에 넣은 뒤 `pnpm dev`를 다시 띄운다. 관리자 화면과 스타일이 함께 붙고 `app/admin/`은 고치지 않는다.
-`pnpm monti prepare`는 Next.js를 띄우지 않고 같은 `.monti/admin-plugins.ts`와 `.monti/admin.css`를 만들고, 찾은 것을 출력한다.
+`pnpm exec monti prepare`는 Next.js를 띄우지 않고 같은 `.monti/admin-plugins.ts`와 `.monti/admin.css`를 만들고, 찾은 것을 출력한다.
 
 ## 미디어 파일
 
@@ -75,7 +124,7 @@ pnpm start
 
 사이트를 백업하려면 DB 백업(`pg_dump`)과 미디어 폴더 복사를 함께 한다. 하나만으로는 되살릴 수 없다.
 
-`pnpm monti data export`는 콘텐츠를 JSON으로 쓴다. 미디어는 정보만 담겨, 이 JSON과 폴더를 함께 옮겨도 `data import`는 미디어를 등록하지
+`pnpm exec monti data export`는 콘텐츠를 JSON으로 쓴다. 미디어는 정보만 담겨, 이 JSON과 폴더를 함께 옮겨도 `data import`는 미디어를 등록하지
 않고 글에서 그 미디어를 뺀다. 파일까지 옮기는 [`@monti-cms/transfer`](../../packages/transfer)의 `exportTo`와 `importFrom`은 미디어와
 업로드의 주소가 `http://`나 `https://`로 시작해야 한다. 이 저장소는 `/media/…`처럼 사이트 안의 주소를 주므로 쓸 수 없다.
 
