@@ -28,6 +28,7 @@ import { deployPlugin } from "../../../fixtures/plugins.tsx";
 import { overlayTextLayout, withTouchOnly } from "../../../fixtures/pointer-gesture.ts";
 import type { Fixtures } from "../../../fixtures/scenarios.ts";
 import { mutatedOutside, shiftClick, touchTileActions } from "../../../fixtures/selecting.ts";
+import { observeDialogExit, stableDialogExit } from "../../../fixtures/story-actions.ts";
 import { createBackgroundRefreshWitness, createMutationRefreshWitness } from "../../../fixtures/story-helpers.ts";
 import {
 	createMemoryClient,
@@ -765,14 +766,20 @@ export const CreateEntryAndFolderLifecycle: Story = {
 		const renameInput = await within(document.body).findByLabelText("폴더 이름");
 		await userEvent.clear(renameInput);
 		await userEvent.type(renameInput, "보관함");
-		await userEvent.click(within(document.body).getByRole("button", { name: "저장" }));
+		const renameDialog = await within(document.body).findByRole("dialog", { name: "폴더 이름 바꾸기" });
+		const renameExit = await observeDialogExit(renameDialog, () =>
+			userEvent.click(within(renameDialog).getByRole("button", { name: "저장" })),
+		);
 		// ADM-LST-8.3
 		expect(await canvas.findByRole("link", { name: "보관함" })).toBeVisible();
 
 		const archiveRow = canvas.getByRole("link", { name: "보관함" }).closest("tr") as HTMLElement;
 		fireEvent.contextMenu(archiveRow);
 		await userEvent.click(await within(document.body).findByRole("menuitem", { name: "휴지통으로" }));
-		await userEvent.click(await within(document.body).findByRole("button", { name: "휴지통으로" }));
+		const trashDialog = await within(document.body).findByRole("alertdialog");
+		const trashExit = await observeDialogExit(trashDialog, () =>
+			userEvent.click(within(trashDialog).getByRole("button", { name: "휴지통으로" })),
+		);
 		await waitFor(() => {
 			// ADM-LST-8.4
 			expect(canvas.queryByRole("link", { name: "보관함" })).toBeNull();
@@ -818,7 +825,16 @@ export const CreateEntryAndFolderLifecycle: Story = {
 		await dismiss(root.arrow);
 
 		await userEvent.click(canvas.getByRole("link", { name: "안내" }));
-		await canvas.findByRole("link", { name: "안내 글" });
+		const guide = await canvas.findByRole("link", { name: "안내 글" });
+		fireEvent.contextMenu(guide.closest("tr") as HTMLElement);
+		await userEvent.click(await body.findByRole("menuitem", { name: "휴지통으로" }));
+		const nextConfirm = await body.findByRole("alertdialog");
+		const confirmTitle = nextConfirm.querySelector('[data-slot="alert-dialog-title"]')?.textContent;
+		const confirmNote = nextConfirm.querySelector('[data-slot="alert-dialog-description"]')?.textContent;
+		await userEvent.click(within(nextConfirm).getByRole("button", { name: "취소" }));
+		await waitFor(() => {
+			if (nextConfirm.isConnected) throw new Error("확인 창이 아직 닫히지 않았다");
+		});
 		await userEvent.click(canvas.getByRole("button", { name: /^언어: / }));
 		await userEvent.click(await body.findByRole("menuitemradio", { name: "English" }));
 		await userEvent.click(canvas.getByRole("radio", { name: "시트 보기" }));
@@ -855,6 +871,16 @@ export const CreateEntryAndFolderLifecycle: Story = {
 			expect(within(again.menu).getByRole("menuitem", { name: "새 폴더" })).toHaveFocus();
 		});
 		await keyboard.keyboard("{Enter}");
+		const createDialog = await body.findByRole("dialog", { name: "새 폴더 만들기" });
+		const createLabel = within(createDialog).getByRole("button", { name: "만들기" }).textContent;
+		// ADM-LST-8.7
+		expect({ renameExit, trashExit, confirmTitle, confirmNote, createLabel }).toEqual({
+			renameExit: stableDialogExit,
+			trashExit: stableDialogExit,
+			confirmTitle: "발행된 글을 휴지통으로 옮길까요?",
+			confirmNote: "공개된 글이 사이트에서 내려가고 휴지통으로 옮겨져요.",
+			createLabel: "만들기",
+		});
 		const folderName = await body.findByLabelText("폴더 이름");
 		await userEvent.type(folderName, "  하위 폴더  ");
 		await userEvent.click(body.getByRole("button", { name: "만들기" }));
@@ -877,8 +903,11 @@ export const CreateEntryAndFolderLifecycle: Story = {
 		).toEqual(["새 폴더"]);
 		await keyboard.keyboard("{Home}");
 		await keyboard.keyboard("{Enter}");
-		// ADM-LST-8.5
-		expect(await body.findByLabelText("폴더 이름")).toBeVisible();
+		const tagFolderName = await body.findByLabelText("폴더 이름");
+		await waitFor(() => {
+			// ADM-LST-8.5
+			expect(tagFolderName).toBeVisible();
+		});
 		await userEvent.click(body.getByRole("button", { name: "취소" }));
 	},
 };

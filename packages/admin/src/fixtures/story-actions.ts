@@ -1,4 +1,5 @@
 import { screen, userEvent, waitFor, within } from "storybook/test";
+import { renderedInput, sendGesture } from "../../../ui/.storybook/gesture-client.ts";
 
 // 여러 화면의 스토리가 `play`에서 함께 쓰는 손동작과, 설정 > 컬렉션의 필드 목록을 읽는 방법.
 
@@ -149,3 +150,56 @@ export async function pickIcon(canvas: Canvas, name: string, query = "") {
 	if (query) await userEvent.type(popup.getByRole("searchbox"), query);
 	await waitFor(() => userEvent.click(popup.getByRole("button", { name })));
 }
+
+/** 실제 퇴장 중 보이는 제목·설명·본문·단추의 변화만 기록한다. */
+export async function observeDialogExit(dialog: HTMLElement, close: () => Promise<unknown>, includeBody = false) {
+	const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+	const emulated = import.meta.env.MODE === "test" && reduced;
+	if (emulated) await sendGesture({ kind: "reducedMotion", value: "no-preference" });
+	const normal = !matchMedia("(prefers-reduced-motion: reduce)").matches;
+	if (emulated && !normal) throw new Error("실제 일반 모션 환경이 아니다");
+	const prefix = dialog.getAttribute("data-slot") === "alert-dialog-content" ? "alert-dialog" : "dialog";
+	const parts = ["title", "description", ...(includeBody ? ["body"] : []), "footer"];
+	const read = () =>
+		parts.map((part) => dialog.querySelector(`[data-slot="${prefix}-${part}"]`)?.textContent?.trim() ?? "");
+	let previous = read();
+	let frames = 0;
+	let frame = 0;
+	const changed: { before: string[]; after: string[] }[] = [];
+	const sample = () => {
+		if (!dialog.isConnected) return;
+		if (dialog.hasAttribute("data-open")) {
+			previous = read();
+			return;
+		}
+		if (
+			!dialog.hasAttribute("data-closed") ||
+			!dialog.checkVisibility() ||
+			Number(getComputedStyle(dialog).opacity) <= 0.05
+		)
+			return;
+		frames++;
+		const current = read();
+		if (JSON.stringify(current) !== JSON.stringify(previous)) changed.push({ before: previous, after: current });
+	};
+	const observer = new MutationObserver(sample);
+	const tick = () => {
+		sample();
+		frame = requestAnimationFrame(tick);
+	};
+	try {
+		await renderedInput();
+		await until(() => dialog.getAnimations().every((animation) => animation.playState === "finished"), "창 열림");
+		observer.observe(dialog, { attributes: true, childList: true, characterData: true, subtree: true });
+		tick();
+		await close();
+		await until(() => !dialog.isConnected, "창 닫힘");
+		return { observed: !normal || frames > 0, changed, removed: !dialog.isConnected };
+	} finally {
+		observer.disconnect();
+		cancelAnimationFrame(frame);
+		if (emulated) await sendGesture({ kind: "reducedMotion", value: "reduce" });
+	}
+}
+
+export const stableDialogExit = { observed: true, changed: [], removed: true };

@@ -4,6 +4,7 @@ import { expect, fireEvent, fn, mocked, screen, userEvent, waitFor, within } fro
 import type { Doc, Entry } from "../../../data/types.ts";
 import { fixtureVersions } from "../../../fixtures/builders.ts";
 import type { Fixtures } from "../../../fixtures/scenarios.ts";
+import { observeDialogExit, stableDialogExit } from "../../../fixtures/story-actions.ts";
 import { type AdminClient, AdminClientError } from "../../../shared/api/client.ts";
 import { publicationReview } from "../../../shared/api/publication-review.ts";
 import { EditorPage } from "./editor-page.tsx";
@@ -1186,7 +1187,13 @@ export const ConflictLoadLatest: Story = {
 			["같은 본문", "이름 | 수량", "상자 | 3개", "내 설명"],
 			["같은 본문", "이름 | 수량", "상자 | 9개", "최신 설명"],
 		]);
-		await userEvent.click(body.getByRole("button", { name: "최신본 불러오기" }));
+		const exit = await observeDialogExit(
+			dialog,
+			() => userEvent.click(body.getByRole("button", { name: "최신본 불러오기" })),
+			true,
+		);
+		// ADM-EDT-22.4
+		expect(exit).toEqual(stableDialogExit);
 		await waitFor(() => {
 			// ADM-EDT-22.2
 			expect(

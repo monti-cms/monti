@@ -1,6 +1,6 @@
 import { Dialog as DialogPrimitive } from "@base-ui/react/dialog";
 import { X } from "lucide-react";
-import { type ComponentProps, type ReactNode, type RefObject, useRef } from "react";
+import { type ComponentProps, type ReactNode, type RefObject, useRef, useState } from "react";
 import { ScrollArea } from "../components/ui/scroll-area.tsx";
 import { Tooltip } from "../components/ui/tooltip.tsx";
 import { Button, Icon } from "../foundation.ts";
@@ -106,13 +106,33 @@ const isHandledInside = (event: Event): boolean =>
 	handledEscapes.has(event) ||
 	(event.target instanceof Element && event.target.closest('[data-slot="anchored"]') !== null);
 
+/** 열린 판의 마지막 표시만 닫히는 동안 유지하고 퇴장이 완료되면 놓는다. 열린 판은 항상 현재 값을 쓴다. */
+function useDialogPresentation<T extends object>(props: T, open: boolean | undefined, defaultOpen = false) {
+	const [uncontrolledOpen, setUncontrolledOpen] = useState(defaultOpen);
+	const showing = open ?? uncontrolledOpen;
+	const [shown, setShown] = useState<T | null>(() => (showing ? props : null));
+	if (showing && shown !== props) setShown(props);
+
+	return {
+		presentation: showing ? props : (shown ?? props),
+		closing: !showing && shown !== null,
+		changed(next: boolean) {
+			if (open === undefined) setUncontrolledOpen(next);
+		},
+		completed(next: boolean) {
+			if (!next && !showing) setShown(null);
+		},
+	};
+}
+
 /** 가운데 뜨는 대화상자. 닫기 버튼 · Escape · 바깥 클릭으로 닫힌다. 안의 편집기가 쓴 Escape로는 닫히지 않는다. `side`를 주면 두 구역으로 나뉜다. */
 export function Dialog(props: DialogProps | SplitDialogProps) {
 	const { open, defaultOpen, onOpenChange, finalFocus } = props;
 	const host = useOverlayHost();
 	const popup = useRef<HTMLDivElement>(null);
-	const split = props.side !== undefined;
-	const size = split ? "split" : (props.size ?? "md");
+	const { presentation, closing, changed, completed } = useDialogPresentation(props, open, defaultOpen);
+	const split = presentation.side !== undefined;
+	const size = split ? "split" : (presentation.size ?? "md");
 	return (
 		<DialogPrimitive.Root
 			data-slot="dialog"
@@ -124,14 +144,19 @@ export function Dialog(props: DialogProps | SplitDialogProps) {
 					details.cancel();
 					// 띄운 판이 `window`에서 듣는 Escape까지 가야 그 판이 닫힌다.
 					details.allowPropagation();
-				} else onOpenChange?.(next);
+				} else {
+					changed(next);
+					onOpenChange?.(next);
+				}
 			}}
+			onOpenChangeComplete={completed}
 		>
 			<DialogPrimitive.Portal data-slot="dialog-portal" container={host.container}>
 				<DialogPrimitive.Backdrop data-slot="dialog-overlay" forceRender={host.open} className={OVERLAY} />
 				<DialogPrimitive.Popup
 					ref={popup}
 					data-slot="dialog-content"
+					inert={closing || undefined}
 					data-size={size}
 					data-monti-surface={split ? "block" : "popover"}
 					// 두 구역 창은 읽는 창이라 창 자체가 초점을 받는다. 입력칸이나 말풍선 달린 버튼에서 시작하지 않는다.
@@ -139,7 +164,7 @@ export function Dialog(props: DialogProps | SplitDialogProps) {
 					finalFocus={finalFocus}
 					className={cn(CONTENT, size === "lg" && WIDE_CONTENT, split && SPLIT_CONTENT)}
 				>
-					{props.side === undefined ? <SingleZone {...props} /> : <SplitZones {...props} />}
+					{presentation.side === undefined ? <SingleZone {...presentation} /> : <SplitZones {...presentation} />}
 				</DialogPrimitive.Popup>
 			</DialogPrimitive.Portal>
 		</DialogPrimitive.Root>
@@ -290,18 +315,17 @@ export interface ConfirmDialogProps extends Pick<DialogProps, "open" | "onOpenCh
 /** 할 일을 한 번 더 묻는 확인 창. 바깥을 눌러도 닫히지 않고, 취소나 확인으로만 끝난다. */
 export function ConfirmDialog(inputProps: ConfirmDialogProps) {
 	const uiText = useUiMessages();
+	const { open, onOpenChange, pending = false, onConfirm } = inputProps;
+	const { presentation, closing, changed, completed } = useDialogPresentation(inputProps, open);
 	const {
-		open,
-		onOpenChange,
 		title,
 		description,
 		confirmLabel,
 		cancelLabel = uiText.cancel,
 		danger,
-		pending = false,
-		onConfirm,
+		pending: shownPending = false,
 		children,
-	} = inputProps;
+	} = presentation;
 
 	const host = useOverlayHost();
 	const hasBody = children !== undefined && children !== null && children !== false;
@@ -314,14 +338,17 @@ export function ConfirmDialog(inputProps: ConfirmDialogProps) {
 			modal={!host.open}
 			disablePointerDismissal
 			onOpenChange={(next) => {
+				changed(next);
 				if (!pending) onOpenChange?.(next);
 			}}
+			onOpenChangeComplete={completed}
 		>
 			<DialogPrimitive.Portal data-slot="alert-dialog-portal" container={host.container}>
 				<DialogPrimitive.Backdrop data-slot="alert-dialog-overlay" forceRender={host.open} className={OVERLAY} />
 				<DialogPrimitive.Popup
 					role="alertdialog"
 					data-slot="alert-dialog-content"
+					inert={closing || undefined}
 					data-monti-surface="popover"
 					className={cn(CONTENT, hasBody ? BODY_CONTENT : danger && DANGER_CONTENT)}
 				>
@@ -343,15 +370,15 @@ export function ConfirmDialog(inputProps: ConfirmDialogProps) {
 					<div data-slot="alert-dialog-footer" className={cn(FOOTER, hasBody ? BODY_FOOTER : danger && DANGER_FOOTER)}>
 						<DialogPrimitive.Close
 							data-slot="alert-dialog-cancel"
-							disabled={pending}
-							render={<Button variant="quiet" disabled={pending} />}
+							disabled={shownPending}
+							render={<Button variant="quiet" disabled={shownPending} />}
 						>
 							{cancelLabel}
 						</DialogPrimitive.Close>
 						<Button
 							data-slot="alert-dialog-action"
 							variant={danger ? "danger" : "primary"}
-							loading={pending}
+							loading={shownPending}
 							onClick={onConfirm}
 						>
 							{confirmLabel}
