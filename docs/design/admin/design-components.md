@@ -254,7 +254,7 @@ Lucide 아이콘을 한 굵기(1.75)와 세 크기(`sm` 14 · `md` 16 · `lg` 20
 
 ### SecretInput
 
-비밀번호와 API 키 입력칸이다. 값을 가리고, 입력칸 안 오른쪽의 24px 보기 버튼(`aria-pressed`)으로 잠깐 드러낸다. 초점 고리는 바깥 입력칸 하나만 그리고, 크기와 상태는 Input과 같다. 스토리: `secret-input.stories.tsx`.
+비밀번호와 API 키 입력칸이다. 값을 가리고, 입력칸 안 오른쪽의 24px 보기 버튼으로 잠깐 드러낸다. 버튼의 접근성 이름은 가려져 있으면 `showLabel`(`값 보기`), 드러나 있으면 `hideLabel`(`값 숨기기`)이다. 초점 고리는 바깥 입력칸 하나만 그리고, 크기와 상태는 Input과 같다. 스토리: `secret-input.stories.tsx`.
 
 ### SegmentedControl
 
