@@ -75,13 +75,16 @@ export const Search: Story = {
 		onModel.mockClear();
 		await userEvent.click(canvas.getByRole("button", { name: /Sonnet 5.5/ }));
 		await userEvent.type(await screen.findByRole("textbox", { name: "모델 찾기" }), "gpt");
+		const result = await screen.findByRole("menuitemradio", { name: /GPT-6 mini/, checked: false });
 		await expect(screen.queryByRole("menuitemradio", { name: /Opus/ })).toBeNull();
-		await userEvent.click(screen.getByRole("menuitemradio", { name: /GPT-6 mini/, checked: false }));
+		await userEvent.click(result);
+		const chosen = await canvas.findByRole("button", { name: /GPT-6 mini/ });
 		await expect(onModel).toHaveBeenCalledWith("gpt-6-mini");
-		await expect(canvas.getByRole("button", { name: /GPT-6 mini/ })).toBeVisible();
-		await userEvent.click(canvas.getByRole("button", { name: /GPT-6 mini/ }));
+		await expect(chosen).toBeVisible();
+		await waitFor(() => expect(screen.queryByRole("menu")).toBeNull());
+		await userEvent.click(chosen);
 		await userEvent.type(await screen.findByRole("textbox", { name: "모델 찾기" }), "gpt");
-		await expect(screen.getByRole("menuitemradio", { name: /GPT-6 mini/, checked: true })).toBeVisible();
+		await expect(await screen.findByRole("menuitemradio", { name: /GPT-6 mini/, checked: true })).toBeVisible();
 	},
 };
 
@@ -103,9 +106,9 @@ export const ProviderSelection: Story = {
 		await userEvent.keyboard("{Enter}");
 		await waitFor(() => expect(screen.queryByRole("menu")).toBeNull());
 		await expect(onModel).toHaveBeenCalledWith("opus-5.5");
-		await userEvent.click(canvas.getByRole("button", { name: "Opus 5.5" }));
-		await userEvent.click(screen.getByRole("menuitemradio", { name: /기본값.*Sonnet 5.5/, checked: false }));
-		await expect(canvas.getByRole("button", { name: /Sonnet 5.5/ })).toBeVisible();
+		await userEvent.click(await canvas.findByRole("button", { name: "Opus 5.5" }));
+		await userEvent.click(await screen.findByRole("menuitemradio", { name: /기본값.*Sonnet 5.5/, checked: false }));
+		await expect(await canvas.findByRole("button", { name: /Sonnet 5.5/ })).toBeVisible();
 	},
 };
 
@@ -118,7 +121,7 @@ export const Thinking: Story = {
 		await expect(slider).toHaveAttribute("aria-valuetext", "보통");
 		slider.focus();
 		await userEvent.keyboard("{ArrowRight}");
-		await expect(slider).toHaveAttribute("aria-valuetext", "깊게");
-		await expect(screen.getByRole("menu")).toHaveTextContent("Sonnet 5.5깊게");
+		await waitFor(() => expect(slider).toHaveAttribute("aria-valuetext", "깊게"));
+		await waitFor(() => expect(screen.getByRole("menu")).toHaveTextContent("Sonnet 5.5깊게"));
 	},
 };
