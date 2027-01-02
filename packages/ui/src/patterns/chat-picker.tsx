@@ -2,6 +2,7 @@ import { Combobox as ComboboxPrimitive } from "@base-ui/react/combobox";
 import { FileText, Image, Search, Upload } from "lucide-react";
 import { type ReactElement, useState } from "react";
 import { Icon } from "../foundation.ts";
+import { useUiMessages } from "../lib/i18n.tsx";
 import { useOverlayHost } from "../lib/overlay-host.tsx";
 import { POPUP_POSITIONER } from "../lib/popup.ts";
 import { focusRing } from "../lib/utils.ts";
@@ -33,16 +34,19 @@ const ROW =
 	"flex h-8.5 w-full shrink-0 cursor-pointer select-none items-center gap-2.5 rounded-control px-2.5 text-left text-ink outline-hidden state-layer [&_svg]:shrink-0";
 
 /** 붙일 글 · 미디어를 찾아 고르는 판. 보내기 칸 위로 열린다. */
-export function ChatPicker({
-	trigger,
-	items,
-	onPick,
-	onUpload,
-	searchPlaceholder = "글 · 미디어 찾기",
-	emptyLabel = "찾는 것이 없어요",
-	uploadLabel = "파일 올리기",
-	kindLabels = { entry: "글", media: "미디어" },
-}: ChatPickerProps) {
+export function ChatPicker(inputProps: ChatPickerProps) {
+	const uiText = useUiMessages();
+	const {
+		trigger,
+		items,
+		onPick,
+		onUpload,
+		searchPlaceholder = uiText.findEntryMedia,
+		emptyLabel = uiText.nothingFound,
+		uploadLabel = uiText.uploadFile,
+		kindLabels = uiText.kindLabels,
+	} = inputProps;
+
 	const [open, setOpen] = useState(false);
 	const host = useOverlayHost();
 	return (

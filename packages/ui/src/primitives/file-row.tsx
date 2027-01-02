@@ -2,6 +2,7 @@ import { ArrowLeftRight, File as FileIcon, Plus, X } from "lucide-react";
 import { Button } from "../components/ui/button.tsx";
 import { DiffRemoved } from "../components/ui/proposal.tsx";
 import { Tooltip } from "../components/ui/tooltip.tsx";
+import { useUiMessages } from "../lib/i18n.tsx";
 import { cn, fieldInvalid, focusRing } from "../lib/utils.ts";
 import { Icon } from "./icon.tsx";
 
@@ -31,15 +32,18 @@ const LOOK = {
 };
 
 /** 칸에 넣은 파일 한 줄: 40px 그림 상자 · 이름 · 바꾸기 · 지우기. 상자 바탕은 줄 글자색의 10%라 어느 줄 위에서도 보인다. */
-export function FileRow({
-	name,
-	image,
-	change,
-	onReplace,
-	replaceLabel = "바꾸기",
-	onRemove,
-	removeLabel = "지우기",
-}: FileRowProps) {
+export function FileRow(inputProps: FileRowProps) {
+	const uiText = useUiMessages();
+	const {
+		name,
+		image,
+		change,
+		onReplace,
+		replaceLabel = uiText.replace,
+		onRemove,
+		removeLabel = uiText.removeItem,
+	} = inputProps;
+
 	return (
 		<div data-slot="file-row" data-change={change} className={`${FRAME} ${LOOK[change ?? "none"]}`}>
 			<span className={`${BOX} ${image ? "" : "bg-current/10"}`}>

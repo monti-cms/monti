@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { useUiMessages } from "../../lib/i18n.tsx";
 import { focusRing } from "../../lib/utils.ts";
 import { AiMark } from "./ai-mark.tsx";
 
@@ -79,16 +80,19 @@ export function DiffFrame({
 
 /** 이름 옆의 고리. `onOpen`이 있으면 누를 수 있다. 누르는 면은 24px이고 고리는 제자리에 선다.
  * 손으로 그은 표시라 올림에 네모난 면(`state-layer`)을 깔지 않고, 올리면 고리가 처음부터 다시 그어진다(AiMark). */
-export function ProposalMark({
-	name,
-	proposal: { onOpen, open = false, openLabel = "제안 보기" },
-	children,
-}: {
+export function ProposalMark(inputProps: {
 	name: ReactNode;
 	proposal: Proposal;
 	/** 고리(AiMark). */
 	children: ReactNode;
 }) {
+	const uiText = useUiMessages();
+	const {
+		name,
+		proposal: { onOpen, open = false, openLabel = uiText.viewProposal },
+		children,
+	} = inputProps;
+
 	if (!onOpen) return children;
 	return (
 		<button
@@ -108,13 +112,10 @@ export function ProposalMark({
 const ACTION = `state-layer relative cursor-pointer rounded-mark px-1 font-medium outline-none after:absolute after:-inset-y-1 after:inset-x-0 ${focusRing}`;
 
 /** 이름 줄 오른쪽 끝의 `거절 | 수락`. 글자 끝이 칸 끝과 맞도록 누르는 면만 좌우 4px, 위아래 2px 밖으로 나간다. 그래서 제안이 오가도 이름 줄의 높이가 같다. `name`이 있으면 무엇에 대한 답인지 함께 읽힌다. */
-export function ProposalActions({
-	name,
-	onReject,
-	onAccept,
-	rejectLabel = "거절",
-	acceptLabel = "수락",
-}: Proposal & { name?: ReactNode }) {
+export function ProposalActions(inputProps: Proposal & { name?: ReactNode }) {
+	const uiText = useUiMessages();
+	const { name, onReject, onAccept, rejectLabel = uiText.reject, acceptLabel = uiText.accept } = inputProps;
+
 	const named = (label: string) => (typeof name === "string" ? `${name} ${label}` : undefined);
 	return (
 		<span data-slot="proposal-actions" className="-mx-1 -my-0.5 flex h-5 flex-none items-center gap-1 text-type-label">

@@ -3,6 +3,7 @@ import { type ReactNode, useEffect, useId, useRef } from "react";
 import { ScrollArea } from "../components/ui/scroll-area.tsx";
 import { Button, Icon } from "../foundation.ts";
 import { closeOnEscape } from "../lib/escape-close.ts";
+import { useUiMessages } from "../lib/i18n.tsx";
 import { type Surface, SurfaceProvider } from "../lib/surface.tsx";
 
 const WIDTH = { sm: "w-72", md: "w-85" } as const;
@@ -48,21 +49,24 @@ export interface FloatingPanelProps {
 /**
  * 편집·미디어 화면 옆에 서는 둥근 패널: 속성 패널(흰 판)과 Monti 창(틀 바탕 · 떠 있는 그림자)이 쓴다.
  */
-export function FloatingPanel({
-	leadingAction,
-	title,
-	headerActions,
-	onClose,
-	closeLabel = "닫기",
-	footer,
-	width = "md",
-	scroll = "auto",
-	surface = "inset",
-	height = "fill",
-	body = "ground",
-	takesFocus = false,
-	children,
-}: FloatingPanelProps) {
+export function FloatingPanel(inputProps: FloatingPanelProps) {
+	const uiText = useUiMessages();
+	const {
+		leadingAction,
+		title,
+		headerActions,
+		onClose,
+		closeLabel = uiText.close,
+		footer,
+		width = "md",
+		scroll = "auto",
+		surface = "inset",
+		height = "fill",
+		body = "ground",
+		takesFocus = false,
+		children,
+	} = inputProps;
+
 	const titleId = useId();
 	const ref = useRef<HTMLElement>(null);
 	useEffect(() => {

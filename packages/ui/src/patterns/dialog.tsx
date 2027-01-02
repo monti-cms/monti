@@ -4,6 +4,7 @@ import { type ComponentProps, type ReactNode, type RefObject, useRef } from "rea
 import { ScrollArea } from "../components/ui/scroll-area.tsx";
 import { Tooltip } from "../components/ui/tooltip.tsx";
 import { Button, Icon } from "../foundation.ts";
+import { useUiMessages } from "../lib/i18n.tsx";
 import { OverlayHostProvider, useOverlayHost } from "../lib/overlay-host.tsx";
 import { SurfaceProvider } from "../lib/surface.tsx";
 import { cn } from "../lib/utils.ts";
@@ -156,16 +157,19 @@ function DialogLayers({ children }: { children: ReactNode }) {
 }
 
 /** 제목 줄 · 본문 · 버튼 줄이 위에서 아래로 쌓인 한 구역. */
-function SingleZone({
-	size = "md",
-	title,
-	description,
-	closeLabel = "닫기",
-	headerActions,
-	actions,
-	footerStart,
-	children,
-}: DialogProps) {
+function SingleZone(inputProps: DialogProps) {
+	const uiText = useUiMessages();
+	const {
+		size = "md",
+		title,
+		description,
+		closeLabel = uiText.close,
+		headerActions,
+		actions,
+		footerStart,
+		children,
+	} = inputProps;
+
 	const wide = size === "lg";
 	return (
 		<>
@@ -225,7 +229,10 @@ function CloseButton({
 }
 
 /** 본문 구역과 곁 구역. 저마다 따로 스크롤한다. */
-function SplitZones({ title, closeLabel = "닫기", side, notice, contentKey, children }: SplitDialogProps) {
+function SplitZones(inputProps: SplitDialogProps) {
+	const uiText = useUiMessages();
+	const { title, closeLabel = uiText.close, side, notice, contentKey, children } = inputProps;
+
 	return (
 		<DialogLayers>
 			<DialogPrimitive.Title data-slot="dialog-title" className="sr-only">
@@ -282,18 +289,21 @@ export interface ConfirmDialogProps extends Pick<DialogProps, "open" | "onOpenCh
 }
 
 /** 할 일을 한 번 더 묻는 확인 창. 바깥을 눌러도 닫히지 않고, 취소나 확인으로만 끝난다. */
-export function ConfirmDialog({
-	open,
-	onOpenChange,
-	title,
-	description,
-	confirmLabel,
-	cancelLabel = "취소",
-	danger,
-	pending = false,
-	onConfirm,
-	children,
-}: ConfirmDialogProps) {
+export function ConfirmDialog(inputProps: ConfirmDialogProps) {
+	const uiText = useUiMessages();
+	const {
+		open,
+		onOpenChange,
+		title,
+		description,
+		confirmLabel,
+		cancelLabel = uiText.cancel,
+		danger,
+		pending = false,
+		onConfirm,
+		children,
+	} = inputProps;
+
 	const host = useOverlayHost();
 	const hasBody = children !== undefined && children !== null && children !== false;
 	// AlertDialog = Dialog + 늘 modal · 바깥 클릭으로 닫히지 않음 · alertdialog 역할(Base UI useRenderDialogRoot).

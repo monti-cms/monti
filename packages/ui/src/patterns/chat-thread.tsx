@@ -2,6 +2,7 @@ import { MessageScroller } from "@shadcn/react/message-scroller";
 import { ArrowDown, FileText, X } from "lucide-react";
 import { createContext, type ReactNode, useContext } from "react";
 import { Button, Icon } from "../foundation.ts";
+import { useUiMessages } from "../lib/i18n.tsx";
 import { focusRing } from "../lib/utils.ts";
 
 // shadcn/ui(base-nova) message-scroller · message · bubble · marker · attachment를 Monti 토큰으로 옮겼다.
@@ -37,15 +38,18 @@ const AnchorContext = createContext<string | undefined>(undefined);
  * 대화 칸. 좌우 여백 8px과 `ChatItem`의 4px이 더해져 글 · 카드 · 한 일이 모두 칸 끝에서 12px 줄에 선다. 보내기 칸(`FloatingPanel`
  * 바닥의 `px-3`)과 같은 줄이다. 놓인 칸을 다 채우고 제 안에서 스크롤하며, 아래로 멀어지면 `최신 메시지로` 버튼이 뜬다.
  */
-export function ChatThread({
-	autoScroll = true,
-	defaultScrollPosition = "end",
-	label = "대화",
-	anchorId,
-	column = false,
-	latestLabel = "최신 메시지로",
-	children,
-}: ChatThreadProps) {
+export function ChatThread(inputProps: ChatThreadProps) {
+	const uiText = useUiMessages();
+	const {
+		autoScroll = true,
+		defaultScrollPosition = "end",
+		label = uiText.conversation,
+		anchorId,
+		column = false,
+		latestLabel = uiText.latestMessage,
+		children,
+	} = inputProps;
+
 	return (
 		<AnchorContext.Provider value={anchorId}>
 			<MessageScroller.Provider autoScroll={autoScroll} defaultScrollPosition={defaultScrollPosition}>
@@ -170,7 +174,10 @@ export interface ChatQueuedProps {
  * AI가 일하는 동안 보낸 글. 사람의 말풍선 그대로 대화 끝에 서고, 아래에 `대기 중`이 붙는다.
  * AI가 지금 하는 일을 끝내고 읽으면 보통 글(ChatMessage)로 바뀐다.
  */
-export function ChatQueued({ children, onCancel, label = "대기 중", cancelLabel = "보내지 않기" }: ChatQueuedProps) {
+export function ChatQueued(inputProps: ChatQueuedProps) {
+	const uiText = useUiMessages();
+	const { children, onCancel, label = uiText.queued, cancelLabel = uiText.cancelSend } = inputProps;
+
 	return (
 		<div data-slot="message-queued" className="flex w-full min-w-0 flex-col items-end gap-1 text-ink text-type-body">
 			<div
@@ -253,14 +260,10 @@ export interface ChatAttachmentProps {
 }
 
 /** 대화에 붙인 파일 한 장. 올리는 상태를 `state`로 그대로 보이며, 따로 돌아가는 표시를 두지 않는다. */
-export function ChatAttachment({
-	title,
-	description,
-	state = "done",
-	icon,
-	onRemove,
-	removeLabel = "빼기",
-}: ChatAttachmentProps) {
+export function ChatAttachment(inputProps: ChatAttachmentProps) {
+	const uiText = useUiMessages();
+	const { title, description, state = "done", icon, onRemove, removeLabel = uiText.remove } = inputProps;
+
 	const busy = state === "uploading" || state === "processing";
 	return (
 		<div

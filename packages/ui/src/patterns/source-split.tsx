@@ -1,5 +1,6 @@
 import { type CSSProperties, type ReactNode, useEffect, useState } from "react";
 import { ScrollArea } from "../foundation.ts";
+import { useUiMessages } from "../lib/i18n.tsx";
 import { useDragSize } from "../lib/use-drag-size.ts";
 import { cn, focusRing } from "../lib/utils.ts";
 import { CORNER_CAPSULE, cornerSurface, isScrolled, useEditorCorners } from "./editor-corners.ts";
@@ -69,7 +70,9 @@ export function SourceSplit({
 	labels,
 	children,
 }: SourceSplitProps) {
-	const { resize: resizeLabel = "원문 칸 너비 조절", source: sourceName = "원문" } = labels ?? {};
+	const uiText = useUiMessages();
+
+	const { resize: resizeLabel = uiText.resizeSource, source: sourceName = uiText.source } = labels ?? {};
 	const [box, setBox] = useState<HTMLDivElement | null>(null);
 	const width = useWidth(box);
 	const [innerRatio, setInnerRatio] = useState(defaultRatio);

@@ -2,6 +2,7 @@ import { Popover as PopoverPrimitive } from "@base-ui/react/popover";
 import { ArrowUp, ChevronLeft, ChevronRight } from "lucide-react";
 import { type ReactNode, type RefObject, useId, useState } from "react";
 import { Button, DiffRemoved, Icon, MontiEyes, ThinkingIndicator } from "../foundation.ts";
+import { useUiMessages } from "../lib/i18n.tsx";
 import { isComposingKey } from "../lib/keyboard.ts";
 import { useOverlayHost } from "../lib/overlay-host.tsx";
 import { SurfaceProvider } from "../lib/surface.tsx";
@@ -31,6 +32,7 @@ export interface SuggestedTextProps {
  * 누르는 글은 번호 단추의 라벨이라 줄이 바뀌어도 본문처럼 흐르고, 키보드로는 번호 단추 하나에만 선다.
  */
 export function SuggestedText({ number, before, text, active = false, onOpen, ref }: SuggestedTextProps) {
+	const uiText = useUiMessages();
 	const id = useId();
 	return (
 		<label htmlFor={id} data-slot="suggested-text" data-active={active || undefined} className="cursor-pointer">
@@ -47,7 +49,7 @@ export function SuggestedText({ number, before, text, active = false, onOpen, re
 					id={id}
 					type="button"
 					data-slot="suggested-text-number"
-					aria-label={`제안 ${number} 보기`}
+					aria-label={uiText.suggestionNumber(number)}
 					aria-expanded={active}
 					aria-haspopup="dialog"
 					onClick={onOpen}
@@ -107,6 +109,7 @@ export function SuggestionCard({
 	anchorId,
 	children,
 }: SuggestionCardProps) {
+	const uiText = useUiMessages();
 	const host = useOverlayHost();
 	// 쓰던 글은 창을 닫았다 열어도 남게 여기에 두고(창을 닫으면 안의 칸은 사라진다), 제안이 바뀔 때만 비운다.
 	const [draft, setDraft] = useState("");
@@ -140,39 +143,39 @@ export function SuggestionCard({
 						className="data-open:fade-in-0 data-closed:fade-out-0 flex max-h-(--available-height) w-96 flex-col rounded-around-3 bg-frame p-3 font-sans text-ink shadow-float outline-hidden motion-safe:duration-100 motion-safe:data-closed:animate-out motion-safe:data-open:animate-in"
 					>
 						<PopoverPrimitive.Title className="sr-only">
-							제안 {index} / {total}
+							{uiText.proposal} {index} / {total}
 						</PopoverPrimitive.Title>
 						<header className="flex h-7 flex-none items-center gap-1">
 							<MontiEyes size="sm" />
 							{total > 1 ? (
 								<div className="ms-1 flex flex-none items-center">
-									<Button variant="quiet" size="sm" iconOnly aria-label="이전 제안" onClick={onPrevious}>
+									<Button variant="quiet" size="sm" iconOnly aria-label={uiText.previousProposal} onClick={onPrevious}>
 										<Icon icon={ChevronLeft} />
 									</Button>
 									<span className="px-1 text-ink-soft text-type-label tabular-nums">
 										{index} / {total}
 									</span>
-									<Button variant="quiet" size="sm" iconOnly aria-label="다음 제안" onClick={onNext}>
+									<Button variant="quiet" size="sm" iconOnly aria-label={uiText.nextProposal} onClick={onNext}>
 										<Icon icon={ChevronRight} />
 									</Button>
 								</div>
 							) : null}
 							<span className="flex-1" />
 							<Button variant="quiet" size="sm" onClick={firstClick(onReject)}>
-								거절
+								{uiText.reject}
 							</Button>
 							<Button variant="primary" size="sm" disabled={busy} onClick={firstClick(onAccept)}>
-								수락
+								{uiText.accept}
 							</Button>
 						</header>
 						{children || busy ? (
 							// 대화는 Monti 창과 같은 자리에 선다: 창 끝에서 12px.
 							<div className="-mx-3 flex max-h-80 min-h-0 flex-col">
-								<ChatThread label="이 제안의 대화" anchorId={anchorId}>
+								<ChatThread label={uiText.proposalChat} anchorId={anchorId}>
 									<SurfaceProvider value="frame">{children}</SurfaceProvider>
 									{busy ? (
 										<ChatItem messageId="suggestion-thinking">
-											<ThinkingIndicator label="생각하는 중" />
+											<ThinkingIndicator label={uiText.thinking} />
 										</ChatItem>
 									) : null}
 								</ChatThread>
@@ -199,8 +202,8 @@ export function SuggestionCard({
 											event.preventDefault();
 										}
 									}}
-									placeholder="이어서 부탁하기"
-									aria-label="이어서 부탁하기"
+									placeholder={uiText.followUp}
+									aria-label={uiText.followUp}
 									disabled={busy}
 									className="h-full min-w-0 flex-1 bg-transparent text-ink text-type-menu outline-none placeholder:text-ink-soft disabled:cursor-not-allowed"
 								/>
@@ -209,7 +212,7 @@ export function SuggestionCard({
 									variant="quiet"
 									size="xs"
 									iconOnly
-									aria-label="보내기"
+									aria-label={uiText.send}
 									disabled={busy || draft.trim() === ""}
 								>
 									<Icon icon={ArrowUp} size="sm" />

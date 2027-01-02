@@ -7,6 +7,7 @@ import {
 	useRef,
 	useState,
 } from "react";
+import { useUiMessages } from "../../lib/i18n.tsx";
 import { cn, focusRing } from "../../lib/utils.ts";
 import { useScrollViewport } from "./scroll-area.tsx";
 
@@ -219,20 +220,23 @@ export interface TableHeadProps extends Omit<Locked<"th">, "align" | "width">, C
 	resizeLabel?: string;
 }
 
-export function TableHead({
-	align,
-	compact,
-	grow,
-	interactive,
-	widthPercent,
-	onResizeStart,
-	onResize,
-	onResizeEnd,
-	onResetWidth,
-	resizeLabel = "열 너비 조절",
-	children,
-	...props
-}: TableHeadProps) {
+export function TableHead(inputProps: TableHeadProps) {
+	const uiText = useUiMessages();
+	const {
+		align,
+		compact,
+		grow,
+		interactive,
+		widthPercent,
+		onResizeStart,
+		onResize,
+		onResizeEnd,
+		onResetWidth,
+		resizeLabel = uiText.resizeColumn,
+		children,
+		...props
+	} = inputProps;
+
 	const headRef = useRef<HTMLTableCellElement>(null);
 	const [resizing, setResizing] = useState(false);
 
@@ -316,7 +320,7 @@ export function TableHead({
 					data-slot="table-resize-handle"
 					data-resizing={resizing || undefined}
 					aria-label={resizeLabel}
-					aria-roledescription="열 너비 조절 손잡이"
+					aria-roledescription={uiText.resizeColumnHandle}
 					draggable={false}
 					onPointerDown={startResize}
 					onKeyDown={resizeByKey}

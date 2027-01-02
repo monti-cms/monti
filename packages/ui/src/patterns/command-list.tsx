@@ -8,6 +8,7 @@ import {
 	useRef,
 	useState,
 } from "react";
+import { useUiMessages } from "../lib/i18n.tsx";
 import { cn } from "../lib/utils.ts";
 
 // 초점은 본문이나 입력칸에 둔 채 글쇠로 고르는 목록(슬래시 메뉴 · 링크할 글 찾기).
@@ -144,7 +145,10 @@ export function CommandListItem({ id, icon, label, hint, active = false, onSelec
 }
 
 /** 맞는 명령이 없을 때의 한 줄. 화면 읽기 프로그램에도 알린다. */
-export function CommandListEmpty({ children = "맞는 블록이 없어요" }: { children?: ReactNode }) {
+export function CommandListEmpty(inputProps: { children?: ReactNode }) {
+	const uiText = useUiMessages();
+	const { children = uiText.noMatchingBlocks } = inputProps;
+
 	const setEmpty = useContext(EmptyContext);
 	useLayoutEffect(() => {
 		setEmpty?.(true);

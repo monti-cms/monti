@@ -1,5 +1,6 @@
 import type { AnimationItem } from "lottie-web";
 import { type CSSProperties, type ReactNode, type RefObject, useEffect, useRef, useState } from "react";
+import { useUiMessages } from "../lib/i18n.tsx";
 import { useReducedMotion } from "../lib/use-reduced-motion.ts";
 import { cn } from "../lib/utils.ts";
 import { type BrandSize, fullBox, MontiEyes, type MontiEyesState, type MontiFullState, MontiLogo } from "./brand.tsx";
@@ -217,6 +218,7 @@ export interface ThinkingIndicatorProps {
  * 한 대화에 하나만 선다: 아직 한 일이 없으면 `생각하는 중`으로, 일을 시작하면 그 일의 줄(TraceLine `running`)로 같은 자리에서 바뀐다.
  */
 export function ThinkingIndicator({ label }: ThinkingIndicatorProps) {
+	const uiText = useUiMessages();
 	const container = useRef<HTMLSpanElement>(null);
 	const drawn = useLottie(container, EYES_FILES.working, true, undefined);
 	return (
@@ -231,7 +233,7 @@ export function ThinkingIndicator({ label }: ThinkingIndicatorProps) {
 				{drawn ? null : <MontiEyes size="sm" state="working" />}
 				<span ref={container} className={`absolute inset-0 ${LOTTIE_PRIMARY}`} />
 			</span>
-			{label ?? <span className="sr-only">생각하는 중</span>}
+			{label ?? <span className="sr-only">{uiText.thinking}</span>}
 		</output>
 	);
 }

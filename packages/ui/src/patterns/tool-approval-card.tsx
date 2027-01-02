@@ -2,6 +2,7 @@ import { Collapsible } from "@base-ui/react/collapsible";
 import { ArrowUpRight, Check, ChevronDown, X } from "lucide-react";
 import { type ReactNode, useId } from "react";
 import { Button, type ButtonVariant, Icon, MontiEyes } from "../foundation.ts";
+import { useUiMessages } from "../lib/i18n.tsx";
 import { useRaisedSurface } from "../lib/surface.tsx";
 import { focusRing } from "../lib/utils.ts";
 
@@ -47,24 +48,27 @@ export interface ToolApprovalCardProps {
 }
 
 /** 대화 속 승인 상자. 답하기 전에는 다 펼쳐 버튼을 세우고, 답한 뒤에는 한 줄로 접는다. */
-export function ToolApprovalCard({
-	title,
-	target,
-	children,
-	aside,
-	status = "pending",
-	approveLabel = "승인",
-	rejectLabel = "거절",
-	approvedLabel = "승인함",
-	rejectedLabel = "거절함",
-	disabled = false,
-	choice,
-	danger = false,
-	onApprove,
-	onReject,
-	onOpen,
-	openLabel = "보기",
-}: ToolApprovalCardProps) {
+export function ToolApprovalCard(inputProps: ToolApprovalCardProps) {
+	const uiText = useUiMessages();
+	const {
+		title,
+		target,
+		children,
+		aside,
+		status = "pending",
+		approveLabel = uiText.approve,
+		rejectLabel = uiText.reject,
+		approvedLabel = uiText.approved,
+		rejectedLabel = uiText.rejected,
+		disabled = false,
+		choice,
+		danger = false,
+		onApprove,
+		onReject,
+		onOpen,
+		openLabel = uiText.view,
+	} = inputProps;
+
 	const titleId = useId();
 	const { face, inner, divider } = useRaisedSurface();
 	const card = `rounded-around-3 text-ink ${face}`;

@@ -1,6 +1,7 @@
 import { Trash2 } from "lucide-react";
 import type { ReactNode } from "react";
 import { Button, ContextMenu, ContextMenuItem, Icon } from "../foundation.ts";
+import { useUiMessages } from "../lib/i18n.tsx";
 import { focusRing } from "../lib/utils.ts";
 
 // 지난 대화 목록. 에이전트 페이지의 옆 단과 Monti 창이 같이 쓴다. 한 줄이 대화 하나이고, 줄을 누르면 그 대화를 연다.
@@ -49,15 +50,18 @@ const AT_REST =
 	"group-has-data-[slot=button]/conversation:group-has-focus-visible/conversation:opacity-0 group-has-data-[slot=button]/conversation:group-hover/conversation:opacity-0 group-has-data-[slot=button]/conversation:group-data-popup-open/conversation:opacity-0 [@media(hover:none)]:group-has-data-[slot=button]/conversation:opacity-0";
 
 /** 대화 한 줄. */
-export function ConversationListItem({
-	title,
-	time,
-	selected = false,
-	onSelect,
-	onDelete,
-	deleteLabel = "삭제",
-	deleteDisabled = false,
-}: ConversationListItemProps) {
+export function ConversationListItem(inputProps: ConversationListItemProps) {
+	const uiText = useUiMessages();
+	const {
+		title,
+		time,
+		selected = false,
+		onSelect,
+		onDelete,
+		deleteLabel = uiText.delete,
+		deleteDisabled = false,
+	} = inputProps;
+
 	const row = (
 		<li data-slot="conversation-list-item" className="group/conversation relative flex">
 			<button
