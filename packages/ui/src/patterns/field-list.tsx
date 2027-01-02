@@ -8,7 +8,7 @@ import { cn, focusRing } from "../lib/utils.ts";
 // 손잡이는 상자 왼쪽 24px 여백에 선다.
 
 const REVEALED =
-	"opacity-0 group-focus-within/field-row:opacity-100 group-hover/field-row:opacity-100 group-has-data-popup-open/field-row:opacity-100 [@media(hover:none)]:opacity-100";
+	"interaction-reveal group-focus-within/field-row:opacity-100 group-hover/field-row:opacity-100 group-has-data-popup-open/field-row:opacity-100";
 
 /** 끌어 놓을 자리. 이 항목의 앞이나 뒤에 2px 선이 선다. */
 export type DropEdge = "before" | "after";

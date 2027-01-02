@@ -118,7 +118,7 @@ export function Popover({
 						data-size={size}
 						aria-label={title ? undefined : label}
 						data-monti-surface="popover"
-						className={`${POPUP[size]} data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2 data-open:fade-in-0 data-open:zoom-in-95 data-closed:fade-out-0 data-closed:zoom-out-95 flex max-h-[min(24rem,var(--available-height))] origin-(--transform-origin) flex-col overflow-y-auto bg-popover font-sans text-ink text-type-body shadow-float outline-hidden ease-out motion-safe:duration-100 motion-safe:data-closed:animate-out motion-safe:data-open:animate-in`}
+						className={`${POPUP[size]} popup-side-motion popup-quick-motion flex max-h-[min(24rem,var(--available-height))] origin-(--transform-origin) flex-col overflow-y-auto bg-popover font-sans text-ink text-type-body shadow-float outline-hidden`}
 					>
 						{title ? (
 							<PopoverPrimitive.Title data-slot="popover-title" className="font-semibold text-type-body">

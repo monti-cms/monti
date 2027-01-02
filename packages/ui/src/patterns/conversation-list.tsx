@@ -43,10 +43,10 @@ export interface ConversationListItemProps {
 
 /** 지우기 버튼은 평소 숨어 있다가 줄을 가리키거나 줄 안에 키보드 초점이 들어오면 보인다. 가리킬 수 없는 터치 화면에서는 늘 보인다. */
 const REVEALED =
-	"opacity-0 group-has-focus-visible/conversation:opacity-100 group-hover/conversation:opacity-100 group-data-popup-open/conversation:opacity-100 [@media(hover:none)]:opacity-100";
+	"interaction-reveal group-has-focus-visible/conversation:opacity-100 group-hover/conversation:opacity-100 group-data-popup-open/conversation:opacity-100";
 /** 시각은 지우기 버튼과 자리를 바꾼다. */
 const AT_REST =
-	"group-has-data-[slot=button]/conversation:group-has-focus-visible/conversation:opacity-0 group-has-data-[slot=button]/conversation:group-hover/conversation:opacity-0 group-has-data-[slot=button]/conversation:group-data-popup-open/conversation:opacity-0 [@media(hover:none)]:group-has-data-[slot=button]/conversation:opacity-0";
+	"interaction-yield group-has-focus-visible/conversation:opacity-0 group-hover/conversation:opacity-0 group-data-popup-open/conversation:opacity-0";
 
 /** 대화 한 줄. */
 export function ConversationListItem({
@@ -69,14 +69,14 @@ export function ConversationListItem({
 				<span className="min-w-0 flex-1 truncate">{title}</span>
 				{time ? (
 					<span
-						className={`flex-none font-normal text-ink-soft text-type-caption tabular-nums transition-opacity ${AT_REST}`}
+						className={`flex-none font-normal text-ink-soft text-type-caption tabular-nums ${onDelete ? `interaction-opacity-motion ${AT_REST}` : ""}`}
 					>
 						{time}
 					</span>
 				) : null}
 			</button>
 			{onDelete ? (
-				<span className={`absolute inset-y-0 end-1.5 flex items-center transition-opacity ${REVEALED}`}>
+				<span className={`interaction-opacity-motion absolute inset-y-0 end-1.5 flex items-center ${REVEALED}`}>
 					<Button
 						variant="quiet"
 						size="xs"

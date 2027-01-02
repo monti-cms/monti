@@ -1,5 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, fn, screen, waitFor } from "storybook/test";
+import { tap, withTouchOnly } from "../../.storybook/gesture-client.ts";
 import { ConversationList, ConversationListItem } from "./conversation-list.tsx";
 
 const meta = {
@@ -60,5 +61,30 @@ export const RightClick: Story = {
 		await userEvent.click(await screen.findByRole("menuitem", { name: "삭제" }));
 		await expect(args.onDelete).toHaveBeenCalledOnce();
 		await expect(args.onSelect).not.toHaveBeenCalled();
+	},
+};
+
+export const TouchDelete: Story = {
+	name: "터치에서 삭제 단추만 드러나고 삭제가 없는 대화는 시간을 유지한다",
+	render: (args) => (
+		<ConversationList label="지난 대화">
+			<ConversationListItem {...args} />
+			<ConversationListItem title="읽기 전용 대화" time="어제" onSelect={fn()} />
+		</ConversationList>
+	),
+	play: async ({ args, canvas }) => {
+		if (import.meta.env.MODE !== "test") return;
+		await withTouchOnly(async () => {
+			const remove = canvas.getByRole("button", { name: "요약 두 문장으로 줄이기 삭제" });
+			const control = remove.parentElement as HTMLElement;
+			const time = canvas.getByText("3시간 전");
+			const other = canvas.getByText("어제");
+			expect([control, time, other].map((element) => getComputedStyle(element).opacity)).toEqual(["1", "0", "1"]);
+			expect(matchMedia("(prefers-reduced-motion: reduce)").matches).toBe(true);
+			expect([control, time].map((element) => getComputedStyle(element).transitionDuration)).toEqual(["0s", "0s"]);
+			await tap(remove);
+			expect(args.onDelete).toHaveBeenCalledOnce();
+			expect(args.onSelect).not.toHaveBeenCalled();
+		});
 	},
 };

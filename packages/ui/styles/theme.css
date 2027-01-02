@@ -259,7 +259,7 @@
  * 바탕 규칙: 흰 판(block)이 0칸이고, 나머지 바탕과 상태는 '흰 판 + n칸'에 놓인다. 한 칸은 밝게 4, 어둡게 5(밝기 x 100)다.
  * 밝게는 어두워지는 쪽, 어둡게는 밝아지는 쪽으로 센다. 떠 있는 판은 밝게 0칸(그림자로 뜬다), 어둡게 2칸이다.
  *   틀(frame) 1칸 · 놓인 판 위의 칸(fill) 그 판 + 1칸 · 칸보다 한 단계 짙은 면(fill-hover, 스위치 · 조절 홈) 그 판 + 2칸
- *   고른 것(selected) 틀 + 1칸 · 선(line) 2칸 · 흐린 선(line-soft) 1칸 · 표 마우스 올림(row-hover) 2칸
+ *   고른 것(selected) 틀 + 1칸 · 선(line) 2칸 · 흐린 선(line-soft) 1칸 · 표 마우스 올림(row-hover) 2칸. 어두운 떠 있는 판의 선은 그 판과 같은 색이 되지 않도록 1칸으로 선다.
  * 마우스 올림 · 누름은 색이 아니라 바탕 위에 덮는 반투명한 색이다(아래 `state-layer`). 표 줄만 제 색(row-hover)을 쓴다.
  * 글자 규칙: 흐린 글자(ink-soft)는 가만히 있는 모든 칸 위에서 대비 4.5 이상, 진한 선(line-strong)은 흰 판 위에서 3 이상.
  * 이 규칙은 scripts/check-colors.mjs가 검사한다.
@@ -337,7 +337,10 @@
 	--monti-ink: var(--monti-navy-26);
 	--monti-ink-soft: var(--monti-slate-48);
 	/* 선 (line-strong은 체크칸 테두리 같은 글자 아닌 것과, 지우자고 해 취소선을 그은 글에만) */
-	--monti-line: var(--monti-sand-92);
+	/* 테마의 선과 떠 있는 판의 선을 한 번 정해 그 판 안의 별도 면에서도 되찾는다. */
+	--monti-line-at-theme: var(--monti-sand-92);
+	--monti-line-on-popup: var(--monti-line-at-theme);
+	--monti-line: var(--monti-line-at-theme);
 	--monti-line-soft: var(--monti-sand-96);
 	--monti-line-strong: var(--monti-slate-65);
 	/* 고른 것 (사이드바 메뉴, 눌린 토글) */
@@ -397,6 +400,8 @@
 	--monti-ink-soft: var(--monti-slate-77);
 	--monti-focus: var(--monti-ink);
 	--monti-line: var(--monti-navy-34);
+	--monti-line-at-theme: var(--monti-line);
+	--monti-line-on-popup: var(--monti-line-soft);
 	--monti-line-soft: var(--monti-navy-29);
 	--monti-line-strong: var(--monti-slate-65);
 	--monti-selected: var(--monti-navy-34);
@@ -437,6 +442,7 @@
 
 /* 어둡게: 떠 있는 판(popover) 위의 칸 */
 :where(.dark, [data-theme="dark"]) [data-monti-surface="popover"] {
+	--monti-line: var(--monti-line-on-popup);
 	--monti-fill: var(--monti-navy-39);
 	--monti-fill-hover: var(--monti-navy-44);
 }
@@ -445,6 +451,13 @@
 :where(.dark, [data-theme="dark"]) [data-monti-surface="frame"] {
 	--monti-fill: var(--monti-navy-34);
 	--monti-fill-hover: var(--monti-navy-39);
+}
+
+/* 떠 있는 판 안 별도 면의 선은 그 테마의 선으로 되돌린다. 반대로 뒤집힌 판도 자기 테마의 선을 유지한다. */
+:where(.dark, [data-theme="dark"])
+	[data-monti-surface="popover"]
+	:is([data-monti-surface="block"], [data-monti-surface="frame"]) {
+	--monti-line: var(--monti-line-at-theme);
 }
 
 /*
@@ -769,4 +782,38 @@
 	@media (prefers-reduced-motion: reduce) {
 		animation: monti-delayed-reveal 1ms step-end 150ms both;
 	}
+}
+
+/* 팝업의 공통 진입·퇴장 모션. 앵커 방향·크기·순수 페이드와 기존 길이는 구분한다. */
+@utility popup-fade-motion {
+	@apply data-open:fade-in-0 data-closed:fade-out-0 motion-safe:data-open:animate-in motion-safe:data-closed:animate-out;
+}
+@utility popup-scale-motion {
+	@apply popup-fade-motion data-open:zoom-in-95 data-closed:zoom-out-95;
+}
+@utility popup-side-motion {
+	@apply popup-scale-motion data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2;
+}
+@utility popup-quick-motion {
+	@apply motion-safe:duration-100 ease-out;
+}
+/* 조작부는 가리킬 수 없는 터치 환경에서 늘 보인다. 초점·열린 메뉴·선택 상태는 부품이 정한다. */
+@utility interaction-reveal {
+	@apply opacity-0 [@media(hover:none)]:opacity-100 pointer-coarse:opacity-100;
+}
+@utility interaction-yield {
+	@apply opacity-100 [@media(hover:none)]:opacity-0 pointer-coarse:opacity-0;
+}
+/* 글 위로 조작부가 늘 드러나는 터치 카드: 가장 큰 도구 막대와 여백만큼 첫 줄을 아래에 둔다. */
+@utility interaction-overlay-clearance {
+	@apply [@media(hover:none)]:pt-12 pointer-coarse:pt-12;
+}
+@utility interaction-opacity-motion {
+	@apply motion-safe:transition-opacity motion-safe:duration-150;
+}
+@utility tile-control-reveal {
+	@apply interaction-reveal group-focus-within/tile:opacity-100 group-hover/tile:opacity-100 group-data-[popup-open]/tile:opacity-100;
+}
+@utility collapse-height-motion {
+	@apply motion-safe:transition-[height] motion-safe:duration-200;
 }

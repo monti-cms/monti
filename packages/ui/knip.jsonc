@@ -1,6 +1,13 @@
 {
 	"$schema": "https://unpkg.com/knip@6/schema.json",
-	"entry": ["src/index.ts", "src/**/*.stories.tsx", ".storybook/{main,preview}.{ts,tsx}"],
+	"entry": [
+		"src/index.ts",
+		"src/**/*.stories.tsx",
+		".storybook/{main,preview}.{ts,tsx}",
+		// 관리자·인박스 브라우저 테스트도 가져오는 공용 테스트 진입점.
+		".storybook/gesture-client.ts",
+		".storybook/gesture-input.ts"
+	],
 	"project": ["src/**/*.{ts,tsx}", ".storybook/**/*.{ts,tsx}"],
 	"include": ["files", "exports", "nsExports", "types", "nsTypes", "enumMembers", "duplicates"]
 }

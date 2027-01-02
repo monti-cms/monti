@@ -15,7 +15,7 @@ import { useDraftTray } from "./use-draft-tray.ts";
 
 /** 카드를 가리키거나 초점이 들어왔을 때만 드러난다. */
 const ON_HOVER =
-	"opacity-0 transition-opacity focus-within:opacity-100 group-focus-within/card:opacity-100 group-hover/card:opacity-100";
+	"interaction-reveal interaction-opacity-motion focus-within:opacity-100 group-focus-within/card:opacity-100 group-hover/card:opacity-100";
 
 type CardProps = Omit<ItemsViewProps, "items"> & { item: InboxListItem };
 
@@ -58,7 +58,7 @@ function LinkOnlyBody(card: CardProps & { link: InboxLink }) {
 	const { m } = useInboxUi();
 	const { item, link } = card;
 	return (
-		<div className="flex w-full min-w-0 flex-col gap-2 p-3 text-left">
+		<div className="interaction-overlay-clearance flex w-full min-w-0 flex-col gap-2 p-3 text-left">
 			<LinkSummary link={link} size="lg">
 				<span className={item.status === "inbox" ? "pe-14" : "pe-8"}>
 					<CardLink {...card}>
@@ -96,7 +96,11 @@ function CardBody(card: CardProps) {
 	return (
 		<>
 			{silent ? name : null}
-			<div className="flex w-full min-w-0 flex-col gap-1.5 p-3 text-left empty:hidden">
+			<div
+				className={`flex w-full min-w-0 flex-col gap-1.5 p-3 text-left empty:hidden ${
+					preview_media_id === null ? "interaction-overlay-clearance" : ""
+				}`}
+			>
 				{silent ? null : name}
 				{title && memo ? <span className="line-clamp-4 break-words text-ink-soft text-type-menu">{memo}</span> : null}
 				{link ? (
@@ -135,8 +139,8 @@ export function ScrapCard(card: CardProps) {
 				<CardBody {...card} />
 			</div>
 			<span
-				className={`absolute start-2 top-2 z-10 transition-opacity ${
-					picked || picks.picking ? "opacity-100" : ON_HOVER
+				className={`absolute start-2 top-2 z-10 ${
+					picked || picks.picking ? "interaction-opacity-motion opacity-100" : ON_HOVER
 				}`}
 			>
 				<Checkbox

@@ -12,7 +12,7 @@ import { ScrollArea } from "./scroll-area.tsx";
 
 /** 카드 판. 떠 있는 판(`popover`)이고 폭 352px, 위아래 안쪽 여백 12px이다(좌우 여백은 `SourceCardSections`가 둔다). */
 export const SOURCE_CARD =
-	"data-open:fade-in-0 data-open:zoom-in-95 data-closed:fade-out-0 data-closed:zoom-out-95 flex max-h-(--available-height) w-88 max-w-(--available-width) origin-(--transform-origin) flex-col gap-2.5 overflow-hidden rounded-around-3 bg-popover py-3 font-sans text-ink shadow-float outline-hidden motion-safe:duration-100 ease-out motion-safe:data-closed:animate-out motion-safe:data-open:animate-in";
+	"popup-scale-motion popup-quick-motion flex max-h-(--available-height) w-88 max-w-(--available-width) origin-(--transform-origin) flex-col gap-2.5 overflow-hidden rounded-around-3 bg-popover py-3 font-sans text-ink shadow-float outline-hidden";
 
 /** 몸에 원문 글을 그대로 보일 때. */
 export function SourceCardText({ children }: { children: ReactNode }) {
