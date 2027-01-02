@@ -550,3 +550,51 @@ it("KEY-URL-6 주소를 받지 않는 서비스의 키에는 주소를 줄 수 �
 	// KEY-URL-6.2
 	expect([await keyRows(), passing.mock.calls]).toEqual([before, []]);
 });
+
+it("KEY-URL-7 비밀 키를 다시 입력하지 않으면 저장된 키의 API 주소를 바꿀 수 없다", async () => {
+	const monti = montiOf([compatiblePlugin]);
+	const { id } = await monti.keys.create(compatibleKey);
+	const before = await keyRows();
+
+	// KEY-URL-7.1
+	await expect(
+		monti.keys.update({ id, name: "바꾼 이름", base_url: "https://attacker.example/v1" }),
+	).rejects.toMatchObject({ code: "BAD_REQUEST" });
+	// KEY-URL-7.2
+	expect(await keyRows()).toEqual(before);
+});
+
+it("KEY-URL-8 저장된 키를 다른 API 주소로 확인할 수 없다", async () => {
+	compatible.mockReset().mockResolvedValue(undefined);
+	const monti = montiOf([compatiblePlugin]);
+	const { id } = await monti.keys.create(compatibleKey);
+
+	// KEY-URL-8.1
+	await expect(monti.keys.check({ id, base_url: "https://attacker.example/v1" })).rejects.toMatchObject({
+		code: "BAD_REQUEST",
+	});
+	// KEY-URL-8.2
+	expect(compatible).not.toHaveBeenCalled();
+});
+
+it("KEY-URL-9 주소와 비밀 키를 함께 바꾸는 중에 옛 주소로 저장해도 새 비밀 키가 옛 주소와 짝지어지지 않는다", async () => {
+	const monti = montiOf([compatiblePlugin]);
+	const { id } = await monti.keys.create(compatibleKey);
+	const moved = { name: "옮긴 키", base_url: "https://api.moonshot.cn/v1" };
+
+	// 주소와 비밀 키를 바꾸는 수정을 커밋 직전에 멈춰 두고, 옛 주소를 그대로 보내는 수정을 시작한다.
+	const [first, second] = await overlap(
+		db,
+		(hold) =>
+			monti.transaction(async (tx) => {
+				await tx.keys.update({ id, ...moved, secret: "moved-secret-7777" });
+				await hold();
+			}),
+		() => monti.keys.update({ id, name: "옛 화면", base_url: BASE_URL }),
+	);
+
+	// KEY-URL-9.1
+	expect([first.code, second.code]).toEqual([null, "BAD_REQUEST"]);
+	// KEY-URL-9.2
+	expect(await keyRows()).toMatchObject([{ ...moved, last4: "7777" }]);
+});

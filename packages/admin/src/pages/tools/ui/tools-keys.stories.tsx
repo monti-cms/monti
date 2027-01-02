@@ -847,6 +847,49 @@ export const AdmTls39: Story = {
 	},
 };
 
+export const AdmTls42: Story = {
+	name: "ADM-TLS-42 저장된 키의 Base URL만 바꾸고 비밀 키를 비워 두면 확인도 저장도 하지 않고 비밀 키 칸에 안내한다",
+	render: () => <RecordingHost items={[kimiKey()]} />,
+	play: async ({ canvas }) => {
+		const dialog = await openEditKeyDialog(canvas, "Kimi 작업용");
+		const baseUrl = within(dialog).getByLabelText("Base URL");
+		const secret = within(dialog).getByLabelText("비밀 키");
+		for (const name of ["연결 확인", "저장"]) {
+			await userEvent.clear(baseUrl);
+			await userEvent.type(baseUrl, "https://attacker.example/v1");
+			await userEvent.click(within(dialog).getByRole("button", { name }));
+			// ADM-TLS-42.1
+			expect(secret).toHaveAccessibleDescription("Base URL을 바꾸려면 비밀 키도 함께 입력해 주세요.");
+			await waitFor(() => {
+				// ADM-TLS-42.2
+				expect(secret).toHaveFocus();
+			});
+		}
+		// ADM-TLS-42.3
+		expect(baseUrlCalls.current).toEqual({ checks: [], creates: [], updates: [] });
+		await userEvent.clear(baseUrl);
+		await userEvent.type(baseUrl, KIMI_URL);
+		// ADM-TLS-42.4
+		expect(secret).not.toHaveAccessibleDescription();
+	},
+};
+
+export const AdmTls43: Story = {
+	name: "ADM-TLS-43 API 주소가 있는 키도 Base URL을 그대로 두면 비밀 키 없이 이름을 바꾼다",
+	render: () => <RecordingHost items={[kimiKey()]} />,
+	play: async ({ canvas }) => {
+		const dialog = await openEditKeyDialog(canvas, "Kimi 작업용");
+		const name = within(dialog).getByLabelText("이름");
+		await userEvent.clear(name);
+		await userEvent.type(name, "Kimi 번역용");
+		await userEvent.click(within(dialog).getByRole("button", { name: "저장" }));
+		await waitFor(() => {
+			// ADM-TLS-43.1
+			expect(baseUrlCalls.current.updates).toEqual([{ id: "k-kimi", name: "Kimi 번역용" }]);
+		});
+	},
+};
+
 export const AdmTls40: Story = {
 	name: "ADM-TLS-40 키가 없는 플러그인은 안내와 키 등록 버튼 한 줄만 보이고 서비스가 하나면 공급자를 고르지 않는다",
 	render: () => {
