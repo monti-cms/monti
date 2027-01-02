@@ -77,3 +77,20 @@ export function normalizeKeyBaseUrl(value: string): string | undefined {
 	const normalized = url.href.replace(/\/+$/, "");
 	return url.port === "0" || normalized.length > MAX_KEY_BASE_URL_LENGTH ? undefined : normalized;
 }
+
+/** 코어에서 방문자에게 보이는 콘텐츠·구조를 바꿀 수 있는 작업. 그 밖의 리소스는 호출자가 정책을 결정한다. */
+export function changesPublicContent({ operation, input }: { operation: string; input: unknown }): boolean | undefined {
+	if (operation === "entries.update") return Object(input).folder_id !== undefined;
+	const resource = operation.split(".")[0];
+	if (!["entries", "folders", "media", "trash", "schema", "config"].includes(resource)) return undefined;
+	return !CONTENT_ADMIN_ONLY.has(operation);
+}
+
+const CONTENT_ADMIN_ONLY = new Set([
+	"entries.create",
+	"entries.duplicate",
+	"entries.addLocale",
+	"folders.create",
+	"folders.update",
+	"media.create",
+]);

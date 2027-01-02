@@ -1,4 +1,5 @@
 import { type OperationSpec, specOf } from "@monti-cms/core";
+import { changesPublicContent } from "@monti-cms/core/rules";
 import { withMonti } from "../boot/connect";
 import { loadEnv } from "../boot/env";
 import type { LoadedProject } from "../migrate/runner";
@@ -58,10 +59,25 @@ async function execute(spec: OperationSpec, project: LoadedProject, parsed: Pars
 	const built = await buildOperationInput(spec, parsed.input, parsed.flags, io.readStdin);
 	const input = io.isTTY ? await withSecrets(spec, built, io.promptSecret) : built;
 	const env = loadEnv(io.cwd, io.env);
-	const output = await withMonti({ project, env }, ({ monti }) =>
-		parsed.dryRun ? monti.dryRun((tx) => call(tx, spec.name, input)) : call(monti, spec.name, input),
-	);
+	let changed = false;
+	let unsubscribe: (() => void) | undefined;
+	const output = await withMonti({ project, env }, ({ monti }) => {
+		if (parsed.dryRun) return monti.dryRun((tx) => call(tx, spec.name, input));
+		const coreWrites = new Set(
+			specOf()
+				.filter(({ kind }) => kind === "write")
+				.map(({ name }) => name),
+		);
+		unsubscribe = monti.onEvent((event) => {
+			if (coreWrites.has(event.operation) && changesPublicContent(event) === true) changed = true;
+		});
+		return call(monti, spec.name, input);
+	}).finally(() => unsubscribe?.());
 	writeJson(io, output);
+	if (changed)
+		io.stderr(
+			"안내: CLI는 실행 중인 사이트의 캐시를 자동으로 재검증하지 않는다. 캐시된 공개 페이지는 사이트에서 별도로 재검증해야 한다.\n",
+		);
 }
 
 /**

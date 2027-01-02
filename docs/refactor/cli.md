@@ -74,7 +74,7 @@ monti <command> [options]
 
 ### 4.3 출력과 종료 코드
 - **표준 출력 (`stdout`)**: 성공 시 순수 JSON을 출력한다(`--help`·`-h`·인자 없는 실행·`monti migrate --help`는 표준 CLI 관례대로 도움말을, `--version`·`-v`는 버전 문자열을 `stdout`에 출력). 반환값이 없는 명령(`keys.delete`, `session.delete`, `clean-files`, 변경 없는 `migrate generate` 등)은 `null`을 출력하고, `config.get`처럼 직렬화할 수 없는 값(함수·순환 참조)이 섞인 객체는 조상 경로 순환 참조만 안전하게 끊어 직렬화 가능한 중첩 값을 보존하며 출력한다.
-- **표준 오류 (`stderr`)**: 오류 메시지(코어 `ErrorCode` 5종이면 `[코드] 메시지`, 그 외 DB·파일·CLI 오류는 일반 메시지), `migrate up` 대상 DB 정보(host·DB 이름, 비밀번호 제외), `migrate generate` 변경 없음 안내를 출력한다.
+- **표준 오류 (`stderr`)**: 오류 메시지(코어 `ErrorCode` 5종이면 `[코드] 메시지`, 그 외 DB·파일·CLI 오류는 일반 메시지), `migrate up` 대상 DB 정보(host·DB 이름, 비밀번호 제외), `migrate generate` 변경 없음 안내를 출력한다. 범용 Operation 실행기는 그 CLI 엔진에서 커밋된 이벤트를 구독하고, 기존 Next 기본 재검증 규칙 가운데 코어 공개 콘텐츠·구조 변경 판정을 공유한다. 플러그인이 새 리소스나 기존 리소스에 더한 작업은 코어 명세와 대조하여 추측하지 않되, 플러그인이 실제 호출해 커밋된 코어 변경은 센다. 성공한 CLI 실행이 그런 이벤트를 한 번 이상 내면 stderr에 실행 중인 사이트 캐시를 자동 재검증하지 않는다는 별도 안내 한 줄을 출력한다. stdout/종료 코드는 기존과 같고, dry-run·실패·초안만 수정·읽기에는 안내하지 않는다. CLI가 사이트 서버·플러그인의 캐시 처리 여부를 확인하거나 교차 프로세스 재검증을 수행하지 않는다.
 - **오류 판별**: 플러그인·로더 경계에서 안전한 판별을 위해 `instanceof` 대신 오류 객체의 `code` 속성이 코어의 `ErrorCode` 집합(`BAD_REQUEST`, `NOT_FOUND`, `CONFLICT`, `FORBIDDEN`, `UNAUTHORIZED`)에 속하는지로 `MontiError`를 판별한다.
 - **종료 코드**:
   - `0`: 성공
