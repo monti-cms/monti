@@ -546,3 +546,16 @@
   - `KEY-URL-9.2` `api_keys`의 행에 새 `base_url`과 새 `secret`의 `last4`가 들어 있다
 
 </details>
+
+<details>
+<summary><strong><code>KEY-URL-10</code></strong> 서버와 브라우저가 같은 공개 IP 분류 및 키 주소 정리 규칙을 사용한다</summary>
+
+- **전제**: IPv4·IPv6의 허용·거절 대역과 대역 경계 양옆의 주소, 형식이 잘못된 IP 문자열, 정상 및 거절 대상 API 주소가 있다.
+- **행동**: 브라우저에서도 가져올 수 있는 `@monti-cms/core/rules`의 `isPublicIpLiteral`과 `normalizeKeyBaseUrl`로 각각 판정한다.
+- **결과**:
+  - `KEY-URL-10.1` IPv4는 기존 특수 목적·예약 대역을 제외한 주소만, IPv6는 `2000::/3`에서 `2001::/23`, `2001:db8::/32`, `2002::/16`, `3fff::/20`을 제외한 주소만 참이다. 각 대역의 경계 포함 여부도 같다.
+  - `KEY-URL-10.2` IP가 아닌 이름·잘못된 숫자·비표준 IPv4 표기·대괄호 또는 scope가 붙은 IP 문자열은 거짓이다. 콜론 압축 및 IPv4를 포함한 올바른 IPv6 표기는 그 실제 IPv6 대역으로 판정한다.
+  - `KEY-URL-10.3` 정상 키 주소는 기존처럼 앞뒤 공백과 끝의 `/`를 떼어 정리되며, 다시 정리해도 같은 주소이다.
+  - `KEY-URL-10.4` 허용하지 않는 스킴·자격 증명·쿼리·해시·비공개 호스트(`localhost`, `*.localhost`, `*.local` 포함)·포트 0·2,048자 초과 주소는 `undefined`이다.
+
+</details>

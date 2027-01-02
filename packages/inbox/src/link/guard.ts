@@ -1,4 +1,5 @@
-import { BlockList, isIP } from "node:net";
+import { isIP } from "node:net";
+import { isPublicIpLiteral } from "@monti-cms/core/rules";
 
 /** 주소에 담을 수 있는 최대 글자 수. */
 export const MAX_URL_LENGTH = 2048;
@@ -15,51 +16,9 @@ export function isHttpUrl(url: string): boolean {
 	return url.length <= MAX_URL_LENGTH && !hasControl(url) && /^https?:\/\//i.test(url) && URL.canParse(url);
 }
 
-/** 공개 인터넷의 서버가 쓰지 않는 IPv4 대역(IANA 특수 목적 주소): 사설망·루프백·링크 로컬·CGNAT·문서용·멀티캐스트·예약. */
-const RESERVED_IPV4: readonly [network: string, prefix: number][] = [
-	["0.0.0.0", 8],
-	["10.0.0.0", 8],
-	["100.64.0.0", 10],
-	["127.0.0.0", 8],
-	["169.254.0.0", 16],
-	["172.16.0.0", 12],
-	["192.0.0.0", 24],
-	["192.0.2.0", 24],
-	["192.88.99.0", 24],
-	["192.168.0.0", 16],
-	["198.18.0.0", 15],
-	["198.51.100.0", 24],
-	["203.0.113.0", 24],
-	["224.0.0.0", 4],
-	["240.0.0.0", 4],
-];
-
-/**
- * 공개 유니캐스트(`2000::/3`) 가운데 막는 대역: 특수 목적(Teredo 포함)과 6to4, 문서용. 다른 IPv6 대역은 모두 막으므로 루프백·사설망·
- * 링크 로컬·멀티캐스트와 IPv4를 품은 주소(`::ffff:0:0/96`, `64:ff9b::/96`)는 여기에 적지 않는다.
- */
-const RESERVED_IPV6: readonly [network: string, prefix: number][] = [
-	["2001::", 23],
-	["2001:db8::", 32],
-	["2002::", 16],
-	["3fff::", 20],
-];
-
-function blockListOf(ranges: readonly [string, number][], family: "ipv4" | "ipv6"): BlockList {
-	const list = new BlockList();
-	for (const [network, prefix] of ranges) list.addSubnet(network, prefix, family);
-	return list;
-}
-
-const reservedIpv4 = blockListOf(RESERVED_IPV4, "ipv4");
-const reservedIpv6 = blockListOf(RESERVED_IPV6, "ipv6");
-const globalIpv6 = blockListOf([["2000::", 3]], "ipv6");
-
-/** 공개 인터넷의 IP인지. IP가 아닌 글자도 거절한다. */
+/** Node가 검증한 IP의 scope만 숫자 분류에서 제외한다. 실제 접속 주소는 바꾸지 않는다. */
 function isPublicIp(address: string): boolean {
-	if (isIP(address) === 4) return !reservedIpv4.check(address, "ipv4");
-	if (isIP(address) !== 6) return false;
-	return globalIpv6.check(address, "ipv6") && !reservedIpv6.check(address, "ipv6");
+	return isIP(address) !== 0 && isPublicIpLiteral(address.split("%", 1)[0]);
 }
 
 /** 이름을 IP로 바꾸는 DNS 조회. */

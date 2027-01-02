@@ -214,6 +214,7 @@ export interface MontiConfig {
   - `keys.create`와 `keys.check({ service, secret })`는 `base_url`이 있어야 한다. `keys.update`에서 생략하면 저장된 주소를 그대로 두고, 빈 값으로 비울 수는 없다. `keys.check({ id })`는 저장된 주소로만 확인하고, `base_url`을 함께 주면 `BAD_REQUEST`다.
   - **저장된 비밀값은 저장된 주소로만 나간다**: `keys.update`에서 정리한 `base_url`이 저장된 주소와 다르면 `secret`도 새로 받아야 하며, 없으면 `BAD_REQUEST`다. 그렇지 않으면 로그인한 세션(XSS 포함)이 저장된 키의 주소를 자기 서버로 돌려 비밀값 원문을 받아 낼 수 있다. 주소가 같으면 `secret` 없이 이름을 바꿀 수 있다. 견주기 전에 키 행을 잠가, 겹친 수정이 새 비밀값을 옛 주소와 짝짓지 못하게 한다.
   - 주소는 앞뒤 공백과 끝의 `/`를 떼어 저장한다. 자격 증명·쿼리·해시가 없는 `https:` 주소여야 하고, 루프백·사설망·링크 로컬·CGNAT·메타데이터 같은 공개 인터넷이 아닌 IP(IPv4를 품은 IPv6 포함)와 `localhost`·`*.localhost`·`*.local`은 `BAD_REQUEST`다. 포트 `0`과, 정리한 주소가 2,048자를 넘는 것도 `BAD_REQUEST`다(한글 경로는 정리하면 `%` 표기로 길어지므로 적은 길이만 보지 않는다). 호스트 이름이 가리키는 IP는 core가 보지 않으므로, 요청을 보내는 플러그인이 연결할 때 확인한다([ai.md](ai.md) 4.1절).
+  - **공개 주소 분류의 소유자**: `@monti-cms/core/rules`(`src/rules.ts`)는 외부·서버 코드 import가 없는 브라우저 안전 서브패스이며 `isPublicIpLiteral(address: string): boolean`과 `normalizeKeyBaseUrl(value: string): string | undefined`만 공개한다. IP 분류는 DNS를 조회하지 않고 scope·대괄호 없는 엄격한 실제 IP 리터럴을 판정한다. IPv4 기존 제외 대역은 `0/8`, `10/8`, `100.64/10`, `127/8`, `169.254/16`, `172.16/12`, `192.0.0/24`, `192.0.2/24`, `192.88.99/24`, `192.168/16`, `198.18/15`, `198.51.100/24`, `203.0.113/24`, `224/4`, `240/4`(생략된 옥텟은 0)이다. IPv6는 `2000::/3`만 후보로 두고 `2001::/23`, `2001:db8::/32`, `2002::/16`, `3fff::/20`을 제외한다. IPv6 scope는 서버가 Node의 기존 IP 검사로 유효성을 확인한 경우에만 숫자 대역 판정에서 분리하며 실제 DNS 결과나 연결 주소는 바꾸지 않는다. Core 키 저장·관리자 키 입력은 `normalizeKeyBaseUrl` 하나를 사용하고, AI·inbox의 실제 연결 전 IP 판정도 같은 규칙을 사용한다. URL/DNS/인증서·리다이렉트 정책은 각 연결 경로에 남기므로 이 함수의 결과만으로 네트워크 접속을 허용하지 않는다.
   - `baseUrl: true`가 아닌 서비스에 `base_url`을 주면 `BAD_REQUEST`다. 공식 주소가 정해진 서비스의 키를 다른 서버로 보낼 길을 두지 않는다.
 - **저장된 키의 서비스 바꾸기**: `keys.update`에 저장된 것과 다른 `service`를 주면 키를 그 서비스로 옮긴다. 저장된 비밀값이 다른 공급자로 나가지 않도록 `secret`도 새로 받아야 하며, 없으면 `BAD_REQUEST`다. 등록되지 않은 서비스도 `BAD_REQUEST`다. 주소는 새 키를 만들 때와 같아, `baseUrl: true`인 서비스로 옮기면 `base_url`이 있어야 하고, 아니면 `base_url`을 줄 수 없으며 저장된 주소를 `null`로 비운다. 견주기 전에 같은 행 잠금을 잡는다. `service`를 생략하거나 저장된 것과 같게 주면 서비스는 그대로다.
 - **마이그레이션(`migrations`)**: DB 준비 함수 `migrateMonti({ db, schema, config })`가 core(`"@monti-cms/core"`) 먼저, 그다음 플러그인(`plugin.name`) 순서로 한 번씩 실행하고 `migrations` 테이블(`(source, name)`)에 기록한다(`config.dev === true`이면 현재 DB 스키마 기준으로 컬렉션 테이블까지 동기화). 동시 `migrate`·`migrateMonti` 호출은 직렬화해 각 단계가 한 번만 실행되게 하며, 한 배열에 이름이 같은 단계가 중복되면 실행 전에 거절한다. `startMonti`는 DB를 변경하지 않고 스키마 검사와 엔진 조립만 수행한다.
@@ -453,6 +454,7 @@ erDiagram
 ```text
 packages/core/src/
 ├── index.ts                    [함수] 엔진·리소스·플러그인 조립, 공개 export
+├── rules.ts                    층 0: 브라우저 안전 공개 주소 순수 규칙, import 없음
 │
 ├── rich-text/                  층 0: 아무것도 import하지 않는다
 │   ├── types.ts                [타입] Doc, Block, BlockDefinition, MarkDefinition
@@ -487,7 +489,7 @@ packages/core/src/
 ```
 
 **코드 규칙**
-1. **단방향 층 구조**: `rich-text/` → `db/` → `engine/` → `resources/` → `index.ts`.
+1. **단방향 층 구조**: `rich-text/` → `db/` → `engine/` → `resources/` → `index.ts`. `rules.ts`는 별도의 최하위 순수 규칙 입구로 다른 모듈을 import하지 않으며 키 리소스와 외부 패키지가 사용할 수 있다.
 2. **타입 분리**: `db/`·`rich-text/`·`engine/`에는 타입만 담긴 `types.ts`를 하나씩 둔다.
 3. **용어 통일**: `schema`는 사용자 스키마(`monti.schema.ts`)만 가리키고, DB 쪽은 `database`라 부른다.
 4. **크기 제한**: 파일 하나에 역할 하나만 두고, 함수 본문은 빈 줄 제외 30줄 이하로 유지한다(린트 강제).

@@ -101,10 +101,10 @@ module.exports = {
 			// Node에서 도는 단위 테스트(`*.test.ts`)는 브라우저 번들에 들어가지 않으므로 뺀다(http의 core 규칙 두 개와 같은 방식).
 			// 브라우저에서 도는 `*.browser.test.ts`는 그대로 묶는다.
 			from: { pathNot: "(?<!\\.browser)\\.test\\.ts$" },
-			// `icons.ts`·`entry-version.ts`·`schema/semantic.ts`는 서버 실행 코드 의존성이 없는 순수 모듈이라 브라우저에서 실행해도 된다(docs/refactor/admin.md §4).
+			// `icons.ts`·`entry-version.ts`·`schema/semantic.ts`·`rules.ts`는 서버 실행 코드 의존성이 없는 순수 모듈이라 브라우저에서 실행해도 된다(docs/refactor/admin.md §4).
 			to: {
 				path: ["node_modules/@monti-cms/core/", "^(\\.\\./)+core/"],
-				pathNot: "(^|/)core/src/(?:icons|entry-version|resources/schema/semantic)\\.ts$",
+				pathNot: "(^|/)core/src/(?:icons|entry-version|resources/schema/semantic|rules)\\.ts$",
 				dependencyTypesNot: ["type-only"],
 			},
 		},

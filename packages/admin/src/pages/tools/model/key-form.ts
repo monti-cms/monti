@@ -1,4 +1,4 @@
-import { normalizeBaseUrl } from "../../../shared/lib/base-url.ts";
+import { normalizeKeyBaseUrl } from "@monti-cms/core/rules";
 
 // `API 키` 등록·수정 대화창의 순수 입력 검증. 이름 · 주소 · 비밀 키는 앞뒤 공백을 정리해 검증하고 보낸다.
 
@@ -39,7 +39,7 @@ export type KeyCheckResult =
 function readBaseUrl(text: string | undefined): { errors: KeyFormErrors; data: { base_url?: string } } {
 	if (text === undefined) return { errors: {}, data: {} };
 	if (text.trim().length === 0) return { errors: { baseUrl: "required" }, data: {} };
-	const base_url = normalizeBaseUrl(text);
+	const base_url = normalizeKeyBaseUrl(text);
 	return base_url === undefined ? { errors: { baseUrl: "invalid" }, data: {} } : { errors: {}, data: { base_url } };
 }
 
