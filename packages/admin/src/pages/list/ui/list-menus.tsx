@@ -11,7 +11,7 @@ import {
 	Trash2,
 	Upload,
 } from "lucide-react";
-import { useState } from "react";
+import { type ReactNode, useState } from "react";
 import type { Entry, Template } from "../../../data/types.ts";
 import { usePublishCopy } from "../../../entities/schema/ui/publish-copy.tsx";
 import { type PublicationReview, publicationReview } from "../../../shared/api/publication-review.ts";
@@ -34,26 +34,46 @@ export interface CanvasMenuActions {
 	onNewFolder: () => void;
 }
 
-/** 목록 빈 영역 우클릭 `ContextMenu` 항목(새 글 · 템플릿 · 새 폴더). */
-export function CanvasContextItems({ collectionLabel, templates, onCreateEntry, onNewFolder }: CanvasMenuActions) {
+type CreationMenuKind = "menu" | "context";
+
+/** 목록 만들기 메뉴의 클릭은 헤더를 닫은 뒤, 우클릭은 기존 방식대로 실행한다. */
+function CreateItem({ kind, children, run }: { kind: CreationMenuKind; children: ReactNode; run: () => void }) {
+	return kind === "context" ? (
+		<ContextMenuItem onClick={run}>{children}</ContextMenuItem>
+	) : (
+		<MenuItem onAfterClose={run}>{children}</MenuItem>
+	);
+}
+
+/** 헤더와 빈 영역에서 같은 템플릿·폴더 만들기 동작을 제공한다. 기본 새 글은 헤더의 주 버튼이 맡는다. */
+export function CanvasCreateItems({
+	kind,
+	collectionLabel,
+	templates,
+	onCreateEntry,
+	onNewFolder,
+}: CanvasMenuActions & { kind: CreationMenuKind }) {
 	const m = useMessages();
+	const Separator = kind === "context" ? ContextMenuSeparator : MenuSeparator;
 	return (
 		<>
-			<ContextMenuItem onClick={() => onCreateEntry()}>
-				<Icon icon={Plus} size="sm" />
-				{collectionLabel ? m.list.createItem(collectionLabel) : m.list.create}
-			</ContextMenuItem>
+			{kind === "context" ? (
+				<CreateItem kind={kind} run={() => onCreateEntry()}>
+					<Icon icon={Plus} size="sm" />
+					{collectionLabel ? m.list.createItem(collectionLabel) : m.list.create}
+				</CreateItem>
+			) : null}
 			{templates.map((tpl) => (
-				<ContextMenuItem key={tpl.id} onClick={() => onCreateEntry(tpl.id)}>
+				<CreateItem key={tpl.id} kind={kind} run={() => onCreateEntry(tpl.id)}>
 					<Icon icon={FilePlus2} size="sm" />
 					{m.list.fromTemplate(tpl.name)}
-				</ContextMenuItem>
+				</CreateItem>
 			))}
-			<ContextMenuSeparator />
-			<ContextMenuItem onClick={onNewFolder}>
+			{kind === "context" || templates.length > 0 ? <Separator /> : null}
+			<CreateItem kind={kind} run={onNewFolder}>
 				<Icon icon={FolderPlus} size="sm" />
 				{m.list.newFolder}
-			</ContextMenuItem>
+			</CreateItem>
 		</>
 	);
 }

@@ -14,7 +14,7 @@ import type { ColumnDef } from "../model/columns.ts";
 import { extractCoverMediaId, extractPreviewLines, isOutdated } from "../model/rows.ts";
 import { type EntryItemProps, useEntryItemDrag } from "./list-dnd.tsx";
 import {
-	CanvasContextItems,
+	CanvasCreateItems,
 	type CanvasMenuActions,
 	type EntryMenuActions,
 	EntryMenuItems,
@@ -197,7 +197,7 @@ export function ListSheetGrid({
 				</PageCanvas>
 			}
 		>
-			<CanvasContextItems {...canvasActions} />
+			<CanvasCreateItems kind="context" {...canvasActions} />
 		</ContextMenu>
 	);
 }
