@@ -12,6 +12,7 @@ import { mediaQueries } from "../../../entities/media/api/queries.ts";
 import { schemaQueries, templateQueries } from "../../../entities/schema/api/queries.ts";
 import { useCanReadMedia } from "../../../entities/schema/ui/use-can-read-media.ts";
 import { useAdminClient } from "../../../shared/api/provider.tsx";
+import { queryReadState } from "../../../shared/api/query-read-state.ts";
 import { useMessages } from "../../../shared/i18n/i18n.tsx";
 import { type ColumnPrefs, deriveColumns, mergeColumnPrefs } from "../model/columns.ts";
 import { buildListQuery, hasActiveFilters, type ListPlace, pickListFilters } from "../model/query.ts";
@@ -202,6 +203,7 @@ export function useListData(input: UseListDataInput) {
 	});
 
 	return {
+		readState: queryReadState(schemaQuery, foldersQuery, entriesQuery),
 		schema,
 		locales,
 		isMultilingual,
@@ -223,6 +225,7 @@ export function useListData(input: UseListDataInput) {
 		total,
 		/** 다음 묶음 이어 불러오기. */
 		more,
+		listRefetchFailed: entriesQuery.isRefetchError,
 		allFolders,
 		breadcrumbs,
 		/** 표 · 시트 위에 서는 폴더. 거르는 중에는 없다. */

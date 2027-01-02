@@ -1,7 +1,6 @@
 interface ReadQueryState {
 	isLoadingError: boolean;
 	isRefetchError: boolean;
-	isError: boolean;
 	isPending: boolean;
 	refetch: () => Promise<unknown>;
 }
@@ -14,6 +13,9 @@ export function queryReadState(...queries: readonly ReadQueryState[]) {
 		initialError,
 		pending,
 		stale: !initialError && !pending && queries.some((query) => query.isRefetchError),
-		retryFailed: () => void Promise.all(queries.filter((query) => query.isError).map((query) => query.refetch())),
+		retryFailed: () =>
+			void Promise.all(
+				queries.filter((query) => query.isLoadingError || query.isRefetchError).map((query) => query.refetch()),
+			),
 	};
 }

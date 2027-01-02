@@ -112,7 +112,7 @@ export function InboxItems({
 	return (
 		<div aria-busy={query.isPlaceholderData || undefined} className="flex flex-col gap-4">
 			<View items={items} {...itemsView} />
-			{query.hasNextPage ? (
+			{query.hasNextPage && !query.isRefetchError ? (
 				<LoadMore
 					label={m.loadMore}
 					retryLabel={m.retry}

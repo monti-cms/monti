@@ -27,7 +27,7 @@ import { keyboardFocus, OUTLINED, TILE_RINGED, tileKeyboardFocus } from "../../.
 import { deployPlugin } from "../../../fixtures/plugins.tsx";
 import type { Fixtures } from "../../../fixtures/scenarios.ts";
 import { mutatedOutside, shiftClick } from "../../../fixtures/selecting.ts";
-import { createBackgroundRefreshWitness } from "../../../fixtures/story-helpers.ts";
+import { createBackgroundRefreshWitness, createMutationRefreshWitness } from "../../../fixtures/story-helpers.ts";
 import {
 	createMemoryClient,
 	type MemoryClient,
@@ -3051,17 +3051,48 @@ export const GuardBulkUnpublication: Story = {
 const listRefresh = createBackgroundRefreshWitness({
 	createClient: createStoryClient,
 	cases: [
-		{ operation: "entries.list", key: ["entries", "batches"] },
-		{ operation: "schema.get", key: ["schema", "get"] },
-		{ operation: "folders.list", key: ["folders", "list", "posts"] },
+		{
+			operation: "entries.list",
+			key: ["entries", "batches"],
+			rowName: "갱신 글",
+			recover: () => ({ entries: [makeEntry("p-refetch", "갱신 글", { folderId: "f-refetch" })] }),
+		},
+		{
+			operation: "schema.get",
+			key: ["schema", "get"],
+			label: "갱신 글 컬렉션",
+			recover: (prev) => ({
+				schema: {
+					...prev.schema,
+					collections: {
+						...prev.schema.collections,
+						posts: { ...prev.schema.collections.posts, label: "갱신 글 컬렉션" },
+					},
+				},
+			}),
+		},
+		{
+			operation: "folders.list",
+			key: ["folders", "list", "posts"],
+			folderName: "새 이름 폴더",
+			recover: () => ({ folders: [makeFolder("f-refetch", "새 이름 폴더")] }),
+		},
 	],
-	names: ["기존 글", "첫 갱신 글", "둘째 갱신 글", "셋째 갱신 글"],
+	rowName: "기존 글",
 	folderName: "갱신 폴더",
 	errorMessage: "목록을 불러오지 못했어요",
 	sceneRows: (title) => ({
 		entries: [makeEntry("p-refetch", title, { folderId: "f-refetch" })],
 		folders: [makeFolder("f-refetch", "갱신 폴더")],
 	}),
+	pagination: {
+		firstName: "묶음 글 1",
+		seed: () => ({
+			entries: Array.from({ length: 180 }, (_, i) =>
+				makeEntry(`page-${i + 1}`, `묶음 글 ${i + 1}`, { folderId: "f-refetch", hoursAgo: i + 1 }),
+			),
+		}),
+	},
 });
 
 export const BackgroundRefetchFailure: Story = {
@@ -3077,10 +3108,48 @@ export const BackgroundRefetchFailure: Story = {
 		);
 	},
 	play: async ({ canvas }) => {
-		const { failures, recoveries } = await listRefresh.observe(canvas);
+		const { failures, recoveries, pagination } = await listRefresh.observe(canvas);
 		// ADM-LST-51.1
 		expect(failures).toEqual(listRefresh.expectedFailures);
 		// ADM-LST-51.2
-		expect(recoveries).toEqual([true, true, true]);
+		expect(recoveries).toEqual(listRefresh.expectedRecoveries);
+		// ADM-LST-51.3
+		expect(pagination).toEqual({ kept: true, paused: true, stale: true, resumed: true });
+	},
+};
+
+const listMutationRefresh = createMutationRefreshWitness({
+	createClient: (options) =>
+		createStoryClient(
+			() => ({
+				entries: [
+					makeEntry("p-mutated", "옮길 글", { locales: { ko: "draft" } }),
+					makeEntry("p-kept", "남은 글", { locales: { ko: "draft" } }),
+				],
+			}),
+			options,
+		),
+	method: "move",
+	operation: "entries.list",
+	otherReads: ["schema.get", "folders.list"],
+	key: ["entries", "batches"],
+	id: "p-mutated",
+	name: "옮길 글",
+	keepName: "남은 글",
+	feedback: (canvas) => canvas.queryByRole("button", { name: "되돌리기" }) !== null,
+});
+
+export const MutationRefetchFailure: Story = {
+	name: "ADM-LST-53 변경에 성공했지만 목록을 다시 읽지 못하면 읽기만 다시 시도한다",
+	render: () => {
+		localStorage.clear();
+		return <ListStoryHarness client={listMutationRefresh.setup()} onQueryClient={listMutationRefresh.onQueryClient} />;
+	},
+	play: async ({ canvas }) => {
+		const { failure, recovery } = await listMutationRefresh.observe(canvas);
+		// ADM-LST-53.1
+		expect(failure).toEqual({ writes: 1, changed: true, old: true, kept: true, feedback: true, stale: true });
+		// ADM-LST-53.2
+		expect(recovery).toEqual({ writes: 1, changed: true, old: false, kept: true, stale: false, retryOnly: true });
 	},
 };

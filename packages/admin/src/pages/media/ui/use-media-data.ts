@@ -16,6 +16,7 @@ import {
 import { configQueries } from "../../../entities/schema/api/queries.ts";
 import { AdminClientError } from "../../../shared/api/client.ts";
 import { useAdminClient } from "../../../shared/api/provider.tsx";
+import { queryReadState } from "../../../shared/api/query-read-state.ts";
 import type { SearchChangeOptions } from "../../../shared/lib/search-change.ts";
 import { usePref } from "../../../shared/settings/prefs.ts";
 import type { MediaViewMode } from "../model/media-model.ts";
@@ -136,6 +137,7 @@ export function useMediaData({ folder, file, onSearchChange }: UseMediaDataInput
 	const resetColumnWidths = () => setViewPrefs({ ...viewPrefs, columnWidths: undefined });
 
 	return {
+		readState: queryReadState(configQuery, foldersQuery, mediaQuery),
 		viewPrefs,
 		selectView,
 		resizeColumns,
@@ -155,6 +157,7 @@ export function useMediaData({ folder, file, onSearchChange }: UseMediaDataInput
 		total,
 		/** 다음 묶음 이어 불러오기. */
 		more,
+		listRefetchFailed: mediaQuery.isRefetchError,
 		isTransitioning,
 		activeDetail,
 		breadcrumbs,

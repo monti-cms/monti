@@ -4,6 +4,7 @@ import { useState } from "react";
 import { configure, expect, fireEvent, screen, userEvent, waitFor, within } from "storybook/test";
 import type { CoreTrashItem as TrashItem } from "../../../data/types.ts";
 import { shiftClick } from "../../../fixtures/selecting.ts";
+import { createMutationRefreshWitness } from "../../../fixtures/story-helpers.ts";
 import { AdminClientError } from "../../../shared/api/client.ts";
 import {
 	createMemoryClient,
@@ -746,13 +747,26 @@ const sceneRows = (title: string) => ({ trash: [makeTrashItem("t-refetch", "entr
 let refetchClient: MemoryClient;
 let refetchQueries: QueryClient;
 let refetchFails = false;
+let refreshReadCalls = 0;
+let refreshSchemaCalls = 0;
 
 export const BackgroundRefetchFailure: Story = {
 	name: "ADM-TRH-22 백그라운드 목록 재조회에 실패해도 기존 목록을 유지한다",
 	render: () => {
 		refetchFails = false;
+		refreshReadCalls = 0;
+		refreshSchemaCalls = 0;
 		const options: MemoryClientOptions = {
-			failOn: { "trash.list": () => (refetchFails ? "INTERNAL_ERROR" : undefined) },
+			failOn: {
+				"trash.list": () => {
+					refreshReadCalls++;
+					return refetchFails ? "INTERNAL_ERROR" : undefined;
+				},
+				"schema.get": () => {
+					refreshSchemaCalls++;
+					return undefined;
+				},
+			},
 		};
 		refetchClient = createTrashClient(sceneRows("old-notice").trash, options);
 		return (
@@ -774,11 +788,50 @@ export const BackgroundRefetchFailure: Story = {
 			refetchQueries.getQueryState(["trash", "list"])?.status,
 			canvas.getByText("old-notice").isConnected,
 			canvas.queryByText("휴지통을 불러오지 못했어요"),
-		]).toEqual(["error", true, null]);
+			canvas.queryByText("최신 목록을 불러오지 못했어요. 이전 목록을 표시하고 있어요.") !== null,
+			canvas.queryByRole("button", { name: "다시 시도" }) !== null,
+		]).toEqual(["error", true, null, true, true]);
 		refetchFails = false;
 		refetchClient.updateSnapshot((prev) => ({ ...prev, ...sceneRows("new-notice") }));
-		await refetchQueries.invalidateQueries({ queryKey: ["trash", "list"] });
+		const before = [refreshReadCalls, refreshSchemaCalls];
+		await userEvent.click(await canvas.findByRole("button", { name: "다시 시도" }));
+		await canvas.findByText("new-notice");
 		// ADM-TRH-22.2
-		expect(await canvas.findByText("new-notice")).toBeVisible();
+		expect([
+			refreshReadCalls - before[0],
+			refreshSchemaCalls - before[1],
+			canvas.queryByText("old-notice"),
+			canvas.queryByText("최신 목록을 불러오지 못했어요. 이전 목록을 표시하고 있어요."),
+		]).toEqual([1, 0, null, null]);
+	},
+};
+
+const trashMutationRefresh = createMutationRefreshWitness({
+	createClient: (options) =>
+		createTrashClient(
+			[makeTrashItem("t-mutated", "entry", "복원할 글", 1), makeTrashItem("t-kept", "entry", "남은 글", 2)],
+			options,
+		),
+	method: "restore",
+	operation: "trash.list",
+	otherReads: ["schema.get"],
+	key: ["trash", "list"],
+	id: "t-mutated",
+	name: "복원할 글",
+	keepName: "남은 글",
+	feedback: (canvas) => canvas.queryByText("글을 초안으로 복원했어요") !== null,
+});
+
+export const MutationRefetchFailure: Story = {
+	name: "ADM-TRH-23 변경에 성공했지만 목록을 다시 읽지 못하면 읽기만 다시 시도한다",
+	render: () => (
+		<TrashStoryHost client={trashMutationRefresh.setup()} onQueryClient={trashMutationRefresh.onQueryClient} />
+	),
+	play: async ({ canvas }) => {
+		const { failure, recovery } = await trashMutationRefresh.observe(canvas);
+		// ADM-TRH-23.1
+		expect(failure).toEqual({ writes: 1, changed: true, old: true, kept: true, feedback: true, stale: true });
+		// ADM-TRH-23.2
+		expect(recovery).toEqual({ writes: 1, changed: true, old: false, kept: true, stale: false, retryOnly: true });
 	},
 };

@@ -23,7 +23,11 @@ import { shortDoc } from "../../../fixtures/docs.ts";
 import { keyboardFocus, OUTLINED } from "../../../fixtures/keyboard-focus.ts";
 import type { Fixtures } from "../../../fixtures/scenarios.ts";
 import { shiftClick } from "../../../fixtures/selecting.ts";
-import { createBackgroundRefreshWitness, ignoreCaughtError } from "../../../fixtures/story-helpers.ts";
+import {
+	createBackgroundRefreshWitness,
+	createMutationRefreshWitness,
+	ignoreCaughtError,
+} from "../../../fixtures/story-helpers.ts";
 import { AdminClientError } from "../../../shared/api/client.ts";
 import {
 	createMemoryClient,
@@ -2154,17 +2158,35 @@ export const RiskyPluginUses: Story = {
 const mediaRefresh = createBackgroundRefreshWitness({
 	createClient: createStoryClient,
 	cases: [
-		{ operation: "media.list", key: ["media", "batches"] },
-		{ operation: "folders.list", key: ["folders", "list", "media"] },
+		{
+			operation: "media.list",
+			key: ["media", "batches"],
+			rowName: "updated.png",
+			recover: () => ({ media: [makeMedia("m-refetch", "updated.png", { folderId: "f-refetch" })] }),
+		},
+		{
+			operation: "folders.list",
+			key: ["folders", "list", "media"],
+			folderName: "새 이름 폴더",
+			recover: () => ({ folders: [makeMediaFolder("f-refetch", "새 이름 폴더")] }),
+		},
 		{ operation: "config.get", key: ["config", "get"] },
 	],
-	names: ["old.png", "first.png", "second.png", "third.png"],
+	rowName: "old.png",
 	folderName: "갱신 폴더",
 	errorMessage: "미디어를 불러오지 못했어요",
 	sceneRows: (title) => ({
 		media: [makeMedia("m-refetch", title, { folderId: "f-refetch" })],
 		folders: [makeMediaFolder("f-refetch", "갱신 폴더")],
 	}),
+	pagination: {
+		firstName: "batch-1.png",
+		seed: () => ({
+			media: Array.from({ length: 180 }, (_, i) =>
+				makeMedia(`page-${i + 1}`, `batch-${i + 1}.png`, { folderId: "f-refetch", hoursAgo: i + 1 }),
+			),
+		}),
+	},
 });
 
 export const BackgroundRefetchFailure: Story = {
@@ -2180,10 +2202,47 @@ export const BackgroundRefetchFailure: Story = {
 		);
 	},
 	play: async ({ canvas }) => {
-		const { failures, recoveries } = await mediaRefresh.observe(canvas);
+		const { failures, recoveries, pagination } = await mediaRefresh.observe(canvas);
 		// ADM-MED-44.1
 		expect(failures).toEqual(mediaRefresh.expectedFailures);
 		// ADM-MED-44.2
-		expect(recoveries).toEqual([true, true, true]);
+		expect(recoveries).toEqual(mediaRefresh.expectedRecoveries);
+		// ADM-MED-44.3
+		expect(pagination).toEqual({ kept: true, paused: true, stale: true, resumed: true });
+	},
+};
+
+const mediaMutationRefresh = createMutationRefreshWitness({
+	createClient: (options) =>
+		createStoryClient(
+			() => ({
+				media: [makeMedia("m-mutated", "옮길 파일.png"), makeMedia("m-kept", "남은 파일.png")],
+			}),
+			options,
+		),
+	method: "move",
+	operation: "media.list",
+	otherReads: ["config.get", "folders.list"],
+	key: ["media", "batches"],
+	id: "m-mutated",
+	name: "옮길 파일.png",
+	keepName: "남은 파일.png",
+	feedback: (canvas) => canvas.queryByRole("button", { name: "되돌리기" }) !== null,
+});
+
+export const MutationRefetchFailure: Story = {
+	name: "ADM-MED-46 변경에 성공했지만 목록을 다시 읽지 못하면 읽기만 다시 시도한다",
+	render: () => {
+		resetMediaPrefs();
+		return (
+			<MediaStoryHarness client={mediaMutationRefresh.setup()} onQueryClient={mediaMutationRefresh.onQueryClient} />
+		);
+	},
+	play: async ({ canvas }) => {
+		const { failure, recovery } = await mediaMutationRefresh.observe(canvas);
+		// ADM-MED-46.1
+		expect(failure).toEqual({ writes: 1, changed: true, old: true, kept: true, feedback: true, stale: true });
+		// ADM-MED-46.2
+		expect(recovery).toEqual({ writes: 1, changed: true, old: false, kept: true, stale: false, retryOnly: true });
 	},
 };
