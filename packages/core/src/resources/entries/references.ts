@@ -1,5 +1,6 @@
 import { sql } from "kysely";
 import { z } from "zod";
+import { copyVersionStatement } from "../../db/copy-versions";
 import { lockFolderScope } from "../../db/locks";
 import { MontiError } from "../../engine/errors";
 import type { WriteContext } from "../../engine/types";
@@ -153,70 +154,9 @@ interface TouchedLocale {
 	published: boolean;
 }
 
-/** 바뀐 행의 `updated_at`을 새 시각으로 쓴다. */
-async function setUpdatedAt(
-	ctx: WriteContext,
-	item: TouchedLocale,
-	status: "draft" | "published",
-	at: Date,
-): Promise<void> {
-	await tablesOf(ctx.db)
-		.updateTable(`${item.name}_data`)
-		.set({ updated_at: at })
-		.where("entry_id", "=", item.entry_id)
-		.where("locale", "=", item.locale)
-		.where("status", "=", status)
-		.execute();
-}
-
-/**
- * 실제 바뀐 상태(`draft`·`published`)에 맞춰 새 시각을 정한다. 둘 다 바뀌고 이전 시각이 같았으면(`"published"`) 같은 새
- * 시각을 주어 상태를 지키고, 작업본이 더 뒤였으면(`"changed"`) 작업본이 계속 발행본보다 뒤에 있게 유지한다. 발행본만
- * 바뀐 `"changed"` 행은 여유가 있으면 작업본 잠금 시각을 건드리지 않고 발행본만 뒤로 옮긴다.
- */
-function nextCopyTimes(
-	draft: number | undefined,
-	published: number | undefined,
-	item: TouchedLocale,
-	now: number,
-): { draft?: number; published?: number } {
-	if (item.draft && item.published && draft !== undefined && published !== undefined) {
-		if (draft === published) {
-			const both = Math.max(now, draft + 1);
-			return { draft: both, published: both };
-		}
-		const nextPub = Math.max(now, published + 1);
-		return { draft: Math.max(now, draft + 1, nextPub + 1), published: nextPub };
-	}
-	const out: { draft?: number; published?: number } = {};
-	if (item.draft && draft !== undefined) out.draft = Math.max(now, draft + 1);
-	if (item.published && published !== undefined) {
-		const raw = Math.max(now, published + 1);
-		if (draft === undefined || draft <= published) out.published = raw;
-		else if (draft - published > 1) out.published = Math.min(raw, draft - 1);
-		else {
-			out.published = raw;
-			out.draft = Math.max(out.draft ?? draft, raw + 1);
-		}
-	}
-	return out;
-}
-
-/** 참조가 실제로 바뀐 한 글·언어의 `updated_at`을 갱신한다. */
+/** 참조가 실제로 바뀐 한 글·언어의 사본 버전을 공용 규칙으로 갱신한다. */
 async function touchCopies(ctx: WriteContext, item: TouchedLocale): Promise<void> {
-	const rows = await tablesOf(ctx.db)
-		.selectFrom(`${item.name}_data`)
-		.select(["status", "updated_at"])
-		.where("entry_id", "=", item.entry_id)
-		.where("locale", "=", item.locale)
-		.execute();
-	const timeOf = (status: string) => {
-		const row = rows.find((one) => one.status === status);
-		return row === undefined ? undefined : (row.updated_at as Date).getTime();
-	};
-	const next = nextCopyTimes(timeOf("draft"), timeOf("published"), item, Date.now());
-	if (next.draft !== undefined) await setUpdatedAt(ctx, item, "draft", new Date(next.draft));
-	if (next.published !== undefined) await setUpdatedAt(ctx, item, "published", new Date(next.published));
+	await sql.raw(copyVersionStatement(item.name, item)).execute(ctx.db);
 }
 
 /** 바뀐 행 목록을 `(컬렉션, 글, 언어)` 단위로 모아 `draft`·`published` 변경 여부를 합친다. */

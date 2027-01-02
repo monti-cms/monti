@@ -101,6 +101,8 @@ export function holdingAfter<DB>(db: Kysely<DB>, pattern: RegExp, hold: () => Pr
 /** 겹침을 어떻게 확인할지. `commits`면 두 번째 실행이 첫 실행이 멈춘 동안 끝나야 한다(잠금을 기다리면 실패). */
 export interface OverlapOptions {
 	commits?: boolean;
+	/** 두 번째 실행이 실제 PostgreSQL 잠금을 기다려야 한다. */
+	waits?: boolean;
 }
 
 /**
@@ -124,6 +126,8 @@ export async function overlap<A, B>(
 		if (!reached) throw new Error("첫 실행이 hold를 부르지 않고 끝났다");
 		secondRun = outcomeOf(second());
 		const state = await settledOrWaiting(db, secondRun);
+		if (options.waits === true && state !== "waiting")
+			throw new Error("두 번째 실행이 PostgreSQL 잠금을 기다리지 않았다");
 		if (options.commits === true && state === "waiting") {
 			throw new Error("두 번째 실행이 첫 실행을 기다린다: 첫 실행이 멈춘 동안 끝나야 한다");
 		}

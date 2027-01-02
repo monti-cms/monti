@@ -472,8 +472,7 @@ async function evolveOnDev(dev: Stack, seeded: Seeded) {
 	const { id } = seeded.published;
 	const { memberId } = seeded;
 	expect(await dev.monti.schema.update(AFTER)).toEqual(AFTER);
-	const draft = await dev.monti.entries.get({ id, draft: true });
-	expect(draft.fields).toEqual(CONVERTED);
+	await expectExistingConverted(dev, seeded.published);
 	const fields = {
 		title: "스키마 진화",
 		code: "A-42",
@@ -531,12 +530,25 @@ async function evolveProduction(old: Stack): Promise<Stack> {
 	return { ...old, monti };
 }
 
-/** 마이그레이션 직후 기존 글: 초안과 발행본이 개발 서버와 같은 값으로 바뀌고, 발행본은 발행 시각·슬러그와 함께 남는다. */
-async function expectExistingConverted(prod: Stack, existing: Entry): Promise<Entry> {
+/** 의미가 바뀐 글의 두 사본은 값이 같은 규칙으로 변환되고 수정 시각이 앞으로 이동하며 기존 발행 상태와 나머지 값은 유지된다. */
+async function expectExistingConverted(stack: Stack, existing: Entry): Promise<Entry> {
 	const { id } = existing;
-	expect((await prod.monti.entries.get({ id, draft: true })).fields).toEqual(CONVERTED);
-	const published = await prod.monti.entries.get({ id });
-	expect(published).toEqual({ ...existing, fields: CONVERTED });
+	const draft = await stack.monti.entries.get({ id, draft: true });
+	const published = await stack.monti.entries.get({ id });
+	if (existing.published_updated_at === null || published.published_updated_at === null) {
+		throw new Error("발행본의 수정 시각이 없다");
+	}
+	expect(existing.published_updated_at).toEqual(existing.updated_at);
+	expect(published.updated_at.getTime()).toBeGreaterThanOrEqual(existing.updated_at.getTime() + 1);
+	expect(published.published_updated_at.getTime()).toBeGreaterThanOrEqual(existing.published_updated_at.getTime() + 1);
+	const expected = {
+		...existing,
+		fields: CONVERTED,
+		updated_at: published.updated_at,
+		published_updated_at: published.updated_at,
+	};
+	expect(draft).toEqual(expected);
+	expect(published).toEqual(expected);
 	return published;
 }
 

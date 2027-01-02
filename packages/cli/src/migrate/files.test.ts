@@ -3,6 +3,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { type Schema, snapshotOf } from "@monti-cms/core";
 import { afterEach, beforeEach, expect, it } from "vitest";
+import { legacySnapshotOf, migrationSchema, relationSchema, selectSchema } from "../__test__/schema-migration";
 import { generateMigration, listMigrationFiles } from "./files";
 
 /** 테스트마다 새로 만드는 빈 임시 디렉터리. */
@@ -60,10 +61,14 @@ it("CLI-MGF-2 기존 마이그레이션이 있으면 다음 4자리 번호로 �
 	const generated = await generateMigration({ dir, schema: postsWithSubtitle });
 	// CLI-MGF-2.1
 	expect(generated?.filename).toBe("0002_schema_update.sql");
+	const text = await migrationText("0002_schema_update.sql");
 	// CLI-MGF-2.2
-	expect(await readFile(path.join(dir, "0002_schema_update.sql"), "utf8")).toBe(
-		'alter table "posts_data" add column "subtitle" text;\n',
-	);
+	expect(sqlEvidence(text)).toEqual({
+		columnAdded: true,
+		version: true,
+		semantic: true,
+		tableCreated: false,
+	});
 	// CLI-MGF-2.3
 	expect(await savedSnapshot()).toEqual(snapshotOf(postsWithSubtitle));
 });
@@ -133,4 +138,91 @@ it("CLI-MGF-7 같은 변경을 동시에 생성해도 새 SQL 파일 하나가 �
 		snapshot: snapshotOf(postsWithSubtitle),
 		temporary: [],
 	});
+});
+
+/** 파일 결과에서 물리 변경과 사본 버전/저장 의미 SQL이 모두 있는지 본다. */
+function sqlEvidence(text: string) {
+	return {
+		columnAdded: /alter table "posts_data" add column "subtitle" text/i.test(text),
+		version: /\bupdate\b[\s\S]*updated_at/i.test(text),
+		semantic: /comment on table[\s\S]*monti:semantic:v1:/i.test(text),
+		tableCreated: /create table "posts"/i.test(text),
+	};
+}
+
+it("CLI-MGF-8 물리 열이 같아도 저장 의미가 바뀌면 마이그레이션을 만들고 표시 정보만 바뀌면 만들지 않는다", async () => {
+	const changes = [selectSchema(), relationSchema()];
+	const observed = [];
+	for (const [index, changed] of changes.entries()) {
+		const place = path.join(root, String(index));
+		await generateMigration({ dir: place, schema: migrationSchema, name: "init" });
+		const generated = await generateMigration({ dir: place, schema: changed });
+		const filenames = await listMigrationFiles(place);
+		const snapshot = JSON.parse(await readFile(path.join(place, "_snapshot.json"), "utf8"));
+		const uiOnly = structuredClone(changed);
+		uiOnly.collections.posts.description = "관리 화면에서만 보여요";
+		uiOnly.collections.posts.fields.title.label = "새 이름";
+		const title = uiOnly.collections.posts.fields.title;
+		if (title.type === "select") title.options.reverse();
+		const same = await generateMigration({ dir: place, schema: changed });
+		const display = await generateMigration({ dir: place, schema: uiOnly });
+		observed.push({
+			created: { generated: generated?.filename, filenames, ...sqlEvidence(generated?.sql ?? "") },
+			ddl: /\b(?:create|alter|drop) table\b/i.test(generated?.sql ?? ""),
+			snapshot,
+			noOp: { same, display, filenames: await listMigrationFiles(place) },
+		});
+	}
+	const filenames = ["0001_init.sql", "0002_schema_update.sql"];
+	// CLI-MGF-8.1
+	expect(observed.map(({ created }) => created)).toEqual(
+		changes.map(() => ({
+			generated: "0002_schema_update.sql",
+			filenames,
+			columnAdded: false,
+			version: true,
+			semantic: true,
+			tableCreated: false,
+		})),
+	);
+	// CLI-MGF-8.2
+	expect(observed.map(({ ddl }) => ddl)).toEqual([false, false]);
+	// CLI-MGF-8.3
+	expect(observed.map(({ snapshot }) => snapshot)).toEqual(changes.map(snapshotOf));
+	// CLI-MGF-8.4
+	expect(observed.map(({ noOp }) => noOp)).toEqual(changes.map(() => ({ same: null, display: null, filenames })));
+});
+
+it("CLI-MGF-9 이전 물리 스냅샷에 저장 의미가 없으면 최초 기준을 기록할 SQL을 한 번 생성한다", async () => {
+	await initPosts();
+	await writeFile(path.join(dir, "_snapshot.json"), JSON.stringify(legacySnapshotOf(posts)));
+	const oldFile = await migrationText("0001_init_posts.sql");
+	const oldSnapshot = await migrationText("_snapshot.json");
+	const tried = await generateMigration({ dir, schema: posts, dryRun: true });
+	const afterTry = {
+		files: await listMigrationFiles(dir),
+		sql: await migrationText("0001_init_posts.sql"),
+		snapshot: await migrationText("_snapshot.json"),
+	};
+	const made = await generateMigration({ dir, schema: posts });
+	const afterMade = { files: await listMigrationFiles(dir), snapshot: await savedSnapshot() };
+	const repeated = await generateMigration({ dir, schema: posts });
+
+	// CLI-MGF-9.1
+	expect(sqlEvidence(tried?.sql ?? "")).toEqual({
+		columnAdded: false,
+		version: true,
+		semantic: true,
+		tableCreated: false,
+	});
+	// CLI-MGF-9.2
+	expect(afterTry).toEqual({ files: ["0001_init_posts.sql"], sql: oldFile, snapshot: oldSnapshot });
+	// CLI-MGF-9.3
+	expect({ filename: made?.filename, ...afterMade }).toEqual({
+		filename: "0002_schema_update.sql",
+		files: ["0001_init_posts.sql", "0002_schema_update.sql"],
+		snapshot: snapshotOf(posts),
+	});
+	// CLI-MGF-9.4
+	expect({ repeated, files: await listMigrationFiles(dir) }).toEqual({ repeated: null, files: afterMade.files });
 });

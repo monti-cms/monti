@@ -9,7 +9,7 @@
 **cli가 하는 일**
 - **프로젝트 부팅**: 현재 작업 디렉터리에서 `.env.local`·`.env`(Node 24 내장 `util.parseEnv`, 우선순위 `기존 env > .env.local > .env`), `monti.config.ts`, `monti.schema.ts`(`default` export)를 `jiti` 단일 로더로 읽어 PostgreSQL(`pg` + `Kysely`) 연결을 열고 순수 조립 함수 `startMonti`로 엔진을 조립한 뒤, 명령이 끝나면 DB 연결을 정리한다. DB 마이그레이션(`migrateMonti` + 프로젝트 SQL)은 오직 `monti migrate up`만 실행한다.
 - **범용 Operation 실행기 (`monti <resource> <action>`)**: `specOf(plugins)`로 DB 연결 없이도 도움말·명세를 보여 주고, 실행 시 코어·플러그인의 모든 Operation을 호출한다. `--input` JSON·단순 스칼라 플래그 파싱, 필수 비밀값 숨김 프롬프트, `--dry-run`, JSON 출력, 종료 코드 매핑을 담당한다.
-- **운영 마이그레이션 도구 (`monti migrate`)**: `core`가 공개하는 `snapshotOf`·`planSchemaDiff`·`migrate`·`coreMigrations`를 그대로 사용해 `migrations/_snapshot.json`(DB 테이블·컬럼 스펙 스냅샷)과 현재 `monti.schema.ts`를 비교해 순수 SQL 마이그레이션 파일(`migrations/0001_<name>.sql`)을 생성하고, 운영 DB에 적용(`up`)하거나 상태(`status`)를 조회한다.
+- **운영 마이그레이션 도구 (`monti migrate`)**: `core`가 공개하는 `snapshotOf`·`planSchemaDiff`·`migrate`·`coreMigrations`를 그대로 사용해 `migrations/_snapshot.json`(DB 테이블·컬럼 스펙 및 정규화된 저장 의미 스냅샷)과 현재 `monti.schema.ts`를 비교해 순수 SQL 마이그레이션 파일(`migrations/0001_<name>.sql`)을 생성하고, 운영 DB에 적용(`up`)하거나 상태(`status`)를 조회한다.
 - **임시 파일 정리 (`monti clean-files`)**: `core`의 `removeLooseFiles({ db, storage })`를 CLI에서 실행한다.
 - **플러그인 자동 준비 (`monti prepare`)**: DB 연결과 `monti.schema.ts` 없이 `monti.config.ts`의 `plugins`에서 `./admin`·`./admin.css`를 내보내는 패키지를 찾아 `.monti/admin-plugins.ts`와 `.monti/admin.css`를 생성한다. `next`나 `@monti-cms/admin` 화면·React 모듈을 로드하지 않는 순수 Node 모듈 경계로 유지하며, `@monti-cms/admin/next/config`의 `prepareAdminPlugins`와 동일한 생성 형식·보안 규칙을 공유한다.
 
@@ -86,7 +86,7 @@ monti <command> [options]
 ### 5.1 파일 구조
 ```text
 migrations/
-├── _snapshot.json            # 직전 생성 시점의 테이블·컬럼 스펙 스냅샷 (core의 snapshotOf 출력)
+├── _snapshot.json            # 직전 생성 시점의 테이블·컬럼 스펙 및 저장 의미 스냅샷 (core의 snapshotOf 출력)
 ├── 0001_initial_posts.sql    # 4자리 순번 + 슬러그 이름
 └── 0002_add_tags.sql
 ```
@@ -96,7 +96,8 @@ migrations/
 
 ### 5.2 SQL 생성 규칙 (`core`와 단일 함수 공유)
 - `core`가 공개하는 순수 함수 `snapshotOf(schema)`와 `planSchemaDiff(prevSnapshot, nextSchema)`를 그대로 사용한다. 개발 서버의 `syncSchemaTables`와 CLI의 `migrate generate`가 **동일한 비교·판단 로직**(FK 대상 변경 시 `DROP`+`ADD`, 타입 변경 시 `castExpression` 등)을 공유한다.
-- `_snapshot.json`에는 사용자 `Schema` 원본이 아니라 DB 테이블·컬럼 스펙(`snapshotOf` 결과)을 저장해, 이후 `core` 버전이 올라가도 과거 DB 상태가 변질되지 않게 한다.
+- `_snapshot.json`에는 사용자 `Schema` 원본이 아니라 DB 테이블·컬럼 스펙과 버전된 정규화 저장 의미(`snapshotOf` 결과)를 저장해, 이후 `core` 버전이 올라가도 과거 DB 상태가 변질되지 않게 한다.
+- 저장 의미가 바뀌면 물리 DDL이 없어도 영향 컬렉션의 사본 버전과 적용 저장 의미를 갱신하는 SQL을 생성한다. 구버전 물리 스냅샷에는 최초 기준을 기록할 SQL을 한 번 생성하고, 이후 동일 의미·표시 정보만 변경한 경우 추가 SQL을 만들지 않는다.
 - `prev`와 `next` 사이에 변경 SQL이 없으면 새 `.sql` 파일을 만들지 않고 `stdout`에 `null`, `stderr`에 `"변경 사항이 없다"` 안내를 출력한다.
 - 파일 반영 시 `.sql` 파일을 먼저 기록한 뒤 `_snapshot.json`을 임시 파일에서 교체(원자적 rename)해 중간 중단으로 스냅샷이 깨지지 않게 한다.
 - `--dry-run`을 주면 디스크에 `.sql` 파일과 `_snapshot.json`을 쓰지 않고 `{ "sql": "..." }` JSON만 출력한다.
@@ -106,6 +107,7 @@ migrations/
   - `config.dev === true`이면 DB를 건드리지 않고 실행을 거절한다.
   - DB 연결 성공 후 서버에서 실제 접속한 호스트·포트·DB 이름(`current_database()`, `inet_server_addr()`, `inet_server_port()`)을 조회해 비밀번호 유출 없이 `stderr`에 출력한다.
   - 먼저 `migrateMonti({ db, schema, config })`로 `core`·플러그인 내장 마이그레이션을 적용한 뒤, `migrations/*.sql`을 파일명 오름차순으로 읽어 `core`의 공개 `migrate(db, "project", steps)`로 실행한다(`"project"`은 사용자 프로젝트 SQL 마이그레이션 전용 출처이며, 각 `.sql` 파일은 `pg` 드라이버 위에서 바인딩 없는 `sql.raw(text)`로 한 트랜잭션 안에서 실행). 동시 실행 시 각 호출은 자신이 실제 적용한 파일 목록만 반환한다.
+  - 생성 SQL 파일은 자신의 단계에서 적용할 저장 의미와 사본 버전 변경을 그 파일의 DDL·이력 기록과 같은 트랜잭션에서 반영한다. 이후 스키마 파일의 최종 정의를 이전 단계의 적용 기록으로 미리 쓰지 않는다. 기존 DB의 최초 저장 의미 기록은 한 차례만 기존 사본을 갱신한다(공통 계약: `core.md` 6.2절). 실패한 파일의 저장 의미/시각도 롤백하며 앞서 성공한 파일의 상태는 보존한다.
   - `--dry-run`을 주면 스키마·플러그인 사전 검증(`snapshotOf`·`specOf`) 후 단일 트랜잭션 안에서 `migrations` 테이블 준비·미적용 코어(`coreMigrations`)·플러그인·프로젝트 `.sql` 단계 실행 및 이력 기록을 순서대로 시험 실행한 뒤 무조건 롤백해, 빈 DB에서도 테이블을 하나도 남기지 않는다(파일 안에 `COMMIT`이나 `CREATE INDEX CONCURRENTLY` 같은 트랜잭션 외부 구문이 없는 일반 DDL·DML을 기준으로 한다).
   - 모든 CLI 명령의 오류 출력(`stderr`)에서는 `DATABASE_URL`의 연결 비밀번호와 `MONTI_SECRET` 원문을 가려 노출하지 않는다.
 - `monti migrate status`:

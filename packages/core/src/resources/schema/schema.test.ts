@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { type Kysely, sql } from "kysely";
@@ -8,6 +8,29 @@ import { columnsOf, createTestDatabase, type TestDatabase, tableExists } from ".
 import { createMemoryStorage } from "../../__test__/memory-storage";
 import { reviewedPublication } from "../../__test__/publication";
 import { codeOf, overlap } from "../../__test__/race";
+import {
+	changedFlag,
+	changedPath,
+	commentOf,
+	copyMetadata,
+	copyRowsOf,
+	copyState,
+	displaySchema,
+	keptValues,
+	logicalText,
+	noOld,
+	readDraft,
+	rejectedReviews,
+	relationRowsOf,
+	reviewActions,
+	reviewedOperation,
+	schemaVariants,
+	seedVersionCopies,
+	timesAdvance,
+	usesRowsOf,
+	versionSchema,
+	withoutVersions,
+} from "../../__test__/schema-versions";
 import { migrate } from "../../db/migrate";
 import { initial } from "../../db/migrations/0001-initial";
 import type { Database } from "../../db/types";
@@ -1165,3 +1188,273 @@ it("SCH-UPD-38 스키마 스냅샷 생성도 허용 목록 밖의 컬렉션 아�
 	// SCH-UPD-38.1
 	expect(codes).toEqual(["BAD_REQUEST", "BAD_REQUEST"]);
 });
+
+const metadataOf = (shape: Schema, name = "posts") =>
+	`monti:semantic:v1:${snapshotOf(shape).collections[name].semantic}`;
+
+it("SCH-UPD-39 저장 의미가 바뀐 컬렉션의 사본 버전만 앞으로 옮기고 기존 발행 상태를 보존한다", async () => {
+	const monti = await montiOf(true, versionSchema);
+	const effects = [];
+	for (const variant of schemaVariants) {
+		await monti.schema.update(versionSchema);
+		await seedVersionCopies(db);
+		const before = await copyRowsOf(db, "posts");
+		const notes = await copyRowsOf(db, "notes");
+		const keptRels = (await relationRowsOf(db)).filter((row) => row.path === "stableMany");
+		await monti.schema.update(variant);
+		const after = await copyRowsOf(db, "posts");
+		const hasBody = variant.collections.posts.body === true;
+		effects.push({
+			advance: timesAdvance(before, after),
+			states: [copyState(after), copyState(before)],
+			meta: [copyMetadata(after), copyMetadata(before)],
+			kept: [keptValues(after, hasBody), keptValues(before, hasBody)],
+			rels: [(await relationRowsOf(db)).filter((row) => row.path === "stableMany"), keptRels],
+			notes: [await copyRowsOf(db, "notes"), notes],
+			semantic: [await commentOf(db, "posts"), metadataOf(variant)],
+		});
+	}
+	// SCH-UPD-39.1
+	expect(effects.map((result) => result.advance)).toEqual(schemaVariants.map(() => true));
+	// SCH-UPD-39.2
+	expect(effects.map(({ states }) => states[0])).toEqual(effects.map(({ states }) => states[1]));
+	// SCH-UPD-39.3
+	expect(effects.map(({ meta }) => meta[0])).toEqual(effects.map(({ meta }) => meta[1]));
+	// SCH-UPD-39.4
+	expect(effects.map(({ kept, rels }) => [kept[0], rels[0]])).toEqual(
+		effects.map(({ kept, rels }) => [kept[1], rels[1]]),
+	);
+	// SCH-UPD-39.5
+	expect(effects.map(({ notes }) => notes[0])).toEqual(effects.map(({ notes }) => notes[1]));
+	// SCH-UPD-39.6
+	expect(effects.map(({ semantic }) => semantic[0])).toEqual(effects.map(({ semantic }) => semantic[1]));
+}, 90000);
+
+it("SCH-UPD-40 필드나 연결 경로를 없앴다가 다시 만들더라도 변경 전에 검토한 저장·발행·취소는 실행되지 않는다", async () => {
+	const monti = await montiOf(true, versionSchema);
+	const rejected = [];
+	const accepted = [];
+	for (const variant of [noOld, changedFlag, changedPath]) {
+		await monti.schema.update(versionSchema);
+		const ids = await seedVersionCopies(db);
+		const reviewed = await readDraft(monti, ids.published);
+		await monti.schema.update(variant);
+		await monti.schema.update(versionSchema);
+		rejected.push(await rejectedReviews(db, monti, reviewed));
+		const codes = [];
+		for (const action of reviewActions) {
+			codes.push(await codeOf(reviewedOperation(monti, action, await readDraft(monti, ids.published))));
+		}
+		accepted.push(codes);
+	}
+	// SCH-UPD-40.1
+	expect(rejected.map(({ outcomes }) => outcomes.map(({ code }) => code))).toEqual(
+		Array.from({ length: 3 }, () => Array(3).fill("CONFLICT")),
+	);
+	// SCH-UPD-40.2
+	expect(rejected.flatMap(({ outcomes }) => outcomes.map(({ copies, rels }) => [copies, rels]))).toEqual(
+		rejected.flatMap(({ before }) => reviewActions.map(() => [before.copies, before.rels])),
+	);
+	// SCH-UPD-40.3
+	expect(rejected.flatMap(({ outcomes }) => outcomes.map(({ uses }) => uses))).toEqual(
+		rejected.flatMap(({ before }) => reviewActions.map(() => before.uses)),
+	);
+	// SCH-UPD-40.4
+	expect(accepted).toEqual(Array.from({ length: 3 }, () => Array(3).fill(null)));
+}, 60000);
+
+it("SCH-UPD-41 표시에만 쓰는 스키마 수정과 같은 저장 의미의 반복 실행은 기존 사본을 새 버전으로 만들지 않는다", async () => {
+	const monti = await montiOf(true, versionSchema);
+	await seedVersionCopies(db);
+	const names = Object.keys(versionSchema.collections);
+	const copies = () => Promise.all(names.map((name) => copyRowsOf(db, name)));
+	const comments = () => Promise.all(names.map((name) => commentOf(db, name)));
+	const before = await copies(),
+		initialComments = await comments();
+	const variants = [displaySchema, displaySchema, { ...displaySchema, locales: ["en", "ko"] }, versionSchema];
+	const order = (shape: Schema) => ({
+		shape,
+		collections: Object.entries(shape.collections).map(([key, collection]) => [
+			key,
+			Object.entries(collection.fields).map(([field, definition]) => [
+				field,
+				definition.type === "conditional"
+					? Object.entries(definition.options).map(([branch, item]) => [branch, Object.keys(item.fields)])
+					: null,
+			]),
+		]),
+	});
+	const states = [];
+	for (const variant of variants) {
+		await monti.schema.update(variant);
+		states.push({
+			copies: await copies(),
+			comments: await comments(),
+			schema: order(await monti.schema.get({})),
+			file: order(await schemaInFile()),
+		});
+	}
+	// SCH-UPD-41.1
+	expect(states.map((result) => result.copies)).toEqual(variants.map(() => before));
+	// SCH-UPD-41.2
+	expect(states.map((result) => result.comments)).toEqual(variants.map(() => initialComments));
+	// SCH-UPD-41.3
+	expect(states.map(({ schema, file }) => [schema, file])).toEqual(
+		variants.map((variant) => [order(variant), order(variant)]),
+	);
+}, 60000);
+
+it("SCH-UPD-42 스키마 변경이 먼저 커밋되면 잠금을 기다린 이전 버전의 저장·발행·취소도 거절된다", async () => {
+	const monti = await montiOf(true, versionSchema);
+	const cases = [];
+	for (const action of reviewActions) {
+		await monti.schema.update(versionSchema);
+		const ids = await seedVersionCopies(db);
+		const reviewed = await readDraft(monti, ids.published);
+		const rowsBefore = await copyRowsOf(db, "posts");
+		const relsBefore = await relationRowsOf(db);
+		const [change, stale] = await overlap(
+			db,
+			(hold) =>
+				monti.transaction(async (tx) => {
+					await tx.schema.update(logicalText);
+					const draft = await tx.entries.get({ id: reviewed.id, locale: reviewed.locale, draft: true });
+					const published = await tx.entries.get({ id: reviewed.id, locale: reviewed.locale });
+					await hold();
+					return { draft, published };
+				}),
+			() => reviewedOperation(monti, action, reviewed, { ...reviewed.fields, keep: "오래된 화면" }),
+			{ waits: true },
+		);
+		const after = await copyRowsOf(db, "posts");
+		const expected = change.value;
+		const reviewedRows = after.filter((row) => row.entry_id === reviewed.id && row.locale === reviewed.locale);
+		cases.push({
+			change: change.code,
+			stale: stale.code,
+			actual: [withoutVersions(after), await relationRowsOf(db), reviewedRows.map(({ updated_at }) => updated_at)],
+			expected: [withoutVersions(rowsBefore), relsBefore, [expected?.draft.updated_at, expected?.published.updated_at]],
+		});
+	}
+	// SCH-UPD-42.1
+	expect(cases.map(({ change }) => change)).toEqual(reviewActions.map(() => null));
+	// SCH-UPD-42.2
+	expect(cases.map(({ stale }) => stale)).toEqual(reviewActions.map(() => "CONFLICT"));
+	// SCH-UPD-42.3
+	expect(cases.map(({ actual }) => actual)).toEqual(cases.map(({ expected }) => expected));
+}, 60000);
+
+it("SCH-UPD-43 글 저장이 먼저 커밋되면 스키마 변경은 그 저장 결과를 기준으로 사본 버전을 갱신한다", async () => {
+	const monti = await montiOf(true, versionSchema);
+	const ids = await seedVersionCopies(db);
+	const reviewed = await readDraft(monti, ids.published);
+	const [saved, change] = await overlap(
+		db,
+		(hold) =>
+			monti.transaction(async (tx) => {
+				await tx.entries.update({
+					id: reviewed.id,
+					locale: reviewed.locale,
+					fields: { ...reviewed.fields, keep: "먼저 저장" },
+					expected_updated_at: reviewed.updated_at.toISOString(),
+				});
+				const value = await tx.entries.get({ id: reviewed.id, locale: reviewed.locale, draft: true });
+				await hold();
+				return value;
+			}),
+		() => monti.schema.update(noOld),
+		{ waits: true },
+	);
+	const after = await readDraft(monti, ids.published);
+	// SCH-UPD-43.1
+	expect(saved.code).toBeNull();
+	// SCH-UPD-43.2
+	expect({ code: change.code, old: after.fields.old }).toEqual({ code: null, old: undefined });
+	// SCH-UPD-43.3
+	expect(after.updated_at.getTime()).toBeGreaterThanOrEqual(
+		(saved.value?.updated_at.getTime() ?? Number.MAX_SAFE_INTEGER) + 1,
+	);
+	// SCH-UPD-43.4
+	expect(after.fields.keep).toBe("먼저 저장");
+}, 60000);
+
+it("SCH-UPD-44 스키마 수정의 롤백·드라이런·파일 저장 실패는 사본 버전과 저장 의미 기록도 되돌린다", async () => {
+	const monti = await montiOf(true, versionSchema);
+	await seedVersionCopies(db);
+	const structure = async () => columnsOf(testDb.db, "posts_data");
+	const copies = async () => copyRowsOf(db, "posts");
+	const rels = async () => relationRowsOf(db);
+	const uses = async () => usesRowsOf(db);
+	const semantic = async () => commentOf(db, "posts");
+	const originalSchema = await monti.schema.get({});
+	const before = {
+		structure: await structure(),
+		copies: await copies(),
+		rels: await rels(),
+		uses: await uses(),
+		semantic: await semantic(),
+		file: await readFile(schemaFile, "utf8"),
+	};
+	const effects = [];
+	const deliberatelyFail = async () => {
+		await monti.transaction(async (tx) => {
+			await tx.schema.update(noOld);
+			throw new Error("롤백");
+		});
+	};
+	const trial = async () => {
+		await monti.dryRun(async (tx) => {
+			await tx.schema.update(noOld);
+		});
+	};
+	for (const operation of [deliberatelyFail, trial]) {
+		const failed = await operation().then(
+			() => false,
+			() => true,
+		);
+		effects.push({
+			failed,
+			structure: await structure(),
+			copies: await copies(),
+			rels: await rels(),
+			uses: await uses(),
+			semantic: await semantic(),
+			schema: await monti.schema.get({}),
+			file: await readFile(schemaFile, "utf8"),
+		});
+	}
+	await rm(schemaFile);
+	await mkdir(schemaFile);
+	const markerFile = path.join(schemaFile, "unchanged");
+	await writeFile(markerFile, "기존 내용");
+	const failed = await monti.schema.update(noOld).then(
+		() => false,
+		() => true,
+	);
+	effects.push({
+		failed,
+		structure: await structure(),
+		copies: await copies(),
+		rels: await rels(),
+		uses: await uses(),
+		semantic: await semantic(),
+		schema: await monti.schema.get({}),
+		file: await readFile(markerFile, "utf8"),
+	});
+	// SCH-UPD-44.1
+	expect(effects.map(({ failed }) => failed)).toEqual([true, false, true]);
+	// SCH-UPD-44.2
+	expect(effects.map(({ structure, copies }) => [structure, copies])).toEqual(
+		effects.map(() => [before.structure, before.copies]),
+	);
+	// SCH-UPD-44.3
+	expect(effects.map(({ rels, uses }) => [rels, uses])).toEqual(effects.map(() => [before.rels, before.uses]));
+	// SCH-UPD-44.4
+	expect(effects.map(({ semantic }) => semantic)).toEqual(effects.map(() => before.semantic));
+	// SCH-UPD-44.5
+	expect(effects.map(({ schema, file }) => [schema, file])).toEqual([
+		[originalSchema, before.file],
+		[originalSchema, before.file],
+		[originalSchema, "기존 내용"],
+	]);
+}, 60000);

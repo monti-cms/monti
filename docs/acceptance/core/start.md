@@ -5,10 +5,10 @@
 | 함수 / 객체 | 하는 일 | 주요 거절 |
 |---|---|---|
 | `startMonti` | DB를 변경하지 않고 스키마 검사·코어/플러그인 리소스 조립만 수행해 `monti`를 반환한다(`secret`은 `keys` 내부 격리, `sensitive: true` 코어 작업은 `onEvent` 미통지, 서버 전용 `monti.withStoredKey`는 명세와 플러그인 `onEvent`가 받는 `monti`에 없음) | 잘못된 스키마·빈 키 서비스 식별자 `BAD_REQUEST`, 중복 플러그인 경로·`monti` 최상위 메서드 이름(`engine.md`의 `ENG-PLG-2`·`ENG-PLG-3`)·키 서비스 중복 `CONFLICT` |
-| `migrateMonti` | 스키마 검사 → 코어(`"@monti-cms/core"`)·플러그인 내장 마이그레이션 순차 실행 → 개발 서버(`dev: true`)만 현재 DB 스키마의 컬렉션 테이블 동기화(동시 실행 안전) | 잘못된 스키마·예약 출처 플러그인 이름·빈 키 서비스 식별자 `BAD_REQUEST`, 플러그인 이름·키 서비스 중복 `CONFLICT` |
+| `migrateMonti` | 스키마 검사 → 코어(`"@monti-cms/core"`)·플러그인 내장 마이그레이션 순차 실행 → 개발 서버(`dev: true`)만 현재 DB 스키마의 컬렉션 테이블·저장 의미·사본 버전 동기화(동시 실행 안전) | 잘못된 스키마·예약 출처 플러그인 이름·빈 키 서비스 식별자 `BAD_REQUEST`, 플러그인 이름·키 서비스 중복 `CONFLICT` |
 | `monti.spec()` · `specOf` | DB 연결 유무와 무관하게 코어 전체 및 플러그인 Operation의 이름·종류·민감 여부·입력 JSON Schema 명세를 돌려준다 | 중복 플러그인 경로·`monti` 최상위 메서드 이름 `CONFLICT`(`engine.md`의 `ENG-PLG-2`·`ENG-PLG-3`) |
 | `migrate` · `coreMigrations` | 지정한 출처(`source`)의 마이그레이션 단계를 순서대로 실행해 `migrations` 테이블에 기록하고, 코어 내장 마이그레이션 목록(`coreMigrations`)을 공개한다 | 실패한 단계 롤백, 배열 내 중복 단계 이름 거절 |
-| `snapshotOf` · `planSchemaDiff` | 스키마의 DB 테이블·열 스냅샷을 만들고, 이전 스냅샷과 새 스키마의 차이를 개발 서버 동기화와 동일한 PostgreSQL DDL 문장 목록으로 생성한다 | 잘못된 스키마, 쓸 수 없는 SQL 식별자나 예약된 컬렉션 키가 든 이전 스냅샷 `BAD_REQUEST` |
+| `snapshotOf` · `planSchemaDiff` | 스키마의 DB 테이블·열과 저장 의미 스냅샷을 만들고, 차이를 개발 서버 동기화와 같은 PostgreSQL DDL·사본 버전/저장 의미 갱신 SQL로 생성한다 | 잘못된 스키마, 쓸 수 없는 SQL 식별자나 예약된 컬렉션 키가 든 이전 스냅샷 `BAD_REQUEST` |
 
 ---
 
@@ -215,11 +215,14 @@
 <details>
 <summary><strong><code>START-19</code></strong> 기본 DB 스키마가 `public`이 아니면 개발 서버 동기화는 그 스키마의 테이블만 바꾼다</summary>
 
-- **전제**: `app` 스키마가 있고 연결의 `search_path`가 `app`이다. `posts` 컬렉션 테이블이 `app`과 `public` 양쪽에 서로 다른 필드로 만들어져 있고, `posts`에 새 필드를 추가한 스키마와 `config.dev: true` 설정이 있다
+- **전제**: `app` 스키마가 있고 연결의 `search_path`가 `app`이다. `posts` 컬렉션 테이블이 `app`과 `public` 양쪽에 서로 다른 필드로 만들어져 있고 각각 기존 글 사본과 저장 의미 기록이 있다. `posts`에 새 필드를 추가한 스키마와 `config.dev: true` 설정이 있다
 - **행동**: `migrateMonti({ db, schema, config })`를 실행한다
 - **결과**:
   - `START-19.1` `app.posts_data` 테이블에 새 필드 열이 추가된다
   - `START-19.2` `public.posts_data` 테이블의 열은 원래 그대로이다
+  - `START-19.3` `app.posts_data`의 영향 사본 버전은 이전보다 적어도 1ms 늦고 `app`의 적용된 저장 의미가 새 정의와 같다.
+  - `START-19.4` `public.posts_data`의 행과 `public`의 저장 의미 기록은 원래 그대로이다
+  - `START-19.5` 두 스키마의 컬렉션 기본 테이블에 있던 `monti:collection` 주석은 그대로이다
 
 </details>
 
@@ -265,5 +268,56 @@
   - `START-26.1` 한 플러그인 안에서 겹치면 `startMonti`와 `migrateMonti` 호출 모두 `CONFLICT` 오류를 던진다
   - `START-26.2` 서로 다른 플러그인 사이에서 겹쳐도 `startMonti`와 `migrateMonti` 호출 모두 `CONFLICT` 오류를 던진다
   - `START-26.3` DB에 `migrations` 테이블이 만들어지지 않는다
+
+</details>
+
+<details>
+<summary><strong><code>START-27</code></strong> 개발 서버 시작 동기화도 마지막으로 적용한 저장 의미를 기준으로 사본 버전을 갱신한다</summary>
+
+- **전제**: 이미 저장 의미를 기록한 DB의 `posts`와 `notes` 컬렉션에 여러 언어의 미발행·발행됨·바뀜 글이 있고 이전 버전을 읽어 두었다.
+- **행동**: 독립 실행에서 `posts`의 필드 삭제/재추가, 같은 열인 `text`→`select` 변경, 다건 관계 경로 변경을 스키마 파일에 반영한 뒤 매번 `migrateMonti`(`dev: true`)로 동기화한다. 이후 표시 정보만 바꾼 스키마 및 같은 스키마로 재동기화한다.
+- **결과**:
+  - `START-27.1` 저장 의미가 실제 달라진 각 동기화 직후 `posts`의 모든 남은 사본 버전은 `SCH-UPD-39`의 시각 증가·발행 상태 보존 계약을 만족한다.
+  - `START-27.2` 최신 스키마를 사용하는 클라이언트에서 변경 전 버전을 보내는 유효한 저장·발행·취소 요청이 각각 `CONFLICT`로 거절된다.
+  - `START-27.3` 거절 이전의 작업본·발행본·연결 행과 미디어 사용처가 그대로이다.
+  - `START-27.4` 다른 컬렉션의 사본 및 표시 변경/동일 의미 동기화 전후의 모든 사본 행은 그대로이다.
+  - `START-27.5` DB에 실제 적용된 저장 의미 기록이 현재 동기화한 정의와 일치한다.
+
+</details>
+
+<details>
+<summary><strong><code>START-28</code></strong> 저장 의미를 알 수 없는 기존 DB에 처음 기준을 기록할 때만 기존 사본 버전을 갱신한다</summary>
+
+- **전제**: 구버전으로 만들어져 컬렉션 테이블과 발행·미발행·바뀜 글 사본이 이미 있으나, 적용된 저장 의미 기록은 없다. 스키마의 물리 구조는 이미 목표와 같다.
+- **행동**: 각각 독립적인 DB에서 동일 스키마로 `migrateMonti`(`dev: true`) 또는 개발 엔진의 `schema.update`를 실행해 처음 기준을 기록한다. 그 뒤 새 연결에서도 같은 스키마로 다시 실행한다.
+- **결과**:
+  - `START-28.1` 최초 실행에서 기존에 남아 있던 모든 컬렉션의 사본 버전이 각각 이전보다 적어도 1ms 늦다.
+  - `START-28.2` 사본의 필드·본문·연결·작성 시각·발행 시각·발행 상태가 모두 유지된다.
+  - `START-28.3` DB에 적용된 저장 의미 기록이 생성된다.
+  - `START-28.4` 두 번째 실행 뒤 사본 행과 저장 의미 기록이 최초 성공 직후와 같다.
+
+</details>
+
+<details>
+<summary><strong><code>START-29</code></strong> 시작 동기화가 실패하면 그 동기화의 사본·저장 의미 기록이 함께 원복된다</summary>
+
+- **전제**: 내장 마이그레이션이 이미 적용되었고, 저장 의미가 기록된 DB의 기존 글과 그 사본 버전이 있다.
+- **행동**: 저장 의미가 바뀐 스키마로 개발 시작 동기화를 실행하면서 해당 동기화 트랜잭션이 DDL/버전 변경 뒤 커밋 전에 실패하게 한다.
+- **결과**:
+  - `START-29.1` 호출은 오류를 던진다.
+  - `START-29.2` 기존 컬렉션 테이블 구조와 사본 행(시각 포함)이 호출 전과 같다.
+  - `START-29.3` DB의 적용된 저장 의미 기록이 호출 전과 같다.
+
+</details>
+
+<details>
+<summary><strong><code>START-30</code></strong> 개발 시작 동기화에서 저장 의미가 먼저 바뀌면 잠금을 기다린 이전 요청은 거절된다</summary>
+
+- **전제**: 저장 의미가 기록된 DB의 글과 검토 버전, 열 구조를 바꾸지 않는 새 저장 의미, 같은 DB의 독립 연결 두 개가 있다.
+- **행동**: 첫 연결의 실제 개발 시작 동기화 트랜잭션이 변경을 한 뒤 커밋 전인 동안 두 번째 연결에서 이전 검토 버전의 저장·발행·취소를 독립적으로 실행해 PostgreSQL의 실제 lock wait를 관측하고 첫 연결을 커밋한다.
+- **결과**:
+  - `START-30.1` 동기화는 정상 커밋된다.
+  - `START-30.2` 대기하던 이전 검토 버전의 요청은 각각 `CONFLICT` 오류를 던진다.
+  - `START-30.3` 동기화 직후의 작업본·발행본·연결 행은 거절된 요청으로 바뀌지 않는다.
 
 </details>

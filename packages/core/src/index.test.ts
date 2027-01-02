@@ -17,6 +17,25 @@ import {
 } from "./__test__/database";
 import { createMemoryStorage } from "./__test__/memory-storage";
 import { codeOf, holdingAfter, overlap } from "./__test__/race";
+import {
+	changedPath,
+	commentOf,
+	copyRowsOf,
+	copyState,
+	displaySchema,
+	logicalText,
+	noOld,
+	readDraft,
+	rejectedReviews,
+	relationRowsOf,
+	reviewActions,
+	reviewedOperation,
+	seedVersionCopies,
+	timesAdvance,
+	usesRowsOf,
+	versionSchema,
+	withoutVersions,
+} from "./__test__/schema-versions";
 import { initial } from "./db/migrations/0001-initial";
 import type { Database, Migration, MigrationDb } from "./db/types";
 import { createMonti } from "./engine/engine";
@@ -214,7 +233,9 @@ async function createNotes(projectDb: MigrationDb): Promise<void> {
 
 /** 마이그레이션 CLI가 만든 파일처럼 DDL 문장들을 차례로 실행한다. */
 async function runStatements(statements: string[]): Promise<void> {
-	for (const statement of statements) await sql.raw(statement).execute(db);
+	await db.transaction().execute(async (tx) => {
+		for (const statement of statements) await sql.raw(statement).execute(tx);
+	});
 }
 
 it("START-1 코어와 플러그인의 내장 마이그레이션을 코어 먼저 실행한다", async () => {
@@ -591,16 +612,32 @@ it("START-19 기본 DB 스키마가 `public`이 아니면 개발 서버 동기�
 		collections: { posts: { fields: { headline: { type: "text" } } } },
 	};
 	await migrateMonti({ db, schema: withHeadline, config });
+	const publicEntry = randomUUID();
+	await sql`insert into posts (id, source_locale) values (${publicEntry}, 'ko')`.execute(db);
+	await sql`insert into posts_data (entry_id, locale, status, headline, updated_at) values (${publicEntry}, 'ko', 'draft', '공개', '2099-01-01T00:00:00.000Z')`.execute(
+		db,
+	);
 	const publicColumns = await columnDefinitionsOf(testDb.db, "posts_data");
+	const publicRows = await copyRowsOf(db, "posts"),
+		publicComment = await commentOf(db, "posts");
 	const appDb = await appSchemaDb();
 	const withSummary: Schema = {
 		locales: ["ko"],
 		collections: { posts: { fields: { title: { type: "text" }, summary: { type: "text" } } } },
 	};
+	const appEntry = randomUUID();
+	let advance = false,
+		appComment: string | null = null;
 	try {
 		await migrateMonti({ db: appDb, schema, config });
-
+		await sql`insert into posts (id, source_locale) values (${appEntry}, 'ko')`.execute(appDb);
+		await sql`insert into posts_data (entry_id, locale, status, title, updated_at) values (${appEntry}, 'ko', 'draft', '앱', '2099-01-01T00:00:00.000Z')`.execute(
+			appDb,
+		);
+		const before = await copyRowsOf(appDb, "posts");
 		await migrateMonti({ db: appDb, schema: withSummary, config });
+		advance = timesAdvance(before, await copyRowsOf(appDb, "posts"));
+		appComment = await commentOf(appDb, "posts");
 	} finally {
 		await appDb.destroy();
 	}
@@ -613,6 +650,18 @@ it("START-19 기본 DB 스키마가 `public`이 아니면 개발 서버 동기�
 	expect(rows).toEqual([{ name: "summary" }]);
 	// START-19.2
 	expect(await columnDefinitionsOf(testDb.db, "posts_data")).toEqual(publicColumns);
+	// START-19.3
+	expect({ advance, appComment }).toEqual({
+		advance: true,
+		appComment: `monti:semantic:v1:${snapshotOf(withSummary).collections.posts.semantic}`,
+	});
+	// START-19.4
+	expect([await copyRowsOf(db, "posts"), await commentOf(db, "posts")]).toEqual([publicRows, publicComment]);
+	// START-19.5
+	expect(await Promise.all(["app", "public"].map((name) => commentOf(db, "posts", name, true)))).toEqual([
+		"monti:collection",
+		"monti:collection",
+	]);
 });
 
 it("START-23 플러그인의 이벤트 구독에는 저장된 키의 원문을 읽는 기능이 제공되지 않는다", async () => {
@@ -832,3 +881,178 @@ it("KEY-USE-5 저장된 키를 받아 쓰는 콜백이 키와 함께 저장된 A
 	// KEY-USE-5.1
 	expect(use.mock.calls).toEqual([[key.secret, { baseUrl: key.base_url }]]);
 });
+
+const versionConfig = { name: "Monti Blog", dev: true };
+async function syncVersions(shape: Schema) {
+	await writeFile(
+		schemaFile,
+		`export default ${JSON.stringify(shape)};
+`,
+	);
+	await migrateMonti({ db, schema: shape, config: versionConfig });
+}
+const allVersionCopies = () => Promise.all(Object.keys(versionSchema.collections).map((name) => copyRowsOf(db, name)));
+const allVersionComments = () => Promise.all(Object.keys(versionSchema.collections).map((name) => commentOf(db, name)));
+const versionMetadata = (shape: Schema, name = "posts") =>
+	`monti:semantic:v1:${snapshotOf(shape).collections[name].semantic}`;
+
+it("START-27 개발 서버 시작 동기화도 마지막으로 적용한 저장 의미를 기준으로 사본 버전을 갱신한다", async () => {
+	await syncVersions(versionSchema);
+	const results = [];
+	for (const variant of [noOld, logicalText, changedPath]) {
+		await syncVersions(versionSchema);
+		const ids = await seedVersionCopies(db);
+		const reviewed = await readDraft(start([], versionSchema), ids.published);
+		const before = await copyRowsOf(db, "posts"),
+			notes = await copyRowsOf(db, "notes");
+		await syncVersions(variant);
+		const intermediate = await copyRowsOf(db, "posts");
+		const changedComment = await commentOf(db, "posts");
+		await syncVersions(versionSchema);
+		const after = await copyRowsOf(db, "posts");
+		const rejected = await rejectedReviews(db, start([], versionSchema), reviewed);
+		const allBefore = await allVersionCopies();
+		await syncVersions(displaySchema);
+		const displayed = await allVersionCopies();
+		await syncVersions(displaySchema);
+		results.push({
+			advances: [timesAdvance(before, intermediate), timesAdvance(intermediate, after)],
+			states: [copyState(intermediate), copyState(after)],
+			oldState: copyState(before),
+			rejected,
+			unchanged: [await copyRowsOf(db, "notes"), displayed, await allVersionCopies()],
+			expectedUnchanged: [notes, allBefore, allBefore],
+			comments: [changedComment, await commentOf(db, "posts")],
+			expectedComments: [versionMetadata(variant), versionMetadata(versionSchema)],
+		});
+	}
+	// START-27.1
+	expect(results.map(({ advances, states }) => [advances, states])).toEqual(
+		results.map(({ oldState }) => [
+			[true, true],
+			[oldState, oldState],
+		]),
+	);
+	// START-27.2
+	expect(results.map(({ rejected }) => rejected.outcomes.map(({ code }) => code))).toEqual(
+		results.map(() => reviewActions.map(() => "CONFLICT")),
+	);
+	// START-27.3
+	expect(
+		results.flatMap(({ rejected }) => rejected.outcomes.map(({ copies, rels, uses }) => [copies, rels, uses])),
+	).toEqual(
+		results.flatMap(({ rejected }) =>
+			reviewActions.map(() => [rejected.before.copies, rejected.before.rels, rejected.before.uses]),
+		),
+	);
+	// START-27.4
+	expect(results.map(({ unchanged }) => unchanged)).toEqual(results.map(({ expectedUnchanged }) => expectedUnchanged));
+	// START-27.5
+	expect(results.map(({ comments }) => comments)).toEqual(results.map(({ expectedComments }) => expectedComments));
+}, 60000);
+
+it("START-28 저장 의미를 알 수 없는 기존 DB에 처음 기준을 기록할 때만 기존 사본 버전을 갱신한다", async () => {
+	await syncVersions(versionSchema);
+	const names = Object.keys(versionSchema.collections);
+	const result = [];
+	for (const mode of ["startup", "admin"] as const) {
+		await seedVersionCopies(db);
+		for (const name of names) await sql.raw(`comment on table "${name}_data" is null`).execute(db);
+		const before = await allVersionCopies();
+		const links = await relationRowsOf(db),
+			uses = await usesRowsOf(db);
+		const apply = async () => {
+			if (mode === "startup") await syncVersions(versionSchema);
+			else await start([], versionSchema, { dev: true }).schema.update(versionSchema);
+		};
+		await apply();
+		const first = await allVersionCopies(),
+			firstComments = await allVersionComments();
+		const firstLinks = await relationRowsOf(db),
+			firstUses = await usesRowsOf(db);
+		await apply();
+		result.push({
+			advance: before.map((rows, index) => timesAdvance(rows, first[index])),
+			actual: [first.map(withoutVersions), firstLinks, firstUses, first.map(copyState)],
+			expected: [before.map(withoutVersions), links, uses, before.map(copyState)],
+			firstComments,
+			second: [await allVersionCopies(), await allVersionComments()],
+			recorded: [first, firstComments],
+		});
+	}
+	// START-28.1
+	expect(result.map(({ advance }) => advance)).toEqual(result.map(() => names.map(() => true)));
+	// START-28.2
+	expect(result.map(({ actual }) => actual)).toEqual(result.map(({ expected }) => expected));
+	// START-28.3
+	expect(result.map(({ firstComments }) => firstComments)).toEqual(
+		result.map(() => names.map((name) => versionMetadata(versionSchema, name))),
+	);
+	// START-28.4
+	expect(result.map(({ second }) => second)).toEqual(result.map(({ recorded }) => recorded));
+}, 60000);
+
+it("START-29 시작 동기화가 실패하면 그 동기화의 사본·저장 의미 기록이 함께 원복된다", async () => {
+	await syncVersions(versionSchema);
+	await seedVersionCopies(db);
+	const before = {
+		columns: await columnDefinitionsOf(testDb.db, "posts_data"),
+		copies: await allVersionCopies(),
+		comments: await allVersionComments(),
+	};
+	const failed = await migrateMonti({
+		db: holdingAfter(db, /^comment on table "posts_data" is/, async () => {
+			throw new Error("커밋 전 실패");
+		}),
+		schema: noOld,
+		config: versionConfig,
+	}).then(
+		() => false,
+		() => true,
+	);
+	// START-29.1
+	expect(failed).toBe(true);
+	// START-29.2
+	expect([await columnDefinitionsOf(testDb.db, "posts_data"), await allVersionCopies()]).toEqual([
+		before.columns,
+		before.copies,
+	]);
+	// START-29.3
+	expect(await allVersionComments()).toEqual(before.comments);
+}, 60000);
+
+it("START-30 개발 시작 동기화에서 저장 의미가 먼저 바뀌면 잠금을 기다린 이전 요청은 거절된다", async () => {
+	await syncVersions(versionSchema);
+	const cases = [];
+	for (const action of reviewActions) {
+		await syncVersions(versionSchema);
+		const ids = await seedVersionCopies(db);
+		const reviewed = await readDraft(start([], versionSchema), ids.published);
+		const before = await copyRowsOf(db, "posts"),
+			rels = await relationRowsOf(db);
+		const [first, stale] = await overlap(
+			db,
+			(hold) =>
+				migrateMonti({
+					db: holdingAfter(db, /^comment on table "posts_data" is/, hold),
+					schema: logicalText,
+					config: versionConfig,
+				}),
+			() => reviewedOperation(start([], logicalText), action, reviewed, { ...reviewed.fields, keep: "이전 화면 저장" }),
+			{ waits: true },
+		);
+		const after = await copyRowsOf(db, "posts");
+		cases.push({
+			first: first.code,
+			stale: stale.code,
+			actual: [withoutVersions(after), await relationRowsOf(db), timesAdvance(before, after), copyState(after)],
+			expected: [withoutVersions(before), rels, true, copyState(before)],
+		});
+	}
+	// START-30.1
+	expect(cases.map(({ first }) => first)).toEqual(reviewActions.map(() => null));
+	// START-30.2
+	expect(cases.map(({ stale }) => stale)).toEqual(reviewActions.map(() => "CONFLICT"));
+	// START-30.3
+	expect(cases.map(({ actual }) => actual)).toEqual(cases.map(({ expected }) => expected));
+}, 60000);
