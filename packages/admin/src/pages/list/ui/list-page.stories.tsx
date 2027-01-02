@@ -3046,3 +3046,51 @@ export const GuardBulkUnpublication: Story = {
 		expect(guardClient.entries.unpublish).toHaveBeenCalledTimes(2);
 	},
 };
+
+const sceneRows = (title: string) => ({ entries: [makeEntry("p-refetch", title)] });
+let refetchClient: MemoryClient;
+let refetchQueries: QueryClient;
+let refetchFails = false;
+
+export const BackgroundRefetchFailure: Story = {
+	name: "ADM-LST-51 백그라운드 목록 재조회에 실패해도 기존 목록을 유지한다",
+	render: () => {
+		localStorage.clear();
+		refetchFails = false;
+		const options: MemoryClientOptions = {
+			failOn: { "entries.list": () => (refetchFails ? "INTERNAL_ERROR" : undefined) },
+		};
+		refetchClient = createStoryClient(() => sceneRows("기존 글"), options);
+		return (
+			<ListStoryHarness
+				client={refetchClient}
+				onQueryClient={(client) => {
+					refetchQueries = client;
+				}}
+			/>
+		);
+	},
+	play: async ({ canvas }) => {
+		await canvas.findByRole("link", { name: "기존 글" });
+		refetchFails = true;
+		await refetchQueries.invalidateQueries({ queryKey: ["entries", "batches"] });
+		await waitFor(() =>
+			expect(
+				refetchQueries
+					.getQueryCache()
+					.findAll({ queryKey: ["entries", "batches"] })
+					.some((q) => q.state.status === "error"),
+			).toBe(true),
+		);
+		// ADM-LST-51.1
+		expect([
+			canvas.getByRole("link", { name: "기존 글" }).isConnected,
+			canvas.queryByText("목록을 불러오지 못했어요"),
+		]).toEqual([true, null]);
+		refetchFails = false;
+		refetchClient.updateSnapshot((prev) => ({ ...prev, ...sceneRows("갱신된 글") }));
+		await refetchQueries.invalidateQueries({ queryKey: ["entries", "batches"] });
+		// ADM-LST-51.2
+		expect(await canvas.findByRole("link", { name: "갱신된 글" })).toBeVisible();
+	},
+};

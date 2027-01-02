@@ -176,6 +176,7 @@ function spyFolderUpdate(client: MemoryClient, spy: ReturnType<typeof fn>) {
 }
 
 interface MediaStoryHarnessProps {
+	onQueryClient?: (queryClient: QueryClient) => void;
 	client?: MemoryClient;
 	initialFolder?: string;
 	initialFile?: string;
@@ -191,10 +192,12 @@ function MediaStoryHarness({
 	uploadTransport,
 	onSearchChangeSpy,
 	onOpenEntry,
+	onQueryClient,
 }: MediaStoryHarnessProps) {
 	const [search, setSearch] = useState<MediaSearchState>({ folder: initialFolder, file: initialFile });
 	const [resolvedClient] = useState(() => client ?? createStoryClient(() => ({})));
 	const [qc] = useState(() => new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: 0 } } }));
+	onQueryClient?.(qc);
 
 	return (
 		<I18nProvider language="ko">
@@ -2145,5 +2148,53 @@ export const RiskyPluginUses: Story = {
 		expect([external.closest("a"), uses.queryByRole("link")]).toEqual([null, null]);
 		// ADM-MED-43.3
 		expect(uses.getAllByRole("listitem").map((row) => row.textContent)).toEqual(["외부 링크", "깨진 출처", "legacy"]);
+	},
+};
+
+const sceneRows = (title: string) => ({ media: [makeMedia("m-refetch", title)] });
+let refetchClient: MemoryClient;
+let refetchQueries: QueryClient;
+let refetchFails = false;
+
+export const BackgroundRefetchFailure: Story = {
+	name: "ADM-MED-44 백그라운드 목록 재조회에 실패해도 기존 목록을 유지한다",
+	render: () => {
+		resetMediaPrefs();
+		refetchFails = false;
+		const options: MemoryClientOptions = {
+			failOn: { "media.list": () => (refetchFails ? "INTERNAL_ERROR" : undefined) },
+		};
+		refetchClient = createStoryClient(() => sceneRows("old.png"), options);
+		return (
+			<MediaStoryHarness
+				client={refetchClient}
+				onQueryClient={(client) => {
+					refetchQueries = client;
+				}}
+			/>
+		);
+	},
+	play: async ({ canvas }) => {
+		await canvas.findByRole("link", { name: "old.png" });
+		refetchFails = true;
+		await refetchQueries.invalidateQueries({ queryKey: ["media", "batches"] });
+		await waitFor(() =>
+			expect(
+				refetchQueries
+					.getQueryCache()
+					.findAll({ queryKey: ["media", "batches"] })
+					.some((q) => q.state.status === "error"),
+			).toBe(true),
+		);
+		// ADM-MED-44.1
+		expect([
+			canvas.getByRole("link", { name: "old.png" }).isConnected,
+			canvas.queryByText("미디어를 불러오지 못했어요"),
+		]).toEqual([true, null]);
+		refetchFails = false;
+		refetchClient.updateSnapshot((prev) => ({ ...prev, ...sceneRows("new.png") }));
+		await refetchQueries.invalidateQueries({ queryKey: ["media", "batches"] });
+		// ADM-MED-44.2
+		expect(await canvas.findByRole("link", { name: "new.png" })).toBeVisible();
 	},
 };

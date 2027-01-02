@@ -77,13 +77,20 @@ async function selectKindFilter(canvas: ReturnType<typeof within>, optionLabel: 
 	await userEvent.click(await screen.findByRole("button", { name: optionLabel }));
 }
 
-function TrashStoryHost({ client }: { client: MemoryClient }) {
+function TrashStoryHost({
+	client,
+	onQueryClient,
+}: {
+	client: MemoryClient;
+	onQueryClient?: (queryClient: QueryClient) => void;
+}) {
 	const [queryClient] = useState(
 		() =>
 			new QueryClient({
 				defaultOptions: { queries: { retry: false, gcTime: 0 }, mutations: { retry: false } },
 			}),
 	);
+	onQueryClient?.(queryClient);
 	return (
 		<I18nProvider language="ko">
 			<QueryClientProvider client={queryClient}>
@@ -732,5 +739,52 @@ export const RegressionMediaFallbackAndSelectionReset: Story = {
 		const search = canvas.getByRole("searchbox", { name: "이름으로 찾기" });
 		await user.type(search, "report{Enter}");
 		await waitFor(() => expect(canvas.queryByRole("toolbar", { name: "일괄 작업" })).toBeNull());
+	},
+};
+
+const sceneRows = (title: string) => ({ trash: [makeTrashItem("t-refetch", "entry", title, 1)] });
+let refetchClient: MemoryClient;
+let refetchQueries: QueryClient;
+let refetchFails = false;
+
+export const BackgroundRefetchFailure: Story = {
+	name: "ADM-TRH-22 백그라운드 목록 재조회에 실패해도 기존 목록을 유지한다",
+	render: () => {
+		refetchFails = false;
+		const options: MemoryClientOptions = {
+			failOn: { "trash.list": () => (refetchFails ? "INTERNAL_ERROR" : undefined) },
+		};
+		refetchClient = createTrashClient(sceneRows("old-notice").trash, options);
+		return (
+			<TrashStoryHost
+				client={refetchClient}
+				onQueryClient={(client) => {
+					refetchQueries = client;
+				}}
+			/>
+		);
+	},
+	play: async ({ canvas }) => {
+		await canvas.findByText("old-notice");
+		refetchFails = true;
+		await refetchQueries.invalidateQueries({ queryKey: ["trash", "list"] });
+		await waitFor(() =>
+			expect(
+				refetchQueries
+					.getQueryCache()
+					.findAll({ queryKey: ["trash", "list"] })
+					.some((q) => q.state.status === "error"),
+			).toBe(true),
+		);
+		// ADM-TRH-22.1
+		expect([canvas.getByText("old-notice").isConnected, canvas.queryByText("휴지통을 불러오지 못했어요")]).toEqual([
+			true,
+			null,
+		]);
+		refetchFails = false;
+		refetchClient.updateSnapshot((prev) => ({ ...prev, ...sceneRows("new-notice") }));
+		await refetchQueries.invalidateQueries({ queryKey: ["trash", "list"] });
+		// ADM-TRH-22.2
+		expect(await canvas.findByText("new-notice")).toBeVisible();
 	},
 };
