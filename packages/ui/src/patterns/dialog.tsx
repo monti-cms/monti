@@ -11,10 +11,10 @@ import { cn } from "../lib/utils.ts";
 // shadcn/ui(base-nova) dialog · alert-dialog를 한 부품씩으로 묶었다. 떠 있는 판(popover) · block 모서리 · shadow-float.
 
 const OVERLAY =
-	"fixed inset-0 isolate bg-overlay duration-100 ease-out motion-safe:data-closed:animate-out motion-safe:data-open:animate-in data-closed:fade-out-0 data-open:fade-in-0";
+	"fixed inset-0 isolate bg-overlay motion-safe:duration-100 ease-out motion-safe:data-closed:animate-out motion-safe:data-open:animate-in data-closed:fade-out-0 data-open:fade-in-0";
 
 const CONTENT =
-	"fixed top-1/2 left-1/2 flex max-h-[calc(100dvh-2rem)] w-full max-w-[calc(100%-2rem)] -translate-x-1/2 -translate-y-1/2 flex-col gap-4 overflow-hidden rounded-block sm:max-w-96 bg-popover p-5 font-sans text-ink shadow-float outline-none duration-100 ease-out motion-safe:data-closed:animate-out motion-safe:data-open:animate-in data-closed:fade-out-0 data-open:fade-in-0 data-closed:zoom-out-95 data-open:zoom-in-95";
+	"fixed top-1/2 left-1/2 flex max-h-[calc(100dvh-2rem)] w-full max-w-[calc(100%-2rem)] -translate-x-1/2 -translate-y-1/2 flex-col gap-4 overflow-hidden rounded-block sm:max-w-96 bg-popover p-5 font-sans text-ink shadow-float outline-none motion-safe:duration-100 ease-out motion-safe:data-closed:animate-out motion-safe:data-open:animate-in data-closed:fade-out-0 data-open:fade-in-0 data-closed:zoom-out-95 data-open:zoom-in-95";
 
 const HEADER = "flex flex-col gap-1.5";
 const HEADER_ROW = "flex min-h-8 items-center justify-between gap-3";
