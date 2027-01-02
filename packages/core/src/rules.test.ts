@@ -158,8 +158,9 @@ it("KEY-URL-10 서버와 브라우저가 같은 공개 IP 분류 및 키 주소 
 			"2001:4860::8.8.8.8",
 			"2001:4860:0:0:0:0:8.8.8.8",
 			"2606:4700:0:0:0:0:0:1111",
+			"2606:4700:abcd:abcd:abcd:abcd:123.123.123.123",
 		].map(isPublicIpLiteral),
-	).toEqual([...invalidIps.map(() => false), false, false, true, true, true]);
+	).toEqual([...invalidIps.map(() => false), false, false, true, true, true, true]);
 	// KEY-URL-10.3
 	expect([Object.keys(ACCEPTED).map(normalizeKeyBaseUrl), Object.values(ACCEPTED).map(normalizeKeyBaseUrl)]).toEqual([
 		Object.values(ACCEPTED),

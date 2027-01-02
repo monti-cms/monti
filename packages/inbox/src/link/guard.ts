@@ -1,5 +1,5 @@
 import { isIP } from "node:net";
-import { isPublicIpLiteral } from "@monti-cms/core/rules";
+import { isPublicNetworkAddress } from "@monti-cms/core";
 
 /** 주소에 담을 수 있는 최대 글자 수. */
 export const MAX_URL_LENGTH = 2048;
@@ -14,11 +14,6 @@ function hasControl(value: string): boolean {
  */
 export function isHttpUrl(url: string): boolean {
 	return url.length <= MAX_URL_LENGTH && !hasControl(url) && /^https?:\/\//i.test(url) && URL.canParse(url);
-}
-
-/** Node가 검증한 IP의 scope만 숫자 분류에서 제외한다. 실제 접속 주소는 바꾸지 않는다. */
-function isPublicIp(address: string): boolean {
-	return isIP(address) !== 0 && isPublicIpLiteral(address.split("%", 1)[0]);
 }
 
 /** 이름을 IP로 바꾸는 DNS 조회. */
@@ -49,6 +44,6 @@ export async function publicAddressOf(url: URL, resolve: Resolve): Promise<strin
 	const host = hostOf(url);
 	const addresses = isIP(host) === 0 ? await resolve(host) : [host];
 	const [first] = addresses;
-	if (first === undefined || !addresses.every(isPublicIp)) throw new Error("공개 IP가 아닌 호스트다");
+	if (first === undefined || !addresses.every(isPublicNetworkAddress)) throw new Error("공개 IP가 아닌 호스트다");
 	return first;
 }

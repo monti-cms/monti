@@ -124,6 +124,8 @@ const UNSAFE_ANSWERS = {
 	"IPv6 루프백": ["::1"],
 	"IPv6 사설": ["fd00::1"],
 	"IPv4를 품은 IPv6": ["::ffff:10.0.0.1"],
+	"연결 주소로 해석할 수 없는 scope IPv6": ["2606:4700:abcd:abcd:abcd:abcd:12.12.12.12%scope0"],
+	"연결 주소로 해석할 수 없는 45자 IPv6의 scope": ["2606:4700:abcd:abcd:abcd:abcd:123.123.123.123%scope0"],
 	"답이 없음": [],
 };
 
@@ -147,30 +149,38 @@ it("AI-PRV-9 검증한 IP로만 연결하고 원래 호스트 이름으로 인�
 		response.setHeader("content-type", "application/json").end('{"data":[]}');
 	};
 	web = await openTlsWeb("llm.example.com", listener);
-	const answers = [[PUBLIC_IP], ["127.0.0.1"]];
-	const rebinding: Network = { ...web.network, resolve: async () => answers.shift() ?? [] };
-	const untrusted = await checkError("sk", BASE_URL, web.network);
+	const publicIps = [
+		PUBLIC_IP,
+		"2606:4700:abcd:abcd:abcd:abcd:123.123.123.123",
+		"2606:4700:abcd:abcd:abcd:abcd:1.12.12.12%scope0",
+	];
+	const untrusted = [];
+	for (const address of publicIps) {
+		untrusted.push(await checkError("sk", BASE_URL, { ...web.network, resolve: async () => [address] }));
+	}
 	const refusedHosts = [...hosts];
 	web.trust();
-	const trusted = await checkError("sk", BASE_URL, rebinding);
+	const trusted = [];
+	for (const address of publicIps) {
+		const answers = [[address], ["127.0.0.1"]];
+		const rebinding: Network = { ...web.network, resolve: async () => answers.shift() ?? [] };
+		const error = await checkError("sk", BASE_URL, rebinding);
+		trusted.push({ error, unusedAnswers: answers });
+	}
 
 	// AI-PRV-9.1
-	expect(untrusted).toBeInstanceOf(Error);
+	expect(untrusted).toEqual(publicIps.map(() => expect.any(Error)));
 	// AI-PRV-9.2
 	expect(refusedHosts).toEqual([]);
 	// AI-PRV-9.3
-	expect({ trusted, hosts, unusedAnswers: answers }).toEqual({
-		trusted: null,
-		hosts: ["llm.example.com"],
-		unusedAnswers: [["127.0.0.1"]],
+	expect({ trusted, hosts }).toEqual({
+		trusted: publicIps.map(() => ({ error: null, unusedAnswers: [["127.0.0.1"]] })),
+		hosts: publicIps.map(() => "llm.example.com"),
 	});
 	// AI-PRV-9.4
 	expect({ connected: web.connected, names: web.names }).toEqual({
-		connected: [
-			{ addresses: [PUBLIC_IP], port: 443 },
-			{ addresses: [PUBLIC_IP], port: 443 },
-		],
-		names: ["llm.example.com", "llm.example.com"],
+		connected: [...publicIps, ...publicIps].map((address) => ({ addresses: [address], port: 443 })),
+		names: [...publicIps, ...publicIps].map(() => "llm.example.com"),
 	});
 });
 

@@ -1,13 +1,8 @@
 import { isIP } from "node:net";
-import { isPublicIpLiteral } from "@monti-cms/core/rules";
+import { isPublicNetworkAddress } from "@monti-cms/core";
 
 /** core가 저장하는 `base_url`의 최대 글자 수. */
 const MAX_URL_LENGTH = 2048;
-
-/** Node가 검증한 IP의 scope만 숫자 분류에서 제외한다. 실제 접속 주소는 바꾸지 않는다. */
-function isPublicIp(address: string): boolean {
-	return isIP(address) !== 0 && isPublicIpLiteral(address.split("%", 1)[0]);
-}
 
 /** 이름을 IP로 바꾸는 DNS 조회. */
 export type Resolve = (hostname: string) => Promise<string[]>;
@@ -26,7 +21,7 @@ export function safeBaseUrl(baseUrl: string): string | undefined {
 	const url = new URL(baseUrl);
 	if (url.protocol !== "https:" || url.username + url.password !== "") return undefined;
 	const host = hostOf(url);
-	if (isIP(host) !== 0 && !isPublicIp(host)) return undefined;
+	if (isIP(host) !== 0 && !isPublicNetworkAddress(host)) return undefined;
 	const normalized = url.href.replace(/\/+$/, "");
 	return url.port === "0" || normalized.length > MAX_URL_LENGTH ? undefined : normalized;
 }
@@ -38,6 +33,7 @@ export function safeBaseUrl(baseUrl: string): string | undefined {
 export async function publicAddressesOf(url: URL, resolve: Resolve): Promise<string[]> {
 	const host = hostOf(url);
 	const addresses = isIP(host) === 0 ? await resolve(host) : [host];
-	if (addresses.length === 0 || !addresses.every(isPublicIp)) throw new Error("공개 IP가 아닌 호스트입니다");
+	if (addresses.length === 0 || !addresses.every(isPublicNetworkAddress))
+		throw new Error("공개 IP가 아닌 호스트입니다");
 	return addresses;
 }

@@ -342,7 +342,7 @@ export default inboxAdmin;
 ### 5.5 `inbox.fetchLink` (`defineEffect`)
 
 - `defineEffect`로 정의해 DB 트랜잭션 밖에서 실행한다(`transaction`·`dryRun`에는 노출되지 않고, `@monti-cms/ai`에서는 외부 URL 조회 전 사용자 승인을 거친다).
-- **SSRF·DNS 재바인딩·리소스 방어**: 공개 IP 대역 분류는 Core의 `isPublicIpLiteral`과 공유하며, 기존 Node IP 검사·DNS 결과 확인·HTTP/HTTPS URL 및 각 리다이렉트 홉 검증은 그대로 유지한다.
+- **SSRF·DNS 재바인딩·리소스 방어**: 공개 IP 대역 및 실제 연결 주소 검증은 Core 서버 진입점의 `isPublicNetworkAddress`를 공유하며, DNS 결과 원문으로 연결하고 HTTP/HTTPS URL 및 각 리다이렉트 홉 검증은 그대로 유지한다.
   - `http:`·`https:` 스킴만 허용하고 제어 문자·2,048자 초과·사용자 자격 증명(`user:pass@host`)이 포함된 URL은 거절한다.
   - IP 리터럴과 호스트명 모두 검사한다. 호스트명은 DNS 조회 결과에 사설망(`10.0.0.0/8`, `172.16.0.0/12`, `192.168.0.0/16`, `fc00::/7`), 루프백(`127.0.0.0/8`, `::1`), 링크 로컬·클라우드 메타데이터(`169.254.0.0/16`, `fe80::/10`), 미지정(`0.0.0.0/8`, `::`), CGNAT(`100.64.0.0/10`), 멀티캐스트·예약 대역, IPv4 매핑 IPv6(`::ffff:...`)에 해당하는 IP가 **하나라도** 포함되면 연결하지 않고 즉시 `BAD_REQUEST`로 거절한다.
   - **DNS 재바인딩 방어(IP 고정 연결)**: 검증한 뒤 일반 `fetch(url)`로 다시 DNS를 조회하지 않고, 매 홉마다 **검증된 IP로 직접 TCP/TLS 연결을 고정**하면서 원래 호스트의 `Host` 헤더와 TLS SNI(`servername`)·인증서 검증을 유지한다.
