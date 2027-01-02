@@ -257,3 +257,45 @@ it("HTTP-CLI-36 HTTP 클라이언트도 조회했던 공개본의 버전이 바�
 	// HTTP-CLI-36.4
 	expect(await publicationRows(db, entry.id)).toEqual(before);
 });
+
+it("HTTP-CLI-37 entries.get을 문자열 id 없이 호출하면 글 목록 대신 요청 전에 거절한다", async () => {
+	const { monti, client, fetch } = await setup();
+	const first = await monti.entries.create({ collection: "posts", locale: "ko", slug: "one" });
+	const second = await monti.entries.create({ collection: "posts", locale: "ko", slug: "two" });
+	await monti.entries.publish(publicationInput(first));
+	await monti.entries.publish(publicationInput(second));
+	fetch.mockClear();
+
+	const invalidArgs = [[], [{}], [{ collection: "posts", locale: "ko", slug: "one" }], [{ id: 1 }], [{ id: null }]];
+	const invalid = await Promise.allSettled(
+		invalidArgs.map((args) => Reflect.apply(client.entries.get, undefined, args)),
+	);
+	// HTTP-CLI-37.1
+	expect(
+		invalid.map((result) =>
+			result.status === "rejected" && result.reason instanceof HttpClientError
+				? { status: result.reason.status, code: result.reason.code }
+				: result,
+		),
+	).toEqual(invalidArgs.map(() => ({ status: 400, code: "BAD_REQUEST" })));
+	// HTTP-CLI-37.2
+	expect(fetch).not.toHaveBeenCalled();
+
+	const entry = await client.entries.get({ id: first.id, locale: "ko" });
+	const list = await client.entries.list({ collection: "posts", locale: "ko" });
+	const singleton = await client.schema.get();
+	// HTTP-CLI-37.3
+	expect({
+		id: entry.id,
+		slug: entry.slug,
+		listed: list.items.map((item) => item.id).sort(),
+		total: list.total,
+		schema: singleton,
+	}).toEqual({
+		id: first.id,
+		slug: "one",
+		listed: [first.id, second.id].sort(),
+		total: 2,
+		schema: await monti.schema.get(),
+	});
+});

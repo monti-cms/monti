@@ -183,6 +183,18 @@
 </details>
 
 <details>
+<summary><strong><code>HTTP-CLI-37</code></strong> <code>entries.get</code>을 문자열 <code>id</code> 없이 호출하면 글 목록 대신 요청 전에 거절한다</summary>
+
+- **전제**: 실제 PostgreSQL과 `startMonti`·`createHttpHandler`를 호출 횟수를 세는 메모리 `fetch`로 연결하고 로그인했다. 서로 다른 발행 글 두 개가 있다
+- **행동**: JavaScript에서 `entries.get`을 인자 없이, 빈 객체, `{ collection, locale, slug }`, 문자열이 아닌 `id`(숫자·`null`)로 각각 호출한 뒤 정상 `entries.get({ id, locale })`, `entries.list({ collection, locale })`, `schema.get()`을 호출한다
+- **결과**:
+  - `HTTP-CLI-37.1` 잘못된 입력은 모두 `status: 400`, `code: "BAD_REQUEST"`인 `HttpClientError`로 거절된다
+  - `HTTP-CLI-37.2` 잘못된 호출 동안 `fetch`는 한 번도 호출되지 않는다
+  - `HTTP-CLI-37.3` 정상 ID 조회로 지정한 글 한 건, 목록 조회로 발행 글 두 건, 단일 스키마 조회로 현재 스키마가 돌아온다
+
+</details>
+
+<details>
 <summary><strong><code>HTTP-CLI-14</code></strong> 목록 조회 조건에 빈 배열이나 객체·<code>null</code>이 섞인 배열이 있으면 요청을 보내기 전에 막는다</summary>
 
 - **전제**: 호출 횟수를 세는 커스텀 `fetch`로 `createHttpClient()`를 만들었다

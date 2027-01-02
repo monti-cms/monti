@@ -22,6 +22,9 @@ export function normalizeBaseUrl(baseUrl = "/api"): string {
 export function buildRequest(baseUrl: string, target: RequestTarget, input: unknown): BuiltRequest {
 	const method = methodOf(target.action);
 	const { id, rest } = splitInput(target.action, input);
+	if (target.resource === "entries" && target.action === "get" && id === undefined) {
+		throw badRequest("entries.get에는 문자열 id가 필요하다");
+	}
 	const path = pathOf(baseUrl, target, id);
 	if (method === "GET") return getRequest(path, rest, target.dryRun);
 	const url = target.dryRun ? `${path}?dryRun=true` : path;
