@@ -13,7 +13,7 @@ interface SharedProps {
 
 interface KeyListProps extends SharedProps {
 	items: readonly ApiKey[];
-	/** 키들의 서비스를 등록한 플러그인의 서비스들. 연결되지 않은 키는 생략한다. */
+	/** 키들의 서비스를 등록한 플러그인의 서비스들. 쓰는 플러그인이 없는 키는 생략한다. */
 	services?: readonly KeyServiceInfo[];
 }
 

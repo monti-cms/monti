@@ -14,7 +14,7 @@ export interface KeyRowProps {
 	item: ApiKey;
 	/** 이름 곁에 흐리게 적는 공급자 이름이나 API 주소의 호스트. */
 	provider: string;
-	/** 키의 서비스를 등록한 플러그인이 없다. `연결 확인`을 뺀다. */
+	/** 키의 서비스를 등록한 플러그인이 없다. 쓰는 곳이 없어 `삭제`만 할 수 있다. */
 	orphan?: boolean;
 	/** 목록의 첫 줄. 나머지 줄은 위에 가는 선이 선다. */
 	first: boolean;
@@ -35,14 +35,16 @@ function KeyMenuItems({ item, orphan, pending, actions }: Omit<KeyRowProps, "pro
 	return (
 		<>
 			{orphan ? null : (
-				<MenuItem disabled={pending} onClick={() => actions.onCheck(item)}>
-					{m.check}
-				</MenuItem>
+				<>
+					<MenuItem disabled={pending} onClick={() => actions.onCheck(item)}>
+						{m.check}
+					</MenuItem>
+					<MenuItem disabled={pending} onClick={() => actions.onEdit(item)}>
+						{m.edit}
+					</MenuItem>
+					<MenuSeparator />
+				</>
 			)}
-			<MenuItem disabled={pending} onClick={() => actions.onEdit(item)}>
-				{m.edit}
-			</MenuItem>
-			<MenuSeparator />
 			<MenuItem danger disabled={pending} onClick={() => actions.onDelete(item)}>
 				{m.remove}
 			</MenuItem>
@@ -50,7 +52,7 @@ function KeyMenuItems({ item, orphan, pending, actions }: Omit<KeyRowProps, "pro
 	);
 }
 
-/** 저장된 키 한 줄: 이름과 공급자, 가린 끝 네 자리, 등록일, `…` 메뉴. */
+/** 저장된 키 한 줄: 이름과 공급자, 가린 끝 네 자리, `…` 메뉴. */
 export function KeyRow(props: KeyRowProps) {
 	const { item, provider, first } = props;
 	const m = useMessages();
@@ -69,9 +71,6 @@ export function KeyRow(props: KeyRowProps) {
 						</span>
 						<span className="shrink-0 font-mono text-ink-soft text-type-caption tabular-nums">
 							{maskKeyLast4(item.last4)}
-						</span>
-						<span className="w-14 shrink-0 text-end text-ink-soft text-type-caption tabular-nums">
-							{m.format.date(item.created_at)}
 						</span>
 						<Menu
 							align="end"

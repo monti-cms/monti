@@ -17,8 +17,8 @@ export type OpenKeyDialog =
 			services: readonly KeyServiceInfo[];
 			opener: RefObject<HTMLButtonElement | null>;
 	  }
-	/** `service`는 키의 서비스를 등록한 플러그인이 있을 때만 있다. 없으면 연결을 확인할 수 없고 주소도 고칠 수 없다. */
-	| { kind: "edit"; item: ApiKey; service: KeyServiceInfo | undefined };
+	/** `services`는 키의 서비스를 등록한 플러그인의 서비스들이다. */
+	| { kind: "edit"; item: ApiKey; services: readonly KeyServiceInfo[] };
 
 type NewKey = { service: string; name: string; secret: string; base_url?: string };
 type KeyCheckInput = { service: string; secret: string; base_url?: string } | { id: string };
@@ -28,7 +28,13 @@ export interface KeyFormOptions {
 	openState: OpenKeyDialog | null;
 	pending: boolean;
 	onCreate: (input: NewKey) => Promise<void>;
-	onUpdate: (input: { id: string; name: string; secret?: string; base_url?: string }) => Promise<void>;
+	onUpdate: (input: {
+		id: string;
+		service?: string;
+		name: string;
+		secret?: string;
+		base_url?: string;
+	}) => Promise<void>;
 	onCheck: (input: KeyCheckInput) => Promise<void>;
 }
 
@@ -93,24 +99,27 @@ export function useKeyForm({ openState, pending, onCreate, onUpdate, onCheck }: 
 	const [draft, setDraft] = useState(() => draftOf(openState));
 	const [errors, setErrors] = useState<KeyFormErrors>({});
 	const [duplicateError, setDuplicateError] = useState<string | null>(null);
-	const [submitError, setSubmitError] = useState<string | null>(null);
+	// 연결 확인이나 저장이 실패한 까닭. 마지막에 누른 것 하나만 보인다.
+	const [failure, setFailure] = useState<string | null>(null);
 	const [checking, setChecking] = useState(false);
-	const [feedback, setFeedback] = useState<{ tone: "info" | "error"; message: string } | null>(null);
+	const [verified, setVerified] = useState(false);
 	if (openState !== null && openState !== state) {
 		setState(openState);
 		setDraft(draftOf(openState));
 		setErrors({});
 		setDuplicateError(null);
-		setSubmitError(null);
-		setFeedback(null);
+		setFailure(null);
+		setVerified(false);
 	}
 
 	const busy = pending || checking;
 	const { controls, setTarget: focusWhenIdle } = useFocusWhenIdle(busy);
-	const info = state?.kind === "create" ? findService(state.services, draft.service) : state?.service;
+	const info = findService(state?.services ?? [], draft.service);
 	const editing = state?.kind === "edit" ? state.item : null;
 	const input: KeyFormInput = {
-		...draft,
+		name: draft.name,
+		secret: draft.secret,
+		newService: editing === null || draft.service === editing.service ? undefined : draft.service,
 		baseUrl: info?.baseUrl === true ? draft.baseUrl : undefined,
 		storedBaseUrl: editing?.base_url,
 	};
@@ -123,21 +132,28 @@ export function useKeyForm({ openState, pending, onCreate, onUpdate, onCheck }: 
 		setDraft((prev) => ({ ...prev, [field]: value }));
 		setErrors((prev) => ({
 			...prev,
-			...(field === "baseUrl" && prev.secret === "baseUrlChanged" ? { secret: undefined } : {}),
+			...(field === "baseUrl" && prev.secret === "moved" ? { secret: undefined } : {}),
 			[field]: undefined,
 		}));
 		if (field === "name") setDuplicateError(null);
-		else setFeedback(null);
+		else {
+			setFailure(null);
+			setVerified(false);
+		}
 	}
 
-	/** 등록할 공급자를 바꾼다. 앞 공급자의 비밀 키가 새 공급자로 나가지 않도록 이름만 남기고 비운다. */
+	/**
+	 * 공급자를 바꾼다. 앞 공급자의 비밀 키가 새 공급자로 나가지 않도록 이름만 남기고 비운다. 수정하는 키의 저장된 공급자로 돌아오면
+	 * 저장된 주소를 다시 보인다.
+	 */
 	function changeService(service: string): void {
 		if (service === draft.service) return;
-		setDraft({ service, name: draft.name, baseUrl: "", secret: "" });
+		const storedUrl = service === editing?.service ? editing.base_url : null;
+		setDraft({ service, name: draft.name, baseUrl: storedUrl ?? "", secret: "" });
 		setErrors({});
 		setDuplicateError(null);
-		setSubmitError(null);
-		setFeedback(null);
+		setFailure(null);
+		setVerified(false);
 	}
 
 	async function check(): Promise<void> {
@@ -149,13 +165,14 @@ export function useKeyForm({ openState, pending, onCreate, onUpdate, onCheck }: 
 		if (!validated.ok) return focusWhenIdle(firstInvalid(invalid));
 		const { secret, ...address } = validated.data;
 		const stored = secret === undefined && editing !== null;
-		setFeedback(null);
+		setFailure(null);
+		setVerified(false);
 		setChecking(true);
 		try {
 			await onCheck(stored ? { id: editing.id } : { service: draft.service, secret: secret ?? "", ...address });
-			setFeedback({ tone: "info", message: m.keys.checkOk });
+			setVerified(true);
 		} catch (error) {
-			setFeedback({ tone: "error", message: checkErrorMessage(m, error, stored) });
+			setFailure(checkErrorMessage(m, error, stored));
 		} finally {
 			setChecking(false);
 			focusWhenIdle("check");
@@ -165,7 +182,7 @@ export function useKeyForm({ openState, pending, onCreate, onUpdate, onCheck }: 
 	async function submit(): Promise<void> {
 		if (busy || openState === null) return;
 		setDuplicateError(null);
-		setSubmitError(null);
+		setFailure(null);
 		const validated = validateKeyForm(openState.kind, input);
 		setErrors(validated.ok ? {} : validated.errors);
 		if (!validated.ok) return focusWhenIdle(firstInvalid(validated.errors));
@@ -177,7 +194,7 @@ export function useKeyForm({ openState, pending, onCreate, onUpdate, onCheck }: 
 				setDuplicateError(m.keys.duplicateError);
 				focusWhenIdle("name");
 			} else {
-				setSubmitError(errorMessage(m, error));
+				setFailure(errorMessage(m, error));
 				focusWhenIdle("submit");
 			}
 		}
@@ -187,10 +204,12 @@ export function useKeyForm({ openState, pending, onCreate, onUpdate, onCheck }: 
 		state,
 		draft,
 		info,
+		/** 비밀 키를 비워 두면 저장된 것을 그대로 쓴다. */
+		keepsSecret: editing !== null && input.newService === undefined,
 		errors,
 		duplicateError,
-		submitError,
-		feedback,
+		failure,
+		verified,
 		checking,
 		busy,
 		controls,

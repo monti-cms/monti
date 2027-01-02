@@ -693,7 +693,9 @@ export interface Messages {
 			secret: string;
 			secretPlaceholder: string;
 			secretEditPlaceholder: string;
-			secretForBaseUrl: string;
+			secretForMove: string;
+			/** 버튼 줄 왼쪽에 서는 연결 확인 성공 글. 영어 버튼 곁에도 한 줄에 들어갈 만큼 짧아야 한다. */
+			verified: string;
 			showSecret: string;
 			hideSecret: string;
 			submit: string;
@@ -1527,7 +1529,8 @@ export const ko: Messages = {
 			secret: "비밀 키",
 			secretPlaceholder: "비밀 키 입력",
 			secretEditPlaceholder: "바꿀 때만 입력",
-			secretForBaseUrl: "Base URL을 바꾸려면 비밀 키도 함께 입력해 주세요.",
+			secretForMove: "공급자나 Base URL을 바꾸려면 비밀 키도 함께 입력해 주세요.",
+			verified: "연결을 확인했어요",
 			showSecret: "값 보기",
 			hideSecret: "값 숨기기",
 			submit: "등록",
@@ -1535,8 +1538,8 @@ export const ko: Messages = {
 			required: "채워 주세요.",
 		},
 		orphans: {
-			title: "연결되지 않은 키",
-			description: "현재 요구하는 플러그인이 없는 저장된 키입니다.",
+			title: "사용하지 않는 키",
+			description: "플러그인이 제거되어 더 이상 쓰지 않는 키입니다.",
 		},
 		empty: {
 			title: "API 키가 필요한 플러그인이 없어요",

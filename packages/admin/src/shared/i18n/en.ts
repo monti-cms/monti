@@ -750,7 +750,8 @@ export const en: Messages = {
 			secret: "Secret key",
 			secretPlaceholder: "Enter secret key",
 			secretEditPlaceholder: "Leave blank to keep current key",
-			secretForBaseUrl: "Enter the secret key to change the Base URL.",
+			secretForMove: "Enter the secret key to change the provider or Base URL.",
+			verified: "Verified",
 			showSecret: "Show value",
 			hideSecret: "Hide value",
 			submit: "Add",
@@ -758,8 +759,8 @@ export const en: Messages = {
 			required: "Fill this in.",
 		},
 		orphans: {
-			title: "Unconnected keys",
-			description: "Saved keys that no current plugin asks for.",
+			title: "Unused keys",
+			description: "Keys whose plugin is no longer installed.",
 		},
 		empty: {
 			title: "No plugin needs an API key",

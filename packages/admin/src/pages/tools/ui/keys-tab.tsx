@@ -7,7 +7,7 @@ import { AdminClientError } from "../../../shared/api/client.ts";
 import { useAdminClient } from "../../../shared/api/provider.tsx";
 import { errorMessage, useMessages } from "../../../shared/i18n/i18n.tsx";
 import { useWriteLock } from "../../../shared/lib/use-write-lock.ts";
-import { findService, groupKeys, pluginLabel } from "../model/key-groups.ts";
+import { groupKeys, pluginLabel } from "../model/key-groups.ts";
 import { KeyDeleteDialog } from "./key-delete-dialog.tsx";
 import { KeyDialog, type KeyDialogProps } from "./key-dialog.tsx";
 import { KeySections } from "./key-sections.tsx";
@@ -129,7 +129,10 @@ export function KeysTab({ pluginTabs, onNotify }: KeysTabProps) {
 				pending={lock.pending}
 				actions={{
 					onCheck: handleCheckStored,
-					onEdit: (item) => setDialog({ kind: "edit", item, service: findService(servicesQuery.data, item.service) }),
+					onEdit: (item) => {
+						const services = groups.plugins.find(({ keys }) => keys.includes(item))?.services ?? [];
+						setDialog({ kind: "edit", item, services });
+					},
 					onDelete: (item) => setDeleteTarget(item),
 				}}
 				onCreate={(title, services, opener) => setDialog({ kind: "create", title, services, opener })}

@@ -141,6 +141,24 @@ describe("도구 화면 순수 계산", () => {
 		]);
 	});
 
+	it("저장된 키의 공급자를 바꾸려면 비밀 키도 있어야 하고, 바꾼 공급자를 수정 요청에 싣는다", () => {
+		const moved = { name: "Kimi", newService: "openai-compatible", storedBaseUrl: null };
+		const official = { ...moved, newService: "google", secret: " " };
+		const refused = { ok: false, errors: { secret: "moved" } };
+		expect([validateKeyCheck(true, official), validateKeyForm("edit", official)]).toStrictEqual([refused, refused]);
+		const empty = { ...moved, baseUrl: "", secret: "" };
+		expect(validateKeyForm("edit", empty)).toStrictEqual({
+			ok: false,
+			errors: { baseUrl: "required", secret: "moved" },
+		});
+		const base_url = "https://api.moonshot.ai/v1";
+		const typed = { ...moved, baseUrl: base_url, secret: "sk-2" };
+		expect([validateKeyCheck(true, typed), validateKeyForm("edit", typed)]).toStrictEqual([
+			{ ok: true, data: { secret: "sk-2", base_url } },
+			{ ok: true, mode: "edit", data: { service: "openai-compatible", name: "Kimi", secret: "sk-2", base_url } },
+		]);
+	});
+
 	it("저장된 키의 주소를 바꾸려면 비밀 키도 있어야 하고 주소가 그대로면 둘 다 보내지 않는다", () => {
 		const stored = { name: "Kimi", secret: " ", storedBaseUrl: "https://api.moonshot.ai/v1" };
 		const same = { ...stored, baseUrl: " https://api.moonshot.ai/v1/ " };
@@ -152,7 +170,7 @@ describe("도구 화면 순수 계산", () => {
 		]);
 		// 저장된 주소가 없던 키에 주소를 처음 적는 것도 바꾸는 것이다.
 		for (const input of [moved, { ...moved, storedBaseUrl: null }]) {
-			const refused = { ok: false, errors: { secret: "baseUrlChanged" } };
+			const refused = { ok: false, errors: { secret: "moved" } };
 			expect([validateKeyCheck(true, input), validateKeyForm("edit", input)]).toStrictEqual([refused, refused]);
 		}
 		const typed = { ...moved, secret: " sk-2 " };

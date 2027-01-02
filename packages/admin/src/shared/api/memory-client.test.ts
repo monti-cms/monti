@@ -670,6 +670,35 @@ describe("설정 · 키 · 템플릿 · 로그인", () => {
 		).toEqual(Array.from({ length: 8 }, () => "BAD_REQUEST"));
 	});
 
+	it("키의 서비스는 새 비밀값과 함께만 core처럼 등록된 서비스로 바꾸고, 주소는 바뀐 서비스를 따른다", async () => {
+		const client = createMemoryClient();
+		const base_url = "https://api.moonshot.ai/v1";
+		const { id } = await client.keys.create({ service: "openai", name: "새 키", secret: "sk-1111" });
+		const stored = () => client.getSnapshot().keys.find((key) => key.id === id);
+		const before = stored();
+		const secret = "sk-2222";
+		const refused = [
+			{ service: "google" },
+			{ service: "없는 서비스", secret },
+			{ service: "openai-compatible", secret },
+			{ service: "openai-compatible", secret, base_url: "https://localhost/v1" },
+			{ service: "google", secret, base_url },
+		];
+		for (const input of refused) {
+			expect(await codeOf(client.keys.update({ id, name: "바꾼 키", ...input }))).toBe("BAD_REQUEST");
+		}
+		expect(stored()).toEqual(before);
+		expect((await client.keys.update({ id, name: "같은 서비스", service: "openai" })).last4).toBe("1111");
+		const compatible = { service: "openai-compatible", name: "호환 키", base_url };
+		expect(await client.keys.update({ id, secret, ...compatible })).toMatchObject({ ...compatible, last4: "2222" });
+		const google = { service: "google", name: "구글 키" };
+		expect(await client.keys.update({ id, secret: "gk-3333", ...google })).toMatchObject({
+			...google,
+			last4: "3333",
+			base_url: null,
+		});
+	});
+
 	it("템플릿을 만들고 컬렉션으로 거르고 고치고 지운다", async () => {
 		const client = createMemoryClient();
 		const content = { blocks: [] };
