@@ -37,14 +37,17 @@ export async function updateStatus(input: UpdateInput, ctx: WriteContext): Promi
 	const seen = seenOf(row);
 	confirmFields(ctx, seen, input.fields ?? {}, row);
 	confirmBlocks(ctx, seen, input.blocks ?? {}, row);
-	await tablesOf(ctx.db)
+	const saved = await tablesOf(ctx.db)
 		.updateTable(`${row.collection}_data`)
 		.set({ translation_seen: JSON.stringify(seen) })
 		.where("entry_id", "=", row.id)
 		.where("locale", "=", row.locale)
 		.where("status", "=", "draft")
-		.execute();
-	return statusOf(ctx, await findTranslation(ctx, input, collection));
+		.returning("translation_seen")
+		.executeTakeFirst();
+	if (saved === undefined) throw new MontiError("NOT_FOUND", "글에 이 언어가 없다");
+	// 글 잠금이 원문·번역본을 고정하므로 실제 저장된 JSON만 받아 같은 사본에서 상태를 계산한다.
+	return statusOf(ctx, { ...row, translation_seen: saved.translation_seen as Partial<SeenRecord> });
 }
 
 /** 확인한 필드마다 지금의 원문 값을 기록한다. 컬렉션에 없는 필드 키는 거절한다. */
