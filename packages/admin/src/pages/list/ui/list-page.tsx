@@ -185,7 +185,7 @@ function ListPageBody({
 					count={data.entriesReady || data.isTransitioning ? data.total : undefined}
 					onSelectFolder={state.selectFolder}
 					onSelectView={state.setView}
-					onCreateEntry={() => handleCreateEntry()}
+					canvasActions={canvasActions}
 					onSearchSubmit={state.submitSearch}
 				/>
 			}

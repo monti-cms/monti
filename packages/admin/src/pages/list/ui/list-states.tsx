@@ -3,7 +3,7 @@ import { ChevronDown } from "lucide-react";
 import type { ReactNode } from "react";
 import type { ListingView } from "../../../entities/folder/model/listing.ts";
 import { useMessages } from "../../../shared/i18n/i18n.tsx";
-import { CanvasContextItems, type CanvasMenuActions } from "./list-menus.tsx";
+import { CanvasCreateItems, type CanvasMenuActions } from "./list-menus.tsx";
 
 /** 목록을 불러오는 중. */
 export function ListLoading() {
@@ -53,7 +53,7 @@ export function ListEmptyCanvas({
 				</PageCanvas>
 			}
 		>
-			<CanvasContextItems {...canvasActions} />
+			<CanvasCreateItems kind="context" {...canvasActions} />
 		</ContextMenu>
 	);
 }

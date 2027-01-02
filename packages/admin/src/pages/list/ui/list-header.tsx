@@ -1,10 +1,11 @@
-import { Button, Icon, PageHeader, SegmentedControl } from "@monti-cms/ui";
+import { Icon, PageHeader, SegmentedControl, SplitButton } from "@monti-cms/ui";
 import { LayoutGrid, List as ListIcon, Plus } from "lucide-react";
 import type { Folder } from "../../../data/types.ts";
 import { FolderHeaderTitle } from "../../../entities/folder/ui/folder-header-title.tsx";
 import { usePublishCopy } from "../../../entities/schema/ui/publish-copy.tsx";
 import { useMessages } from "../../../shared/i18n/i18n.tsx";
 import { HeaderSearchForm } from "../../../shared/ui/header-search-form.tsx";
+import { CanvasCreateItems, type CanvasMenuActions } from "./list-menus.tsx";
 
 export interface ListHeaderProps {
 	collectionLabel: string;
@@ -18,7 +19,7 @@ export interface ListHeaderProps {
 	count?: number;
 	onSelectFolder: (folderId: string | null) => void;
 	onSelectView: (view: "list" | "sheet") => void;
-	onCreateEntry: () => void;
+	canvasActions: CanvasMenuActions;
 	onSearchSubmit: (value: string) => void;
 }
 
@@ -34,7 +35,7 @@ export function ListHeader({
 	count,
 	onSelectFolder,
 	onSelectView,
-	onCreateEntry,
+	canvasActions,
 	onSearchSubmit,
 }: ListHeaderProps) {
 	const m = useMessages();
@@ -84,10 +85,15 @@ export function ListHeader({
 								{ value: "sheet", label: <Icon icon={LayoutGrid} size="sm" />, ariaLabel: m.list.viewSheet },
 							]}
 						/>
-						<Button variant="brand" size="md" onClick={onCreateEntry}>
+						<SplitButton
+							size="md"
+							onClick={() => canvasActions.onCreateEntry()}
+							menuLabel={m.list.createMenu}
+							menu={<CanvasCreateItems kind="menu" {...canvasActions} />}
+						>
 							<Icon icon={Plus} size="sm" />
 							{m.list.createItem(collectionLabel)}
-						</Button>
+						</SplitButton>
 					</div>
 				) : (
 					<div aria-hidden="true" className="h-8" />
