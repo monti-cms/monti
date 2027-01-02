@@ -103,12 +103,16 @@ export async function deleteCollectionRevisions(trx: Transaction<Database>, coll
 	await db.deleteFrom("revisions.revisions").where("collection", "=", collection).execute();
 }
 
-/** 원글 테이블에 더 이상 존재하지 않는 고아 이력을 삭제한다. 현재 연결의 `search_path`를 따른다. */
-export async function deleteOrphanRevisions(trx: Transaction<Database>, collection: string): Promise<void> {
+/** 원글 테이블에 더 이상 존재하지 않는 고아 이력을 삭제한다. 잠근 실제 DB 스키마를 지정한다. */
+export async function deleteOrphanRevisions(
+	trx: Transaction<Database>,
+	scope: string,
+	collection: string,
+): Promise<void> {
 	await sql`
 		delete from revisions.revisions r
 		where r.collection = ${collection}
-			and not exists (select 1 from ${sql.table(collection)} e where e.id = r.entry_id)
+			and not exists (select 1 from ${sql.id(scope, collection)} e where e.id = r.entry_id)
 	`.execute(trx);
 }
 

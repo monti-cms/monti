@@ -183,16 +183,17 @@ erDiagram
 - **`trash.move`는 이력을 유지한다**: 휴지통에 버린 글은 `trash.restore`로 복원할 수 있으므로 이력을 지우지 않는다.
 - **`schema.update`에서 `locales` 제거 시 이력을 유지한다**: 코어가 `<collection>_data`의 기존 언어 행을 삭제하지 않으므로 이력도 지우지 않는다.
 - `trash.delete`와 `schema.update`는 **단일 멱등 정리 루틴**을 실행한다:
-  1. `monti.schema.get()`으로 현재 활성 컬렉션 집합(`activeCollections`)을 읽고, `revisions.revisions`에 남아 있는 고유 `collection` 목록을 조회한다.
-  2. 각 `collection`마다 짧은 독립 트랜잭션으로 정리한다:
-     - `!activeCollections.has(collection)`이면 `DELETE FROM revisions.revisions WHERE collection = $1`로 삭제된 컬렉션의 이력을 전부 제거한다.
-     - 활성 컬렉션이면 `public.`을 하드코딩하지 않고 `sql.table(collection)`(현재 연결의 `search_path` 준수)으로 원글 존재 여부를 확인해 고아 이력을 삭제한다:
+  1. 실행기의 구성 스키마 대신 `revisions.revisions`에 남아 있는 고유 `collection` 목록을 조회한다.
+  2. 각 `collection`마다 짧은 독립 트랜잭션에서 core의 서버 전용 `@monti-cms/core/collection-storage`의 `lockCollectionStorage`로 기존 스키마 자문 잠금의 공유 모드를 먼저 잡는다. 운영 SQL과 개발 동기화의 배타 잠금과 같은 키라 이력 삭제가 커밋될 때까지 컬렉션 등록과 물리 테이블 판정이 바뀌지 않는다.
+     - 현재 DB 스키마의 등록 기록과 실제 표식·물리 테이블이 확인된 컬렉션은 `sql.id(scope, collection)`으로 정확한 DB 스키마를 지정하여 원글이 없는 고아 이력만 삭제한다:
        ```sql
        DELETE FROM revisions.revisions r
        WHERE r.collection = $1
-         AND NOT EXISTS (SELECT 1 FROM <collection> e WHERE e.id = r.entry_id)
+         AND NOT EXISTS (SELECT 1 FROM <scope>.<collection> e WHERE e.id = r.entry_id)
        ```
-     - 실행 도중 **컬렉션 테이블**(`<collection>`)이 동시 삭제되어 PostgreSQL `42P01`(`undefined_table`)이 발생하면 `monti.transaction` 바깥에서 잡아 무시하고 다음 컬렉션으로 넘어간다(`revisions.revisions` 테이블 누락 오류는 무시하지 않고 `onError`로 전달한다).
+     - 등록 테이블을 확인했지만 해당 등록 행과 물리 테이블이 모두 없으면 실제 제거된 컬렉션으로 판정하여 그 컬렉션의 이력을 모두 삭제한다.
+     - 등록 기록 자체가 없거나 등록·물리 구조가 불일치하거나 기존 표식 컬렉션이 등록되기 전이면 삭제를 건너뛴다. 다른 `search_path`의 동명 테이블로 대신 판정하지 않는다.
+     - 관리되는 스키마 변경은 공유 잠금 때문에 판정과 삭제 사이에 끼어들지 않는다. 확인되지 않은 상태는 보존하고 그 밖의 DB 실행 오류는 기존 `onError` 경로로 전달한다.
 
 ## 5. Operation 4종
 
