@@ -160,6 +160,8 @@ export function createEditorSession(input: EditorSessionInput): EditorSession {
 		const sent = state.draft;
 		const from = state.entry;
 		const request = saveRequest(state, collectionKey, hasBody, expected);
+		const ownResult =
+			attached && expected === undefined && "update" in request ? handlers.current.captureOwnSave?.(from) : undefined;
 		update(sendStarted);
 		try {
 			const entry =
@@ -170,6 +172,7 @@ export function createEditorSession(input: EditorSessionInput): EditorSession {
 				expected === undefined && state.entry === from && isOwnSaveResult(from, entry, "create" in request);
 			if (!ownSave) lineage.reset();
 			update((s) => afterSave(s, sent, entry), ownSave);
+			if (ownSave) ownResult?.(entry);
 			invalidate();
 			if ("create" in request) {
 				handlers.current.entryCreated?.(entry);

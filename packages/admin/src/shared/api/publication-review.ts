@@ -5,6 +5,9 @@ export type PublicationReview = Pick<
 	In<"entries", "unpublish">,
 	"id" | "locale" | "expected_version" | "expected_published_version"
 >;
+/** 선택을 검토한 저장 요청의 시작과 성공 응답을 잇는다. 응답 때 다시 조회하지 않는다. */
+export type CaptureOwnSave = (from: Entry) => ((saved: Entry) => void) | undefined;
+
 type ReviewedEntry = Pick<Entry | CoreEntry, "id" | "locale" | "version" | "published_version">;
 
 export function publicationReview(entry: ReviewedEntry): PublicationReview {
