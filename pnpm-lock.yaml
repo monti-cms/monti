@@ -492,6 +492,9 @@ importers:
 
   packages/core:
     dependencies:
+      '@babel/parser':
+        specifier: ^7.29.9
+        version: 7.29.9
       kysely:
         specifier: ^0.29.8
         version: 0.29.8

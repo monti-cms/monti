@@ -234,18 +234,28 @@ it("CFG-UPD-8 개발 서버에서 사이트 이름을 동시에 두 번 바꿔�
 });
 
 it("CFG-UPD-9 설정 파일에 사이트 이름이 글자 그대로 적혀 있지 않으면 이름을 바꿀 수 없다", async () => {
-	const variableText = `const siteName = "Monti Blog";
+	const variable = `const siteName = "Monti Blog";
 export default { name: siteName, dev: true };
 `;
-	await writeFile(configFile, variableText);
-	const monti = montiOf(true);
-
-	const update = monti.config.update({ name: newName });
+	const reference = `const site = { name: "Monti Blog", dev: true };
+export default site;
+export const plugin = { name: "다른 이름" };
+`;
+	const sources = [variable, reference];
+	const results = [];
+	for (const source of sources) {
+		await writeFile(configFile, source);
+		const monti = montiOf(true);
+		const [update] = await Promise.allSettled([monti.config.update({ name: newName })]);
+		results.push({ update, config: await monti.config.get({}), file: await readFile(configFile, "utf8") });
+	}
 
 	// CFG-UPD-9.1
-	await expect(update).rejects.toMatchObject({ code: "BAD_REQUEST" });
+	expect(results.map(({ update }) => update)).toMatchObject(
+		sources.map(() => ({ status: "rejected", reason: { code: "BAD_REQUEST" } })),
+	);
 	// CFG-UPD-9.2
-	expect(await monti.config.get({})).toEqual({ name: "Monti Blog", dev: true });
+	expect(results.map(({ config }) => config)).toEqual(sources.map(() => ({ name: "Monti Blog", dev: true })));
 	// CFG-UPD-9.3
-	expect(await readFile(configFile, "utf8")).toBe(variableText);
+	expect(results.map(({ file }) => file)).toEqual(sources);
 });
