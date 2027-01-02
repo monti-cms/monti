@@ -23,39 +23,55 @@ export interface FolderTreeRow {
 	parentName?: string;
 }
 
-/** `rootIds`의 폴더들과 그 모든 하위 폴더의 id(제 안으로 옮기지 못하게 막는 데 쓴다). */
-export function collectSelfAndDescendantIds(folders: readonly Folder[], rootIds: readonly string[]): Set<string> {
-	const blocked = new Set<string>(rootIds);
-	let grew = true;
-	while (grew) {
-		grew = false;
-		for (const folder of folders) {
-			if (folder.parent_id !== null && blocked.has(folder.parent_id) && !blocked.has(folder.id)) {
-				blocked.add(folder.id);
-				grew = true;
-			}
+type FolderChildren = ReadonlyMap<string | null, readonly Folder[]>;
+
+/** 같은 깊이의 폴더가 들어온 순서를 유지한 자식 색인을 메뉴와 이동 금지 대상이 함께 쓴다. */
+export function indexFolderTree(folders: readonly Folder[]) {
+	const children = new Map<string | null, Folder[]>();
+	for (const folder of folders) {
+		const siblings = children.get(folder.parent_id);
+		if (siblings) siblings.push(folder);
+		else children.set(folder.parent_id, [folder]);
+	}
+	return {
+		rows: () => orderedRows(folders, children),
+		blockedIds: (rootIds: readonly string[]) => blockedIds(children, rootIds),
+	};
+}
+
+/** 선택한 폴더 자신과 하위 폴더는 이동 목적지가 될 수 없다. */
+function blockedIds(children: FolderChildren, rootIds: readonly string[]): Set<string> {
+	const blocked = new Set(rootIds);
+	const pending = [...blocked];
+	for (const id of pending) {
+		for (const child of children.get(id) ?? []) {
+			if (blocked.has(child.id)) continue;
+			blocked.add(child.id);
+			pending.push(child.id);
 		}
 	}
 	return blocked;
 }
 
-/** 평면 폴더 목록을 부모-자식 깊이 순으로 펼쳐 트리 드롭다운에 쓸 행 목록을 만든다. */
-export function flattenFolderTree(folders: readonly Folder[]): FolderTreeRow[] {
-	const byId = new Map(folders.map((item) => [item.id, item]));
-	const result: FolderTreeRow[] = [];
-	const visited = new Set<string>();
-	const visit = (parentId: string | null, depth: number) => {
-		for (const folder of folders) {
-			if (folder.parent_id !== parentId || visited.has(folder.id)) continue;
-			visited.add(folder.id);
-			const parentName = folder.parent_id ? byId.get(folder.parent_id)?.name : undefined;
-			result.push({ folder, depth, parentName });
-			visit(folder.id, depth + 1);
-		}
+/** 스택에는 형제를 역순으로 쌓아 앞에 있던 형제와 그 하위를 먼저 표시한다. */
+function orderedRows(folders: readonly Folder[], children: FolderChildren): FolderTreeRow[] {
+	const pending: FolderTreeRow[] = [];
+	const pushChildren = (parentId: string | null, depth: number, parentName?: string) => {
+		const siblings = children.get(parentId);
+		if (!siblings) return;
+		for (let i = siblings.length - 1; i >= 0; i--) pending.push({ folder: siblings[i], depth, parentName });
 	};
-	visit(null, 0);
-	for (const folder of folders) {
-		if (!visited.has(folder.id)) result.push({ folder, depth: 0 });
+	const rows: FolderTreeRow[] = [];
+	const seen = new Set<string>();
+	pushChildren(null, 0);
+	for (let row = pending.pop(); row; row = pending.pop()) {
+		if (seen.has(row.folder.id)) continue;
+		seen.add(row.folder.id);
+		rows.push(row);
+		pushChildren(row.folder.id, row.depth + 1, row.folder.name);
 	}
-	return result;
+	for (const folder of folders) {
+		if (!seen.has(folder.id)) rows.push({ folder, depth: 0 });
+	}
+	return rows;
 }
