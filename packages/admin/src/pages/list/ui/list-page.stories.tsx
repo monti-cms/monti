@@ -27,6 +27,7 @@ import { keyboardFocus, OUTLINED, TILE_RINGED, tileKeyboardFocus } from "../../.
 import { deployPlugin } from "../../../fixtures/plugins.tsx";
 import type { Fixtures } from "../../../fixtures/scenarios.ts";
 import { mutatedOutside, shiftClick } from "../../../fixtures/selecting.ts";
+import { createBackgroundRefreshWitness } from "../../../fixtures/story-helpers.ts";
 import {
 	createMemoryClient,
 	type MemoryClient,
@@ -3044,5 +3045,42 @@ export const GuardBulkUnpublication: Story = {
 		expect(within(stale).getByText("발행됨")).toBeVisible();
 		// ADM-LST-50.4
 		expect(guardClient.entries.unpublish).toHaveBeenCalledTimes(2);
+	},
+};
+
+const listRefresh = createBackgroundRefreshWitness({
+	createClient: createStoryClient,
+	cases: [
+		{ operation: "entries.list", key: ["entries", "batches"] },
+		{ operation: "schema.get", key: ["schema", "get"] },
+		{ operation: "folders.list", key: ["folders", "list", "posts"] },
+	],
+	names: ["기존 글", "첫 갱신 글", "둘째 갱신 글", "셋째 갱신 글"],
+	folderName: "갱신 폴더",
+	errorMessage: "목록을 불러오지 못했어요",
+	sceneRows: (title) => ({
+		entries: [makeEntry("p-refetch", title, { folderId: "f-refetch" })],
+		folders: [makeFolder("f-refetch", "갱신 폴더")],
+	}),
+});
+
+export const BackgroundRefetchFailure: Story = {
+	name: "ADM-LST-51 백그라운드 목록 재조회에 실패해도 기존 목록을 유지한다",
+	render: () => {
+		localStorage.clear();
+		return (
+			<ListStoryHarness
+				client={listRefresh.setup()}
+				initialSearch={{ folder: "f-refetch" }}
+				onQueryClient={listRefresh.onQueryClient}
+			/>
+		);
+	},
+	play: async ({ canvas }) => {
+		const { failures, recoveries } = await listRefresh.observe(canvas);
+		// ADM-LST-51.1
+		expect(failures).toEqual(listRefresh.expectedFailures);
+		// ADM-LST-51.2
+		expect(recoveries).toEqual([true, true, true]);
 	},
 };

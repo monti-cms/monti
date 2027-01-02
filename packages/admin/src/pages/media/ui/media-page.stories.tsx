@@ -23,7 +23,7 @@ import { shortDoc } from "../../../fixtures/docs.ts";
 import { keyboardFocus, OUTLINED } from "../../../fixtures/keyboard-focus.ts";
 import type { Fixtures } from "../../../fixtures/scenarios.ts";
 import { shiftClick } from "../../../fixtures/selecting.ts";
-import { ignoreCaughtError } from "../../../fixtures/story-helpers.ts";
+import { createBackgroundRefreshWitness, ignoreCaughtError } from "../../../fixtures/story-helpers.ts";
 import { AdminClientError } from "../../../shared/api/client.ts";
 import {
 	createMemoryClient,
@@ -176,6 +176,7 @@ function spyFolderUpdate(client: MemoryClient, spy: ReturnType<typeof fn>) {
 }
 
 interface MediaStoryHarnessProps {
+	onQueryClient?: (queryClient: QueryClient) => void;
 	client?: MemoryClient;
 	initialFolder?: string;
 	initialFile?: string;
@@ -191,10 +192,12 @@ function MediaStoryHarness({
 	uploadTransport,
 	onSearchChangeSpy,
 	onOpenEntry,
+	onQueryClient,
 }: MediaStoryHarnessProps) {
 	const [search, setSearch] = useState<MediaSearchState>({ folder: initialFolder, file: initialFile });
 	const [resolvedClient] = useState(() => client ?? createStoryClient(() => ({})));
 	const [qc] = useState(() => new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: 0 } } }));
+	onQueryClient?.(qc);
 
 	return (
 		<I18nProvider language="ko">
@@ -2145,5 +2148,42 @@ export const RiskyPluginUses: Story = {
 		expect([external.closest("a"), uses.queryByRole("link")]).toEqual([null, null]);
 		// ADM-MED-43.3
 		expect(uses.getAllByRole("listitem").map((row) => row.textContent)).toEqual(["외부 링크", "깨진 출처", "legacy"]);
+	},
+};
+
+const mediaRefresh = createBackgroundRefreshWitness({
+	createClient: createStoryClient,
+	cases: [
+		{ operation: "media.list", key: ["media", "batches"] },
+		{ operation: "folders.list", key: ["folders", "list", "media"] },
+		{ operation: "config.get", key: ["config", "get"] },
+	],
+	names: ["old.png", "first.png", "second.png", "third.png"],
+	folderName: "갱신 폴더",
+	errorMessage: "미디어를 불러오지 못했어요",
+	sceneRows: (title) => ({
+		media: [makeMedia("m-refetch", title, { folderId: "f-refetch" })],
+		folders: [makeMediaFolder("f-refetch", "갱신 폴더")],
+	}),
+});
+
+export const BackgroundRefetchFailure: Story = {
+	name: "ADM-MED-44 백그라운드 목록 재조회에 실패해도 기존 목록을 유지한다",
+	render: () => {
+		resetMediaPrefs();
+		return (
+			<MediaStoryHarness
+				client={mediaRefresh.setup()}
+				initialFolder="f-refetch"
+				onQueryClient={mediaRefresh.onQueryClient}
+			/>
+		);
+	},
+	play: async ({ canvas }) => {
+		const { failures, recoveries } = await mediaRefresh.observe(canvas);
+		// ADM-MED-44.1
+		expect(failures).toEqual(mediaRefresh.expectedFailures);
+		// ADM-MED-44.2
+		expect(recoveries).toEqual([true, true, true]);
 	},
 };

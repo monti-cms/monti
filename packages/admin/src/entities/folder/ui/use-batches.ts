@@ -39,7 +39,7 @@ export function useBatches<T extends { id: string }>(
 	return {
 		items,
 		total: pages?.at(-1)?.total ?? 0,
-		failed: query.isError && !moreFailed,
+		failed: query.isLoadingError,
 		more: {
 			hasMore: query.hasNextPage,
 			loaded: items.length,

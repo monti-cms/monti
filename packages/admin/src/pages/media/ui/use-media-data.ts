@@ -73,11 +73,7 @@ export function useMediaData({ folder, file, onSearchChange }: UseMediaDataInput
 	});
 
 	// 존재하지 않는 폴더 주소 진입 시 루트로 복구(ADM-MED-21, 뒤로가기 루프 방지를 위해 replace 사용). 다시 읽는 중에는 판단하지 않는다.
-	const place = folderPlace(
-		currentFolderId,
-		foldersQuery.isSuccess ? foldersQuery.data : undefined,
-		foldersQuery.isFetching,
-	);
+	const place = folderPlace(currentFolderId, foldersQuery.data, foldersQuery.isFetching || foldersQuery.isError);
 	useEffect(() => {
 		if (place === "missing") onSearchChange({ folder: undefined, file }, { replace: true });
 	}, [file, place, onSearchChange]);
@@ -100,6 +96,7 @@ export function useMediaData({ folder, file, onSearchChange }: UseMediaDataInput
 	const directFolders = useMemo(() => childFolders(folders, currentFolderId), [currentFolderId, folders]);
 
 	const configFailed = configQuery.isLoadingError;
+	const foldersFailed = foldersQuery.isLoadingError || (foldersQuery.isError && place === "unknown");
 	const hasFilters = searchQuery.trim().length > 0 || kind !== "all";
 	const folderListing = useMemo<FolderListing>(() => {
 		if (hasFilters) return NO_LISTING;
@@ -109,7 +106,7 @@ export function useMediaData({ folder, file, onSearchChange }: UseMediaDataInput
 	const listed = listingView({
 		loading: mediaQuery.isPending || foldersQuery.isPending,
 		// 저장소가 있는지 알기 전에는 폴더를 못 읽었어도 불러오는 중이다.
-		failed: configFailed || (hasStorage && (mediaFailed || foldersQuery.isError)),
+		failed: configFailed || (hasStorage && (mediaFailed || foldersFailed)),
 		correcting: place === "missing" || place === "unknown",
 		transitioning: isTransitioning,
 		filtering: hasFilters,

@@ -537,6 +537,17 @@
 
 </details>
 
+<details>
+<summary><strong><code>ADM-LST-51</code></strong> <code>[story]</code> 백그라운드 목록 재조회에 실패해도 기존 목록을 유지한다</summary>
+
+- **전제**: `schema.get` · `folders.list` · `entries.list`의 정상 응답으로 하위 폴더의 글 목록이 표시되어 있다
+- **행동**: 화면 전체의 쿼리를 백그라운드에서 다시 조회하면서 `entries.list`, `schema.get`, `folders.list`를 각각 단독으로 실패시킨 뒤 다음 전체 재조회에서 변경된 정상 응답을 받는다
+- **결과**:
+  - `ADM-LST-51.1` 각 실패 후에도 기존 글 목록과 폴더 위치를 유지하며 초기 불러오기 오류 · 로딩 화면으로 덮이지 않는다
+  - `ADM-LST-51.2` 다음 재조회가 성공하면 변경된 정상 목록이 표시된다
+
+</details>
+
 ## 2. 순수 계산 규칙 (`[unit]`)
 
 ### 핵심 요구사항

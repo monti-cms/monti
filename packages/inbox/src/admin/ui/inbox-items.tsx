@@ -87,7 +87,7 @@ export function InboxItems({
 			</div>
 		);
 	}
-	if (query.isError && items.length === 0) {
+	if (query.isLoadingError) {
 		return (
 			<Notice
 				state="problem"
