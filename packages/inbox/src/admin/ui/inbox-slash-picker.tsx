@@ -9,6 +9,7 @@ import {
 	CommandListItem,
 	Icon,
 	Input,
+	LoadErrorBanner,
 } from "@monti-cms/ui";
 import { Image, Link2, StickyNote } from "lucide-react";
 import { type KeyboardEvent, useEffect, useId, useMemo, useRef, useState } from "react";
@@ -48,6 +49,9 @@ export function InboxSlashPicker({ context, insert, onClose }: InboxSlashPickerP
 	const linked = useReferences(api, pending, context);
 	const found = useInboxSearch(api, search);
 	const searching = found.query.isPending || found.query.isPlaceholderData;
+	const failedReads = [linked.query, found.query].filter((query) => query.isLoadingError || query.isRefetchError);
+	const initialReadFailure = failedReads.some((query) => query.isLoadingError);
+	const retryReads = () => void Promise.all(failedReads.map((query) => query.refetch()));
 
 	const { linkedItems, otherItems, flat } = useMemo(() => {
 		const term = search.trim().toLowerCase();
@@ -179,6 +183,15 @@ export function InboxSlashPicker({ context, insert, onClose }: InboxSlashPickerP
 						}}
 						onKeyDown={onKeyDown}
 					/>
+					{failedReads.length > 0 ? (
+						<LoadErrorBanner
+							variant="small"
+							title={initialReadFailure ? m.listError : m.refreshErrorTitle}
+							retryLabel={m.retryRead}
+							retrying={failedReads.some((query) => query.isFetching)}
+							onRetry={retryReads}
+						/>
+					) : null}
 					{error ? (
 						<Banner tone="error">
 							<span className="flex items-center justify-between gap-2">
@@ -194,7 +207,9 @@ export function InboxSlashPicker({ context, insert, onClose }: InboxSlashPickerP
 				</div>
 			}
 		>
-			{flat.length === 0 ? <CommandListEmpty>{searching ? m.loading : m.noResult}</CommandListEmpty> : null}
+			{flat.length === 0 && (searching || !initialReadFailure) ? (
+				<CommandListEmpty>{searching ? m.loading : m.noResult}</CommandListEmpty>
+			) : null}
 			{linkedItems.length > 0 ? (
 				<CommandListGroup heading={m.slashGroupLinked}>
 					{linkedItems.map((item) => (

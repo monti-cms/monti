@@ -1,6 +1,6 @@
 import { type AdminPluginApi, ReadingDoc, type ReadingDocProps } from "@monti-cms/admin";
 import type { Block, Doc } from "@monti-cms/core";
-import { Banner, Button, Icon, Skeleton, ToggleButton, Tooltip } from "@monti-cms/ui";
+import { Button, Icon, LoadErrorBanner, Skeleton, ToggleButton, Tooltip } from "@monti-cms/ui";
 import { useQueries, useQuery } from "@tanstack/react-query";
 import { ArrowDownToLine, Check, Copy } from "lucide-react";
 import { copyTextOf } from "../model/insert.ts";
@@ -43,14 +43,7 @@ export function ReferenceReader({ item }: { item: InboxListItem }) {
 	if (!data) {
 		if (!isError) return <Skeleton height="line" motion="delayed" />;
 		return (
-			<Banner tone="error">
-				<span className="flex items-center justify-between gap-2">
-					<span>{m.detailError}</span>
-					<Button size="xs" onClick={() => void refetch()}>
-						{m.retry}
-					</Button>
-				</span>
-			</Banner>
+			<LoadErrorBanner variant="small" title={m.detailError} retryLabel={m.retry} onRetry={() => void refetch()} />
 		);
 	}
 	return (

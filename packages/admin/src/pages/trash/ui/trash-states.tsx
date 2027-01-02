@@ -1,13 +1,14 @@
 import {
-	Banner,
 	BulkActionBar,
 	Button,
 	ConfirmDialog,
 	Divider,
 	EmptyState,
 	Icon,
+	LoadErrorBanner,
 	MontiMotion,
 	PageCanvas,
+	ReadLoading,
 } from "@monti-cms/ui";
 import { RotateCcw, Trash2 } from "lucide-react";
 import { useMessages } from "../../../shared/i18n/i18n.tsx";
@@ -17,14 +18,7 @@ import type { TrashConfirmState } from "./use-trash-actions.ts";
 /** 휴지통 초기 로딩 상태. */
 export function TrashLoadingState() {
 	const m = useMessages();
-	return (
-		<output
-			data-slot="trash-loading"
-			className="flex animate-delayed-reveal items-center justify-center py-20 text-ink-soft text-type-menu"
-		>
-			{m.list.loading}
-		</output>
-	);
+	return <ReadLoading label={m.list.loading} />;
 }
 
 /** 휴지통 조회 실패 오류 띠와 다시 시도 버튼. */
@@ -32,14 +26,7 @@ export function TrashLoadError({ onRetry }: { onRetry: () => void }) {
 	const m = useMessages();
 	return (
 		<div className="py-6">
-			<Banner tone="error">
-				<div className="flex items-center justify-between gap-3">
-					<span>{m.trash.loadErrorTitle}</span>
-					<Button variant="secondary" size="sm" onClick={onRetry}>
-						{m.list.retry}
-					</Button>
-				</div>
-			</Banner>
+			<LoadErrorBanner variant="standard" title={m.trash.loadErrorTitle} retryLabel={m.list.retry} onRetry={onRetry} />
 		</div>
 	);
 }

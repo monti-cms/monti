@@ -4,6 +4,7 @@ import {
 	CountBadge,
 	Divider,
 	Icon,
+	LoadErrorBanner,
 	Popover,
 	PopoverItem,
 	PopoverRow,
@@ -37,7 +38,7 @@ function TagFilterPopover({
 	trigger,
 }: TagFilterMenuProps & { align: "start" | "end"; trigger: ReactElement }) {
 	const { api, m } = useInboxUi();
-	const { tags, isPending, isError, refetch } = useInboxTags(api, status);
+	const { tags, isPending, isLoadingError, isRefetchError, isFetching, refetch } = useInboxTags(api, status);
 	const [open, setOpen] = useState(false);
 	const [query, setQuery] = useState("");
 	const searchable = tags.length > SEARCHABLE_TAG_COUNT;
@@ -58,17 +59,27 @@ function TagFilterPopover({
 			initialFocus="popup"
 			trigger={trigger}
 		>
+			{isRefetchError ? (
+				<LoadErrorBanner
+					variant="inline"
+					title={m.tagsRefreshError}
+					retryLabel={m.retry}
+					retrying={isFetching}
+					onRetry={() => void refetch()}
+				/>
+			) : null}
 			{isPending ? (
 				<p role="status" className="m-0 px-2 py-1.5 text-ink-soft text-type-menu">
 					{m.loading}
 				</p>
-			) : isError && tags.length === 0 ? (
-				<div role="alert" className="flex items-center justify-between gap-2 px-1 py-1 text-type-menu">
-					<span className="text-ink-soft">{m.tagsError}</span>
-					<Button variant="quiet" size="xs" onClick={() => void refetch()}>
-						{m.retry}
-					</Button>
-				</div>
+			) : isLoadingError ? (
+				<LoadErrorBanner
+					variant="inline"
+					title={m.tagsError}
+					retryLabel={m.retry}
+					retrying={isFetching}
+					onRetry={() => void refetch()}
+				/>
 			) : tags.length === 0 ? (
 				<p className="m-0 px-2 py-1.5 text-ink-soft text-type-menu">{m.noTags}</p>
 			) : (

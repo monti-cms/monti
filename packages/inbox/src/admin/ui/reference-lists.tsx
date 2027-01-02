@@ -1,4 +1,14 @@
-import { Banner, Button, Divider, EmptyState, ExcerptList, Icon, LoadMore, SearchInput, Skeleton } from "@monti-cms/ui";
+import {
+	Button,
+	Divider,
+	EmptyState,
+	ExcerptList,
+	Icon,
+	LoadErrorBanner,
+	LoadMore,
+	SearchInput,
+	Skeleton,
+} from "@monti-cms/ui";
 import { ChevronDown, ChevronRight } from "lucide-react";
 import { type ReactNode, useState } from "react";
 import { splitByUse } from "../model/references.ts";
@@ -21,39 +31,27 @@ export function RetryBanner({
 	onRetry: () => void;
 }) {
 	const { m } = useInboxUi();
-	return (
-		<Banner tone="error">
-			<span className="flex items-center justify-between gap-2">
-				<span>{message}</span>
-				<Button size="xs" loading={retrying} onClick={onRetry}>
-					{m.retry}
-				</Button>
-			</span>
-		</Banner>
-	);
+	return <LoadErrorBanner variant="small" title={message} retryLabel={m.retry} retrying={retrying} onRetry={onRetry} />;
 }
 
 /** 조각 목록을 읽지 못했거나 읽는 중이거나 비었을 때의 자리. 조각이 있으면 `children`에 넘긴다. */
 function Results({
 	items,
-	isPending,
-	isError,
-	onRetry,
+	query,
 	empty,
 	children,
 }: {
 	items: readonly InboxListItem[] | undefined;
-	isPending: boolean;
-	isError: boolean;
-	onRetry: () => void;
+	query: References["query"];
 	empty: ReactNode;
 	children: (items: readonly InboxListItem[]) => ReactNode;
 }) {
 	const { m } = useInboxUi();
-	if (isError && (!items || items.length === 0)) {
-		return <RetryBanner message={m.listError} onRetry={onRetry} />;
+	// 아직 서버에 잇지 못한 로컬 자료는 첫 서버 읽기 실패와 별개로 남긴다.
+	if (query.isLoadingError && (!items || items.length === 0)) {
+		return <RetryBanner message={m.listError} retrying={query.isFetching} onRetry={() => void query.refetch()} />;
 	}
-	if (isPending || items === undefined) {
+	if (query.isPending || items === undefined) {
 		return (
 			<div role="status" aria-label={m.loading} className="flex flex-col gap-3 p-2">
 				<Skeleton height="control" motion="delayed" />
@@ -61,8 +59,14 @@ function Results({
 			</div>
 		);
 	}
-	if (items.length === 0) return empty;
-	return children(items);
+	return (
+		<>
+			{query.isRefetchError ? (
+				<RetryBanner message={m.refreshErrorTitle} retrying={query.isFetching} onRetry={() => void query.refetch()} />
+			) : null}
+			{items.length === 0 ? empty : children(items)}
+		</>
+	);
 }
 
 /** 목록 끝의 이어 불러오기. 더 없으면 세우지 않는다. */
@@ -74,7 +78,7 @@ function MorePages({ query, loaded }: { query: References["query"]; loaded: numb
 			label={m.loadMore}
 			retryLabel={m.retry}
 			loading={query.isFetchingNextPage}
-			paused={query.isFetching}
+			paused={query.isFetching || query.isRefetchError}
 			error={query.isFetchNextPageError ? m.listError : undefined}
 			loaded={loaded}
 			onLoadMore={() => void query.fetchNextPage()}
@@ -107,9 +111,7 @@ export function LinkedReferences({
 		<div ref={ref} className="flex flex-auto flex-col gap-3">
 			<Results
 				items={items}
-				isPending={query.isPending}
-				isError={query.isError}
-				onRetry={() => void query.refetch()}
+				query={query}
 				empty={
 					<div className="flex flex-auto items-center justify-center">
 						<EmptyState title={m.noLinked} action={<Button onClick={onFind}>{m.linkReferences}</Button>} />
@@ -158,9 +160,7 @@ export function FindReferences({
 			<SearchInput value={search} onValueChange={setSearch} placeholder={m.search} clearLabel={m.clear} />
 			<Results
 				items={candidates}
-				isPending={query.isPending}
-				isError={query.isError}
-				onRetry={() => void query.refetch()}
+				query={query}
 				// 읽은 것이 모두 이미 연결한 조각이면 다음 묶음에 있을 수 있다.
 				empty={query.hasNextPage ? null : <p className="m-0 p-2 text-ink-soft text-type-menu">{m.noResult}</p>}
 			>

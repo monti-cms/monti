@@ -1,4 +1,4 @@
-import { Banner, Button } from "@monti-cms/ui";
+import { LoadErrorBanner, ReadLoading } from "@monti-cms/ui";
 import type { ReactNode } from "react";
 import type { queryReadState } from "../../../shared/api/query-read-state.ts";
 import { useMessages } from "../../../shared/i18n/i18n.tsx";
@@ -20,23 +20,12 @@ export function ToolsReadBody({
 	if (state.initialError) {
 		return (
 			<div className="py-6">
-				<Banner tone="error">
-					<div className="flex items-center justify-between gap-3">
-						<span>{initialErrorTitle}</span>
-						<Button variant="secondary" size="sm" onClick={onRetryInitial}>
-							{m.retry}
-						</Button>
-					</div>
-				</Banner>
+				<LoadErrorBanner variant="standard" title={initialErrorTitle} retryLabel={m.retry} onRetry={onRetryInitial} />
 			</div>
 		);
 	}
 	if (state.pending) {
-		return (
-			<output className="flex animate-delayed-reveal items-center justify-center py-20 text-ink-soft text-type-menu">
-				{m.loading}
-			</output>
-		);
+		return <ReadLoading label={m.loading} />;
 	}
 	return (
 		<>

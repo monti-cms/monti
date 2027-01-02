@@ -476,3 +476,33 @@ test("AI-ADM-64 같은 ID의 AI 키가 다른 연결 대상으로 바뀌면 모�
 		false,
 	]);
 });
+
+test("AI-ADM-65 AI 키가 없다는 안내는 키 정보를 다시 읽지 못해도 유지한다", async () => {
+	const ai = fakeAi({ settings: NO_SETTINGS });
+	const { listKeys, listServices, queryClient } = open(pluginOf(ai), "settings");
+	listKeys.mockResolvedValue([GITHUB_KEY]);
+	await page.getByText("등록된 AI 키가 없어요").findElement();
+	listKeys.mockRejectedValueOnce(new Error("실패"));
+	await queryClient.invalidateQueries({ queryKey: ["keys"] });
+	await page.getByText("키 목록을 불러오지 못했어요").findElement();
+	const retry = button("다시 시도");
+	await retry.findElement();
+	// AI-ADM-65.1
+	expect([
+		page.getByText("등록된 AI 키가 없어요").query() !== null,
+		page.getByRole("link").query()?.getAttribute("href"),
+		retry.query() !== null,
+	]).toEqual([true, "/cms/tools/keys", true]);
+	const before = [listKeys.mock.calls.length, listServices.mock.calls.length, ai.getSettings.mock.calls.length];
+	listKeys.mockResolvedValue([OPENAI_KEY]);
+	await retry.click();
+	await select("AI 키").findElement();
+	// AI-ADM-65.2
+	expect([
+		listKeys.mock.calls.length - before[0],
+		listServices.mock.calls.length - before[1],
+		ai.getSettings.mock.calls.length - before[2],
+		retry.query() === null,
+		select("AI 키").query() !== null,
+	]).toEqual([1, 1, 0, true, true]);
+});

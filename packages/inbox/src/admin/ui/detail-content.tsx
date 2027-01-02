@@ -1,5 +1,5 @@
 import { DocEditor } from "@monti-cms/admin";
-import { Button, EmptyState, MontiMotion, Skeleton, Textarea } from "@monti-cms/ui";
+import { EmptyState, MontiMotion, ReadFailure, Skeleton, Textarea } from "@monti-cms/ui";
 import { codeOf, ensureUploadFolder, type InboxDetail } from "./client.ts";
 import { useInboxUi } from "./inbox-context.tsx";
 import type { ItemSession, ItemState } from "./item-session.ts";
@@ -15,11 +15,11 @@ export function LoadFailure({ error, onRetry }: { error: unknown; onRetry: () =>
 	const missing = codeOf(error) === "NOT_FOUND";
 	return (
 		<div role="alert" className="flex flex-1 items-center justify-center">
-			<EmptyState
-				illustration={<MontiMotion state={missing ? "empty" : "problem"} size="lg" />}
-				title={missing ? m.missing : m.detailError}
-				action={missing ? undefined : <Button onClick={onRetry}>{m.retry}</Button>}
-			/>
+			{missing ? (
+				<EmptyState illustration={<MontiMotion state="empty" size="lg" />} title={m.missing} />
+			) : (
+				<ReadFailure title={m.detailError} retryLabel={m.retry} primary={false} onRetry={onRetry} />
+			)}
 		</div>
 	);
 }

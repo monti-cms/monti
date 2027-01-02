@@ -417,3 +417,60 @@ it("INB-ADM-56 터치 화면에서도 조각을 바로 고르거나 고정하고
 		expect({ opened, dialog: detail().query() }).toEqual({ opened: href, dialog: null });
 	});
 });
+
+it("INB-ADM-59 태그를 다시 읽지 못해도 이전 필터 목록을 유지한다", async () => {
+	const failureTitle = "최신 태그를 불러오지 못했어요. 이전 태그를 표시하고 있어요.";
+	const results = [];
+	const recoveries = [];
+	for (const populated of [false, true]) {
+		const item = stored({ title: "태그 자료", tags: populated ? ["설계"] : [] });
+		const inbox = fakeInbox([item]);
+		const opened = openInbox(inbox);
+		await button("태그 필터").click();
+		const checkbox = page.getByRole("checkbox", { name: /^설계/ });
+		const prior = populated ? checkbox : page.getByText("태그가 없어요");
+		await prior.findElement();
+		if (populated) {
+			await checkbox.click();
+			await vi.waitUntil(() => inbox.list.mock.lastCall?.[0]?.tags?.includes("설계") === true);
+		}
+		inbox.tags.mockRejectedValueOnce(failure("INTERNAL_ERROR"));
+		await opened.invalidate("inbox");
+		await page.getByText(failureTitle).findElement();
+		const retry = button("다시 시도");
+		await retry.findElement();
+		const bounds = retry.element().getBoundingClientRect();
+		const visibleRetry =
+			shown(retry) &&
+			bounds.left >= 0 &&
+			bounds.top >= 0 &&
+			bounds.right <= document.documentElement.clientWidth &&
+			bounds.bottom <= document.documentElement.clientHeight;
+		results.push([
+			shown(prior),
+			visibleRetry,
+			!populated || checkbox.element().matches(":checked, [aria-checked=true]"),
+		]);
+		const before = [inbox.tags.mock.calls.length, inbox.list.mock.calls.length];
+		item.tags = populated ? ["설계", "갱신"] : ["갱신"];
+		await retry.click();
+		await page.getByRole("checkbox", { name: /^갱신/ }).findElement();
+		await vi.waitUntil(() => page.getByText(failureTitle).query() === null);
+		recoveries.push([
+			inbox.tags.mock.calls.length - before[0],
+			inbox.list.mock.calls.length - before[1],
+			page.getByText(failureTitle).query() === null,
+		]);
+		opened.close();
+	}
+	// INB-ADM-59.1
+	expect(results).toEqual([
+		[true, true, true],
+		[true, true, true],
+	]);
+	// INB-ADM-59.2
+	expect(recoveries).toEqual([
+		[1, 0, true],
+		[1, 0, true],
+	]);
+});

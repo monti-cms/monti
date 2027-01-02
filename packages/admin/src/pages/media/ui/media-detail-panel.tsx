@@ -6,9 +6,11 @@ import {
 	FloatingPanel,
 	Icon,
 	Input,
+	LoadErrorBanner,
 	Menu,
 	MenuItem,
 	MenuSeparator,
+	ReadFailure,
 	Skeleton,
 	Thumbnail,
 } from "@monti-cms/ui";
@@ -27,6 +29,7 @@ export interface MediaDetailPanelProps {
 	detail?: MediaDetail;
 	usesLoading?: boolean;
 	detailError?: boolean;
+	detailStale?: boolean;
 	onRetryDetail?: () => void;
 	pending: boolean;
 	onClose: () => void;
@@ -61,6 +64,7 @@ function MediaNameField({
 	}, [initialStem]);
 
 	const commitRename = () => {
+		if (pending) return;
 		const joined = joinFilename(draftStem, ext);
 		if (joined === null) {
 			setDraftStem(initialStem);
@@ -120,6 +124,7 @@ export function MediaDetailPanel({
 	detail,
 	usesLoading = false,
 	detailError = false,
+	detailStale = false,
 	onRetryDetail,
 	pending,
 	onClose,
@@ -139,16 +144,13 @@ export function MediaDetailPanel({
 				closeLabel={m.media.closeDetail}
 				onClose={onClose}
 			>
-				<div className="flex flex-col gap-3">
-					<p className="m-0 text-ink-soft text-type-menu">{m.media.loadErrorTitle}</p>
-					{onRetryDetail ? (
-						<div>
-							<Button variant="secondary" size="sm" onClick={onRetryDetail}>
-								{m.list.retry}
-							</Button>
-						</div>
-					) : null}
-				</div>
+				<ReadFailure
+					presentation="panel"
+					primary={false}
+					title={m.media.loadErrorTitle}
+					retryLabel={m.list.retry}
+					onRetry={onRetryDetail}
+				/>
 			</FloatingPanel>
 		);
 	}
@@ -183,43 +185,48 @@ export function MediaDetailPanel({
 			closeLabel={m.media.closeDetail}
 			onClose={onClose}
 			headerActions={
-				<>
-					<input
-						ref={replaceInputRef}
-						type="file"
-						name="file"
-						tabIndex={-1}
-						aria-hidden="true"
-						aria-label={m.media.replace}
-						className="sr-only"
-						onChange={(event) => {
-							const nextFile = event.target.files?.[0];
-							if (nextFile) onReplaceFile(detail.id, nextFile);
-							event.target.value = "";
-						}}
-					/>
-					<Menu
-						align="end"
-						trigger={
-							<Button variant="quiet" size="sm" iconOnly disabled={pending} aria-label={m.list.more}>
-								<Icon icon={MoreHorizontal} size="sm" />
-							</Button>
-						}
-					>
-						<MenuItem disabled={pending} onClick={() => replaceInputRef.current?.click()}>
-							<Icon icon={RefreshCw} size="sm" />
-							<span>{m.media.replace}</span>
-						</MenuItem>
-						<MenuSeparator />
-						<MenuItem danger disabled={pending} onClick={() => onTrash(detail)}>
-							<Icon icon={Trash2} size="sm" />
-							<span>{m.media.remove}</span>
-						</MenuItem>
-					</Menu>
-				</>
+				detailStale ? undefined : (
+					<>
+						<input
+							ref={replaceInputRef}
+							type="file"
+							name="file"
+							tabIndex={-1}
+							aria-hidden="true"
+							aria-label={m.media.replace}
+							className="sr-only"
+							onChange={(event) => {
+								const nextFile = event.target.files?.[0];
+								if (nextFile) onReplaceFile(detail.id, nextFile);
+								event.target.value = "";
+							}}
+						/>
+						<Menu
+							align="end"
+							trigger={
+								<Button variant="quiet" size="sm" iconOnly disabled={pending} aria-label={m.list.more}>
+									<Icon icon={MoreHorizontal} size="sm" />
+								</Button>
+							}
+						>
+							<MenuItem disabled={pending} onClick={() => replaceInputRef.current?.click()}>
+								<Icon icon={RefreshCw} size="sm" />
+								<span>{m.media.replace}</span>
+							</MenuItem>
+							<MenuSeparator />
+							<MenuItem danger disabled={pending} onClick={() => onTrash(detail)}>
+								<Icon icon={Trash2} size="sm" />
+								<span>{m.media.remove}</span>
+							</MenuItem>
+						</Menu>
+					</>
+				)
 			}
 		>
 			<div className="flex flex-col gap-5">
+				{detailStale && onRetryDetail ? (
+					<LoadErrorBanner title={m.media.detailRefreshError} retryLabel={m.list.retry} onRetry={onRetryDetail} />
+				) : null}
 				<div className="h-44 w-full">
 					<Thumbnail size="preview">
 						{isImage ? (
@@ -234,7 +241,7 @@ export function MediaDetailPanel({
 				</div>
 
 				<section className="flex flex-col gap-3">
-					<MediaNameField key={detail.id} detail={detail} pending={pending} onRename={onRename} />
+					<MediaNameField key={detail.id} detail={detail} pending={pending || detailStale} onRename={onRename} />
 				</section>
 				<Divider />
 

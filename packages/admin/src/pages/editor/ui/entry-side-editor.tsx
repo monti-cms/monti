@@ -1,4 +1,4 @@
-import { Button, FloatingPanel, Icon, StatusDot } from "@monti-cms/ui";
+import { Button, FloatingPanel, Icon, ReadFailure, ReadLoading, StatusDot } from "@monti-cms/ui";
 import { Check } from "lucide-react";
 import type { Entry } from "../../../data/types.ts";
 import { NEW_ENTRY } from "../../../entities/entry/model/entry.ts";
@@ -125,14 +125,17 @@ function SideEditor({
 				{data.isNotFound ? (
 					<p className="m-0 py-8 text-center text-ink-soft text-type-body">{m.editor.notFoundTitle}</p>
 				) : data.isError ? (
-					<div className="flex flex-col items-center gap-3 py-8">
-						<p className="m-0 text-ink-soft text-type-body">{m.editor.loadErrorTitle}</p>
-						<Button variant="secondary" size="sm" onClick={data.retryLoad}>
-							{m.list.retry}
-						</Button>
+					<div className="py-8">
+						<ReadFailure
+							presentation="plain"
+							primary={false}
+							title={m.editor.loadErrorTitle}
+							retryLabel={m.list.retry}
+							onRetry={data.retryLoad}
+						/>
 					</div>
 				) : (
-					<output className="block py-8 text-center text-ink-soft text-type-body">{m.list.loading}</output>
+					<ReadLoading label={m.list.loading} layout="side" delayed={false} />
 				)}
 			</FloatingPanel>
 		);
@@ -218,14 +221,17 @@ function SideEditor({
 				}
 			>
 				{isPublishedView && data.isPublishedError ? (
-					<div className="flex flex-col items-center gap-3 py-8">
-						<p className="m-0 text-ink-soft text-type-body">{m.editor.loadErrorTitle}</p>
-						<Button variant="secondary" size="sm" onClick={data.retryPublished}>
-							{m.list.retry}
-						</Button>
+					<div className="py-8">
+						<ReadFailure
+							presentation="plain"
+							primary={false}
+							title={m.editor.loadErrorTitle}
+							retryLabel={m.list.retry}
+							onRetry={data.retryPublished}
+						/>
 					</div>
 				) : isPublishedView && !data.publishedEntry ? (
-					<output className="block py-8 text-center text-ink-soft text-type-body">{m.list.loading}</output>
+					<ReadLoading label={m.list.loading} layout="side" delayed={false} />
 				) : (
 					<div className="flex flex-col gap-4">
 						{translation.failed && !isPublishedView ? <SourceLoadError onRetry={translation.retry} /> : null}

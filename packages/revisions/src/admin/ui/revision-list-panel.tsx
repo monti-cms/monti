@@ -1,4 +1,4 @@
-import { FloatingPanel, LoadMore, PopupList, PopupListItem } from "@monti-cms/ui";
+import { FloatingPanel, LoadErrorBanner, LoadMore, PopupList, PopupListItem } from "@monti-cms/ui";
 import { formatTime, useLanguage, useMessages } from "./language.tsx";
 import type { RevisionItem, useRevisionList } from "./use-revision-list.ts";
 
@@ -19,6 +19,14 @@ export function RevisionListPanel({
 	const language = useLanguage();
 	return (
 		<FloatingPanel width="sm" title={m.title}>
+			{query.isRefetchError ? (
+				<LoadErrorBanner
+					title={m.listRefreshError}
+					retryLabel={m.retry}
+					retrying={query.isFetching}
+					onRetry={() => void query.refetch()}
+				/>
+			) : null}
 			<PopupList label={m.title}>
 				{items.map((item, index) => (
 					<PopupListItem
@@ -37,7 +45,7 @@ export function RevisionListPanel({
 					label={m.loadMore}
 					retryLabel={m.retry}
 					loading={query.isFetchingNextPage}
-					paused={query.isFetching}
+					paused={query.isFetching || query.isRefetchError}
 					error={query.isFetchNextPageError ? m.listError : undefined}
 					loaded={items.length}
 					onLoadMore={() => void query.fetchNextPage()}

@@ -1,4 +1,4 @@
-import { Banner, Button, DocumentCanvas, SourceDiff } from "@monti-cms/ui";
+import { DocumentCanvas, LoadErrorBanner, SourceDiff } from "@monti-cms/ui";
 import type { ReactNode } from "react";
 import type { Block, Entry } from "../../../data/types.ts";
 import { localeName } from "../../../shared/i18n/format.ts";
@@ -43,14 +43,12 @@ export function SourceLocaleMeta({ locale }: { locale: string }) {
 export function SourceLoadError({ onRetry }: { onRetry: () => void }) {
 	const m = useMessages();
 	return (
-		<Banner tone="error">
-			<div className="flex items-center justify-between gap-3">
-				<span>{m.editor.translation.loadErrorTitle}</span>
-				<Button variant="secondary" size="sm" onClick={onRetry}>
-					{m.list.retry}
-				</Button>
-			</div>
-		</Banner>
+		<LoadErrorBanner
+			variant="standard"
+			title={m.editor.translation.loadErrorTitle}
+			retryLabel={m.list.retry}
+			onRetry={onRetry}
+		/>
 	);
 }
 

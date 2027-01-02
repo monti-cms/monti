@@ -6,6 +6,8 @@ import {
 	EditorTopbar,
 	EmptyState,
 	MontiMotion,
+	ReadFailure,
+	ReadLoading,
 	StatusLine,
 	Toast,
 } from "@monti-cms/ui";
@@ -86,16 +88,13 @@ export function PublishedEntryView({
 	const m = useMessages();
 	if (isError) {
 		return (
-			<div className="flex flex-col items-center gap-3 py-16">
-				<p className="m-0 text-ink-soft text-type-body">{m.editor.loadErrorTitle}</p>
-				<Button variant="primary" size="md" onClick={onRetry}>
-					{m.list.retry}
-				</Button>
+			<div className="py-16">
+				<ReadFailure presentation="plain" title={m.editor.loadErrorTitle} retryLabel={m.list.retry} onRetry={onRetry} />
 			</div>
 		);
 	}
 	if (isLoading || !publishedEntry) {
-		return <output className="py-16 text-center text-ink-soft text-type-body">{m.list.loading}</output>;
+		return <ReadLoading label={m.list.loading} layout="document" delayed={false} />;
 	}
 	return (
 		<DocumentCanvas
@@ -135,27 +134,23 @@ export function EditorFallbackState({
 		<EditorShell flushBottom>
 			<EditorTopbar onBack={onBack} backLabel={m.editor.back} />
 			{kind === "loading" ? (
-				<output className="flex flex-1 items-center justify-center text-ink-soft text-type-body">
-					{m.list.loading}
-				</output>
+				<ReadLoading label={m.list.loading} layout="fill" delayed={false} />
 			) : (
 				<div className="flex flex-1 items-center justify-center p-8">
-					<EmptyState
-						illustration={<MontiMotion state={kind === "notFound" ? "dizzy" : "problem"} size="xl" />}
-						title={kind === "notFound" ? m.editor.notFoundTitle : m.editor.loadErrorTitle}
-						description={kind === "notFound" ? m.editor.notFoundDescription : undefined}
-						action={
-							kind === "notFound" ? (
+					{kind === "notFound" ? (
+						<EmptyState
+							illustration={<MontiMotion state="dizzy" size="xl" />}
+							title={m.editor.notFoundTitle}
+							description={m.editor.notFoundDescription}
+							action={
 								<Button variant="primary" size="md" onClick={onBack}>
 									{m.editor.back}
 								</Button>
-							) : (
-								<Button variant="primary" size="md" onClick={onRetry}>
-									{m.list.retry}
-								</Button>
-							)
-						}
-					/>
+							}
+						/>
+					) : (
+						<ReadFailure title={m.editor.loadErrorTitle} retryLabel={m.list.retry} size="xl" onRetry={onRetry} />
+					)}
 				</div>
 			)}
 		</EditorShell>

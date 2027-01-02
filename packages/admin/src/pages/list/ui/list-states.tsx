@@ -1,4 +1,15 @@
-import { Banner, Button, ContextMenu, EmptyState, Icon, Menu, MenuItem, MontiMotion, PageCanvas } from "@monti-cms/ui";
+import {
+	Button,
+	ContextMenu,
+	EmptyState,
+	Icon,
+	LoadErrorBanner,
+	Menu,
+	MenuItem,
+	MontiMotion,
+	PageCanvas,
+	ReadLoading,
+} from "@monti-cms/ui";
 import { ChevronDown } from "lucide-react";
 import type { ReactNode } from "react";
 import type { ListingView } from "../../../entities/folder/model/listing.ts";
@@ -8,14 +19,7 @@ import { CanvasCreateItems, type CanvasMenuActions } from "./list-menus.tsx";
 /** 목록을 불러오는 중. */
 export function ListLoading() {
 	const m = useMessages();
-	return (
-		<output
-			data-slot="list-loading"
-			className="flex animate-delayed-reveal items-center justify-center py-20 text-ink-soft text-type-menu"
-		>
-			{m.list.loading}
-		</output>
-	);
+	return <ReadLoading label={m.list.loading} />;
 }
 
 /** 목록을 불러오지 못했을 때의 오류 띠와 다시 시도 버튼. */
@@ -23,14 +27,7 @@ export function ListLoadError({ onRetry }: { onRetry: () => void }) {
 	const m = useMessages();
 	return (
 		<div className="py-6">
-			<Banner tone="error">
-				<div className="flex items-center justify-between gap-3">
-					<span>{m.list.loadErrorTitle}</span>
-					<Button variant="secondary" size="sm" onClick={onRetry}>
-						{m.list.retry}
-					</Button>
-				</div>
-			</Banner>
+			<LoadErrorBanner variant="standard" title={m.list.loadErrorTitle} retryLabel={m.list.retry} onRetry={onRetry} />
 		</div>
 	);
 }

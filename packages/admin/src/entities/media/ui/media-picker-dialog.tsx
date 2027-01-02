@@ -7,6 +7,7 @@ import {
 	Icon,
 	PickTile,
 	RadioGroup,
+	ReadLoading,
 	TileGrid,
 } from "@monti-cms/ui";
 import { ChevronRight, Upload } from "lucide-react";
@@ -150,7 +151,7 @@ function PickerBody({ picker, many }: { picker: Picker; many?: boolean }) {
 		top.current?.scrollIntoView({ block: "start" });
 	}, [resetKey]);
 	if (picker.isError) return <MediaLoadError onRetry={picker.retry} />;
-	if (picker.isLoading) return <output className="text-ink-soft text-type-menu">{m.list.loading}</output>;
+	if (picker.isLoading) return <ReadLoading label={m.list.loading} layout="inline" delayed={false} />;
 	const filtered = search !== "" || kind !== "all";
 	return (
 		<div ref={attach} className="flex min-h-full flex-col gap-4">
