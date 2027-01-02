@@ -8,9 +8,9 @@ import {
 } from "../../db/revision-storage";
 import { sqlName, sqlString } from "../../db/sql-text";
 import { MontiError } from "../../engine/errors";
-import { isCollectionKey, MAX_IDENTIFIER_BYTES } from "../../engine/schema-file";
+import { fixedDataColumns, isCollectionKey, MAX_IDENTIFIER_BYTES } from "../../engine/schema-file";
 import type { Schema } from "../../engine/types";
-import { createStatements, dropStatement } from "./collection-tables";
+import { createStatements, dropStatement, fixedRelsColumns } from "./collection-tables";
 import { columnDiff } from "./column-diff";
 import { invalidatesEpoch } from "./semantic";
 import { type CollectionSnapshot, type SchemaSnapshot, snapshotOf } from "./snapshot";
@@ -22,14 +22,14 @@ const registry = sqlName(collectionVersionsTable);
 function isAllowedSnapshot(prev: SchemaSnapshot): boolean {
 	const allowedName = (name: string) =>
 		name !== "" && !name.includes('"') && !name.includes(".") && Buffer.byteLength(name) <= MAX_IDENTIFIER_BYTES;
+	const allowedColumn = (name: string, fixed: readonly string[]) =>
+		allowedName(name) && !fixed.includes(name) && name !== revisionColumn && name !== publishedFromRevisionColumn;
 	return Object.entries(prev.collections).every(
 		([name, { data, rels }]) =>
 			isCollectionKey(name) &&
 			[name, `${name}_data`, `${name}_rels`].every(allowedName) &&
-			[...data, ...rels].every(
-				(column) =>
-					allowedName(column.name) && column.name !== revisionColumn && column.name !== publishedFromRevisionColumn,
-			),
+			data.every((column) => allowedColumn(column.name, fixedDataColumns)) &&
+			rels.every((column) => allowedColumn(column.name, fixedRelsColumns)),
 	);
 }
 
@@ -98,7 +98,7 @@ function planCollection(
 /** 물리 변경과 현재 적용 의미를 한 계획에서 정한다. 스키마 변경은 사본 자체의 시각·버전을 고치지 않는다. */
 export function planTableChanges(prev: SchemaSnapshot, next: Schema): TablePlan {
 	if (!isAllowedSnapshot(prev))
-		throw new MontiError("BAD_REQUEST", "이전 스냅샷에 SQL 식별자나 컬렉션 키로 쓸 수 없는 이름이 있다");
+		throw new MontiError("BAD_REQUEST", "이전 스냅샷에 허용되지 않은 식별자나 고정 열 이름이 있다");
 	const before = new Map(Object.entries(prev.collections));
 	const after = new Map(Object.entries(snapshotOf(next).collections));
 	const dropped = [...before.keys()].filter((name) => !after.has(name));
