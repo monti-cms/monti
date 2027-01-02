@@ -10,7 +10,8 @@
 		"./icons": "./src/icons.ts",
 		"./entry-version": "./src/entry-version.ts",
 		"./schema-semantic": "./src/resources/schema/semantic.ts",
-		"./rules": "./src/rules.ts"
+		"./rules": "./src/rules.ts",
+		"./migrate-project": "./src/migrate-project.ts"
 	},
 	"scripts": {
 		"lint:deps": "depcruise --config .dependency-cruiser.cjs src",
