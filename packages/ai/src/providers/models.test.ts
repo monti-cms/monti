@@ -223,15 +223,17 @@ it("AI-PRV-13 공급자가 응답을 끝내지 않으면 연결 확인과 모델
 	const base_url = "https://llm.example.com/v1";
 	const services = createAiKeyServices(undefined, web.network, 200);
 	const compatible = services.find(({ service }) => service === "openai-compatible");
-	const attempts: Promise<unknown>[] = [];
+	const keys: { secret: string; keyId: string }[] = [];
 	for (const secret of ["sk-silent", "sk-partial"]) {
 		const { id: keyId } = await monti.keys.create({ service: "openai-compatible", name: secret, secret, base_url });
-		attempts.push(
-			Promise.resolve(compatible?.check(secret, { baseUrl: base_url })),
-			listModels({ db, monti, keyId, network: web.network, timeoutMs: 200 }),
-		);
+		keys.push({ secret, keyId });
 	}
-	const results = await Promise.allSettled(attempts);
+	const results = await Promise.allSettled(
+		keys.flatMap(({ secret, keyId }) => [
+			compatible?.check(secret, { baseUrl: base_url }),
+			listModels({ db, monti, keyId, network: web.network, timeoutMs: 200 }),
+		]),
+	);
 
 	// AI-PRV-13.1
 	expect(results.map((result) => result.status === "rejected" && String(result.reason))).toEqual(
