@@ -160,11 +160,19 @@ export function media(
 	return item;
 }
 
-export const key = (n: number, service: string, name: string, last4: string, age: number): ApiKey => ({
+export const key = (
+	n: number,
+	service: string,
+	name: string,
+	last4: string,
+	age: number,
+	base_url: string | null = null,
+): ApiKey => ({
 	id: idOf(4, n),
 	service,
 	name,
 	last4,
+	base_url,
 	created_at: before(age),
 });
 

@@ -32,12 +32,22 @@ const assistant = await startAi({ db, monti });
 
 ## 내장 공급자와 기본 설정
 
-`@monti-cms/ai`는 4종 AI 공급자(`openai`, `anthropic`, `google`, `openrouter`)의 `keyServices`를 `@monti-cms/core`의 암호화 키 저장소(`monti.keys.*`)에 등록합니다. 공급자 키는 항상 `monti.withStoredKey`로만 꺼내 쓰며 `OPENAI_API_KEY`, `OPENAI_BASE_URL` 같은 서버 환경 변수는 무시합니다.
+`@monti-cms/ai`는 5종 AI 공급자(`openai`, `anthropic`, `google`, `openrouter`, `openai-compatible`)의 `keyServices`를 `@monti-cms/core`의 암호화 키 저장소(`monti.keys.*`)에 등록합니다. 공급자 키는 항상 `monti.withStoredKey`로만 꺼내 쓰며 `OPENAI_API_KEY`, `OPENAI_BASE_URL` 같은 서버 환경 변수는 무시합니다.
+
+`openai-compatible`은 Kimi처럼 OpenAI API(Chat Completions와 `GET /models`)를 따르는 서버에 씁니다. 키마다 공개 `https://` 주소인 `base_url`을 함께 저장합니다. 요청할 때마다 호스트를 DNS로 풀어 공개 IP가 아니면 거절하고, 확인한 IP로만 연결하며, 리다이렉트는 따라가지 않습니다.
 
 ```ts
 // 1. 코어 키 저장소에 API 키 저장
 // 플러그인이 등록한 서비스의 키만 저장할 수 있다. `monti.keys.services()`가 그 목록을 돌려준다.
 const key = await monti.keys.create({ service: "openai", name: "OpenAI", secret: "sk-..." });
+
+// OpenAI 호환 키는 API 주소도 함께 저장한다
+await monti.keys.create({
+  service: "openai-compatible",
+  name: "Kimi",
+  secret: "sk-...",
+  base_url: "https://api.moonshot.ai/v1",
+});
 
 // 2. 공급자 API에서 사용 가능한 모델 목록 직접 조회 (DB 캐시 없음)
 const models = await assistant.models.list({ keyId: key.id });
@@ -50,7 +60,7 @@ await assistant.settings.update({ keyId: key.id, model: models[0].id });
 
 | 메서드 | 설명 |
 |---|---|
-| `ai(options?)` | `ai` 스키마 마이그레이션(`settings`, `conversations`, `messages`), 내장 4종 `keyServices`, 선택 `exclude` 목록(`<resource>.<action>` 또는 `<resource>.*`)을 등록하는 코어 플러그인 |
+| `ai(options?)` | `ai` 스키마 마이그레이션(`settings`, `conversations`, `messages`), 내장 5종 `keyServices`, 선택 `exclude` 목록(`<resource>.<action>` 또는 `<resource>.*`)을 등록하는 코어 플러그인 |
 | `startAi({ db, monti })` | 플러그인 등록과 `exclude`를 검증하고 `monti.spec()`으로 AI SDK 도구를 만들어 `MontiAi`를 반환 |
 | `settings.get()` / `settings.update(input)` | 사이트 기본 `{ keyId, model }` 1쌍을 조회하거나 부분 수정 |
 | `models.list({ keyId, signal? })` | 저장된 키의 공급자 API에서 모델 목록을 직접 조회 |

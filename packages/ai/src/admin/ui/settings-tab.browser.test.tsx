@@ -303,3 +303,96 @@ test("AI-ADM-20 설정 저장이 서버 오류로 실패하면 선택 값을 유
 	// AI-ADM-20.3
 	expect(screenText()).not.toContain("sk-secret-raw-token");
 });
+
+test("AI-ADM-60 API 주소가 있는 키는 공급자 이름 대신 주소의 호스트로 고르기 목록에 보인다", async () => {
+	const { listKeys, listServices } = open(pluginOf(fakeAi()), "settings");
+	const kimi = { id: "key-kimi", service: "openai-compatible", name: "Kimi 작업용", last4: "9f2A" };
+	listKeys.mockResolvedValue([OPENAI_KEY, { ...kimi, base_url: "https://api.moonshot.ai/v1" }]);
+	listServices.mockResolvedValue([
+		{ service: "openai", label: "OpenAI", plugin: "@monti-cms/ai" },
+		{ service: "openai-compatible", label: "OpenAI 호환", plugin: "@monti-cms/ai" },
+	]);
+	await select("AI 키").findElement();
+	// AI-ADM-60.1
+	expect(await optionsOf("AI 키")).toEqual([
+		"선택 안 함",
+		"OpenAI · 블로그용 (···1a2b)",
+		"api.moonshot.ai · Kimi 작업용 (···9f2A)",
+	]);
+});
+
+test("AI-ADM-61 키 서비스를 불러오지 못하면 오류 안내를 보여 주고 다시 시도로 키 목록과 함께 복구된다", async () => {
+	const { listKeys, listServices } = open(pluginOf(fakeAi()), "settings");
+	listServices.mockRejectedValueOnce(new Error("실패"));
+	// AI-ADM-61.1
+	await expect.poll(alertText).toContain("AI 설정을 불러오지 못했어요");
+	const before = listKeys.mock.calls.length;
+	await button("다시 시도").click();
+	// AI-ADM-61.2
+	await expect.poll(() => select("AI 키").element()).toMatchTextContent("OpenAI · 블로그용");
+	// AI-ADM-61.3
+	expect(listKeys.mock.calls.length).toBe(before + 1);
+});
+
+test("AI-ADM-62 열어 둔 화면에서 키 정보를 다시 읽지 못하면 오류를 안내하고 다시 읽을 때까지 저장할 수 없다", async () => {
+	const ai = fakeAi({ settings: NO_SETTINGS });
+	modelsByKey(ai);
+	const { listKeys, listServices, queryClient } = open(pluginOf(ai), "settings");
+	await pick("AI 키", /Anthropic/);
+	await pick("모델", "Claude Sonnet 4");
+	for (const failing of [listServices, listKeys]) {
+		await vi.waitUntil(() => (button("저장").element() as HTMLButtonElement).disabled === false);
+		failing.mockRejectedValueOnce(new Error("실패"));
+		await queryClient.invalidateQueries({ queryKey: ["keys"] });
+		// AI-ADM-62.1
+		await expect.poll(alertText).toContain("키 목록을 불러오지 못했어요");
+		// AI-ADM-62.1
+		expect(chosen()).toEqual([expect.stringContaining("Anthropic"), "Claude Sonnet 4"]);
+		// AI-ADM-62.2
+		expect(button("저장").element()).toBeDisabled();
+		const before = [listKeys, listServices].map((read) => read.mock.calls.length);
+		await button("다시 시도").click();
+		// AI-ADM-62.4
+		await expect
+			.poll(() => [page.getByRole("alert").elements().length, button("저장").element().matches(":disabled")])
+			.toEqual([0, false]);
+		// AI-ADM-62.3
+		expect([listKeys, listServices].map((read) => read.mock.calls.length)).toEqual(before.map((count) => count + 1));
+	}
+});
+
+test("AI-ADM-63 고른 키의 이름과 주소와 끝 네 자리를 칸 아래에서 끝까지 볼 수 있다", async () => {
+	await page.viewport(900, 800);
+	const prefix = "editorial-team-shared-long-form-translation-and-drafting";
+	const gateway = `https://${prefix}.gateway.example.com/openai/deployments/v1`;
+	const twins = ["production", "staging"].map((stage) => ({
+		id: `key-${stage}`,
+		service: "openai-compatible",
+		name: `${prefix}-${prefix}-${stage}`,
+		last4: stage.slice(-4),
+		base_url: `${gateway}/${stage}`,
+	}));
+	const { listKeys, listServices } = open(pluginOf(fakeAi()), "settings");
+	listKeys.mockResolvedValue([OPENAI_KEY, ...twins]);
+	listServices.mockResolvedValue([
+		{ service: "openai", label: "OpenAI", plugin: "@monti-cms/ai" },
+		{ service: "openai-compatible", label: "OpenAI 호환", plugin: "@monti-cms/ai" },
+	]);
+	const details = [
+		...twins.map(({ name, last4, base_url }) => `${name} · ${base_url} · ••••${last4}`),
+		"블로그용 · OpenAI · ••••1a2b",
+	];
+	for (const detail of details) {
+		await pick("AI 키", new RegExp(`${detail.slice(-4)}\\)$`));
+		// AI-ADM-63.1
+		await expect.poll(() => select("AI 키").element()).toHaveAccessibleDescription(detail);
+		const text = page.getByText(detail, { exact: true }).element();
+		const line = text.getBoundingClientRect();
+		const column = (text.closest("form") as HTMLElement).getBoundingClientRect();
+		const clipped = [text, text.parentElement as HTMLElement].filter(
+			(box) => getComputedStyle(box).overflowX !== "visible" && box.scrollWidth > box.clientWidth,
+		);
+		// AI-ADM-63.2
+		expect([line.right <= column.right && line.right <= window.innerWidth, clipped]).toEqual([true, []]);
+	}
+});

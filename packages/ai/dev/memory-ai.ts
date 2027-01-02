@@ -9,6 +9,13 @@ import type { AiSettings, ToolApprovalDecision } from "../src/run/types.ts";
 const MINUTE = 60_000;
 const DAY = 1440 * MINUTE;
 
+const OPENAI_MODELS = [
+	{ id: "gpt-5", name: "GPT-5" },
+	{ id: "gpt-5-mini", name: "GPT-5 mini" },
+];
+/** `OpenAI 호환` 데모 키(Kimi)의 모델. */
+const COMPATIBLE_MODELS = [{ id: "kimi-k2-0905-preview" }, { id: "kimi-latest" }];
+
 const ANSWER = `최근 글을 살펴봤어요. **고칠 만한 글**은 두 편이에요.
 
 1. 요약이 비어 있는 글
@@ -177,15 +184,16 @@ export function createMemoryAi(client: MemoryClient): AiFetch {
 	}
 
 	return async (input, init = {}) => {
-		const [route, id] = String(input).split("?")[0].replace("/api/ai/", "").split("/");
+		const [path, query] = String(input).split("?");
+		const [route, id] = path.replace("/api/ai/", "").split("/");
 		if (route === "run") return run(init);
 		await pause(150);
 		if (route === "conversations") return conversationsRoute(init.method ?? "GET", id, init);
-		if (route === "models")
-			return json([
-				{ id: "gpt-5", name: "GPT-5" },
-				{ id: "gpt-5-mini", name: "GPT-5 mini" },
-			]);
+		if (route === "models") {
+			const keyId = new URLSearchParams(query).get("keyId");
+			const key = client.getSnapshot().keys.find((item) => item.id === keyId);
+			return json(key?.service === "openai-compatible" ? COMPATIBLE_MODELS : OPENAI_MODELS);
+		}
 		if (init.method === "PATCH") settings = JSON.parse(String(init.body)) as AiSettings;
 		return json(settings);
 	};

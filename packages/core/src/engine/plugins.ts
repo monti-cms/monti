@@ -1,5 +1,5 @@
 import { MontiError } from "./errors";
-import type { KeyServiceDefinition, KeyServiceInfo, Operation, Plugin, ResourceTree } from "./types";
+import type { KeyCheckContext, KeyServiceDefinition, KeyServiceInfo, Operation, Plugin, ResourceTree } from "./types";
 
 /**
  * `monti` 최상위에 오는 메서드 이름: 엔진이 다는 것과 `startMonti`가 더하는 `withStoredKey`. 리소스 이름으로 쓰면 메서드를
@@ -64,7 +64,7 @@ export function checkPluginNames<R extends ResourceTree>(plugins: Plugin<R>[]): 
 /** 등록된 키 서비스: 밖에 보여 주는 정보(`info`)와, 밖에 내놓지 않는 연결 확인 함수. */
 export interface RegisteredKeyService {
 	info: KeyServiceInfo;
-	check(secret: string): Promise<void>;
+	check(secret: string, context?: KeyCheckContext): Promise<void>;
 }
 
 /**
@@ -86,7 +86,7 @@ export function keyServicesOf<R extends ResourceTree>(plugins: Plugin<R>[]): Reg
 					`플러그인 "${plugin.name}"의 키 서비스 "${service}"는 플러그인 "${earlier.info.plugin}"이 이미 등록했다`,
 				);
 			}
-			const check = (secret: string) => definition.check(secret);
+			const check: RegisteredKeyService["check"] = (...args) => definition.check(...args);
 			registered.set(service, { info: keyServiceInfoOf(definition, plugin.name), check });
 		}
 	}
@@ -97,5 +97,11 @@ function keyServiceInfoOf(definition: KeyServiceDefinition, plugin: string): Key
 	const { service } = definition;
 	const label = definition.label?.trim() || service;
 	const description = definition.description?.trim();
-	return { service, label, ...(description ? { description } : {}), plugin };
+	return {
+		service,
+		label,
+		...(description ? { description } : {}),
+		...(definition.baseUrl === true ? { baseUrl: true } : {}),
+		plugin,
+	};
 }

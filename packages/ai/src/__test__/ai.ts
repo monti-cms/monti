@@ -25,11 +25,12 @@ export interface AiTest {
 /** AI 공급자가 아닌 키 서비스 `mail`을 등록하는 플러그인. */
 export const mailPlugin: Plugin = { name: "mail", keyServices: [{ service: "mail", check: async () => {} }] };
 
-/** 엔진 없이 DB와 공급자만 보는 테스트가 쓰는 플러그인: 내장 공급자 4종과 `mail`을 확인 없이 등록한다. */
+/** 엔진 없이 DB와 공급자만 보는 테스트가 쓰는 플러그인: 내장 공급자 5종과 `mail`을 확인 없이 등록한다. */
 export const keyServicesPlugin: Plugin = {
 	name: "key-services",
-	keyServices: ["openai", "anthropic", "google", "openrouter", "mail"].map((service) => ({
+	keyServices: ["openai", "anthropic", "google", "openrouter", "openai-compatible", "mail"].map((service) => ({
 		service,
+		...(service === "openai-compatible" ? { baseUrl: true } : {}),
 		check: async () => {},
 	})),
 };

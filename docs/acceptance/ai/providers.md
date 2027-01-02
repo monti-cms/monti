@@ -6,8 +6,8 @@
 |---|---|---|
 | `settings.get` | 단일 `ai.settings` 행을 조회한다(`key_id`가 `null`이면 `model`도 `null`로 정규화) | 없음 |
 | `settings.update` | 트랜잭션 안에서 기본 키·모델을 저장·부분 수정한다(키를 비우거나 다른 키로 바꾸며 `model`을 생략하면 `model`도 `null`로 비움) | 결과 `keyId`가 `null`인 상태로 `model` 지정·없는 키·비-AI 서비스 키·수정 중 키 동시 삭제(`23503`) `BAD_REQUEST` |
-| `keyServices` · 어댑터 | 내장 공급자 4종(`openai`, `anthropic`, `google`, `openrouter`)의 표시 이름을 등록하고 키 연결을 공식 경로·인증 헤더로 확인하며, 공식 `baseURL`과 전달한 키로 모델을 생성한다 | 환경 변수 URL·키 무시 검증, 공급자 오류 응답 실패(키 원문 미노출), `3xx` 리다이렉트 차단 |
-| `models.list` | `monti.withStoredKey`로 키 원문을 꺼내 해당 공급자 API에서 모델 목록을 매 호출마다 직접 조회한다(`signal` 취소 지원) | 없는 키 `NOT_FOUND`, 비-AI 서비스 키 `BAD_REQUEST`, `3xx` 리다이렉트·공급자 오류 실패(키 원문 미노출), `signal` 취소 중단 |
+| `keyServices` · 어댑터 | 내장 공급자 5종(`openai`, `anthropic`, `google`, `openrouter`, `openai-compatible`)의 표시 이름을 등록하고 키 연결을 확인하며 전달한 키로 모델을 생성한다. 앞의 4종은 공식 주소로, `openai-compatible`은 키와 함께 저장된 API 주소로 요청한다 | 환경 변수 URL·키 무시 검증, 공개 `https:` 주소가 아니거나 비공개 IP로 풀리는 API 주소 차단, 공급자 오류 응답 실패(키 원문 미노출), `3xx` 리다이렉트 차단, 제한 시간 안에 끝나지 않는 응답 실패 |
+| `models.list` | `monti.withStoredKey`로 키 원문을 꺼내 해당 공급자 API에서 모델 목록을 매 호출마다 직접 조회한다(`signal` 취소 지원) | 없는 키 `NOT_FOUND`, 비-AI 서비스 키 `BAD_REQUEST`, `3xx` 리다이렉트·공급자 오류 실패(키 원문 미노출), 제한 시간 안에 끝나지 않는 응답 실패, `signal` 취소 중단 |
 
 ---
 
@@ -104,7 +104,7 @@
 </details>
 
 <details>
-<summary><strong><code>AI-SET-9</code></strong> 내장 AI 공급자 4종이 아닌 서비스의 키는 설정할 수 없다</summary>
+<summary><strong><code>AI-SET-9</code></strong> 내장 AI 공급자가 아닌 서비스의 키는 설정할 수 없다</summary>
 
 - **전제**: `mail` 같은 비-AI 서비스의 키가 `api_keys`에 저장되어 있다
 - **행동**: 해당 키의 `keyId`로 `updateSettings`를 실행한다
@@ -132,10 +132,10 @@
 ### 핵심 요구사항
 
 <details>
-<summary><strong><code>AI-PRV-1</code></strong> 내장 공급자 4종의 <code>keyServices</code>가 각 공급자 공식 경로와 인증 헤더로 키 연결을 확인한다</summary>
+<summary><strong><code>AI-PRV-1</code></strong> 공식 주소가 있는 공급자 4종의 <code>keyServices</code>가 각 공급자 공식 경로와 인증 헤더로 키 연결을 확인한다</summary>
 
 - **전제**: 원래 요청 대상 공식 HTTPS 주소와 헤더를 기록한 뒤 로컬 `node:http` 대역 서버로 전달하는 테스트 `fetch`가 준비되어 있고, 대역 서버는 4종 확인 경로 요청에 `200`으로 응답한다
-- **행동**: 내장 4종(`openai`, `anthropic`, `google`, `openrouter`)의 `keyServices` `check` 함수를 각각 비밀값으로 실행한다
+- **행동**: 공식 주소가 있는 4종(`openai`, `anthropic`, `google`, `openrouter`)의 `keyServices` `check` 함수를 각각 비밀값으로 실행한다
 - **결과**:
   - `AI-PRV-1.1` 4종 모두 오류 없이 완료된다
   - `AI-PRV-1.2` 각 요청이 공급자별 공식 주소·경로(`openai`·`anthropic`·`google`은 `/models`, `openrouter`는 `/key`)와 인증 헤더(`Authorization: Bearer`, `x-api-key`·`anthropic-version`, `x-goog-api-key`)로 전송된다
@@ -143,12 +143,34 @@
 </details>
 
 <details>
-<summary><strong><code>AI-PRV-5</code></strong> 내장 공급자 4종의 키 서비스에 화면에 보여 줄 공급자 이름이 들어 있다</summary>
+<summary><strong><code>AI-PRV-5</code></strong> 내장 공급자 5종의 키 서비스에 화면에 보여 줄 공급자 이름이 들어 있다</summary>
 
 - **전제**: 없음
 - **행동**: `createAiKeyServices`를 실행한다
 - **결과**:
-  - `AI-PRV-5.1` `openai`·`anthropic`·`google`·`openrouter`의 `label`이 차례로 `OpenAI`·`Anthropic`·`Google`·`OpenRouter`이다
+  - `AI-PRV-5.1` `openai`·`anthropic`·`google`·`openrouter`·`openai-compatible`의 `label`이 차례로 `OpenAI`·`Anthropic`·`Google`·`OpenRouter`·`OpenAI 호환`이다
+
+</details>
+
+<details>
+<summary><strong><code>AI-PRV-12</code></strong> OpenAI 호환 키는 함께 저장한 API 주소로 연결을 확인하고 Chat Completions로 답변을 받는다</summary>
+
+- **전제**: API 주소의 이름이 공개 IP로 풀리고, 요청 주소와 헤더를 기록한 뒤 로컬 대역 서버로 전달하는 테스트 `fetch`가 준비되어 있다
+- **행동**: `openai-compatible`의 `check`를 비밀값과 API 주소로 실행하고, 같은 값으로 만든 모델로 `generateText`를 실행한다
+- **결과**:
+  - `AI-PRV-12.1` 연결 확인이 `GET <API 주소>/models`를 `Authorization: Bearer <비밀값>`으로 보내고 오류 없이 끝난다
+  - `AI-PRV-12.2` 모델이 `POST <API 주소>/chat/completions`를 같은 인증 헤더로 보내고 답변을 받는다
+
+</details>
+
+<details>
+<summary><strong><code>AI-PRV-11</code></strong> OpenAI 호환 API의 답변을 도착하는 대로 받고 취소하면 연결을 끊는다</summary>
+
+- **전제**: 대역 HTTPS 서버가 답변의 첫 조각만 보내고 응답을 열어 둔다
+- **행동**: `openai-compatible` 모델로 `streamText`를 실행해 첫 조각을 받은 뒤 취소한다
+- **결과**:
+  - `AI-PRV-11.1` 응답이 끝나기 전에 첫 조각을 받고, 서버가 보낸 프롬프트를 받았다
+  - `AI-PRV-11.2` 서버 쪽 연결이 응답을 마치기 전에 끊긴다
 
 </details>
 
@@ -169,7 +191,7 @@
 <summary><strong><code>AI-PRV-3</code></strong> 공급자가 오류 응답을 돌려주면 키 연결 확인이 실패하고 오류에 키 원문이 노출되지 않는다</summary>
 
 - **전제**: 로컬 `node:http` 대역 서버가 `401` 응답 본문에 요청받은 비밀값을 그대로 되돌려주도록 준비되어 있다
-- **행동**: 공급자의 `keyServices` `check` 함수를 비밀값으로 실행한다
+- **행동**: 공식 주소가 있는 4종의 `keyServices` `check` 함수를 각각 비밀값으로 실행한다
 - **결과**:
   - `AI-PRV-3.1` 오류를 던진다
   - `AI-PRV-3.2` 던져진 오류의 `message`, `details`, `cause` 어디에도 전달한 비밀값 원문이 들어 있지 않다
@@ -180,10 +202,68 @@
 <summary><strong><code>AI-PRV-4</code></strong> 키 연결 확인 요청이 <code>3xx</code> 리다이렉트를 받으면 따라가지 않고 거절한다</summary>
 
 - **전제**: 로컬 `node:http` 대역 서버가 확인 경로 요청에 다른 경로로 향하는 `302` 응답을 돌려주도록 준비되어 있다
-- **행동**: 공급자의 `keyServices` `check` 함수를 비밀값으로 실행한다
+- **행동**: 공식 주소가 있는 4종의 `keyServices` `check` 함수를 각각 비밀값으로 실행한다
 - **결과**:
   - `AI-PRV-4.1` 오류를 던진다
   - `AI-PRV-4.2` 리다이렉트 대상 경로로 후속 요청이 전송되지 않는다
+
+</details>
+
+<details>
+<summary><strong><code>AI-PRV-7</code></strong> OpenAI 호환 키에 쓸 수 있는 공개 https 주소가 없으면 요청하지 않고 거절한다</summary>
+
+- **전제**: API 주소가 없거나, `https:`가 아니거나, 자격 증명·쿼리·해시가 있거나, 포트가 `0`이거나, 정리한 주소가 2,048자를 넘거나, 비공개 IP(IPv4를 품은 IPv6 포함)이다
+- **행동**: 그 API 주소로 `openai-compatible`의 `check`와 `createModel`을 각각 실행한다
+- **결과**:
+  - `AI-PRV-7.1` 두 호출 모두 `BAD_REQUEST` 오류를 던진다
+  - `AI-PRV-7.2` 요청이 하나도 전송되지 않는다
+
+</details>
+
+<details>
+<summary><strong><code>AI-PRV-8</code></strong> API 주소의 이름이 가리키는 IP 중 하나라도 공개 IP가 아니면 요청하지 않고 거절한다</summary>
+
+- **전제**: API 주소의 이름이 루프백·사설망·CGNAT·메타데이터 IP로 풀리거나, 공개 IP와 비공개 IP로 함께 풀리거나, 아무 IP로도 풀리지 않는다
+- **행동**: 그 API 주소로 `openai-compatible`의 `check`를 실행한다
+- **결과**:
+  - `AI-PRV-8.1` 오류를 던진다
+  - `AI-PRV-8.2` 요청이 하나도 전송되지 않는다
+
+</details>
+
+<details>
+<summary><strong><code>AI-PRV-9</code></strong> 검증한 IP로만 연결하고 원래 호스트 이름으로 인증서를 확인한다</summary>
+
+- **전제**: API 주소의 이름이 첫 조회에서는 공개 IP로, 다음 조회에서는 `127.0.0.1`로 풀리고, 그 호스트 이름의 인증서를 쓰는 대역 HTTPS 서버가 있다
+- **행동**: 서버의 인증서를 믿지 않는 상태와 믿는 상태에서 `openai-compatible`의 `check`를 한 번씩 실행한다
+- **결과**:
+  - `AI-PRV-9.1` 인증서를 믿지 않으면 오류를 던진다
+  - `AI-PRV-9.2` 인증서를 믿지 않으면 서버에 HTTP 요청이 도착하지 않는다
+  - `AI-PRV-9.3` 인증서를 믿으면 이름을 한 번만 조회해 통과하고, 요청의 `Host`가 원래 호스트 이름이다
+  - `AI-PRV-9.4` 두 번 모두 검증한 공개 IP의 443 포트로 연결하고 SNI가 원래 호스트 이름이다
+
+</details>
+
+<details>
+<summary><strong><code>AI-PRV-10</code></strong> OpenAI 호환 API가 리다이렉트나 오류로 답하면 키와 응답 본문을 드러내지 않고 실패한다</summary>
+
+- **전제**: 대역 HTTPS 서버가 한 비밀값에는 다른 경로로 향하는 `302`로, 다른 두 비밀값에는 그 비밀값을 오류 본문에 담아 `401`과 `200`으로 답한다
+- **행동**: 세 비밀값으로 `openai-compatible`의 `check`를 각각 실행한다
+- **결과**:
+  - `AI-PRV-10.1` 세 번 모두 오류를 던진다
+  - `AI-PRV-10.2` 리다이렉트 대상 경로로 후속 요청이 전송되지 않는다
+  - `AI-PRV-10.3` `401`과 `200`으로 실패한 오류의 `message`, `details`, `cause` 어디에도 비밀값과 응답 본문이 들어 있지 않다
+
+</details>
+
+<details>
+<summary><strong><code>AI-PRV-13</code></strong> 공급자가 응답을 끝내지 않으면 연결 확인과 모델 목록 조회를 제한 시간 뒤에 그만둔다</summary>
+
+- **전제**: 대역 HTTPS 서버가 한 비밀값에는 아무 응답도 보내지 않고, 다른 비밀값에는 `200`과 본문의 앞부분만 보낸 뒤 응답을 열어 둔다
+- **행동**: 두 비밀값으로 짧은 제한 시간을 준 `openai-compatible`의 `check`와 `listModels`를 각각 실행한다
+- **결과**:
+  - `AI-PRV-13.1` 네 번 모두 제한 시간 안에 답하지 않았다는 오류를 던진다
+  - `AI-PRV-13.2` 네 번 모두 서버 쪽 연결이 응답을 마치기 전에 끊긴다
 
 </details>
 
@@ -202,6 +282,17 @@
   - `AI-MDL-1.1` 각 공급자별 `AiModelInfo[]`(`id`, 있는 경우 `name`) 목록을 돌려준다(`google`의 `models/` 접두사는 제거된다)
   - `AI-MDL-1.2` 각 요청이 공급자별 공식 `GET` 경로(`/models`)와 `monti.withStoredKey`로 복호화된 해당 키의 인증 헤더(`Authorization: Bearer`, `x-api-key`·`anthropic-version`, `x-goog-api-key`)로 전송된다
   - `AI-MDL-1.3` 두 번째 호출이 이전 목록을 캐시하지 않고 대역 서버의 바뀐 모델 목록을 돌려준다
+
+</details>
+
+<details>
+<summary><strong><code>AI-MDL-7</code></strong> OpenAI 호환 키는 저장된 API 주소에서 모델 목록을 조회하고 답변을 받는다</summary>
+
+- **전제**: `openai-compatible` 키가 API 주소와 함께 저장되어 있고, 대역 서버가 이름이 있는 모델과 없는 모델을 섞어 돌려준다
+- **행동**: 그 키의 `keyId`로 `listModels`를 실행하고, `storedModel`로 만든 모델로 `generateText`를 실행한다
+- **결과**:
+  - `AI-MDL-7.1` 모델의 `id`를 모두 돌려주고 `name`은 이름이 있는 모델에만 들어 있다
+  - `AI-MDL-7.2` 모델 조회는 `<저장된 주소>/models`로, 답변 요청은 `<저장된 주소>/chat/completions`로 저장된 키의 `Authorization: Bearer` 헤더와 함께 전송된다
 
 </details>
 
@@ -241,10 +332,10 @@
 <details>
 <summary><strong><code>AI-MDL-5</code></strong> 공급자가 오류 응답을 돌려주면 모델 목록 조회가 실패하고 오류에 키 원문이 노출되지 않는다</summary>
 
-- **전제**: `openai` 키가 저장되어 있고, 로컬 `node:http` 대역 서버가 `500` 응답 본문에 요청받은 비밀값을 그대로 되돌려준다
-- **행동**: 해당 키의 `keyId`로 `listModels`를 실행한다
+- **전제**: `openai` 키가 저장되어 있고, 로컬 `node:http` 대역 서버가 요청받은 비밀값을 담은 오류 본문을 `500`으로 한 번, `200`으로 한 번 돌려준다
+- **행동**: 해당 키의 `keyId`로 `listModels`를 두 번 실행한다
 - **결과**:
-  - `AI-MDL-5.1` 오류를 던진다
+  - `AI-MDL-5.1` 두 번 모두 오류를 던진다
   - `AI-MDL-5.2` 던져진 오류의 `message`, `details`, `cause` 어디에도 저장된 키 원문이 들어 있지 않다
 
 </details>

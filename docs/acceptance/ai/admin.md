@@ -5,7 +5,7 @@
 | 영역 | 하는 일 | 주요 경계 · 거절 |
 |---|---|---|
 | 플러그인 등록 · 공유 상태 | `createAiAdminPlugin`과 기본 내보내기가 `name: "ai"` 플러그인으로 `에이전트` 사이드바 페이지(`/p/ai/agent`), `설정 > AI` 탭(`/settings/ai/model`), 상태 줄 `Monti` 팝업을 등록한다. 플러그인 인스턴스 하나가 `Monti` 팝업과 `에이전트` 페이지의 대화 목록·활성 스레드·진행 중인 스트림·승인 대기 배지 건수를 공유한다 | 옵션(`baseUrl` · `credentials` · `headers` · `fetch`)과 주입 `client` 전달, 승인 대기 0건 시 배지 숨김, 스트리밍 중 다른 대화 전환·`+ 새 대화` 시 이전 스트림 중단 및 잔여 청크 차단, 별도 플러그인 인스턴스 간 상태 격리 |
-| `설정 > AI` 탭 | `api.resource("keys").list({})`에서 내장 AI 공급자 4종(`openai` · `anthropic` · `google` · `openrouter`) 키만 추려 보여 주고 `settings.get`과 `models.list`로 현재 기본 키·모델을 불러온다. `PageSection` 우측 상단에 `되돌리기`(미저장 로컬 폼 초안 즉시 복원)와 `저장`(`primary`)을 배치해 명시적 `저장`으로 `settings.update`를 호출하며, 기본 설정 해제와 한국어·영어(`api.language`) 전환을 지원한다 | AI 키 0건 시 `/tools/keys`(`api.href`) 안내 빈 상태, 키 변경 직후 모델 초기화·이전 요청 취소·늦은 모델 목록 무시, 공급자 목록에 없는 저장 모델 ID 유지, `settings.get`·`keys.list`·`models.list` 실패 시 오류 안내 및 `다시 시도` 복구, 저장 중 다른 화면을 다녀와도 중복 요청 차단·늦은 `settings.get`의 저장값 덮어쓰기 방지·세션 종료 후 이전 세션 응답/오류/초안 격리, 삭제된 키(`400`)·서버 오류(`500`) 실패 시 초안 보존·비밀값 비노출 |
+| `설정 > AI` 탭 | `api.resource("keys").list({})`에서 `@monti-cms/ai`가 등록한 서비스(`keys.services`)의 키만 추려 공급자 이름(API 주소가 있는 키는 그 호스트)과 함께 보여 주고 `settings.get`과 `models.list`로 현재 기본 키·모델을 불러온다. `PageSection` 우측 상단에 `되돌리기`(미저장 로컬 폼 초안 즉시 복원)와 `저장`(`primary`)을 배치해 명시적 `저장`으로 `settings.update`를 호출하며, 기본 설정 해제와 한국어·영어(`api.language`) 전환을 지원한다 | AI 키 0건 시 `/tools/keys`(`api.href`) 안내 빈 상태, 키 변경 직후 모델 초기화·이전 요청 취소·늦은 모델 목록 무시, 공급자 목록에 없는 저장 모델 ID 유지, `settings.get`·`keys.list`·`keys.services`·`models.list` 실패 시 오류 안내 및 `다시 시도` 복구, 키 정보를 다시 읽지 못한 동안 저장 차단, 저장 중 다른 화면을 다녀와도 중복 요청 차단·늦은 `settings.get`의 저장값 덮어쓰기 방지·세션 종료 후 이전 세션 응답/오류/초안 격리, 삭제된 키(`400`)·서버 오류(`500`) 실패 시 초안 보존·비밀값 비노출 |
 | `Monti` 팝업 · `에이전트` 페이지 대화 · 도구 승인 | 기본 키·모델이 설정되면 `Monti` 팝업(스토리북 `AiChatPanel` 그대로 단일 `FloatingPanel`로 열림, 지난 대화 전환 · `+ 새 대화` · `크게 보기`)과 `에이전트` 2단 페이지(대화 목록 · 전환 · 삭제 확인 · 스레드)에서 대화를 나눈다. 새 대화 첫 메시지 전송 시 대화를 만든 뒤 `POST /api/ai/run` SSE 스트림을 청크 도착 즉시 표시하고, 멈추기로 중단한다. 도구 실행 과정(`Trace`)과 쓰기 도구 승인 상자(`ToolApprovalCard`)를 표시하며, 원래 스트림 종료 뒤 단건·복수 승인 요청에 응답해 대화를 이어 가고, 승인된 쓰기 도구가 `output-available`로 새로 완료된 시점에 해당 CMS 리소스 쿼리 캐시를 무효화한다(1단계 계약은 캐시 무효화 호출까지이며, 이미 열린 편집기 세션에 지연 기록되는 비동기 이력의 재동기화는 다루지 않는다) | 기본 키·모델 미설정 시 `/settings/ai/model`(`api.href`) 안내, 공백 메시지 전송 차단, 첫 대화 생성 중 중복 전송 차단, 멈춘 직후 서버 잠금 잔류 `409` 시 입력 보존·재전송 복구, 읽기 도구·도구 오류(`output-error`)·과거 대화 재열기 시 캐시 무효화 0회, 원래 스트림 진행 중 도착한 승인 카드 조작 차단, 승인 대기 중 새 메시지 전송 시 기존 승인 카드 거절 처리·배지 해제, 승인·거절 요청 중 중복·반대 클릭·새 메시지 전송 차단, 승인 제출 실패 시 서버 상태 재동기화(기반영 시 재전송 0회·미반영 시 재시도 가능), 스트리밍 중 대화 삭제 차단, 삭제 중 중복 클릭 차단·다른 대화 선택 유지·`409` 실패 후 재삭제 가능, 빠른 대화 전환 시 이전 성공·실패 응답 무시, 대화 생성 실패·미저장 실행 HTTP 실패·선저장 SSE 오류별 입력 보존과 대화 ID 재사용·서버 상태 교체·비밀값 비노출, 목록·상세 조회 실패 시 `다시 시도` 복구 |
 | 순수 계산 규칙 (`src/admin/model/`) | AI 공급자 키 필터(`filterAiKeys`), 승인 대기 도구 추출(`pendingApprovals`), 도구 표시·위험도(`describeToolCall`), 승인 완료 쓰기 도구의 캐시 무효화 범위(`invalidationScopesForTool`), 대화 제목 계산(`conversationTitle` · `deriveConversationTitle`), 안전한 오류 문구 변환(`formatAiError`)을 순수 함수로 제공한다 | 비-AI 키 제외, 승인 완료·거절·오류 파트 제외, 실제 코어·플러그인 작업 이름(`trash_move` · `trash_delete` · `entries_publish` · `entries_unpublish` · `revisions_restore` · `data_export` · `data_import`) 기준 위험도·무효화 범위, 빈 제목·긴 첫 메시지 정리, `AiClientError`·SDK HTTP 오류·SSE/일반 오류의 코드별 안내 및 원문·비밀값 비노출 |
 
@@ -125,13 +125,34 @@
 <details>
 <summary><strong><code>AI-ADM-9</code></strong> 설정 AI 탭을 열면 내장 AI 공급자 키만 보여 주고 저장된 기본 키와 모델 목록을 불러온다</summary>
 
-- **전제**: `api.resource("keys").list({})`가 `openai` 키, `anthropic` 키, `github` 키 3건을 돌려주고, `settings.get`이 `{ keyId: openaiKeyId, model: "gpt-5" }`를, `models.list({ keyId: openaiKeyId })`가 `[{ id: "gpt-5" }, { id: "gpt-5-mini" }]`를 돌려준다
+- **전제**: `api.resource("keys").list({})`가 `openai` 키, `anthropic` 키, `github` 키 3건을, `keys.services`가 `@monti-cms/ai`의 내장 공급자들을 돌려주고, `settings.get`이 `{ keyId: openaiKeyId, model: "gpt-5" }`를, `models.list({ keyId: openaiKeyId })`가 `[{ id: "gpt-5" }, { id: "gpt-5-mini" }]`를 돌려준다
 - **행동**: `설정 > AI` 탭을 연다
 - **결과**:
   - `AI-ADM-9.1` 키 선택 목록에 `openai` 키와 `anthropic` 키가 표시되고 `github` 키는 표시되지 않는다
   - `AI-ADM-9.2` `models.list`가 저장된 `openaiKeyId`로 호출된다
   - `AI-ADM-9.3` 저장된 키와 모델 `"gpt-5"`가 선택된 상태로 표시된다
   - `AI-ADM-9.4` 사용자가 값을 바꾸기 전 `저장` 버튼은 비활성화된다
+
+</details>
+
+<details>
+<summary><strong><code>AI-ADM-60</code></strong> API 주소가 있는 키는 공급자 이름 대신 주소의 호스트로 고르기 목록에 보인다</summary>
+
+- **전제**: `openai` 키(`블로그용`)와, `base_url`이 `https://api.moonshot.ai/v1`인 `openai-compatible` 키(`Kimi 작업용`)가 저장되어 있다
+- **행동**: `설정 > AI` 탭에서 `AI 키` 목록을 연다
+- **결과**:
+  - `AI-ADM-60.1` `OpenAI · 블로그용 (···1a2b)`와 `api.moonshot.ai · Kimi 작업용 (···9f2A)`가 표시된다
+
+</details>
+
+<details>
+<summary><strong><code>AI-ADM-63</code></strong> 고른 키의 이름과 주소와 끝 네 자리를 칸 아래에서 끝까지 볼 수 있다</summary>
+
+- **전제**: 창 폭이 `900px`이고, 긴 이름과 `base_url`의 앞부분이 같고 끝만 다른 `openai-compatible` 키 둘과 `openai` 키(`블로그용`)가 저장되어 있다
+- **행동**: `설정 > AI` 탭의 `AI 키`에서 세 키를 차례로 고른다
+- **결과**:
+  - `AI-ADM-63.1` 칸 아래에 `<이름> · <base_url 전체> · ••••<last4>`가, `openai` 키면 `블로그용 · OpenAI · ••••1a2b`가 표시된다
+  - `AI-ADM-63.2` 세 번 모두 그 글이 잘리거나 넘치지 않는다
 
 </details>
 
@@ -239,6 +260,31 @@
   - `AI-ADM-17.1` 오류 안내가 표시된다
   - `AI-ADM-17.2` `다시 시도` 버튼이 표시된다
   - `AI-ADM-17.3` `다시 시도`를 누르면 `openai` 키가 포함된 설정 폼이 정상 표시된다
+
+</details>
+
+<details>
+<summary><strong><code>AI-ADM-61</code></strong> 키 서비스를 불러오지 못하면 오류 안내를 보여 주고 다시 시도로 키 목록과 함께 복구된다</summary>
+
+- **전제**: `keys.list`는 성공하지만 첫 `keys.services` 호출이 실패하고 다음 호출은 성공한다
+- **행동**: `설정 > AI` 탭을 열어 오류를 확인한 뒤 `다시 시도` 버튼을 누른다
+- **결과**:
+  - `AI-ADM-61.1` 오류 안내가 표시된다
+  - `AI-ADM-61.2` `다시 시도`를 누르면 저장된 키가 공급자 이름과 함께 선택된 폼이 표시된다
+  - `AI-ADM-61.3` `keys.list`도 다시 조회된다
+
+</details>
+
+<details>
+<summary><strong><code>AI-ADM-62</code></strong> 열어 둔 화면에서 키 정보를 다시 읽지 못하면 오류를 안내하고 다시 읽을 때까지 저장할 수 없다</summary>
+
+- **전제**: `설정 > AI` 탭에서 새 키와 모델을 골라 저장할 수 있는 상태이고, `keys.list`나 `keys.services`의 다음 조회가 한 번 실패한다
+- **행동**: 키 정보를 다시 조회하게 한 뒤 오류 안내의 `다시 시도` 버튼을 누른다
+- **결과**:
+  - `AI-ADM-62.1` 고른 키와 모델이 그대로인 채 키 목록을 불러오지 못했다는 오류 안내가 표시된다
+  - `AI-ADM-62.2` 오류가 보이는 동안 `저장` 버튼이 비활성화된다
+  - `AI-ADM-62.3` `다시 시도`를 누르면 `keys.list`와 `keys.services`가 모두 다시 조회된다
+  - `AI-ADM-62.4` 다시 읽으면 오류가 사라지고 `저장` 버튼이 활성화된다
 
 </details>
 
@@ -681,10 +727,10 @@
 ### 핵심 요구사항
 
 <details>
-<summary><strong><code>AI-ADM-46</code></strong> 저장된 API 키 목록에서 내장 AI 공급자 4종의 키만 추려 낸다</summary>
+<summary><strong><code>AI-ADM-46</code></strong> 저장된 API 키 목록에서 AI 플러그인이 등록한 서비스의 키만 추려 낸다</summary>
 
-- **전제**: `service`가 `"openai"`, `"anthropic"`, `"google"`, `"openrouter"`, `"github"`, `"resend"`인 키 6건이 주어진다
-- **행동**: `filterAiKeys(keys)`를 호출한다
+- **전제**: `service`가 `"openai"`, `"github"`, `"anthropic"`, `"google"`, `"resend"`, `"openrouter"`인 키 6건과, `"github"`·`"resend"`만 다른 플러그인이 등록한 서비스 목록이 주어진다
+- **행동**: `filterAiKeys(keys, services)`를 호출한다
 - **결과**:
   - `AI-ADM-46.1` 반환된 목록에는 `"openai"`, `"anthropic"`, `"google"`, `"openrouter"` 4건만 원래 순서대로 포함된다
 

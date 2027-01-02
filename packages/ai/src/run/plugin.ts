@@ -7,7 +7,7 @@ import type { AiPluginOptions } from "./types";
 const optionsByPlugin = new WeakMap<Plugin, AiPluginOptions>();
 
 /**
- * `monti.config.ts`의 `plugins`에 넣는 AI 플러그인: `ai` 스키마 마이그레이션과 내장 AI 공급자 4종의 키 서비스를 등록하고,
+ * `monti.config.ts`의 `plugins`에 넣는 AI 플러그인: `ai` 스키마 마이그레이션과 내장 AI 공급자 5종의 키 서비스를 등록하고,
  * 도구에서 뺄 작업 목록(`exclude`)을 보관한다.
  */
 export function ai(options?: AiPluginOptions): Plugin {

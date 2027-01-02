@@ -1,6 +1,6 @@
 import { Dialog as DialogPrimitive } from "@base-ui/react/dialog";
 import { X } from "lucide-react";
-import { type ComponentProps, type ReactNode, useRef } from "react";
+import { type ComponentProps, type ReactNode, type RefObject, useRef } from "react";
 import { ScrollArea } from "../components/ui/scroll-area.tsx";
 import { Tooltip } from "../components/ui/tooltip.tsx";
 import { Button, Icon } from "../foundation.ts";
@@ -23,6 +23,7 @@ const TITLE = "min-w-0 flex-1 truncate text-type-heading";
 const TITLE_LG = "min-w-0 flex-1 truncate text-type-heading-lg";
 const DESCRIPTION = "text-ink-soft text-type-menu";
 const FOOTER = "flex justify-end gap-2 pt-1";
+const FOOTER_START = "me-auto flex min-w-0 items-center";
 /** `danger` 확인 창(목록 없는 짧은 경고)은 취소·확인 모두 투명 텍스트 버튼이라 간격과 바닥 여백을 보정한다. */
 const DANGER_CONTENT = "gap-3 pb-4";
 const DANGER_FOOTER = "pt-0";
@@ -53,6 +54,8 @@ interface DialogBaseProps {
 	title: ReactNode;
 	/** 닫기 버튼의 접근성 이름(`닫기`). */
 	closeLabel?: string;
+	/** 닫힌 뒤 초점을 둘 곳. 안 주면 연 버튼으로 돌아간다. 창이 열린 사이 연 버튼이 사라질 수 있을 때 준다. */
+	finalFocus?: RefObject<HTMLElement | null>;
 	children?: ReactNode;
 }
 
@@ -65,6 +68,8 @@ export interface DialogProps extends DialogBaseProps {
 	headerActions?: ReactNode;
 	/** 오른쪽 아래에 모이는 버튼들. */
 	actions?: ReactNode;
+	/** 버튼 줄의 왼쪽 빈자리에 서는 짧은 상태 글. 나타나고 사라져도 창 높이가 그대로다. `actions`가 있을 때만 보인다. */
+	footerStart?: ReactNode;
 }
 
 /** 곁 구역에 놓는 것. 스크롤되는 것은 `children`뿐이고 머리 줄과 바닥 줄은 늘 제자리에 남는다. */
@@ -103,7 +108,7 @@ const isHandledInside = (event: Event): boolean =>
 
 /** 가운데 뜨는 대화상자. 닫기 버튼 · Escape · 바깥 클릭으로 닫힌다. 안의 편집기가 쓴 Escape로는 닫히지 않는다. `side`를 주면 두 구역으로 나뉜다. */
 export function Dialog(props: DialogProps | SplitDialogProps) {
-	const { open, defaultOpen, onOpenChange } = props;
+	const { open, defaultOpen, onOpenChange, finalFocus } = props;
 	const host = useOverlayHost();
 	const popup = useRef<HTMLDivElement>(null);
 	const split = props.side !== undefined;
@@ -131,6 +136,7 @@ export function Dialog(props: DialogProps | SplitDialogProps) {
 					data-monti-surface={split ? "block" : "popover"}
 					// 두 구역 창은 읽는 창이라 창 자체가 초점을 받는다. 입력칸이나 말풍선 달린 버튼에서 시작하지 않는다.
 					initialFocus={split ? popup : undefined}
+					finalFocus={finalFocus}
 					className={cn(CONTENT, size === "lg" && WIDE_CONTENT, split && SPLIT_CONTENT)}
 				>
 					{props.side === undefined ? <SingleZone {...props} /> : <SplitZones {...props} />}
@@ -157,6 +163,7 @@ function SingleZone({
 	closeLabel = "닫기",
 	headerActions,
 	actions,
+	footerStart,
 	children,
 }: DialogProps) {
 	const wide = size === "lg";
@@ -188,6 +195,11 @@ function SingleZone({
 			) : null}
 			{actions ? (
 				<div data-slot="dialog-footer" className={cn(FOOTER, wide && WIDE_FOOTER)}>
+					{footerStart === undefined ? null : (
+						<div data-slot="dialog-footer-start" className={FOOTER_START}>
+							{footerStart}
+						</div>
+					)}
 					{actions}
 				</div>
 			) : null}

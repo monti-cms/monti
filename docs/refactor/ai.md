@@ -7,7 +7,7 @@
 판단 기준은 하나다. **"CMS의 `Operation`을 AI SDK 도구로 연결해 대화를 실행하고, 변경 작업은 표준 `toolApproval`로 승인을 거쳐 실행하는 최소 서버 엔진을 만드는 데 필요한가?"**
 
 **`ai`가 하는 일**
-- **코어 플러그인 등록 (`ai`)**: `monti.config.ts`에 `plugins: [ai()]`(필요 시 `ai({ exclude })`) 한 줄로 PostgreSQL `ai` 스키마 테이블 3개(`settings`, `conversations`, `messages`) 마이그레이션, 내장 공급자 4종(`openai`, `anthropic`, `google`, `openrouter`)의 `keyServices`(화면에 보일 이름 `OpenAI`·`Anthropic`·`Google`·`OpenRouter`와 연결 확인), 사이트별 도구 제외 목록을 등록한다.
+- **코어 플러그인 등록 (`ai`)**: `monti.config.ts`에 `plugins: [ai()]`(필요 시 `ai({ exclude })`) 한 줄로 PostgreSQL `ai` 스키마 테이블 3개(`settings`, `conversations`, `messages`) 마이그레이션, 내장 공급자 5종(`openai`, `anthropic`, `google`, `openrouter`, `openai-compatible`)의 `keyServices`(화면에 보일 이름 `OpenAI`·`Anthropic`·`Google`·`OpenRouter`·`OpenAI 호환`과 연결 확인), 사이트별 도구 제외 목록을 등록한다.
 - **설정과 모델 조회 (`settings`, `models`)**: 코어 `api_keys`(`monti.withStoredKey`)에 저장된 키 중 사이트 기본 키·모델 1쌍을 관리하고, 키별 모델 목록은 DB 캐시 없이 필요할 때 공급자 API에서 직접 조회한다.
 - **CMS `Operation` → AI SDK 도구 자동 변환**: `monti.spec()`에서 `sensitive: true`와 `exclude`만 제외하고 나머지 모든 코어·플러그인 작업을 AI SDK 도구로 변환한다(단, 기존 글 내용 수정과 폴더 이동을 나누기 위해 `entries.update`의 기본 분리는 7절의 합의를 따른다).
 - **표준 스트림과 도구 승인 (`run`)**: AI SDK v7 표준 `streamText` + `toolApproval` + `toUIMessageStream`(`@ai-sdk/react`의 `useChat` 호환)을 그대로 사용한다.
@@ -128,7 +128,10 @@ export function startAi(options: StartAiOptions): Promise<MontiAi>;
 ## 4. 핵심 동작 규칙
 
 ### 4.1 설정과 공급자 (`settings`, `models`, `providers`)
-- **내장 공급자 4종**: `"openai"`, `"anthropic"`, `"google"`, `"openrouter"`. 각 공식 AI SDK 어댑터(`@ai-sdk/openai`, `@ai-sdk/anthropic`, `@ai-sdk/google`, `@openrouter/ai-sdk-provider`)를 사용하되, SDK가 `OPENAI_BASE_URL`·`ANTHROPIC_BASE_URL` 같은 환경 변수를 몰래 읽지 않도록 공식 `baseURL`을 명시한다. 키 원문은 항상 코어의 `monti.withStoredKey`로만 꺼내 쓰며, 모델 조회·키 연결 확인 요청은 `redirect: "error"`로 자격 증명 전달 리다이렉트를 차단한다.
+- **공식 주소가 있는 공급자 4종**: `"openai"`, `"anthropic"`, `"google"`, `"openrouter"`. 각 공식 AI SDK 어댑터(`@ai-sdk/openai`, `@ai-sdk/anthropic`, `@ai-sdk/google`, `@openrouter/ai-sdk-provider`)를 사용하되, SDK가 `OPENAI_BASE_URL`·`ANTHROPIC_BASE_URL` 같은 환경 변수를 몰래 읽지 않도록 공식 `baseURL`을 명시한다. 키 원문은 항상 코어의 `monti.withStoredKey`로만 꺼내 쓰며, 모델 조회·키 연결 확인 요청은 `redirect: "error"`로 자격 증명 전달 리다이렉트를 차단한다.
+- **OpenAI 호환 공급자(`"openai-compatible"`)**: Kimi처럼 OpenAI API 형식을 따르는 서버에 쓴다. 키마다 저장한 `base_url`(core의 `baseUrl: true` 서비스)로만 요청하고, 주소가 없거나 쓸 수 없으면 `BAD_REQUEST`다. 모델은 `createOpenAI({ baseURL, apiKey, fetch }).chat(model)`(Chat Completions)로 만들고, 모델 목록과 연결 확인은 `GET <base_url>/models`의 `{ data: [{ id, name? }] }`를 읽는다. 오류를 `200`으로 답하는 서버가 있으므로 둘 다 같은 형식 검사(`providers/model-list.ts`)를 거치고, 형식이 다르면 응답 본문을 담지 않은 오류로 실패한다.
+  - **내부망 요청(SSRF)·DNS 바꿔치기 차단**: 사용자가 적은 주소로 나가는 요청은 모두 `providers/public-fetch.ts`를 거친다. 요청할 때마다 이름을 DNS로 풀어 하나라도 공개 IP가 아니면 연결하지 않고, 확인한 그 IP로만 연결하므로 그사이 DNS 응답이 바뀌어도 내부 서버에 닿지 않는다. 인증서는 원래 호스트 이름으로 검증한다. 리다이렉트는 거절한다. 오류에는 키도 응답 본문도 내부 IP도 담지 않는다.
+- **제한 시간**: 키 연결 확인과 모델 목록 조회는 DNS 조회부터 응답 본문을 다 받을 때까지 15초 안에 끝나지 않으면 연결을 끊고 실패한다. 오래 이어지는 답변(`run`)에는 이 제한을 걸지 않는다.
 - **설정 수정 (`settings.update`)**: 트랜잭션 안에서 현재 설정 행을 기준으로 부분 수정한다(생략한 필드는 유지). `keyId: null`로 키를 비우며 `model`을 생략하면 `model`도 `null`로 비우고, `keyId`를 다른 키로 바꾸며 `model`을 생략하면 이전 키의 모델이 남지 않도록 `model`을 `null`로 비운다. 결과 `keyId`가 `null`인데 `model`이 지정된 경우(`{ keyId: null, model: "..." }` 포함)나, 없거나 비-AI 서비스인 `keyId`(동시 삭제에 의한 FK 오류 `23503` 포함)는 `BAD_REQUEST`다.
 - **모델 목록 (`models.list`)**: `api_keys`에 없는 키는 `NOT_FOUND`, 비-AI 서비스 키는 `BAD_REQUEST`다. DB에 캐시하지 않고 해당 공급자 API에서 바로 조회해 돌려준다.
 
@@ -310,7 +313,7 @@ packages/ai/src/
 │   │   └── 0001-initial.ts
 │   ├── settings.ts
 │   └── conversations.ts
-├── providers/              층 1a: 4종 AI SDK 모델 생성(명시적 baseURL), keyServices, 모델 목록 조회 (db만)
+├── providers/              층 1a: 5종 AI SDK 모델 생성(명시적 baseURL), 사용자가 적은 주소의 공개 IP 검증·고정 연결, keyServices, 모델 목록 조회 (db만)
 │   ├── types.ts
 │   ├── adapters.ts
 │   └── models.ts
@@ -336,7 +339,7 @@ packages/ai/src/
 
 1. **1단계 (`db/` 초기 스키마)**: `docs/acceptance/ai/db.md` 승인 → `0001-initial` 마이그레이션과 3개 테이블·열 타입·제약·`search_path` 유지 검증.
 2. **2단계 (`tools/`)**: `docs/acceptance/ai/tools.md` 승인 → `sensitive`·`exclude` 필터, 이름 매핑·충돌, `anyOf` 최상위 객체 정규화, 안전 직렬화, `toolApproval` 설정 검증.
-3. **3단계 (`providers/` · `settings`)**: `docs/acceptance/ai/providers.md` 승인 → `settings.get`·`update`, 4종 `keyServices`·`models.list`, 명시적 `baseURL`·리다이렉트 차단 검증.
+3. **3단계 (`providers/` · `settings`)**: `docs/acceptance/ai/providers.md` 승인 → `settings.get`·`update`, 5종 `keyServices`·`models.list`, 명시적 `baseURL`·리다이렉트 차단·공개 IP 고정 연결 검증.
 4. **4단계 (`run/` · `index.ts`)**: `docs/acceptance/ai/run.md` 승인 → `ai`·`startAi` 시작 시 검사, `conversations.*`, `run`(`UIMessage` 저장·복원, `toolApproval` 일시정지/선저장 재개, 미응답 자동 거절, 버블 임시 채팅, 동시 실행·삭제 충돌), `README.md`·`README.ko.md` 및 Stryker 마무리.
 5. **5단계 (`http/` · `client/` + 종단간 테스트)**: `docs/acceptance/ai/http.md`·`docs/acceptance/ai/client.md` 검증 → `@monti-cms/ai/http`·`@monti-cms/ai/client` subpath 구현, 실제 PostgreSQL + `startMonti` + `startAi` + 로컬 LLM 대역 서버 종단간 테스트, `README.md`·`README.ko.md` 갱신 및 Stryker 마무리.
 

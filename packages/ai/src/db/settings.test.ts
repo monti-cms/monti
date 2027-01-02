@@ -131,7 +131,7 @@ it("AI-SET-8 존재하지 않는 키 ID는 설정할 수 없다", async () => {
 	expect((await settingsRow()).key_id).toBeNull();
 });
 
-it("AI-SET-9 내장 AI 공급자 4종이 아닌 서비스의 키는 설정할 수 없다", async () => {
+it("AI-SET-9 내장 AI 공급자가 아닌 서비스의 키는 설정할 수 없다", async () => {
 	const keyId = await createKey("mail");
 
 	const code = await codeOf(updateSettings(db, { keyId }));

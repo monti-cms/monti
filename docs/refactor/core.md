@@ -46,7 +46,7 @@
 | 외부 효과 `monti.a.b(input)` | 입력 검사 후 트랜잭션 없이 `run` 실행. 성공 뒤 이벤트 통지(`sensitive` 제외). `transaction`·`dryRun`에서는 노출되지 않는다. |
 | `monti.transaction(async (tx, trx) => …)` | `tx`에는 읽기와 쓰기만 보인다(외부 효과 제외). 콜백 안의 호출들이 한 트랜잭션을 공유한다. 커밋된 뒤 쌓인 이벤트를 호출 순서대로 통지한다. 실패하면 롤백하고 파일 쓰기와 이벤트는 일어나지 않는다. |
 | `monti.dryRun(async (tx, trx) => …)` | `tx`에는 쓰기만 보인다(읽기·외부 효과 제외). 실제와 같이 실행한 뒤 마지막에 무조건 롤백한다. 파일 쓰기와 이벤트는 일어나지 않는다. |
-| `monti.withStoredKey({ id, service }, use)` | 서버 전용 메서드. 저장된 키의 복호화한 비밀값을 `use`에 넘기고 `use`의 결과를 돌려준다. Operation이 아니다. |
+| `monti.withStoredKey({ id, service }, use)` | 서버 전용 메서드. 저장된 키의 복호화한 비밀값과 `{ baseUrl }`(저장된 `base_url`, 없으면 `null`)을 `use`에 넘기고 `use`의 결과를 돌려준다. Operation이 아니다. |
 
 - **트랜잭션 DB(`trx`)**: `transaction`과 `dryRun`의 콜백은 두 번째 인자로 그 트랜잭션의 Kysely DB(`Transaction<Database>`)를 받는다. 플러그인은 `trx`로 자기 테이블에 쓴 것을 `tx`의 Operation 쓰기와 함께 커밋하거나 함께 롤백한다. 인자를 하나만 받는 콜백은 그대로 동작한다 (소유자 승인 2026-11-23).
 - **`trx`를 쓰는 범위**: `trx`와 `tx`는 콜백이 돌려준 Promise가 끝나기 전까지만 쓰고, 콜백 안에서 시작한 작업은 모두 기다려야 한다. 콜백의 Promise가 끝날 때 콜백이 시작한 `tx`의 Operation이나 `trx`의 쿼리가 아직 실행 중이거나, 그 뒤 커밋·롤백 전에 붙잡아 둔 `trx`·`tx`로 작업이 시작되면 `transaction`과 `dryRun`은 오류를 던지고 롤백해, 콜백이 쓴 것은 하나도 저장되지 않는다 (소유자 결정, 2026-11-24). 여러 문장으로 된 쓰기 Operation이 일부만 저장되거나, 콜백이 끝난 뒤의 쿼리가 함께 커밋되지 않게 하기 위해서다. 콜백이 끝난 뒤 시작한 작업은 실행 전에 거절된다. 이 확인이 다루지 않는 것: 사이에 실행 중인 작업이 없는 `trx` 쿼리들의 연쇄, 일부러 비켜 가는 것(미리 컴파일한 쿼리를 `executeQuery`로 실행, `trx.withoutPlugins()`, `trx.introspection`), 호출이 끝난 뒤(커밋·롤백 뒤)의 사용(Kysely가 거절한다) (소유자 결정, 2026-11-24). 엔진은 마지막 확인을 커밋·롤백 바로 앞에서 하고, 그 뒤 `COMMIT`을 보내기까지의 짧은 사이에 시작한 작업은 실행 전에 거절만 되고 호출은 성공한다 (만들며 정함, 2026-11-24). 엔진의 확인 조회와 커밋은 콜백에 넘기지 않은 원래 트랜잭션을 쓴다. 콜백 안에서 트랜잭션을 직접 끝내는 SQL(`COMMIT`·`ROLLBACK`)은 막지 않는다: 플러그인은 서버 개발자가 쓰는 신뢰된 코드다. 다만 `dryRun`이 넘기는 `trx`에는 직접 커밋하는 메서드가 없어, 시험 실행이 실수로 커밋되지 않는다 (만들며 정함, 2026-11-23).
@@ -154,7 +154,7 @@ export type Monti<R extends ResourceTree = ResourceTree> = MontiClient<R> & {
 
 // startMonti가 돌려주는 것: 엔진(Monti)에 서버 전용 메서드를 더한 새 객체
 export function startMonti(options: StartOptions): Monti & {
-  withStoredKey<T>(key: { id: string; service: string }, use: (apiKey: string) => Promise<T>): Promise<T>;
+  withStoredKey<T>(key: { id: string; service: string }, use: (apiKey: string, context: { baseUrl: string | null }) => Promise<T>): Promise<T>;
 };
 
 export interface MigrationDb extends QueryExecutorProvider {
@@ -207,7 +207,13 @@ export interface MontiConfig {
 서버 플러그인(`Plugin`)은 `name`, `operations`, `keyServices`, `migrations`, `onEvent` 다섯 속성을 가진다.
 
 - **이름·경로 충돌 차단**: 플러그인 Operation 경로는 기존 경로뿐 아니라 `monti` 최상위 메서드 이름(`spec`, `transaction`, `dryRun`, `onEvent`, `flushEvents`, `withStoredKey`)과도 겹칠 수 없다(`CONFLICT`). `migrateMonti`에서는 플러그인 이름이 서로 겹치면 `CONFLICT`, 예약된 출처 이름(`"@monti-cms/core"`, `"project"`)이면 `BAD_REQUEST`로 DB를 건드리기 전에 거절한다.
-- **키 서비스(`keyServices`)**: 플러그인이 키를 필요로 하는 외부 서비스를 `KeyServiceDefinition`(`{ service, label?, description?, check }`)으로 선언한다. `service`는 저장된 키와 짝짓는 식별자, `label`·`description`은 관리자 화면에 보이는 이름과 설명, `check(secret)`는 연결 확인 함수다. 저장된 키는 `service`로만 확인 함수와 짝지으므로, 빈 `service`는 `BAD_REQUEST`, 같은 플러그인 안이든 다른 플러그인 사이든 겹치는 `service`는 `CONFLICT`로 `startMonti`·`migrateMonti`·`specOf`에서 거절한다(`migrateMonti`는 DB를 건드리기 전에 거절한다). 선언한 서비스는 `keys.services`가 등록 순서대로 `KeyServiceInfo`(`{ service, label, description?, plugin }`)로 돌려준다(`label`이 없거나 공백이면 `service`, `plugin`은 등록한 플러그인의 이름). `check`는 내놓지 않고, 부를 때마다 새로 복사한 값을 준다.
+- **키 서비스(`keyServices`)**: 플러그인이 키를 필요로 하는 외부 서비스를 `KeyServiceDefinition`(`{ service, label?, description?, baseUrl?, check }`)으로 선언한다. `service`는 저장된 키와 짝짓는 식별자, `label`·`description`은 관리자 화면에 보이는 이름과 설명, `check(secret, context?)`는 연결 확인 함수다. 저장된 키는 `service`로만 확인 함수와 짝지으므로, 빈 `service`는 `BAD_REQUEST`, 같은 플러그인 안이든 다른 플러그인 사이든 겹치는 `service`는 `CONFLICT`로 `startMonti`·`migrateMonti`·`specOf`에서 거절한다(`migrateMonti`는 DB를 건드리기 전에 거절한다). 선언한 서비스는 `keys.services`가 등록 순서대로 `KeyServiceInfo`(`{ service, label, description?, baseUrl?, plugin }`)로 돌려준다(`label`이 없거나 공백이면 `service`, `plugin`은 등록한 플러그인의 이름). `check`는 내놓지 않고, 부를 때마다 새로 복사한 값을 준다.
+- **키마다 API 주소를 받는 서비스(`baseUrl: true`)**: 서버 주소가 정해져 있지 않은 서비스(예: OpenAI 호환 API)는 `baseUrl: true`로 선언한다. 이 서비스의 키만 `base_url`을 저장하고, `check`는 둘째 인자 `{ baseUrl }`로 그 주소를 받는다.
+  - `keys.create`와 `keys.check({ service, secret })`는 `base_url`이 있어야 한다. `keys.update`에서 생략하면 저장된 주소를 그대로 두고, 빈 값으로 비울 수는 없다. `keys.check({ id })`는 저장된 주소로만 확인하고, `base_url`을 함께 주면 `BAD_REQUEST`다.
+  - **저장된 비밀값은 저장된 주소로만 나간다**: `keys.update`에서 정리한 `base_url`이 저장된 주소와 다르면 `secret`도 새로 받아야 하며, 없으면 `BAD_REQUEST`다. 그렇지 않으면 로그인한 세션(XSS 포함)이 저장된 키의 주소를 자기 서버로 돌려 비밀값 원문을 받아 낼 수 있다. 주소가 같으면 `secret` 없이 이름을 바꿀 수 있다. 견주기 전에 키 행을 잠가, 겹친 수정이 새 비밀값을 옛 주소와 짝짓지 못하게 한다.
+  - 주소는 앞뒤 공백과 끝의 `/`를 떼어 저장한다. 자격 증명·쿼리·해시가 없는 `https:` 주소여야 하고, 루프백·사설망·링크 로컬·CGNAT·메타데이터 같은 공개 인터넷이 아닌 IP(IPv4를 품은 IPv6 포함)와 `localhost`·`*.localhost`·`*.local`은 `BAD_REQUEST`다. 포트 `0`과, 정리한 주소가 2,048자를 넘는 것도 `BAD_REQUEST`다(한글 경로는 정리하면 `%` 표기로 길어지므로 적은 길이만 보지 않는다). 호스트 이름이 가리키는 IP는 core가 보지 않으므로, 요청을 보내는 플러그인이 연결할 때 확인한다([ai.md](ai.md) 4.1절).
+  - `baseUrl: true`가 아닌 서비스에 `base_url`을 주면 `BAD_REQUEST`다. 공식 주소가 정해진 서비스의 키를 다른 서버로 보낼 길을 두지 않는다.
+- **저장된 키의 서비스 바꾸기**: `keys.update`에 저장된 것과 다른 `service`를 주면 키를 그 서비스로 옮긴다. 저장된 비밀값이 다른 공급자로 나가지 않도록 `secret`도 새로 받아야 하며, 없으면 `BAD_REQUEST`다. 등록되지 않은 서비스도 `BAD_REQUEST`다. 주소는 새 키를 만들 때와 같아, `baseUrl: true`인 서비스로 옮기면 `base_url`이 있어야 하고, 아니면 `base_url`을 줄 수 없으며 저장된 주소를 `null`로 비운다. 견주기 전에 같은 행 잠금을 잡는다. `service`를 생략하거나 저장된 것과 같게 주면 서비스는 그대로다.
 - **마이그레이션(`migrations`)**: DB 준비 함수 `migrateMonti({ db, schema, config })`가 core(`"@monti-cms/core"`) 먼저, 그다음 플러그인(`plugin.name`) 순서로 한 번씩 실행하고 `migrations` 테이블(`(source, name)`)에 기록한다(`config.dev === true`이면 현재 DB 스키마 기준으로 컬렉션 테이블까지 동기화). 동시 `migrate`·`migrateMonti` 호출은 직렬화해 각 단계가 한 번만 실행되게 하며, 한 배열에 이름이 같은 단계가 중복되면 실행 전에 거절한다. `startMonti`는 DB를 변경하지 않고 스키마 검사와 엔진 조립만 수행한다.
 - **DB 타입 확장**: core는 플러그인 테이블 타입을 받는 제네릭을 두지 않는다. 플러그인 코드가 Kysely 0.29.8의 `ctx.db.$extendTables<PluginTables>()`(트랜잭션 콜백에서는 `trx.$extendTables<PluginTables>()`)로 자기 테이블 타입을 직접 더해 core 테이블과 함께 조회한다.
 - **DB 스키마 분리**: PostgreSQL `public` 스키마는 core의 고정 테이블과 사용자 컬렉션 테이블 전용이다. 플러그인은 자기 전용 PostgreSQL 스키마(예: `ai`)에 테이블을 둔다.
@@ -231,7 +237,7 @@ DB는 **고정 도메인 테이블 8개**와 스키마의 컬렉션마다 생성
 | | `folders` | 글·미디어용 폴더 트리(`id`, `scope`, `parent_id`, `name`, `created_at`, `trashed_at`) |
 | 인증·키 | `admin` | 관리자 계정 |
 | | `session` | 로그인 세션(토큰 해시, 만료 시각) |
-| | `api_keys` | 외부 서비스 키의 암호화 보관(`id`, `service`, `name`, `secret`, `last4`, `created_at`) |
+| | `api_keys` | 외부 서비스 키의 암호화 보관(`id`, `service`, `name`, `secret`, `last4`, `base_url`, `created_at`). `base_url`은 키마다 API 주소를 받는 서비스의 키에만 있고 나머지는 `null`이다 |
 
 ```mermaid
 erDiagram
@@ -342,6 +348,7 @@ erDiagram
     text name
     text secret
     text last4
+    text base_url
     timestamptz created_at
   }
 ```
@@ -520,6 +527,10 @@ packages/core/src/
 | 2026-12-27 | `schema` 쓰기 동시성 보호 및 `locales` 서버 검증 강화: `schema.update` 단일 액션에서 부분 수정(`locales?`, `collections?`, 최소 하나 필수)과 선택적 기준 스키마 `expected`(`locales?`, `collections?`, 최소 하나 필수)를 지원해 잠금 획득 직후 최신 스키마와 비교(`CONFLICT`)·병합한다(`WriteContext.setSchema`는 잠금 뒤 `previous`를 받아 다음 스키마를 계산). `locales`는 빈 배열, 빈 문자열·공백 문자, C0/C1 제어 문자, `/`·`\`, 대소문자 무시 중복을 스키마 로드와 `schema.update` 모두에서 `BAD_REQUEST`로 거절하고 유효한 대소문자 표기는 보존한다 (소유자 승인 2026-12-27) |
 | 2026-12-27 | `schema.update` 고아 데이터 정리, `"entry"` 예약어, `expected.collections` 키 순서 충돌 감지 확정: 컬렉션 삭제 시 `templates`·`folders`·템플릿 `media_uses`까지 같은 트랜잭션에서 정리하고, 단일 `media`·조건부 하위 `media`·`body: false`·미디어→비미디어/단건↔다건 변경으로 없어진 자리의 `media_uses`(및 대상 변경된 다건 `_rels`)도 정리한다. `"entry"`를 예약 컬렉션 키에 포함해 `_rels.entry_id` 충돌을 스키마 검증 단계에서 차단한다. `text` 필드의 `max` 미지정 시 기본 글자 수 상한은 두지 않고 현행을 유지한다. `expected.collections` 비교는 컬렉션·필드·조건부 분기·하위 필드 키 순서를 보존해 순서 변경도 `CONFLICT`로 감지하고 정의 객체 속성 순서는 무시한다 (소유자 승인 2026-12-27) |
 | 2027-01-02 | 키 서비스를 플러그인이 선언하도록 통일: `KeyServiceDefinition`에 `label?`·`description?`을 더하고, 등록된 서비스를 돌려주는 민감 읽기 `keys.services`를 추가한다(`check`는 내놓지 않는다). 빈 `service`와 중복 `service`는 시작할 때 `BAD_REQUEST`·`CONFLICT`로 거절하고, `keys.create`는 등록되지 않은 서비스를 `BAD_REQUEST`로 거절한다. 플러그인을 뺀 뒤 남은 키는 `keys.list`·`update`·`delete`로 계속 다룬다 |
+| 2027-01-02 | 키마다 API 주소를 받는 서비스: `KeyServiceDefinition.baseUrl`과 `api_keys.base_url`(아직 배포 전이라 `0001-initial`에 바로 넣음)을 더하고, `keys.create`·`update`·`check`가 `base_url`을 받아 공개 `https:` 주소만 허용한다. `baseUrl: true`가 아닌 서비스의 `base_url`은 거절한다. `check`와 `monti.withStoredKey`의 `use`는 둘째 인자로 주소를 받는다 |
+| 2027-01-02 | 저장된 비밀값을 새 주소로 보낼 수 없게 한다: `keys.check({ id })`는 `base_url`을 받지 않고, `keys.update`에서 저장된 것과 다른 `base_url`을 주려면 `secret`도 새로 받아야 한다(`BAD_REQUEST`) |
+| 2027-01-02 | `base_url`의 포트 `0`을 거절하고, 길이 제한(2,048자)을 정리한 주소에도 적용해 저장한 주소를 다시 넣으면 언제나 그대로 받아들인다 |
+| 2027-01-02 | `keys.update`가 `service`도 받아 저장된 키의 공급자를 바꾼다(소유자 승인). 다른 서비스로 바꾸려면 `secret`도 새로 받아야 하고, 주소는 바뀐 서비스의 규칙을 따르며 주소를 받지 않는 서비스면 비운다 |
 
 ## 11. 정하지 않은 것
 

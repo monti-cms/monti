@@ -30,7 +30,7 @@ import { admin } from "./resources/admin/admin";
 import { config } from "./resources/config/config";
 import { entries } from "./resources/entries/entries";
 import { folders } from "./resources/folders/folders";
-import { createKeys } from "./resources/keys/keys";
+import { createKeys, type StoredKeyContext } from "./resources/keys/keys";
 import { media } from "./resources/media/media";
 import { schema } from "./resources/schema/schema";
 import { syncSchemaTables } from "./resources/schema/sync-tables";
@@ -59,6 +59,7 @@ export type {
 	CollectionSchema,
 	ErrorCode,
 	FieldSchema,
+	KeyCheckContext,
 	KeyServiceDefinition,
 	KeyServiceInfo,
 	MontiClient,
@@ -124,11 +125,11 @@ interface StoredKeyRef {
 /** 서버 코드만 쓰는 메서드: Operation이 아니어서 명세(`monti.spec()`)에도 플러그인의 `ctx.monti`에도 없다. */
 interface ServerMethods {
 	/**
-	 * 저장된 키 `key.id`의 복호화한 비밀값을 `use`에 넘기고 `use`의 결과를 돌려준다. 암호화 비밀값(`secret`)이 없거나 저장된
-	 * 서비스가 `key.service`와 다르면 `BAD_REQUEST`, 그 `id`의 키가 없으면 `NOT_FOUND`다. `use`가 던진 오류는 그대로 나가므로
-	 * 그 오류에 비밀값을 담지 않는 것은 `use`의 몫이다.
+	 * 저장된 키 `key.id`의 복호화한 비밀값과 저장된 주소(`baseUrl`, 없으면 `null`)를 `use`에 넘기고 `use`의 결과를 돌려준다.
+	 * 암호화 비밀값(`secret`)이 없거나 저장된 서비스가 `key.service`와 다르면 `BAD_REQUEST`, 그 `id`의 키가 없으면 `NOT_FOUND`다.
+	 * `use`가 던진 오류는 그대로 나가므로 그 오류에 비밀값을 담지 않는 것은 `use`의 몫이다.
 	 */
-	withStoredKey<T>(key: StoredKeyRef, use: (apiKey: string) => Promise<T>): Promise<T>;
+	withStoredKey<T>(key: StoredKeyRef, use: (apiKey: string, context: StoredKeyContext) => Promise<T>): Promise<T>;
 }
 
 /**
@@ -210,7 +211,10 @@ export function startMonti(options: StartOptions): Monti & ServerMethods {
 	const state = { schema: validSchema(options.schema), config: options.config, schemaFile, configFile };
 	const parts = coreParts(plugins, options.secret);
 	const monti = createMonti(db, parts.resources, plugins, state);
-	function withStoredKey<T>(key: StoredKeyRef, use: (apiKey: string) => Promise<T>): Promise<T> {
+	function withStoredKey<T>(
+		key: StoredKeyRef,
+		use: (apiKey: string, context: StoredKeyContext) => Promise<T>,
+	): Promise<T> {
 		return parts.withStoredKey(db, key, use);
 	}
 	return { ...monti, withStoredKey };

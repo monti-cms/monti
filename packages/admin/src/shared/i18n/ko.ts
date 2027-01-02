@@ -655,12 +655,14 @@ export interface Messages {
 	keys: {
 		count: (count: number) => string;
 		register: string;
-		/** 표시 이름이 같은 서비스가 또 있을 때, 식별자까지 붙여 부르는 이름. */
-		serviceName: (label: string, service: string) => string;
-		registerFor: (service: string) => string;
+		/** `name`은 서비스가 하나인 플러그인이면 서비스, 여럿이면 플러그인의 이름이다. */
+		registerFor: (name: string) => string;
 		add: string;
-		addFor: (service: string) => string;
+		addFor: (name: string) => string;
+		/** 서비스가 하나인 플러그인의 `Resend · 등록된 키 없음`. */
 		noKeys: string;
+		/** 서비스가 여럿인 플러그인에 키가 없을 때의 한 줄. */
+		noPluginKeys: string;
 		editTitle: string;
 		close: string;
 		service: string;
@@ -682,11 +684,18 @@ export interface Messages {
 		duplicateError: string;
 		loadErrorTitle: string;
 		form: {
+			provider: string;
 			name: string;
 			namePlaceholder: string;
+			baseUrl: string;
+			baseUrlPlaceholder: string;
+			baseUrlInvalid: string;
 			secret: string;
 			secretPlaceholder: string;
 			secretEditPlaceholder: string;
+			secretForMove: string;
+			/** 버튼 줄 왼쪽에 서는 연결 확인 성공 글. 영어 버튼 곁에도 한 줄에 들어갈 만큼 짧아야 한다. */
+			verified: string;
 			showSecret: string;
 			hideSecret: string;
 			submit: string;
@@ -1485,11 +1494,11 @@ export const ko: Messages = {
 	keys: {
 		count: (count) => `키 ${count.toLocaleString("ko")}개`,
 		register: "키 등록",
-		serviceName: (label, service) => `${label} (${service})`,
-		registerFor: (service) => `${service} 키 등록`,
+		registerFor: (name) => `${name} 키 등록`,
 		add: "키 추가",
-		addFor: (service) => `${service} 키 추가`,
+		addFor: (name) => `${name} 키 추가`,
 		noKeys: "등록된 키 없음",
+		noPluginKeys: "등록된 키가 없어요",
 		editTitle: "API 키 수정",
 		close: "닫기",
 		service: "서비스",
@@ -1511,11 +1520,17 @@ export const ko: Messages = {
 		duplicateError: "같은 이름의 키가 이미 있어요.",
 		loadErrorTitle: "API 키 목록을 불러오지 못했어요",
 		form: {
+			provider: "공급자",
 			name: "이름",
 			namePlaceholder: "예: 번역용",
+			baseUrl: "Base URL",
+			baseUrlPlaceholder: "https://api.moonshot.ai/v1",
+			baseUrlInvalid: "계정 정보·쿼리·해시 없이 https://로 시작하는 공개 주소를 적어 주세요.",
 			secret: "비밀 키",
 			secretPlaceholder: "비밀 키 입력",
 			secretEditPlaceholder: "바꿀 때만 입력",
+			secretForMove: "공급자나 Base URL을 바꾸려면 비밀 키도 함께 입력해 주세요.",
+			verified: "연결을 확인했어요",
 			showSecret: "값 보기",
 			hideSecret: "값 숨기기",
 			submit: "등록",
@@ -1523,8 +1538,8 @@ export const ko: Messages = {
 			required: "채워 주세요.",
 		},
 		orphans: {
-			title: "연결되지 않은 키",
-			description: "현재 요구하는 플러그인이 없는 저장된 키입니다.",
+			title: "사용하지 않는 키",
+			description: "플러그인이 제거되어 더 이상 쓰지 않는 키입니다.",
 		},
 		empty: {
 			title: "API 키가 필요한 플러그인이 없어요",

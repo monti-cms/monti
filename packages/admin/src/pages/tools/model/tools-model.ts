@@ -1,6 +1,6 @@
 import type { Schema, Template } from "../../../data/types.ts";
 
-// 도구 화면(`API 키` · `템플릿`)의 순수 정렬 · 필터 · 마스킹 · 입력 검증.
+// 도구 화면(`API 키` · `템플릿`)의 순수 정렬 · 필터 · 마스킹.
 
 export type SortOrder = "asc" | "desc";
 export type TemplateSortKey = "name" | "collection" | "updated_at";
@@ -16,33 +16,6 @@ function compareIsoDate(a: string, b: string): number {
 /** 저장된 API 키의 끝 4자리를 가림 기호 뒤에 붙여 표시 문자열로 만든다. */
 export function maskKeyLast4(last4: string): string {
 	return `••••${last4}`;
-}
-
-export interface KeyFormInput {
-	name: string;
-	secret: string;
-}
-
-export interface KeyFormErrors {
-	name?: true;
-	secret?: true;
-}
-
-export type KeyFormResult =
-	| { ok: true; mode: "create"; data: { name: string; secret: string } }
-	| { ok: true; mode: "edit"; data: { name: string; secret?: string } }
-	| { ok: false; errors: KeyFormErrors };
-
-/** API 키 등록·수정 폼 입력을 정리하고 검증한다. 수정 시 빈 비밀 키는 요청에서 생략한다. */
-export function validateKeyForm(mode: "create" | "edit", input: KeyFormInput): KeyFormResult {
-	const name = input.name.trim();
-	const secret = input.secret.trim();
-	const errors: KeyFormErrors = {};
-	if (name.length === 0) errors.name = true;
-	if (mode === "create" && secret.length === 0) errors.secret = true;
-	if (errors.name || errors.secret) return { ok: false, errors };
-	if (mode === "create") return { ok: true, mode: "create", data: { name, secret } };
-	return { ok: true, mode: "edit", data: secret.length > 0 ? { name, secret } : { name } };
 }
 
 /** 스키마에서 본문이 있는(`body: true`) 컬렉션 키만 등록 순서대로 추린다. */

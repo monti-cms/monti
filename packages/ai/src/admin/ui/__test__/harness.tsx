@@ -5,15 +5,29 @@ import { createRoot } from "react-dom/client";
 import { beforeEach, onTestFinished, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { createAiAdminPlugin } from "../../index.ts";
+import type { StoredKey } from "../../model/keys.ts";
 import { ANTHROPIC, type FakeAi, type FakeRun, OPENAI } from "./fake-ai.ts";
 import "../../../../dev/styles.css";
 
 // AI 화면을 진짜 브라우저에 띄우는 도구. 호스트 대신 가짜 `api`를 건네고, 화면을 바꿔도 플러그인 인스턴스는 그대로다.
 
-const key = (id: string, service: string, name: string) => ({ id, service, name, last4: "1a2b" });
+const key = (id: string, service: string, name: string): StoredKey => ({
+	id,
+	service,
+	name,
+	last4: "1a2b",
+	base_url: null,
+});
 export const OPENAI_KEY = key(OPENAI, "openai", "블로그용");
 const ANTHROPIC_KEY = key(ANTHROPIC, "anthropic", "번역용");
 export const GITHUB_KEY = key("key-github", "github", "배포용");
+
+/** 서버가 등록한 키 서비스들. `github`만 AI 플러그인의 것이 아니다. */
+const SERVICES = [
+	{ service: "openai", label: "OpenAI", plugin: "@monti-cms/ai" },
+	{ service: "anthropic", label: "Anthropic", plugin: "@monti-cms/ai" },
+	{ service: "github", label: "GitHub", plugin: "@monti-cms/other" },
+];
 
 type View = "agent" | "popup" | "settings";
 
@@ -30,6 +44,7 @@ export function open(plugin: AdminPlugin, view: View, language: AdminPluginApi["
 	const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
 	const invalidate = vi.fn<AdminPluginApi["invalidate"]>(async () => undefined);
 	const listKeys = vi.fn(async () => [OPENAI_KEY, ANTHROPIC_KEY, GITHUB_KEY]);
+	const listServices = vi.fn(async () => SERVICES);
 	const navigate = vi.fn<AdminPluginApi["navigate"]>();
 	const missing = async () => {
 		throw new Error("없는 작업이다");
@@ -44,7 +59,9 @@ export function open(plugin: AdminPlugin, view: View, language: AdminPluginApi["
 		href: (to) => `/cms${to}`,
 		navigate,
 		resource: ((name: string) =>
-			name === "keys" ? { list: listKeys } : { get: missing, list: missing }) as unknown as AdminPluginApi["resource"],
+			name === "keys"
+				? { list: listKeys, services: listServices }
+				: { get: missing, list: missing }) as unknown as AdminPluginApi["resource"],
 	};
 	const context = { screen: "list", collection: "posts" } as const;
 	const onClose = vi.fn();
@@ -93,7 +110,7 @@ export function open(plugin: AdminPlugin, view: View, language: AdminPluginApi["
 		queryClient.removeQueries({ type: "inactive", predicate: (query) => query.queryKey[0] !== "session" });
 	};
 	show(view);
-	return { badges, endSession, invalidate, listKeys, navigate, onClose, queryClient, show };
+	return { badges, endSession, invalidate, listKeys, listServices, navigate, onClose, queryClient, show };
 }
 
 /** 이름이 같은 단추. */

@@ -1,17 +1,19 @@
 import { useQuery } from "@tanstack/react-query";
 import type { AiSettings } from "../../run/types.ts";
-import { filterAiKeys } from "../model/keys.ts";
+import { aiKeyDetail, aiKeyLabel, filterAiKeys, type KeyService, type StoredKey } from "../model/keys.ts";
 import { useAi } from "./ai-context.tsx";
-
-export interface StoredKey {
-	id: string;
-	service: string;
-	name: string;
-	last4: string;
-}
 
 interface KeysResource {
 	list(input: object): Promise<StoredKey[]>;
+	services(input: object): Promise<KeyService[]>;
+}
+
+/** 키 고르기의 보기 하나. */
+export interface AiKeyOption {
+	id: string;
+	label: string;
+	/** 고른 뒤 칸 아래에 끝까지 적는 글. */
+	detail: string;
 }
 
 export const settingsKey = (id: string) => ["ai", id, "settings"] as const;
@@ -22,14 +24,22 @@ export function useAiSettings() {
 	return useQuery({ queryKey: settingsKey(id), queryFn: ({ signal }) => client.settings.get({ signal }) });
 }
 
-/** 저장된 키 가운데 AI 공급자의 것. `keys`로 시작하는 키라 API 키 화면에서 고치면 함께 다시 읽는다. */
+/**
+ * 저장된 키 가운데 AI 공급자의 것. 키와 키 서비스를 한 쿼리로 함께 읽어, 하나라도 실패하면 오류이고 다시 시도하면 둘 다 다시 읽는다.
+ * `keys`로 시작하는 키라 API 키 화면에서 고치면 함께 다시 읽는다.
+ */
 export function useAiKeys() {
 	const { api } = useAi();
-	return useQuery({
-		queryKey: ["keys", "ai"],
-		queryFn: ({ signal }) => api.resource<KeysResource>("keys").list({}, { signal }),
-		select: (keys) => filterAiKeys(keys),
-	});
+	async function load({ signal }: { signal: AbortSignal }): Promise<AiKeyOption[]> {
+		const keys = api.resource<KeysResource>("keys");
+		const [stored, services] = await Promise.all([keys.list({}, { signal }), keys.services({}, { signal })]);
+		return filterAiKeys(stored, services).map((key) => ({
+			id: key.id,
+			label: aiKeyLabel(key, services),
+			detail: aiKeyDetail(key, services),
+		}));
+	}
+	return useQuery({ queryKey: ["keys", "ai"], queryFn: load });
 }
 
 /** 고른 키로 쓸 수 있는 모델들. 키를 바꾸면 앞선 요청은 중단되고 그 응답은 쓰지 않는다. */

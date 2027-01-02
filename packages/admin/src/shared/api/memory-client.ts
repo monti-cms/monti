@@ -52,7 +52,7 @@ export interface MemoryClientOptions {
 	pluginHandlers?: MemoryPluginHandlers;
 	/** 사이트가 등록한 맞춤 블록 정의. 번역 상태를 갖는 블록을 가른다. */
 	blocks?: readonly BlockDefinition[];
-	/** 플러그인들이 등록한 키 서비스. 생략하면 AI 플러그인의 4종이다. */
+	/** 플러그인들이 등록한 키 서비스. 생략하면 AI 플러그인의 5종이다. */
 	keyServices?: readonly KeyServiceInfo[];
 }
 

@@ -11,6 +11,7 @@ import type {
 	Schema,
 	CoreTemplate as Template,
 } from "../../../data/types.ts";
+import { normalizeBaseUrl } from "../../lib/base-url.ts";
 import { AdminClientError } from "../client.ts";
 import { found, type Handlers, replaced } from "./store.ts";
 
@@ -132,9 +133,34 @@ export const config: Handlers<"config"> = {
 	},
 };
 
+/**
+ * core처럼 입력받은 `base_url`을 저장할 모양으로 바꾼다. 주소를 받지 않는 서비스에 주거나(`info`가 없으면 등록되지 않은 서비스다),
+ * 공개 `https://` 주소가 아니면 거절한다.
+ */
+function checkedBaseUrl(info: KeyServiceInfo | undefined, value: string | undefined): string | undefined {
+	if (value === undefined) return undefined;
+	const baseUrl = info?.baseUrl === true ? normalizeBaseUrl(value) : undefined;
+	if (baseUrl === undefined) throw new AdminClientError("BAD_REQUEST", "이 키에 쓸 수 없는 base_url이다");
+	return baseUrl;
+}
+
+/** `checkedBaseUrl`과 같지만, 주소를 받는 서비스인데 주소가 없으면 거절한다. */
+function requiredBaseUrl(info: KeyServiceInfo, value: string | undefined): string | undefined {
+	if (info.baseUrl === true && value === undefined) {
+		throw new AdminClientError("BAD_REQUEST", `"${info.service}" 키에는 base_url이 있어야 한다`);
+	}
+	return checkedBaseUrl(info, value);
+}
+
+/** core처럼 `service`에 새로 연결할 키의 주소를 정한다. 등록된 서비스여야 하고, 주소를 받지 않는 서비스면 `null`이다. */
+function newConnectionUrl(info: KeyServiceInfo | undefined, service: string, value: string | undefined): string | null {
+	if (info === undefined) throw new AdminClientError("BAD_REQUEST", `"${service}" 키를 쓰는 플러그인이 없다`);
+	return requiredBaseUrl(info, value) ?? null;
+}
+
 /** `keys`의 작업. core처럼 등록된 서비스(`services`)의 키만 새로 받고, 확인도 그 서비스만 한다. */
 export function keyHandlers(services: readonly KeyServiceInfo[]): Handlers<"keys"> {
-	const isRegistered = (service: string) => services.some((item) => item.service === service);
+	const infoOf = (service: string) => services.find((item) => item.service === service);
 	return {
 		list: (state) => ({ out: state.keys }),
 		services: () => ({ out: services.map((item) => ({ ...item })) }),
@@ -142,9 +168,7 @@ export function keyHandlers(services: readonly KeyServiceInfo[]): Handlers<"keys
 			if (input.service.length === 0 || input.name.length === 0 || input.secret.length === 0) {
 				throw new AdminClientError("BAD_REQUEST", "서비스·이름·비밀값은 비어 있을 수 없다");
 			}
-			if (!isRegistered(input.service)) {
-				throw new AdminClientError("BAD_REQUEST", `"${input.service}" 키를 쓰는 플러그인이 없다`);
-			}
+			const base_url = newConnectionUrl(infoOf(input.service), input.service, input.base_url);
 			if (state.keys.some((item) => item.name === input.name)) {
 				throw new AdminClientError("CONFLICT", `같은 이름의 키가 이미 있다: ${input.name}`);
 			}
@@ -153,6 +177,7 @@ export function keyHandlers(services: readonly KeyServiceInfo[]): Handlers<"keys
 				service: input.service,
 				name: input.name,
 				last4: input.secret.slice(-4),
+				base_url,
 				created_at: new Date(),
 			};
 			return { out: key, next: { ...state, keys: [key, ...state.keys] } };
@@ -162,10 +187,18 @@ export function keyHandlers(services: readonly KeyServiceInfo[]): Handlers<"keys
 				throw new AdminClientError("BAD_REQUEST", "이름과 비밀값은 비어 있을 수 없다");
 			}
 			const key = found(state.keys, input.id, "키");
+			const service = input.service ?? key.service;
+			const base_url =
+				service === key.service
+					? (checkedBaseUrl(infoOf(service), input.base_url) ?? key.base_url)
+					: newConnectionUrl(infoOf(service), service, input.base_url);
+			if (input.secret === undefined && (service !== key.service || base_url !== key.base_url)) {
+				throw new AdminClientError("BAD_REQUEST", "공급자나 주소를 바꾸려면 새 비밀 키도 함께 입력해야 한다");
+			}
 			if (state.keys.some((item) => item.id !== input.id && item.name === input.name)) {
 				throw new AdminClientError("CONFLICT", `같은 이름의 키가 이미 있다: ${input.name}`);
 			}
-			const next = { ...key, name: input.name, last4: input.secret?.slice(-4) ?? key.last4 };
+			const next = { ...key, service, name: input.name, last4: input.secret?.slice(-4) ?? key.last4, base_url };
 			return { out: next, next: { ...state, keys: replaced(state.keys, input.id, () => next) } };
 		},
 		delete: (state, input) => {
@@ -173,10 +206,16 @@ export function keyHandlers(services: readonly KeyServiceInfo[]): Handlers<"keys
 			return { out: undefined, next: { ...state, keys: state.keys.filter((key) => key.id !== input.id) } };
 		},
 		check: (state, input) => {
-			const { service } = "id" in input ? found(state.keys, input.id, "키") : input;
-			if (!isRegistered(service)) {
-				throw new AdminClientError("NOT_FOUND", `"${service}" 키를 확인하는 플러그인이 없다`);
+			if ("id" in input && "base_url" in input) {
+				throw new AdminClientError("BAD_REQUEST", "저장된 키는 저장된 주소로만 확인한다");
 			}
+			const key = "id" in input ? found(state.keys, input.id, "키") : { service: input.service, base_url: null };
+			const info = infoOf(key.service);
+			if (info === undefined) {
+				throw new AdminClientError("NOT_FOUND", `"${key.service}" 키를 확인하는 플러그인이 없다`);
+			}
+			const stored = info.baseUrl === true ? key.base_url : null;
+			requiredBaseUrl(info, "id" in input ? (stored ?? undefined) : input.base_url);
 			return { out: { ok: true } };
 		},
 	};

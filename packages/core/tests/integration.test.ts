@@ -827,6 +827,7 @@ async function checkStoredKey(stack: Stack, checked: string[]) {
 		service: "audit-mail",
 		name: "감사 메일",
 		last4: "5678",
+		base_url: null,
 		created_at: expect.any(Date),
 	});
 	expect(await stack.monti.keys.check({ id: key.id })).toEqual({ ok: true });

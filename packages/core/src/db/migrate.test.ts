@@ -154,7 +154,7 @@ it("DB-SCH-1 첫 마이그레이션이 8개 고정 도메인 테이블을 만든
 	expect(await columnsOf(testDb.db, "session")).toEqual(["token_hash", "admin_id", "expires_at"].sort());
 	// DB-SCH-1.8
 	expect(await columnsOf(testDb.db, "api_keys")).toEqual(
-		["id", "service", "name", "secret", "last4", "created_at"].sort(),
+		["id", "service", "name", "secret", "last4", "base_url", "created_at"].sort(),
 	);
 	// DB-SCH-1.9
 	expect(await recordedMigrations(testDb.db)).toEqual([["@monti-cms/core", "0001-initial"]]);

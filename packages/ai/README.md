@@ -32,12 +32,22 @@ const assistant = await startAi({ db, monti });
 
 ## Built-in Providers & Settings
 
-`@monti-cms/ai` registers `keyServices` for four providers (`openai`, `anthropic`, `google`, `openrouter`) on `@monti-cms/core`'s encrypted key store (`monti.keys.*`). Provider keys are always read via `monti.withStoredKey` — environment variables such as `OPENAI_API_KEY` or `OPENAI_BASE_URL` are ignored.
+`@monti-cms/ai` registers `keyServices` for five providers (`openai`, `anthropic`, `google`, `openrouter`, `openai-compatible`) on `@monti-cms/core`'s encrypted key store (`monti.keys.*`). Provider keys are always read via `monti.withStoredKey` — environment variables such as `OPENAI_API_KEY` or `OPENAI_BASE_URL` are ignored.
+
+`openai-compatible` is for any server that follows the OpenAI API (Chat Completions and `GET /models`), such as Kimi. Its keys carry their own `base_url`, which must be a public `https://` address. Every request resolves the host, refuses non-public IPs, connects only to the IPs it verified, and never follows redirects.
 
 ```ts
 // 1. Store and check a key via core
 // The service must be one a plugin registers; `monti.keys.services()` lists them.
 const key = await monti.keys.create({ service: "openai", name: "OpenAI", secret: "sk-..." });
+
+// An OpenAI-compatible key also needs the API address
+await monti.keys.create({
+  service: "openai-compatible",
+  name: "Kimi",
+  secret: "sk-...",
+  base_url: "https://api.moonshot.ai/v1",
+});
 
 // 2. Fetch available models directly from the provider API (no DB cache)
 const models = await assistant.models.list({ keyId: key.id });
@@ -50,7 +60,7 @@ await assistant.settings.update({ keyId: key.id, model: models[0].id });
 
 | Method | Description |
 |---|---|
-| `ai(options?)` | Core plugin registering the `ai` schema migration (`settings`, `conversations`, `messages`), 4 built-in `keyServices`, and optional `exclude` list (`<resource>.<action>` or `<resource>.*`) |
+| `ai(options?)` | Core plugin registering the `ai` schema migration (`settings`, `conversations`, `messages`), 5 built-in `keyServices`, and optional `exclude` list (`<resource>.<action>` or `<resource>.*`) |
 | `startAi({ db, monti })` | Validates plugin registration and `exclude`, builds AI SDK tools from `monti.spec()`, and returns `MontiAi` |
 | `settings.get()` / `settings.update(input)` | Gets or partially updates the site default `{ keyId, model }` pair |
 | `models.list({ keyId, signal? })` | Fetches models directly from the stored key's provider API |

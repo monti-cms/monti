@@ -13,10 +13,9 @@ import {
 import { type FormEvent, useId, useState } from "react";
 import type { AiSettings } from "../../run/types.ts";
 import { formatAiError } from "../model/error.ts";
-import { aiKeyLabel } from "../model/keys.ts";
 import { useAi } from "./ai-context.tsx";
 import { LoadError, LoadErrorBanner } from "./load-error.tsx";
-import { type StoredKey, useAiKeys, useAiModels, useAiSettings } from "./queries.ts";
+import { type AiKeyOption, useAiKeys, useAiModels, useAiSettings } from "./queries.ts";
 import { useSettingsSave } from "./use-settings-save.ts";
 
 /** `선택 안 함` 보기의 값. 키 ID는 UUID라 겹치지 않는다. */
@@ -29,16 +28,25 @@ function modelOptions(models: readonly { id: string; name?: string }[], current:
 	return [{ value: current, label: current }, ...options];
 }
 
+interface SettingsFormProps {
+	saved: AiSettings;
+	keys: readonly AiKeyOption[];
+	/** 키 목록을 다시 읽지 못해 `keys`가 옛것일 수 있다. 바뀐 주소로 저장하지 않도록 저장을 막는다. */
+	stale: boolean;
+	onRetryKeys: () => void;
+}
+
 /** 기본 키 · 모델을 고르고 저장하는 폼. */
-function SettingsForm({ saved, keys }: { saved: AiSettings; keys: readonly StoredKey[] }) {
+function SettingsForm({ saved, keys, stale, onRetryKeys }: SettingsFormProps) {
 	const { api, m } = useAi();
 	const formId = useId();
 	const [draft, setDraft] = useState<AiSettings | null>(null);
 	const { status, save, clear } = useSettingsSave();
 	const { keyId, model } = draft ?? status.input ?? saved;
 	const models = useAiModels(keyId);
+	const selected = keys.find((key) => key.id === keyId);
 	const dirty = keyId !== saved.keyId || model !== saved.model;
-	const complete = keyId === null || model !== null;
+	const blocked = !dirty || stale || (keyId !== null && model === null) || status.saving;
 
 	/** 고른 값을 바꾼다. `null`이면 고친 것을 버리고 저장된 값을 따른다. */
 	function change(next: AiSettings | null): void {
@@ -48,7 +56,7 @@ function SettingsForm({ saved, keys }: { saved: AiSettings; keys: readonly Store
 
 	function submit(event: FormEvent): void {
 		event.preventDefault();
-		if (status.saving || !dirty || !complete) return;
+		if (blocked) return;
 		void save({ keyId, model });
 		setDraft(null);
 	}
@@ -64,7 +72,7 @@ function SettingsForm({ saved, keys }: { saved: AiSettings; keys: readonly Store
 					<Button variant="quiet" disabled={!dirty || status.saving} onClick={() => change(null)}>
 						{m.settings.revert}
 					</Button>
-					<Button type="submit" form={formId} variant="primary" disabled={!dirty || !complete || status.saving}>
+					<Button type="submit" form={formId} variant="primary" disabled={blocked}>
 						{m.settings.save}
 					</Button>
 				</>
@@ -72,13 +80,10 @@ function SettingsForm({ saved, keys }: { saved: AiSettings; keys: readonly Store
 		>
 			<form id={formId} className="flex max-w-160 flex-col gap-4" onSubmit={submit} noValidate>
 				{status.error === null ? null : <Banner tone="error">{formatAiError(status.error, api.language)}</Banner>}
-				<Field label={m.settings.key}>
+				<Field label={m.settings.key} help={selected && <span className="wrap-anywhere">{selected.detail}</span>}>
 					<Select
 						aria-label={m.settings.key}
-						options={[
-							{ value: NONE, label: m.settings.none },
-							...keys.map((key) => ({ value: key.id, label: aiKeyLabel(key) })),
-						]}
+						options={[{ value: NONE, label: m.settings.none }, ...keys.map(({ id, label }) => ({ value: id, label }))]}
 						value={keyId ?? NONE}
 						disabled={status.saving}
 						onValueChange={(value) => {
@@ -87,6 +92,7 @@ function SettingsForm({ saved, keys }: { saved: AiSettings; keys: readonly Store
 						}}
 					/>
 				</Field>
+				{stale ? <LoadErrorBanner title={m.settings.keysError} onRetry={onRetryKeys} /> : null}
 				<Field label={m.settings.model}>
 					<Select
 						aria-label={m.settings.model}
@@ -124,7 +130,9 @@ export function SettingsTab() {
 			</div>
 		);
 	}
+	const retryKeys = () => void keys.refetch();
 	if (keys.data.length === 0) {
+		if (keys.isError) return <LoadError title={m.settingsError} onRetry={retryKeys} />;
 		return (
 			<div className="flex min-h-60 flex-1 items-center justify-center py-12">
 				<EmptyState
@@ -139,5 +147,5 @@ export function SettingsTab() {
 			</div>
 		);
 	}
-	return <SettingsForm saved={settings.data} keys={keys.data} />;
+	return <SettingsForm saved={settings.data} keys={keys.data} stale={keys.isError} onRetryKeys={retryKeys} />;
 }

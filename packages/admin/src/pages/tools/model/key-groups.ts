@@ -1,22 +1,19 @@
 import type { ApiKey, KeyServiceInfo } from "../../../data/types.ts";
 
-// `API 키` 탭의 순수 계산: 등록된 서비스와 저장된 키를 플러그인별로 묶고, 플러그인을 화면에 부르는 이름을 정한다.
+// `API 키` 탭의 순수 계산: 저장된 키를 그 서비스를 등록한 플러그인별로 묶고, 플러그인과 공급자를 화면에 부르는 이름을 정한다.
 
-/** 등록된 서비스 하나와 그 서비스로 저장된 키(최근 등록순). */
-export interface ServiceKeys {
-	info: KeyServiceInfo;
+/** 플러그인 하나가 등록한 서비스들과, 그 서비스들로 저장된 키. */
+export interface PluginKeys {
+	plugin: string;
+	/** 등록 순서다. */
+	services: KeyServiceInfo[];
+	/** 서비스를 가리지 않고 최근 등록순이다. */
 	keys: ApiKey[];
 }
 
-/** 플러그인 하나가 등록한 서비스들. */
-export interface PluginKeyServices {
-	plugin: string;
-	services: ServiceKeys[];
-}
-
 export interface KeyGroups {
-	/** 플러그인과 서비스 모두 등록 순서다. */
-	plugins: PluginKeyServices[];
+	/** 등록 순서다. */
+	plugins: PluginKeys[];
 	/** 등록된 서비스가 없는 저장된 키(최근 등록순). */
 	orphans: ApiKey[];
 }
@@ -25,25 +22,34 @@ function newestFirst(a: ApiKey, b: ApiKey): number {
 	return new Date(b.created_at).getTime() - new Date(a.created_at).getTime() || a.id.localeCompare(b.id);
 }
 
+/** `service`를 등록한 서비스 정보. */
+export function findService(services: readonly KeyServiceInfo[], service: string): KeyServiceInfo | undefined {
+	return services.find((info) => info.service === service);
+}
+
 export function groupKeys(services: readonly KeyServiceInfo[], keys: readonly ApiKey[]): KeyGroups {
 	const sorted = [...keys].sort(newestFirst);
-	const plugins = new Map<string, ServiceKeys[]>();
-	for (const info of services) {
-		const group = plugins.get(info.plugin) ?? [];
-		group.push({ info, keys: sorted.filter((key) => key.service === info.service) });
-		plugins.set(info.plugin, group);
-	}
-	const registered = new Set(services.map((info) => info.service));
+	const plugins = [...new Set(services.map((info) => info.plugin))];
 	return {
-		plugins: [...plugins].map(([plugin, group]) => ({ plugin, services: group })),
-		orphans: sorted.filter((key) => !registered.has(key.service)),
+		plugins: plugins.map((plugin) => {
+			const own = services.filter((info) => info.plugin === plugin);
+			return { plugin, services: own, keys: sorted.filter((key) => findService(own, key.service) !== undefined) };
+		}),
+		orphans: sorted.filter((key) => findService(services, key.service) === undefined),
 	};
 }
 
-/** 둘 이상의 서비스가 함께 쓰는 표시 이름. 이 이름만으로는 서비스를 가려볼 수 없다. */
-export function sharedLabelsOf(groups: KeyGroups): Set<string> {
-	const labels = groups.plugins.flatMap(({ services }) => services.map(({ info }) => info.label));
-	return new Set(labels.filter((label, index) => labels.indexOf(label) !== index));
+/** 서비스를 화면에 부르는 이름. 같은 표시 이름을 쓰는 서비스가 `services`에 또 있으면 식별자를 붙여 가려볼 수 있게 한다. */
+export function serviceName(info: KeyServiceInfo, services: readonly KeyServiceInfo[]): string {
+	const isShared = services.some((other) => other.label === info.label && other.service !== info.service);
+	return isShared ? `${info.label} (${info.service})` : info.label;
+}
+
+/** 키 줄에서 키 이름 곁에 적는 공급자: 주소가 있는 키는 그 호스트, 아니면 서비스 이름이고, 등록되지 않은 서비스면 식별자다. */
+export function keyProvider(key: ApiKey, services: readonly KeyServiceInfo[]): string {
+	if (key.base_url !== null) return new URL(key.base_url).host;
+	const info = findService(services, key.service);
+	return info === undefined ? key.service : serviceName(info, services);
 }
 
 /**
