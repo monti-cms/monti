@@ -110,11 +110,12 @@ describe("도구 화면 순수 계산", () => {
 	});
 
 	it("API 주소를 받는 서비스는 주소를 정리해 보내고 비었거나 쓸 수 없는 주소는 거절한다", () => {
-		const input = { name: "Kimi", secret: "sk-1", baseUrl: " https://api.moonshot.ai/v1/ " };
+		const service = "openai-compatible";
+		const input = { service, name: "Kimi", secret: "sk-1", baseUrl: " https://api.moonshot.ai/v1/ " };
 		const data = { name: "Kimi", base_url: "https://api.moonshot.ai/v1" };
 		expect([validateKeyForm("create", input), validateKeyForm("edit", input)]).toStrictEqual([
 			{ ok: true, mode: "create", data: { ...data, secret: "sk-1" } },
-			{ ok: true, mode: "edit", data: { ...data, secret: "sk-1" } },
+			{ ok: true, mode: "edit", data: { service, ...data, secret: "sk-1" } },
 		]);
 		expect(
 			["  ", "http://api.moonshot.ai", "https://127.0.0.1/v1"].map((baseUrl) => [
@@ -131,9 +132,9 @@ describe("도구 화면 순수 계산", () => {
 
 	it("저장 전 연결 확인은 새 키면 비밀 키를 요구하고 저장된 키면 생략할 수 있다", () => {
 		expect([
-			validateKeyCheck(false, { secret: " " }),
-			validateKeyCheck(false, { secret: " sk-1 " }),
-			validateKeyCheck(true, { secret: " " }),
+			validateKeyCheck(false, { service: "openai", secret: " " }),
+			validateKeyCheck(false, { service: "openai", secret: " sk-1 " }),
+			validateKeyCheck(true, { service: "openai", storedService: "openai", secret: " " }),
 		]).toStrictEqual([
 			{ ok: false, errors: { secret: true } },
 			{ ok: true, data: { secret: "sk-1" } },
@@ -142,8 +143,8 @@ describe("도구 화면 순수 계산", () => {
 	});
 
 	it("저장된 키의 공급자를 바꾸려면 비밀 키도 있어야 하고, 바꾼 공급자를 수정 요청에 싣는다", () => {
-		const moved = { name: "Kimi", newService: "openai-compatible", storedBaseUrl: null };
-		const official = { ...moved, newService: "google", secret: " " };
+		const moved = { name: "Kimi", service: "openai-compatible", storedService: "openai", storedBaseUrl: null };
+		const official = { ...moved, service: "google", secret: " " };
 		const refused = { ok: false, errors: { secret: "moved" } };
 		expect([validateKeyCheck(true, official), validateKeyForm("edit", official)]).toStrictEqual([refused, refused]);
 		const empty = { ...moved, baseUrl: "", secret: "" };
@@ -160,7 +161,9 @@ describe("도구 화면 순수 계산", () => {
 	});
 
 	it("저장된 키의 주소를 바꾸려면 비밀 키도 있어야 하고 주소가 그대로면 둘 다 보내지 않는다", () => {
-		const stored = { name: "Kimi", secret: " ", storedBaseUrl: "https://api.moonshot.ai/v1" };
+		const service = "openai-compatible";
+		const storedBaseUrl = "https://api.moonshot.ai/v1";
+		const stored = { service, storedService: service, name: "Kimi", secret: " ", storedBaseUrl };
 		const same = { ...stored, baseUrl: " https://api.moonshot.ai/v1/ " };
 		const moved = { ...stored, baseUrl: "https://api.moonshot.cn/v1" };
 		const base_url = moved.baseUrl;
@@ -176,7 +179,7 @@ describe("도구 화면 순수 계산", () => {
 		const typed = { ...moved, secret: " sk-2 " };
 		expect([validateKeyCheck(true, typed), validateKeyForm("edit", typed)]).toStrictEqual([
 			{ ok: true, data: { secret: "sk-2", base_url } },
-			{ ok: true, mode: "edit", data: { name: "Kimi", secret: "sk-2", base_url } },
+			{ ok: true, mode: "edit", data: { service, name: "Kimi", secret: "sk-2", base_url } },
 		]);
 	});
 
@@ -209,24 +212,31 @@ describe("도구 화면 순수 계산", () => {
 
 	it("ADM-TLS-31 API 키 입력값을 검증하고 수정 시 빈 비밀 키는 요청에서 생략한다", () => {
 		// ADM-TLS-31.1
-		expect(validateKeyForm("create", { name: "", secret: "   " })).toEqual({
+		expect(validateKeyForm("create", { service: "openai", name: "", secret: "   " })).toEqual({
 			ok: false,
 			errors: { name: true, secret: true },
 		});
 		// ADM-TLS-31.2
-		expect(validateKeyForm("create", { name: " 작업용 ", secret: " sk-1234 " })).toEqual({
+		expect(validateKeyForm("create", { service: "openai", name: " 작업용 ", secret: " sk-1234 " })).toEqual({
 			ok: true,
 			mode: "create",
 			data: { name: "작업용", secret: "sk-1234" },
 		});
-		const editWithoutSecret = validateKeyForm("edit", { name: " 바꾼 이름 ", secret: "   " });
+		const editWithoutSecret = validateKeyForm("edit", {
+			service: "openai",
+			storedService: "openai",
+			name: " 바꾼 이름 ",
+			secret: "   ",
+		});
 		// ADM-TLS-31.3
 		expect(editWithoutSecret).toStrictEqual({ ok: true, mode: "edit", data: { name: "바꾼 이름" } });
 		// ADM-TLS-31.4
-		expect(validateKeyForm("edit", { name: " 바꾼 이름 ", secret: " sk-9999 " })).toEqual({
+		expect(
+			validateKeyForm("edit", { service: "openai", storedService: "openai", name: " 바꾼 이름 ", secret: " sk-9999 " }),
+		).toEqual({
 			ok: true,
 			mode: "edit",
-			data: { name: "바꾼 이름", secret: "sk-9999" },
+			data: { service: "openai", name: "바꾼 이름", secret: "sk-9999" },
 		});
 	});
 
@@ -275,8 +285,17 @@ describe("도구 화면 순수 계산", () => {
 			sort: "created_at",
 			order: "desc",
 		});
-		expect(validateKeyForm("create", { name: "", secret: "s" })).toEqual({ ok: false, errors: { name: true } });
-		expect(validateKeyForm("create", { name: "n", secret: "" })).toEqual({ ok: false, errors: { secret: true } });
-		expect(validateKeyForm("edit", { name: "", secret: "" })).toEqual({ ok: false, errors: { name: true } });
+		expect(validateKeyForm("create", { service: "openai", name: "", secret: "s" })).toEqual({
+			ok: false,
+			errors: { name: true },
+		});
+		expect(validateKeyForm("create", { service: "openai", name: "n", secret: "" })).toEqual({
+			ok: false,
+			errors: { secret: true },
+		});
+		expect(validateKeyForm("edit", { service: "openai", storedService: "openai", name: "", secret: "" })).toEqual({
+			ok: false,
+			errors: { name: true },
+		});
 	});
 });

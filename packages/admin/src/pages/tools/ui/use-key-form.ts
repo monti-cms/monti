@@ -119,7 +119,8 @@ export function useKeyForm({ openState, pending, onCreate, onUpdate, onCheck }: 
 	const input: KeyFormInput = {
 		name: draft.name,
 		secret: draft.secret,
-		newService: editing === null || draft.service === editing.service ? undefined : draft.service,
+		service: draft.service,
+		storedService: editing?.service,
 		baseUrl: info?.baseUrl === true ? draft.baseUrl : undefined,
 		storedBaseUrl: editing?.base_url,
 	};
@@ -205,7 +206,7 @@ export function useKeyForm({ openState, pending, onCreate, onUpdate, onCheck }: 
 		draft,
 		info,
 		/** 비밀 키를 비워 두면 저장된 것을 그대로 쓴다. */
-		keepsSecret: editing !== null && input.newService === undefined,
+		keepsSecret: editing !== null && draft.service === editing.service,
 		errors,
 		duplicateError,
 		failure,

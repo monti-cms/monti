@@ -3,8 +3,10 @@ import { normalizeBaseUrl } from "../../../shared/lib/base-url.ts";
 // `API 키` 등록·수정 대화창의 순수 입력 검증. 이름 · 주소 · 비밀 키는 앞뒤 공백을 정리해 검증하고 보낸다.
 
 export interface KeyFormInput {
-	/** 수정하는 키를 옮길 서비스. 저장된 서비스 그대로면 생략하고, 있으면 비밀 키도 있어야 한다. */
-	newService?: string;
+	/** 창에서 고른 서비스. */
+	service: string;
+	/** 수정하는 키에 저장된 서비스. `service`가 이것과 다르면 비밀 키도 있어야 한다. */
+	storedService?: string;
 	name: string;
 	/** 키마다 API 주소를 받는 서비스(`baseUrl: true`)의 주소 칸. 받지 않는 서비스면 생략한다. */
 	baseUrl?: string;
@@ -22,7 +24,11 @@ export interface KeyFormErrors {
 
 export type KeyFormResult =
 	| { ok: true; mode: "create"; data: { name: string; base_url?: string; secret: string } }
-	| { ok: true; mode: "edit"; data: { service?: string; name: string; base_url?: string; secret?: string } }
+	| {
+			ok: true;
+			mode: "edit";
+			data: { name: string } | { service: string; name: string; base_url?: string; secret: string };
+	  }
 	| { ok: false; errors: KeyFormErrors };
 
 export type KeyCheckResult =
@@ -50,21 +56,24 @@ function readConnection(
 	if (secret.length > 0) return { errors, data: { ...data, secret } };
 	if (!stored) return { errors: { ...errors, secret: true }, data: {} };
 	const readdressed = input.baseUrl !== undefined && data.base_url !== input.storedBaseUrl;
-	const moved = input.newService !== undefined || readdressed;
+	const moved = input.service !== input.storedService || readdressed;
 	return { errors: moved ? { ...errors, secret: "moved" } : errors, data: {} };
 }
 
-/** API 키 등록·수정 폼 입력을 정리하고 검증한다. */
+/**
+ * API 키 등록·수정 폼 입력을 정리하고 검증한다. 수정할 때 새 비밀 키는 늘 서비스·주소와 함께 보낸다. 바꾸지 않았다고 빼면, 창을 연 사이
+ * 다른 세션이 바꾼 공급자나 주소에 새 비밀 키가 저장된다.
+ */
 export function validateKeyForm(mode: "create" | "edit", input: KeyFormInput): KeyFormResult {
 	const name = input.name.trim();
 	const connection = readConnection(mode === "edit", input);
 	const errors: KeyFormErrors = { ...connection.errors };
 	if (name.length === 0) errors.name = true;
 	if (Object.keys(errors).length > 0) return { ok: false, errors };
-	const data = { name, ...connection.data };
-	if (mode === "create") return { ok: true, mode: "create", data: { ...data, secret: input.secret.trim() } };
-	const { newService: service } = input;
-	return { ok: true, mode: "edit", data: service === undefined ? data : { service, ...data } };
+	const { secret, ...address } = connection.data;
+	if (secret === undefined) return { ok: true, mode: "edit", data: { name } };
+	const data = { name, ...address, secret };
+	return mode === "create" ? { ok: true, mode, data } : { ok: true, mode, data: { service: input.service, ...data } };
 }
 
 /** 저장하기 전 연결 확인의 입력을 정리하고 검증한다. `data`에 `secret`이 없으면 저장된 키(`stored`)를 그대로 확인한다. */

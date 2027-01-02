@@ -328,7 +328,7 @@ export const AdmTls6: Story = {
 		await waitFor(() => {
 			// ADM-TLS-6.1
 			expect((window as unknown as { __tls6Calls?: unknown[] }).__tls6Calls).toEqual([
-				{ id: "k-edit2", name: "교체한 OpenAI", secret: "sk-new-7777" },
+				{ id: "k-edit2", service: "openai", name: "교체한 OpenAI", secret: "sk-new-7777" },
 			]);
 		});
 		// ADM-TLS-6.2
@@ -846,17 +846,13 @@ export const AdmTls39: Story = {
 		await userEvent.type(within(dialog).getByLabelText("비밀 키"), "sk-new-7777");
 		await userEvent.click(within(dialog).getByRole("button", { name: "연결 확인" }));
 		await within(dialog).findByText("연결을 확인했어요");
+		const sent = { service: "openai-compatible", secret: "sk-new-7777", base_url: "https://api.moonshot.cn/v1" };
 		// ADM-TLS-39.2
-		expect(baseUrlCalls.current.checks).toEqual([
-			{ id: "k-kimi" },
-			{ service: "openai-compatible", secret: "sk-new-7777", base_url: "https://api.moonshot.cn/v1" },
-		]);
+		expect(baseUrlCalls.current.checks).toEqual([{ id: "k-kimi" }, sent]);
 		await userEvent.click(within(dialog).getByRole("button", { name: "저장" }));
 		await waitFor(() => {
 			// ADM-TLS-39.3
-			expect(baseUrlCalls.current.updates).toEqual([
-				{ id: "k-kimi", name: "Kimi 작업용", secret: "sk-new-7777", base_url: "https://api.moonshot.cn/v1" },
-			]);
+			expect(baseUrlCalls.current.updates).toEqual([{ id: "k-kimi", name: "Kimi 작업용", ...sent }]);
 		});
 		// ADM-TLS-39.4
 		expect(await canvas.findByText("api.moonshot.cn")).toBeVisible();
@@ -1201,6 +1197,37 @@ export const RegressionEditProviderSwitch: Story = {
 		await userEvent.click(within(dialog).getByRole("button", { name: "연결 확인" }));
 		await within(dialog).findByText("연결을 확인했어요");
 		expect(baseUrlCalls.current.checks).toEqual([{ id: "k-kimi" }]);
+	},
+};
+
+/** 스토리의 `render`가 만든 클라이언트. `play`가 다른 세션인 것처럼 키를 바꾸고 저장된 값을 읽는다. */
+const sharedClient: { current: MemoryClient } = { current: createKeysClient([]) };
+
+export const RegressionEditElsewhere: Story = {
+	name: "회귀: 수정 창을 연 사이 다른 세션이 공급자나 Base URL을 바꿔도 새 비밀 키는 이 창의 공급자와 주소로 저장된다",
+	render: () => {
+		const [client] = useState(() =>
+			createKeysClient([makeKey("k-openai", "openai", "작업용 OpenAI", "a1F9", 1), kimiKey()]),
+		);
+		sharedClient.current = client;
+		return <ToolsKeysHost client={client} />;
+	},
+	play: async ({ canvas }) => {
+		const { keys, getSnapshot } = sharedClient.current;
+		const elsewhere = { service: "openai-compatible", secret: "sk-other-0000", base_url: "https://other.example/v1" };
+		for (const shown of [
+			{ id: "k-openai", service: "openai", name: "작업용 OpenAI", base_url: null },
+			{ id: "k-kimi", service: "openai-compatible", name: "Kimi 작업용", base_url: KIMI_URL },
+		]) {
+			const dialog = await openEditKeyDialog(canvas, shown.name);
+			await userEvent.type(within(dialog).getByLabelText("비밀 키"), "sk-new-7788");
+			await userEvent.click(within(dialog).getByRole("button", { name: "연결 확인" }));
+			await within(dialog).findByText("연결을 확인했어요");
+			await keys.update({ id: shown.id, name: shown.name, ...elsewhere });
+			await userEvent.click(within(dialog).getByRole("button", { name: "저장" }));
+			await waitUntilGone("dialog");
+			expect(getSnapshot().keys.find(({ id }) => id === shown.id)).toMatchObject({ ...shown, last4: "7788" });
+		}
 	},
 };
 
