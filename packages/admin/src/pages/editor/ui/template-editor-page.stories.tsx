@@ -2,7 +2,7 @@ import type { Meta, StoryObj } from "@storybook/react-vite";
 import { type QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { useState } from "react";
 import { configure, expect, fireEvent, screen, userEvent, waitFor, within } from "storybook/test";
-import type { CoreTemplate as Template } from "../../../data/types.ts";
+import type { Doc, CoreTemplate as Template } from "../../../data/types.ts";
 import { mediaQueries } from "../../../entities/media/api/queries.ts";
 import { templateQueries } from "../../../entities/schema/api/queries.ts";
 import {
@@ -16,6 +16,8 @@ import { AdminClientError } from "../../../shared/api/client.ts";
 import { type MemoryClient, memoryTransport } from "../../../shared/api/memory-client.ts";
 import { AdminClientProvider } from "../../../shared/api/provider.tsx";
 import { I18nProvider } from "../../../shared/i18n/i18n.tsx";
+import { conflictBodyColumns, conflictDoc } from "./story-conflict.ts";
+import { makeCoverMedia } from "./story-fixtures.ts";
 import { TemplateEditorPage } from "./template-editor-page.tsx";
 
 configure({ asyncUtilTimeout: 5000 });
@@ -78,15 +80,19 @@ function BackTrackingEditor({ id, client, storeKey }: { id: string; client: Memo
 function makeStaleTemplateClient(
 	latestUpdatedAt: string,
 	onUpdate?: (input: { expected_updated_at?: string; name?: string; content?: unknown }) => Promise<unknown>,
+	body?: { mine: Doc; latest: Doc },
 ) {
 	const initial = existingTemplate();
+	if (body) initial.content = body.mine;
 	let getCount = 0;
 	const client = createTemplateStoryClient([initial]);
+	if (body) client.updateSnapshot((prev) => ({ ...prev, media: [makeCoverMedia()] }));
 	client.templates.get = async () => {
 		getCount += 1;
 		return {
 			...initial,
 			name: getCount === 1 ? initial.name : "다른 탭 수정본",
+			content: getCount === 1 ? initial.content : (body?.latest ?? initial.content),
 			created_at: initial.created_at.toISOString(),
 			updated_at: getCount === 1 ? initial.updated_at.toISOString() : latestUpdatedAt,
 		};
@@ -458,7 +464,13 @@ export const AdmTpl10: Story = {
 export const AdmTpl11: Story = {
 	name: "ADM-TPL-11 다른 곳에서 먼저 수정된 템플릿을 저장하면 비교 대화창에서 최신본을 불러올 수 있다",
 	render: () => {
-		const [client] = useState(() => makeStaleTemplateClient("2026-12-20T10:00:00.000Z").client);
+		const [client] = useState(
+			() =>
+				makeStaleTemplateClient("2026-12-20T10:00:00.000Z", undefined, {
+					mine: conflictDoc("3개", "내 설명"),
+					latest: conflictDoc("9개", "최신 설명"),
+				}).client,
+		);
 		return <TemplateEditorHost id={EXISTING_ID} client={client} />;
 	},
 	play: async ({ canvas, canvasElement }) => {
@@ -473,6 +485,11 @@ export const AdmTpl11: Story = {
 			// ADM-TPL-11.1
 			expect(within(dialog).getByText("다른 탭 수정본")).toBeVisible();
 		});
+		// ADM-TPL-11.3
+		expect(conflictBodyColumns(dialog)).toEqual([
+			["같은 본문", "이름 | 수량", "상자 | 3개", "내 설명"],
+			["같은 본문", "이름 | 수량", "상자 | 9개", "최신 설명"],
+		]);
 		await userEvent.click(within(dialog).getByRole("button", { name: "최신본 불러오기" }));
 		await waitFor(() => {
 			// ADM-TPL-11.2

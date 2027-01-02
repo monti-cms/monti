@@ -7,6 +7,7 @@ import type { Fixtures } from "../../../fixtures/scenarios.ts";
 import { type AdminClient, AdminClientError } from "../../../shared/api/client.ts";
 import { publicationReview } from "../../../shared/api/publication-review.ts";
 import { EditorPage } from "./editor-page.tsx";
+import { conflictBodyColumns, conflictDoc } from "./story-conflict.ts";
 import {
 	BASE_TIME,
 	COVER_ID,
@@ -1141,7 +1142,10 @@ export const ServerPublishRejectionKeepsDraft: Story = {
 export const ConflictLoadLatest: Story = {
 	name: "ADM-EDT-22 저장 중 동시 수정 충돌이 나면 나란히 비교해 최신본을 불러온다",
 	render: () => {
-		const base = seedFixtures();
+		const base = seedFixtures((fixtures) => {
+			const draft = fixtures.entries.find((entry) => entry.id === DRAFT_ID);
+			if (draft) draft.body = conflictDoc("3개", "내 설명");
+		});
 		const client: AdminClient = {
 			...base,
 			entries: {
@@ -1152,7 +1156,7 @@ export const ConflictLoadLatest: Story = {
 						id: DRAFT_ID,
 						locale: "ko",
 						fields: { ...current.fields, title: "서버 최신 제목" },
-						body: makeDoc("서버 최신 본문"),
+						body: conflictDoc("9개", "최신 설명"),
 						expected_version: current.version,
 					});
 					throw new AdminClientError("CONFLICT", "충돌");
@@ -1176,6 +1180,12 @@ export const ConflictLoadLatest: Story = {
 					Boolean(body.getByText("서버 최신 제목")),
 			).toBe(true);
 		});
+		const dialog = await body.findByRole("dialog", { name: "동시 수정 충돌 비교" });
+		// ADM-EDT-22.3
+		expect(conflictBodyColumns(dialog)).toEqual([
+			["같은 본문", "이름 | 수량", "상자 | 3개", "내 설명"],
+			["같은 본문", "이름 | 수량", "상자 | 9개", "최신 설명"],
+		]);
 		await userEvent.click(body.getByRole("button", { name: "최신본 불러오기" }));
 		await waitFor(() => {
 			// ADM-EDT-22.2

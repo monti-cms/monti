@@ -99,6 +99,20 @@ describe("확인할 일의 본문 블록 이름", () => {
 	it("안에 블록을 품은 블록은 제 이름과 안의 첫 글로 부른다", () => {
 		const first = { ...paragraph("첫 항목"), id: "p" };
 		const list = { ...holding("bulletList", holding("listItem", first)), id: "leaf" };
-		expect(rowOf(list)).toEqual(["본문 · 목록", "첫 항목"]);
+		const nestedImage = {
+			id: "leaf",
+			type: "quote",
+			children: [{ id: "i", type: "image", attrs: { caption: "캡션" } }],
+		};
+		const nestedTable = {
+			id: "leaf",
+			type: "quote",
+			children: [{ id: "t", type: "table", attrs: { rows: [[[text("표 칸")]]] } }],
+		};
+		expect([rowOf(list), rowOf(nestedImage), rowOf(nestedTable)]).toEqual([
+			["본문 · 목록", "첫 항목"],
+			["본문 · 인용", undefined],
+			["본문 · 인용", undefined],
+		]);
 	});
 });

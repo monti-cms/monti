@@ -254,6 +254,59 @@ describe("pages/editor 순수 모델", () => {
 			mine: ["내 본문"],
 			latest: ["최신 본문"],
 		});
+
+		const rich = (cells: [string, string], quantity: string, caption: string): EditorDraft => ({
+			slug: "same-slug",
+			fields: {},
+			body: {
+				blocks: [
+					{ id: "p", type: "paragraph", content: [{ type: "text", text: "같은 문단" }] },
+					{
+						id: "q",
+						type: "quote",
+						children: [
+							{
+								id: "t",
+								type: "table",
+								attrs: {
+									rows: [cells, ["상자", quantity]].map((row) =>
+										row.map((text) => (text ? [{ type: "text", text }] : [])),
+									),
+								},
+							},
+							{ id: "i", type: "image", attrs: { caption } },
+						],
+					},
+				],
+			},
+		});
+		const original = rich(["가", ""], "3개", "내 설명");
+		const comparisons = [
+			[original, rich(["", "가"], "9개", "내 설명")],
+			[original, rich(["가", ""], "3개", "최신 설명")],
+			[rich(["—", "가 | 나"], "3개", "내 설명"), rich(["", "가 | 나"], "3개", "내 설명")],
+		].map(([before, next]) => {
+			const changed = diffConflict(before, next, collection);
+			return { bodyChanged: changed.bodyChanged, mine: changed.mineBodyLines, latest: changed.latestBodyLines };
+		});
+		// ADM-EDT-34.3
+		expect(comparisons).toEqual([
+			{
+				bodyChanged: true,
+				mine: ["같은 문단", "가 | —", "상자 | 3개", "내 설명"],
+				latest: ["같은 문단", "— | 가", "상자 | 9개", "내 설명"],
+			},
+			{
+				bodyChanged: true,
+				mine: ["같은 문단", "가 | —", "상자 | 3개", "내 설명"],
+				latest: ["같은 문단", "가 | —", "상자 | 3개", "최신 설명"],
+			},
+			{
+				bodyChanged: true,
+				mine: ["같은 문단", '"—" | "가 | 나"', "상자 | 3개", "내 설명"],
+				latest: ["같은 문단", '— | "가 | 나"', "상자 | 3개", "내 설명"],
+			},
+		]);
 	});
 
 	it("ADM-EDT-35 미저장 변경 판정이 기준 스냅샷과 현재 편집 상태의 차이를 정확히 판별한다", () => {
