@@ -229,7 +229,7 @@
 <details>
 <summary><strong><code>CLI-TLS-13</code></strong> `bin.mjs`는 표준 입력(`--input -`)으로 전달된 JSON을 읽어 명령을 실행하고 결과를 `stdout`에 출력한다</summary>
 
-- **전제**: `posts` 컬렉션이 정의된 프로젝트(`monti.config.ts`·`monti.schema.ts`가 공통 모듈을 함께 import)와 실제 PostgreSQL `DATABASE_URL`이 있다
+- **전제**: `posts` 컬렉션이 정의된 프로젝트(`monti.config.ts`·`monti.schema.ts`가 공통 모듈을 함께 import)와 `posts` 컬렉션 저장 구조가 등록된 실제 PostgreSQL `DATABASE_URL`이 있다
 - **행동**: 자식 프로세스로 `node packages/cli/src/bin.mjs folders create --input -`를 실행하며 표준 입력에 `{"scope":"posts","name":"파이프"}`를 전달한다
 - **결과**:
   - `CLI-TLS-13.1` 자식 프로세스 종료 코드가 `0`이다

@@ -8,6 +8,7 @@ import { docOf } from "../_shared/doc";
 import { uuidInput } from "../_shared/input";
 import { expectedUpdatedAtInput, nextUpdatedAt, rejectStale } from "../_shared/updated-at";
 import { removeMediaUses, replaceMediaUses } from "../media/uses";
+import { guardRegisteredCollection } from "../schema/guard";
 
 /** 템플릿 동작이 돌려주는 템플릿: 그 행. */
 interface Template {
@@ -36,6 +37,7 @@ async function createTemplate(input: z.infer<typeof createInput>, ctx: WriteCont
 		throw new MontiError("BAD_REQUEST", `"${input.collection}" 컬렉션이 없다`);
 	}
 	const doc = docOf(input.content, ctx);
+	await guardRegisteredCollection(ctx, input.collection);
 	const template = { id: randomUUID(), collection: input.collection, name: input.name };
 	await replaceMediaUses(ctx, { source_kind: "template", source_id: template.id }, "content", doc);
 	return ctx.db

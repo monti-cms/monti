@@ -134,11 +134,12 @@
 <summary><strong><code>CLI-OPS-10</code></strong> 쓰기 작업에 `--dry-run`을 붙이면 개발 설정에서도 테이블 동기화나 저장 없이 결과만 출력한다</summary>
 
 - **전제**: 코어 마이그레이션이 적용된 DB(`posts` 테이블은 없음), `config.dev: true`와 `posts` 컬렉션이 정의된 프로젝트, `DATABASE_URL`이 있다
-- **행동**: `runCli(["folders", "create", "--scope", "posts", "--name", "시험", "--dry-run"], io)`를 실행한다
+- **행동**: `runCli(["folders", "create", "--scope", "media", "--name", "시험", "--dry-run"], io)`를 실행한다. 같은 DB에서 새 입출력으로 아직 적용되지 않은 `posts` 범위의 폴더 생성도 `--dry-run`으로 실행한다
 - **결과**:
-  - `CLI-OPS-10.1` 반환 종료 코드가 `0`이다
-  - `CLI-OPS-10.2` `stdout`을 파싱한 JSON에 `name: "시험"` 폴더가 들어 있다
-  - `CLI-OPS-10.3` DB의 `folders` 테이블에 그 폴더가 없고 `posts` 테이블도 새로 생기지 않는다
+  - `CLI-OPS-10.1` 미디어 폴더 생성의 반환 종료 코드가 `0`이다
+  - `CLI-OPS-10.2` 미디어 폴더 생성의 `stdout`을 파싱한 JSON에 `name: "시험"` 폴더가 들어 있다
+  - `CLI-OPS-10.3` 두 실행 후 DB의 `folders` 테이블에 시험 폴더가 없고 `posts` 테이블과 컬렉션 버전 기록도 새로 생기지 않는다
+  - `CLI-OPS-10.4` 미적용 컬렉션 폴더 생성의 종료 코드는 `1`이고 `stderr`는 `[CONFLICT]`와 마이그레이션 안내를 포함하며 `stdout`은 비어 있다
 
 </details>
 

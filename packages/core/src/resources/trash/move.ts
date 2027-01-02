@@ -4,6 +4,7 @@ import { lockFolderScope } from "../../db/locks";
 import { MontiError } from "../../engine/errors";
 import type { WriteContext } from "../../engine/types";
 import { tablesOf } from "../entries/tables";
+import { guardWholeSchemaWrite } from "../schema/guard";
 import type { idInput } from "./input";
 import { anyOf, findActive, type TrashRef } from "./items";
 import { entryTable, itemsOf } from "./tree";
@@ -35,6 +36,7 @@ async function trashRows(ctx: WriteContext, table: string, ids: string[], trashe
  * 않고, 겹친 상위 폴더의 이동이 먼저 함께 보냈으면 바뀐 행이 없어 거절한다.
  */
 export async function moveItem(input: z.infer<typeof idInput>, ctx: WriteContext): Promise<TrashRef> {
+	await guardWholeSchemaWrite(ctx);
 	const found = await findActive(ctx, input.id);
 	if (found.kind === "folder") await lockFolderScope(ctx.db, found.scope);
 	// 잠금을 기다리는 동안 겹친 상위 폴더의 휴지통 이동이 이 폴더를 함께 보냈을 수 있다: 그러면 `NOT_FOUND`다.
