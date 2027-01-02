@@ -1,8 +1,7 @@
 import { sql } from "kysely";
 import { MontiError } from "../../engine/errors";
-import type { CollectionSchema, ReadContext } from "../../engine/types";
+import type { ReadContext } from "../../engine/types";
 import { collectionNames, collectionOf } from "../_shared/collection";
-import { foundOf, isIn, type References, referencesIn } from "./active";
 import { decodeData, everyTarget, type Stored } from "./decode";
 import { type ReadSnapshot, snapshotColumn } from "./read-snapshot";
 import { slotsOf } from "./slots";
@@ -71,33 +70,6 @@ export async function storedOf(ctx: ReadContext, name: string, rows: Row[]): Pro
 	}));
 }
 
-/**
- * 저장된 행들의 필드 값과 본문. 발행본은 휴지통에 있는 참조 대상을 필드에서 빈칸으로 거르고, 작업본은 편집기가 그 참조를
- * 보고 그대로 둘 수 있도록 저장된 참조를 거르지 않는다.
- */
-async function dataOf(ctx: ReadContext, collection: CollectionSchema, stored: Stored[]): Promise<EntryData[]> {
-	const published = (one: Stored) => one.row.status === "published";
-	const refs: References = new Map();
-	for (const one of stored.filter(published)) {
-		referencesIn(collection, decodeData(collection, one, everyTarget).fields, refs);
-	}
-	const isActive = isIn(await foundOf(ctx, refs));
-	return stored.map((one) => decodeData(collection, one, published(one) ? isActive : everyTarget));
-}
-
-/** 행들이 속한 글의 언어·상태 행의 키와 `updated_at`. 발행본만 읽을 때는 작업본을 조회하지 않는다. */
-async function copiesOf(ctx: ReadContext, name: string, rows: Row[]): Promise<Row[]> {
-	const ids = idsOf(rows);
-	if (ids.length === 0) return [];
-	const publishedOnly = rows.every((row) => row.status === "published");
-	let query = tablesOf(ctx.db)
-		.selectFrom(`${name}_data`)
-		.select(["entry_id", "locale", "status", "updated_at"])
-		.where("entry_id", "in", ids);
-	if (publishedOnly) query = query.where("status", "=", "published");
-	return query.execute();
-}
-
 /** 작업본과 발행본(없으면 undefined)의 `updated_at`으로 정하는 한 언어의 발행 상태. */
 function stateOf(draft: Date, published: Date | undefined): PublicationState {
 	if (published === undefined) return "draft";
@@ -136,14 +108,6 @@ function entryOf(name: string, row: Row, data: EntryData, copies: Row[]): Entry 
 		updated_at: row.updated_at as Date,
 		locales: localesOf(copies, String(row.entry_id), row.status as Status),
 	};
-}
-
-/** `copyQuery`가 읽은 행들을 돌려줄 글 모양으로 바꾼다. */
-export async function entriesOf(ctx: ReadContext, name: string, rows: Row[]): Promise<Entry[]> {
-	const stored = await storedOf(ctx, name, rows);
-	const data = await dataOf(ctx, collectionOf(ctx, name), stored);
-	const copies = await copiesOf(ctx, name, rows);
-	return rows.map((row, index) => entryOf(name, row, data[index], copies));
 }
 
 /** JSON 투영이 담은 UTC 기준 밀리초를 기존 DB 조회와 같은 Date로 읽는다. */

@@ -2,7 +2,6 @@ import { MontiError } from "../../engine/errors";
 import type { CollectionSchema, ReadContext } from "../../engine/types";
 import type { Doc } from "../../rich-text/types";
 import { mediaIdsOf } from "../_shared/doc";
-import type { IsActive } from "./decode";
 import { targetOf, valuesOf } from "./slots";
 import { tablesOf } from "./tables";
 import type { EntryData } from "./types";
@@ -51,7 +50,7 @@ export function referencesOf(collection: CollectionSchema, data: EntryData): Ref
 }
 
 /** `refs`가 가리키는 대상 가운데 행이 있는 것들과 그 행이 휴지통에 있는지, 테이블별로. */
-export async function foundOf(ctx: ReadContext, refs: References): Promise<Found> {
+async function foundOf(ctx: ReadContext, refs: References): Promise<Found> {
 	const wanted = new Map<string, Set<string>>();
 	for (const { table, ids } of refs.values()) wanted.set(table, new Set([...(wanted.get(table) ?? []), ...ids]));
 	const found: Found = new Map();
@@ -66,11 +65,6 @@ export async function foundOf(ctx: ReadContext, refs: References): Promise<Found
 		found.set(table, new Map(rows.map((row) => [String(row.id), row.trashed_at !== null])));
 	}
 	return found;
-}
-
-/** 행이 있고 휴지통에 없는 대상만 살아 있다고 보는 판정. */
-export function isIn(found: Found): IsActive {
-	return (table, id) => found.get(table)?.get(id) === false;
 }
 
 /**
