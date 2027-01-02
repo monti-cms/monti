@@ -60,7 +60,7 @@ export function ContextMenu({ trigger, children, disabled }: ContextMenuProps) {
 					<ContextMenuPrimitive.Popup
 						data-slot="context-menu-content"
 						data-monti-surface="popover"
-						className={`${MENU_SCROLL} ${MENU_WIDTH} data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2 data-open:fade-in-0 data-open:zoom-in-95 data-closed:fade-out-0 data-closed:zoom-out-95 origin-(--transform-origin) rounded-around-1.5 bg-popover p-1.5 font-sans text-ink text-type-menu shadow-float outline-none duration-100 ease-out data-closed:animate-out data-open:animate-in data-closed:overflow-hidden motion-reduce:animate-none`}
+						className={`${MENU_SCROLL} ${MENU_WIDTH} data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2 data-open:fade-in-0 data-open:zoom-in-95 data-closed:fade-out-0 data-closed:zoom-out-95 origin-(--transform-origin) rounded-around-1.5 bg-popover p-1.5 font-sans text-ink text-type-menu shadow-float outline-none duration-100 ease-out data-closed:overflow-hidden motion-safe:data-closed:animate-out motion-safe:data-open:animate-in`}
 					>
 						{children}
 					</ContextMenuPrimitive.Popup>

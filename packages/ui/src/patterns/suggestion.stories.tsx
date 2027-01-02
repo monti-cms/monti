@@ -3,6 +3,7 @@ import { useRef, useState } from "react";
 import { expect, fn, screen, userEvent, waitFor } from "storybook/test";
 import loop from "../assets/monti-loop.json";
 import { DiffRemoved, Field, Textarea } from "../foundation.ts";
+import { withMotion } from "../stories/reduced-motion.ts";
 import { ChatItem, ChatMessage } from "./chat-thread.tsx";
 import { SuggestedText, SuggestionCard } from "./suggestion.tsx";
 
@@ -214,6 +215,7 @@ function SettingsDemo() {
 /** 글 설정: 칸 이름 옆의 고리를 누르면 같은 창이 패널 왼쪽에 떠서 아래 칸들을 가리지 않는다. */
 export const Settings: Story = {
 	name: "글 설정의 제안 창",
+	beforeEach: withMotion,
 	render: () => <SettingsDemo />,
 	play: async ({ canvas }) => {
 		const mark = canvas.getByRole("button", { name: "요약 제안 보기" });

@@ -1,9 +1,11 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, waitFor } from "storybook/test";
+import { withMotion } from "../stories/reduced-motion.ts";
 import { MontiSignInMascot } from "./monti-sign-in-mascot.tsx";
 
 const meta = {
 	title: "Components/Brand/MontiSignInMascot",
+	beforeEach: withMotion,
 	component: MontiSignInMascot,
 	args: {
 		look: { kind: "idle" },

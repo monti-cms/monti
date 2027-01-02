@@ -4,6 +4,7 @@ import { expect, screen, waitFor, within } from "storybook/test";
 import { Icon } from "../primitives/icon.tsx";
 import { hitSize } from "../stories/editor-demo.tsx";
 import { MediaDemo, MediaStates, ReadOnlyImage } from "../stories/media-demo.tsx";
+import { withMotion } from "../stories/reduced-motion.ts";
 import { BlockBarPlace, BlockBox, BlockImage } from "./block-box.tsx";
 import { FileBlockCard, FloatingCard } from "./editor-blocks.tsx";
 import { FloatingBar, FloatingBarButton } from "./floating-bar.tsx";
@@ -18,6 +19,7 @@ type Story = StoryObj<typeof meta>;
 
 export const MediaAndFileBlocks: Story = {
 	name: "이미지 · 파일 블록",
+	beforeEach: withMotion,
 	render: () => (
 		<div className="flex flex-col gap-4">
 			<MediaDemo />

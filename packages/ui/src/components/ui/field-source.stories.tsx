@@ -22,6 +22,9 @@ const DIFF = (
 	/>
 );
 
+/** 카드는 95%에서 커지며 열린다. 다 열린 뒤에 자리를 재도록 기다린다. */
+const settled = (card: HTMLElement) => waitFor(() => expect(card.getAnimations()).toEqual([]));
+
 const meta = {
 	title: "Translation/FieldSource",
 	tags: ["autodocs"],
@@ -79,6 +82,7 @@ export const Outdated: Story = {
 		// 판은 위아래 12px만 비우고, 좌우 여백은 세 구역이 저마다 둔다.
 		const { paddingTop, paddingRight, paddingBottom, paddingLeft } = getComputedStyle(card);
 		await expect([paddingTop, paddingRight, paddingBottom, paddingLeft]).toEqual(["12px", "0px", "12px", "0px"]);
+		await settled(card);
 		const box = card.getBoundingClientRect();
 		// 원문 값은 판의 좌우 12px 안쪽에 선 우물(다른 바탕 · 테두리)에 담겨 머리 · 바닥과 갈린다.
 		const well = card.querySelector('[data-slot="field-source-diff"]') as HTMLElement;
@@ -164,6 +168,7 @@ export const CardWithoutLines: Story = {
 		await expect(card).toHaveAttribute("data-monti-surface", "popover");
 		const borders = [card, ...card.children].map((node) => getComputedStyle(node).borderTopWidth);
 		await expect(borders).toEqual(["0px", "0px", "1px", "0px"]);
+		await settled(card);
 		// 닫기 단추는 판의 12px 위 여백에 서고, `×` 그림의 오른쪽 끝이 `확인`과 같은 16px 줄에 맞는다.
 		const close = screen.getByRole("button", { name: "닫기" });
 		const glyph = (close.querySelector("svg") as SVGElement).getBoundingClientRect();
@@ -210,7 +215,7 @@ export const OverflowScrollbar: Story = {
 		const viewport = card.querySelector('[data-slot="scroll-area-viewport"]') as HTMLElement;
 		await waitFor(() => expect(viewport.scrollHeight).toBeGreaterThan(viewport.clientHeight));
 		const thumb = () => card.querySelector('[data-slot="scroll-area-thumb"]')?.getBoundingClientRect();
-		// 카드는 95%에서 커지며 열린다. 다 열린 뒤에 잰다.
+		await settled(card);
 		await waitFor(() => expect(thumb()?.width).toBe(4));
 		const box = viewport.getBoundingClientRect();
 		await expect(Math.round(box.right - (thumb()?.right ?? 0))).toBe(5);

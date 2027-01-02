@@ -319,6 +319,8 @@ export const DeleteSingleItem: Story = {
 		const cancelDialog = await screen.findByRole("alertdialog");
 		await userEvent.click(within(cancelDialog).getByRole("button", { name: "취소" }));
 		await waitUntil(() => screen.queryByRole("alertdialog") === null, "확인창이 아직 안 닫힘");
+		// 닫히는 중인 우클릭 메뉴의 항목을 다음 메뉴의 것으로 잡지 않게 기다린다.
+		await waitUntil(() => screen.queryByRole("menu") === null, "우클릭 메뉴가 아직 안 닫힘");
 		// ADM-TRH-6.1
 		expect([deleteSingleCalls.length, rowTexts(canvasElement)]).toEqual([0, ["임시 폴더", "old-notice"]]);
 
@@ -679,6 +681,8 @@ export const RegressionBulkContextMenu: Story = {
 		// 미선택 행 우클릭: 단건 메뉴
 		fireEvent.contextMenu(canvas.getByText("banner-wide.png").closest("tr") as HTMLElement);
 		await waitFor(() => expect(screen.getByRole("menuitem", { name: "영구 삭제" })).toBeVisible());
+		// 메뉴는 초점을 받은 뒤부터 Escape를 듣는다.
+		await waitFor(() => expect(screen.getByRole("menu")).toContainElement(document.activeElement as HTMLElement));
 		await user.keyboard("{Escape}");
 		await waitUntil(() => screen.queryByRole("menu") === null, "단건 메뉴 닫힘 대기");
 

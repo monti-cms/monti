@@ -3,6 +3,7 @@ import { Check } from "lucide-react";
 import { useState } from "react";
 import { expect, fn, screen, waitFor } from "storybook/test";
 import { Icon } from "../../primitives/icon.tsx";
+import { emulateReducedMotion, withMotion } from "../../stories/reduced-motion.ts";
 import { Button } from "./button.tsx";
 import { Menu, MenuItem, MenuSeparator, Submenu } from "./dropdown-menu.tsx";
 
@@ -114,6 +115,7 @@ function Replacing() {
 
 export const AfterClose: Story = {
 	name: "고른 뒤: 여는 버튼을 숨기는 일은 메뉴가 다 닫힌 다음에 한다",
+	beforeEach: withMotion,
 	render: () => <Replacing />,
 	play: async ({ canvas, userEvent }) => {
 		await userEvent.click(canvas.getByRole("button", { name: "보기" }));
@@ -166,31 +168,6 @@ export const AfterCloseOfClosingItem: Story = {
 		await expect(await closeWith(() => userEvent.keyboard("{End}{Enter}"))).toEqual([0, 2]);
 	},
 };
-
-/** 문서의 모든 움직임 줄이기 조건을 켜거나 끈 것처럼 바꾸고, 되돌리는 함수를 준다. */
-function emulateReducedMotion(isReduced: boolean): () => void {
-	const undo: (() => void)[] = [];
-	const visit = (rules: CSSRuleList) => {
-		for (const rule of rules) {
-			if (rule instanceof CSSMediaRule && rule.media.mediaText.includes("prefers-reduced-motion")) {
-				const { mediaText } = rule.media;
-				const isForReduced = !mediaText.includes("no-preference");
-				rule.media.mediaText = isForReduced === isReduced ? "all" : "not all";
-				undo.push(() => {
-					rule.media.mediaText = mediaText;
-				});
-			}
-			if ("cssRules" in rule) visit(rule.cssRules as CSSRuleList);
-		}
-	};
-	for (const sheet of document.styleSheets) {
-		// 다른 출처의 글꼴 스타일시트는 규칙을 읽을 수 없다.
-		if (!sheet.href || new URL(sheet.href).origin === location.origin) visit(sheet.cssRules);
-	}
-	return () => {
-		for (const restore of undo) restore();
-	};
-}
 
 export const ReducedMotion: Story = {
 	name: "움직임 줄이기: 열고 닫는 움직임이 없다",

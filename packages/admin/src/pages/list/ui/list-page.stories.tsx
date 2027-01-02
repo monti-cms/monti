@@ -70,6 +70,10 @@ async function opensTemplateMenu(at: { clientX: number; clientY: number }): Prom
 		.findByRole("menuitem", { name: "공지 틀로 시작하기" })
 		.catch(() => null);
 	if (!item) return false;
+	// 메뉴는 초점을 받은 뒤부터 Escape를 듣는다. 항목이 보이자마자 누르면 닫히지 않는다.
+	await waitFor(() => {
+		if (!item.closest('[role="menu"]')?.contains(document.activeElement)) throw new Error("menu opening");
+	});
 	await userEvent.keyboard("{Escape}");
 	await waitForMenuClosed();
 	return true;

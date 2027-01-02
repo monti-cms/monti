@@ -1,0 +1,33 @@
+/** 문서의 모든 움직임 줄이기 조건(CSS와 `matchMedia`)을 켜거나 끈 것처럼 바꾸고, 되돌리는 함수를 준다. */
+export function emulateReducedMotion(isReduced: boolean): () => void {
+	const undo: (() => void)[] = [];
+	const emulated = (query: string) => (query.includes("no-preference") !== isReduced ? "all" : "not all");
+	const visit = (rules: CSSRuleList) => {
+		for (const rule of rules) {
+			if (rule instanceof CSSMediaRule && rule.media.mediaText.includes("prefers-reduced-motion")) {
+				const { mediaText } = rule.media;
+				rule.media.mediaText = emulated(mediaText);
+				undo.push(() => {
+					rule.media.mediaText = mediaText;
+				});
+			}
+			if ("cssRules" in rule) visit(rule.cssRules as CSSRuleList);
+		}
+	};
+	for (const sheet of document.styleSheets) {
+		// 다른 출처의 글꼴 스타일시트는 규칙을 읽을 수 없다.
+		if (!sheet.href || new URL(sheet.href).origin === location.origin) visit(sheet.cssRules);
+	}
+	const { matchMedia } = window;
+	window.matchMedia = (query) =>
+		matchMedia.call(window, query.includes("prefers-reduced-motion") ? emulated(query) : query);
+	undo.push(() => {
+		window.matchMedia = matchMedia;
+	});
+	return () => {
+		for (const restore of undo) restore();
+	};
+}
+
+/** 움직임 자체를 보는 스토리의 `beforeEach`. 브라우저 테스트는 움직임 줄이기를 켜고 돌므로 이 스토리에서만 끈다. */
+export const withMotion = () => emulateReducedMotion(false);
