@@ -5,7 +5,7 @@ import { createServer } from "node:net";
 import { tmpdir, userInfo } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { coreMigrations, migrate, snapshotOf } from "@monti-cms/core";
+import { coreMigrations, migrate, migrateMonti, snapshotOf } from "@monti-cms/core";
 import { sql } from "kysely";
 import pg from "pg";
 import { afterEach, beforeEach, expect, it } from "vitest";
@@ -463,7 +463,7 @@ it("CLI-TLS-12 `--dry-run`을 지원하지 않는 `clean-files`에 `--dry-run`�
 
 it("CLI-TLS-13 `bin.mjs`는 표준 입력(`--input -`)으로 전달된 JSON을 읽어 명령을 실행하고 결과를 `stdout`에 출력한다", async () => {
 	const { url, db } = await database();
-	await migrateCore(db);
+	await migrateMonti({ db, schema: postsSchema, config: { name: "파이프 사이트", dev: true } });
 	await writeProject(cwd, {
 		"shared.ts": 'export const siteName = "파이프 사이트";\n',
 		"monti.config.ts": 'import { siteName } from "./shared";\n\nexport default { name: siteName };\n',

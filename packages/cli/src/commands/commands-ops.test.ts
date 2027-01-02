@@ -12,7 +12,7 @@ import {
 	specOf,
 	startMonti,
 } from "@monti-cms/core";
-import type { Kysely } from "kysely";
+import { type Kysely, sql } from "kysely";
 import { afterEach, beforeEach, expect, it } from "vitest";
 import { createTestDatabase, type TestDatabase, tableExists } from "../__test__/database";
 import {
@@ -258,20 +258,29 @@ it("CLI-OPS-10 쓰기 작업에 `--dry-run`을 붙이면 개발 설정에서도 
 	// 코어 마이그레이션만 적용한다: 개발 서버 설정으로 `migrateMonti`를 부르면 `posts` 테이블까지 맞춰 버린다.
 	await migrate(db, "@monti-cms/core", coreMigrations);
 	await writeProject(cwd, { "monti.config.ts": devConfig });
-	const { io, stdout } = testIo(cwd, { env: { DATABASE_URL: url } });
+	const media = testIo(cwd, { env: { DATABASE_URL: url } });
+	const posts = testIo(cwd, { env: { DATABASE_URL: url } });
 
-	const code = await runCli(["folders", "create", "--scope", "posts", "--name", "시험", "--dry-run"], io);
+	const code = await runCli(["folders", "create", "--scope", "media", "--name", "시험", "--dry-run"], media.io);
+	const conflict = await runCli(["folders", "create", "--scope", "posts", "--name", "시험", "--dry-run"], posts.io);
 
 	const after = {
 		folders: await db.selectFrom("folders").select("id").where("name", "=", "시험").execute(),
 		posts: await tableExists(db, "posts"),
+		registrations: (await sql`select collection from __monti_collection_versions`.execute(db)).rows,
 	};
 	// CLI-OPS-10.1
 	expect(code).toBe(0);
 	// CLI-OPS-10.2
-	expect(parseOutput(stdout())).toMatchObject({ name: "시험" });
+	expect(parseOutput(media.stdout())).toMatchObject({ name: "시험", scope: "media" });
 	// CLI-OPS-10.3
-	expect(after).toEqual({ folders: [], posts: false });
+	expect(after).toEqual({ folders: [], posts: false, registrations: [] });
+	// CLI-OPS-10.4
+	expect({ code: conflict, stderr: posts.stderr(), stdout: posts.stdout() }).toEqual({
+		code: 1,
+		stderr: expect.stringMatching(/^\[CONFLICT\].*posts.*마이그레이션/u),
+		stdout: "",
+	});
 });
 
 it("CLI-OPS-11 대화형 터미널에서 필수 민감 필드가 빠지면 숨김 입력으로 받아 실행한다", async () => {
