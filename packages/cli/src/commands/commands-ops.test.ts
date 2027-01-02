@@ -545,3 +545,136 @@ it("CLI-OPS-22 새 비교 버전이 없거나 이전 날짜 기반 비교 키가
 	// CLI-OPS-22.4
 	expect(results.map(({ rows }) => rows)).toEqual(attempts.map(() => before));
 });
+
+const CACHE_NOTICE =
+	"안내: CLI는 실행 중인 사이트의 캐시를 자동으로 재검증하지 않는다. 캐시된 공개 페이지는 사이트에서 별도로 재검증해야 한다.\n";
+
+async function jsonCommand(url: string, resource: string, action: string, input: unknown, dryRun = false) {
+	const run = testIo(cwd, { env: { DATABASE_URL: url } });
+	const args = [resource, action, "--input", JSON.stringify(input)];
+	if (dryRun) args.push("--dry-run");
+	const code = await runCli(args, run.io);
+	return { code, output: parseOutput(run.stdout()), stderr: run.stderr() };
+}
+
+it("CLI-OPS-23 공개 화면에 영향을 줄 수 있는 커밋된 코어 작업은 사이트 캐시를 자동 재검증하지 않는다고 안내한다", async () => {
+	const { url, db, monti, reviewed } = await publicationSite();
+	const address = { id: reviewed.id, locale: reviewed.locale };
+	const guard = (entry: typeof reviewed) => ({
+		...address,
+		expected_version: entry.version,
+		expected_published_version: entry.published_version,
+	});
+	const draft = () => monti.entries.get({ ...address, draft: true });
+	const live = () => monti.entries.get(address);
+	const json = (entry: typeof reviewed) => parseOutput(JSON.stringify(entry));
+	const folder = await monti.folders.create({ scope: "posts", name: "이동할 폴더" });
+
+	const unpublish = await jsonCommand(url, "entries", "unpublish", guard(reviewed));
+	const unpublished = await draft();
+	const update = await jsonCommand(url, "entries", "update", {
+		...address,
+		expected_version: unpublished.version,
+		fields: { title: "수정한 작업본" },
+	});
+	const edited = await draft();
+	const priorDryRun = await entryRows(db, reviewed.id);
+	const preview = await jsonCommand(url, "entries", "publish", guard(edited), true);
+	const afterDryRun = await entryRows(db, reviewed.id);
+	const publish = await jsonCommand(url, "entries", "publish", guard(edited));
+	const published = await live();
+	const move = await jsonCommand(url, "entries", "update", { ids: [reviewed.id], folder_id: folder.id });
+	const moved = await live();
+	const read = await jsonCommand(url, "entries", "get", address);
+	const priorStale = await entryRows(db, reviewed.id);
+	const stale = await jsonCommand(url, "entries", "publish", guard(edited));
+	const afterStale = await entryRows(db, reviewed.id);
+
+	// CLI-OPS-23.1
+	expect({
+		codes: [unpublish.code, publish.code, move.code],
+		outputs: [unpublish.output, publish.output, move.output],
+		states: [unpublished.locales.ko, published.locales.ko],
+		title: published.fields.title,
+		folder: moved.folder_id,
+	}).toEqual({
+		codes: [0, 0, 0],
+		outputs: [json(unpublished), json(published), [{ id: reviewed.id, folder_id: folder.id }]],
+		states: ["draft", "published"],
+		title: "수정한 작업본",
+		folder: folder.id,
+	});
+	// CLI-OPS-23.2
+	expect([unpublish.stderr, publish.stderr, move.stderr]).toEqual([CACHE_NOTICE, CACHE_NOTICE, CACHE_NOTICE]);
+	// CLI-OPS-23.3
+	expect({ update, preview, read, afterDryRun }).toEqual({
+		update: { code: 0, output: json(edited), stderr: "" },
+		preview: {
+			code: 0,
+			output: expect.objectContaining({
+				id: reviewed.id,
+				locales: { ko: "published" },
+				fields: { title: "수정한 작업본" },
+			}),
+			stderr: "",
+		},
+		read: { code: 0, output: json(moved), stderr: "" },
+		afterDryRun: priorDryRun,
+	});
+	// CLI-OPS-23.4
+	expect({ stale, afterStale }).toEqual({
+		stale: { code: 1, output: "", stderr: expect.stringMatching(/^\[CONFLICT\] [^\n]+\n$/) },
+		afterStale: priorStale,
+	});
+});
+
+const nestedPublicationConfig = `import { defineWrite, MontiError } from "@monti-cms/core";
+import { z } from "zod";
+const publish = defineWrite({ input: z.object({ ids: z.array(z.string()), fail: z.boolean() }), async run(input, ctx) {
+ for (const id of input.ids) {
+  const draft = await ctx.core.entries.get({ id, locale: "ko", draft: true });
+  await ctx.core.entries.publish({ id, locale: "ko", expected_version: draft.version, expected_published_version: draft.published_version });
+  if (input.fail) throw new MontiError("BAD_REQUEST", "qa rollback");
+ }
+ return { count: input.ids.length };
+} });
+const untouched = defineWrite({ input: z.object({}), async run() { return { ok: true }; } });
+export default { name: "테스트 사이트", dev: true, plugins: [{ name: "qa-publication", operations: { entries: { qaPublish: publish, qaUntouched: untouched } } }] };
+`;
+
+it("CLI-OPS-24 플러그인의 커밋된 코어 공개 변경도 같은 안내를 한 번만 출력한다", async () => {
+	const { url, db } = await database();
+	const config = { ...siteConfig, dev: true };
+	await migrateMonti({ db, schema: postsSchema, config });
+	await writeProject(cwd, { "monti.config.ts": nestedPublicationConfig });
+	const monti = startMonti({
+		db,
+		schema: postsSchema,
+		config,
+		configFile: path.join(cwd, "monti.config.ts"),
+		schemaFile: path.join(cwd, "monti.schema.ts"),
+	});
+	const first = await monti.entries.create({ collection: "posts", locale: "ko", slug: "one" });
+	const second = await monti.entries.create({ collection: "posts", locale: "ko", slug: "two" });
+	const ids = [first.id, second.id];
+	const states = () =>
+		Promise.all(ids.map(async (id) => (await monti.entries.get({ id, locale: "ko", draft: true })).locales.ko));
+	const rolledBack = await jsonCommand(url, "entries", "qaPublish", { ids, fail: true });
+	const afterRollback = await states();
+	const success = await jsonCommand(url, "entries", "qaPublish", { ids, fail: false });
+	const afterSuccess = await states();
+	const untouched = await jsonCommand(url, "entries", "qaUntouched", {});
+
+	// CLI-OPS-24.1
+	expect({ success, afterSuccess }).toEqual({
+		success: { code: 0, output: { count: 2 }, stderr: CACHE_NOTICE },
+		afterSuccess: ["published", "published"],
+	});
+	// CLI-OPS-24.2
+	expect({ rolledBack, afterRollback }).toEqual({
+		rolledBack: { code: 1, output: "", stderr: "[BAD_REQUEST] qa rollback\n" },
+		afterRollback: ["draft", "draft"],
+	});
+	// CLI-OPS-24.3
+	expect(untouched).toEqual({ code: 0, output: { ok: true }, stderr: "" });
+});

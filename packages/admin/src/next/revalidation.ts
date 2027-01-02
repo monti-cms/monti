@@ -1,4 +1,5 @@
 import type { Monti, MontiEvent } from "@monti-cms/core";
+import { changesPublicContent } from "@monti-cms/core/rules";
 import { revalidatePath } from "next/cache";
 import { after } from "next/server";
 
@@ -7,12 +8,6 @@ const SETTLE_MS = 2000;
 
 /** 방문자에게 보이지 않는 작업. 여기 없는 작업(적지 않은 플러그인의 것 포함)은 모두 사이트를 바꿀 수 있다고 본다. */
 const ADMIN_ONLY = new Set([
-	"entries.create",
-	"entries.duplicate",
-	"entries.addLocale",
-	"folders.create",
-	"folders.update",
-	"media.create",
 	"templates.create",
 	"templates.update",
 	"templates.delete",
@@ -72,10 +67,9 @@ export function refreshSite({ settleMs = SETTLE_MS }: RefreshSiteOptions = {}): 
 	revalidateAfterSettling(settleMs, revalidateAll);
 }
 
-/** 초안 내용만 바꾸는 `entries.update`는 보이지 않지만, 폴더 이동(`null`은 최상위)은 곧바로 사이트에 반영된다. */
-function changesSite({ operation, input }: MontiEvent): boolean {
-	if (operation === "entries.update") return Object(input).folder_id !== undefined;
-	return !ADMIN_ONLY.has(operation);
+/** 코어 공개 콘텐츠·구조 판정은 CLI와 공유하고, 기존 관리자 전용 작업을 제외한 나머지는 보수적으로 재검증한다. */
+function changesSite(event: MontiEvent): boolean {
+	return changesPublicContent(event) ?? !ADMIN_ONLY.has(event.operation);
 }
 
 /**
