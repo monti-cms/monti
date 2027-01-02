@@ -1,6 +1,7 @@
 import type { Database, startMonti } from "@monti-cms/core";
 import type { Kysely } from "kysely";
 import type { AI_PROVIDERS } from "../db/settings";
+import type { AiKeyTarget } from "../db/types";
 import type { Network } from "./public-fetch";
 
 /** 내장 AI 공급자 5종. */
@@ -50,4 +51,6 @@ export interface StoredModelOptions extends TransportOptions {
 	monti: Pick<ReturnType<typeof startMonti>, "withStoredKey">;
 	keyId: string;
 	model: string;
+	/** 기본 모델을 고를 때 확인한 연결 대상. 명시적 실행에서는 생략한다. */
+	target?: AiKeyTarget & { service: AiProviderId };
 }

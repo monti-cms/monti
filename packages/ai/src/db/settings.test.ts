@@ -6,6 +6,7 @@ import { afterEach, beforeEach, expect, it } from "vitest";
 import { keyServicesPlugin } from "../__test__/ai";
 import { codeOf, createTestDatabase, type TestDatabase } from "../__test__/database";
 import { initial } from "./migrations/0001-initial";
+import { modelTarget } from "./migrations/0002-model-target";
 import { getSettings, updateSettings } from "./settings";
 import type { AiDatabase } from "./types";
 
@@ -17,7 +18,7 @@ beforeEach(async () => {
 	testDb = await createTestDatabase();
 	db = testDb.db as Kysely<AiDatabase & Database>;
 	await migrate(testDb.db, "@monti-cms/core", coreMigrations);
-	await migrate(testDb.db, "@monti-cms/ai", [initial]);
+	await migrate(testDb.db, "@monti-cms/ai", [initial, modelTarget]);
 	const dir = tmpdir();
 	monti = startMonti({
 		db: testDb.db as Kysely<Database>,
@@ -164,4 +165,117 @@ it("AI-SET-10 설정을 수정하는 동안 대상 키가 검증 직후 동시�
 	expect(code).toBe("BAD_REQUEST");
 	// AI-SET-10.2
 	expect(await settingsRow()).toEqual({ key_id: null, model: null });
+});
+
+it("AI-SET-11 기본 AI 모델은 고를 때의 공급자와 API 주소에 속한다", async () => {
+	const id = await createKey("openai");
+	await updateSettings(db, { keyId: id, model: "old-model" });
+	await monti.keys.update({ id, name: "이름만 변경" });
+	const renamed = await getSettings(db);
+	await monti.keys.update({ id, name: "키 교체", secret: "new-key" });
+	const rotated = await getSettings(db);
+	await monti.keys.update({ id, name: "공급자 변경", service: "anthropic", secret: "new-target" });
+	const moved = await getSettings(db);
+	const omitted = await updateSettings(db, { keyId: id });
+	await monti.keys.update({ id, name: "이전 공급자", service: "openai", secret: "original-target" });
+	const restored = await getSettings(db);
+	await monti.keys.update({ id, name: "다른 서비스", service: "mail", secret: "mail-key" });
+	const nonAi = await getSettings(db);
+
+	const compatible = await monti.keys.create({
+		service: "openai-compatible",
+		name: "호환",
+		secret: "old-key",
+		base_url: "https://8.8.8.8/v1/",
+	});
+	await updateSettings(db, { keyId: compatible.id, model: "compatible-old" });
+	await monti.keys.update({ id: compatible.id, name: "같은 주소", base_url: "https://8.8.8.8/v1" });
+	const canonical = await getSettings(db);
+	await monti.keys.update({
+		id: compatible.id,
+		name: "다른 주소",
+		base_url: "https://1.1.1.1/v1",
+		secret: "new-host-key",
+	});
+	const newAddress = await getSettings(db);
+	const chosen = await updateSettings(db, { model: "compatible-new" });
+	await monti.keys.update({
+		id: compatible.id,
+		name: "원래 주소",
+		base_url: "https://8.8.8.8/v1",
+		secret: "original-host-key",
+	});
+	const replaced = await getSettings(db);
+	await monti.keys.delete({ id: compatible.id });
+	const deleted = await getSettings(db);
+
+	// AI-SET-11.1
+	expect([renamed, rotated, canonical]).toEqual([
+		{ keyId: id, model: "old-model" },
+		{ keyId: id, model: "old-model" },
+		{ keyId: compatible.id, model: "compatible-old" },
+	]);
+	// AI-SET-11.2
+	expect([moved, nonAi, newAddress, deleted]).toEqual([
+		{ keyId: id, model: null },
+		{ keyId: null, model: null },
+		{ keyId: compatible.id, model: null },
+		{ keyId: null, model: null },
+	]);
+	// AI-SET-11.3
+	expect([omitted, restored]).toEqual([
+		{ keyId: id, model: null },
+		{ keyId: id, model: "old-model" },
+	]);
+	// AI-SET-11.4
+	expect([chosen, replaced]).toEqual([
+		{ keyId: compatible.id, model: "compatible-new" },
+		{ keyId: compatible.id, model: null },
+	]);
+});
+
+it("AI-SET-12 검토한 AI 키의 연결 대상이 바뀌면 낡은 모델 선택의 저장을 거절한다", async () => {
+	const key = await monti.keys.create({
+		service: "openai-compatible",
+		name: "호환",
+		secret: "old-key",
+		base_url: "https://8.8.8.8/v1",
+	});
+	const target = { service: "openai-compatible", baseUrl: "https://8.8.8.8/v1" };
+	const input = { keyId: key.id, model: "first", expectedKeyTarget: target };
+	const original = await updateSettings(db, input);
+	await monti.keys.update({ id: key.id, name: "다른 주소", base_url: "https://1.1.1.1/v1", secret: "new-key" });
+	const before = await settingsRow();
+	const error = await updateSettings(db, { ...input, model: "wrong" }).then(
+		() => null,
+		(error: Error) => error,
+	);
+	const after = await settingsRow();
+	const explicit = await updateSettings(db, { keyId: key.id, model: "new" });
+	// AI-SET-12.1
+	expect([original, explicit]).toEqual([
+		{ keyId: key.id, model: "first" },
+		{ keyId: key.id, model: "new" },
+	]);
+	// AI-SET-12.2
+	expect({
+		error,
+		after,
+		safe:
+			!String(error).includes("8.8.8.8") && !String(error).includes("1.1.1.1") && !String(error).includes("new-key"),
+	}).toMatchObject({ error: { code: "CONFLICT" }, after: before, safe: true });
+
+	// 검증과 설정 행 쓰기의 경계에서 실제 DB 주소를 바꾼다. 새 주소로 모델을 자동 연결하면 안 된다.
+	await sql`create function public.move_key_on_settings_update() returns trigger language plpgsql as $$
+	begin update public.api_keys set base_url='https://8.8.8.8/v1' where id=new.key_id; return new; end $$`.execute(db);
+	await sql`create trigger move_key_on_settings_update before update on ai.settings for each row execute function public.move_key_on_settings_update()`.execute(
+		db,
+	);
+	await updateSettings(db, {
+		keyId: key.id,
+		model: "reviewed",
+		expectedKeyTarget: { service: "openai-compatible", baseUrl: "https://1.1.1.1/v1" },
+	});
+	// AI-SET-12.3
+	expect(await getSettings(db)).toEqual({ keyId: key.id, model: null });
 });

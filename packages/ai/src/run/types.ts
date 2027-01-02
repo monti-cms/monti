@@ -1,11 +1,18 @@
 import type { Database, Monti, startMonti } from "@monti-cms/core";
 import type { UIMessage, UIMessageChunk } from "ai";
 import type { Kysely } from "kysely";
-import type { AiDatabase, ConversationDetail, ConversationSummary } from "../db/types";
+import type {
+	AiDatabase,
+	AiSettings,
+	ConversationDetail,
+	ConversationSummary,
+	UpdateAiSettingsInput,
+} from "../db/types";
 import type { AiModelInfo } from "../providers/types";
 import type { BuiltTools } from "../tools/types";
 
-export type { AiModelInfo, ConversationDetail, ConversationSummary };
+export type { AiKeyTarget } from "../db/types";
+export type { AiModelInfo, AiSettings, ConversationDetail, ConversationSummary, UpdateAiSettingsInput };
 
 /** `startMonti`가 돌려준 엔진. */
 export type StartedMonti = ReturnType<typeof startMonti>;
@@ -30,16 +37,6 @@ export interface StartAiOptions {
 	/** `startMonti`에 넘긴 것과 동일한 데이터베이스 연결. */
 	db: Kysely<Database>;
 	monti: StartedMonti;
-}
-
-export interface AiSettings {
-	keyId: string | null;
-	model: string | null;
-}
-
-export interface UpdateAiSettingsInput {
-	keyId?: string | null;
-	model?: string | null;
 }
 
 export interface ToolApprovalDecision {

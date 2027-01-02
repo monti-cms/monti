@@ -53,8 +53,16 @@ await monti.keys.create({
 const models = await assistant.models.list({ keyId: key.id });
 
 // 3. 사이트 기본 키·모델 1쌍 설정
-await assistant.settings.update({ keyId: key.id, model: models[0].id });
+await assistant.settings.update({
+  keyId: key.id,
+  model: models[0].id,
+  expectedKeyTarget: { service: key.service, baseUrl: key.base_url },
+});
 ```
+
+기본 모델은 키의 공급자와 정규화 API 주소에 속합니다. 둘 중 하나가 바뀌면 모델을 다시 고를 때까지 기본 모델이 비워지고, 새 모델로 바꾸지 않은 채 원래 연결 대상으로 돌아오면 원래 모델을 사용합니다. 키 이름이나 비밀값만 변경해도 모델은 유지됩니다. `expectedKeyTarget`은 선택 사항이며, 모델을 고를 때 확인한 대상을 넘기면 오래된 설정 저장을 `CONFLICT`로 거절합니다. 생략하면 현재 대상에 대해 모델을 고릅니다.
+
+업그레이드할 때도 위와 같이 모든 마이그레이션을 적용합니다. `0002-model-target`은 유효한 기존 기본 설정을 현재 저장된 연결 대상으로 묶어 보존하며, 업그레이드 전부터 모델이 연결 대상과 맞지 않았는지는 알아낼 수 없습니다.
 
 ## API
 

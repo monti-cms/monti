@@ -11,7 +11,7 @@ import {
 	type UIMessageChunk,
 } from "ai";
 import { conversationKey, deleteConversation, getConversation, saveMessages } from "../db/conversations";
-import { getSettings } from "../db/settings";
+import { getModelSelection } from "../db/settings";
 import { storedModel } from "../providers/models";
 import { startedApprovalTools } from "./started-tools";
 import type { AiEngine, AiRunInput, ToolApprovalDecision } from "./types";
@@ -72,9 +72,10 @@ function safeStreamError(error: unknown): string {
 
 /** 사이트 기본 키·모델로 부르는 언어 모델. 기본 키나 모델이 비어 있으면 `BAD_REQUEST`다. */
 async function defaultModel(engine: AiEngine): Promise<LanguageModel> {
-	const { keyId, model } = await getSettings(engine.db);
-	if (keyId === null || model === null) throw new MontiError("BAD_REQUEST", "기본 AI 키와 모델이 설정되지 않았습니다");
-	return storedModel({ db: engine.db, monti: engine.monti, keyId, model });
+	const { keyId, model, target } = await getModelSelection(engine.db);
+	if (keyId === null || model === null || target === null)
+		throw new MontiError("BAD_REQUEST", "기본 AI 키와 모델이 설정되지 않았습니다");
+	return storedModel({ db: engine.db, monti: engine.monti, keyId, model, target });
 }
 
 /** 이번 실행의 모델: `keyId`·`model`을 함께 넘겼으면 그 키·모델, 둘 다 생략했으면 사이트 기본값. 하나만 넘기면 `BAD_REQUEST`다. */

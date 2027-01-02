@@ -1,3 +1,5 @@
+import type { AiKeyTarget } from "../../run/types.ts";
+
 /** 내장 AI 공급자를 등록하는 플러그인의 이름. `run/plugin.ts`의 `name`과 같다. */
 const AI_PLUGIN = "@monti-cms/ai";
 
@@ -37,4 +39,9 @@ export function aiKeyLabel(key: Omit<StoredKey, "id">, services: readonly KeySer
 /** 고른 키를 끝까지 적는 글: 키 이름, API 주소 전체(없으면 공급자), 뒤 네 글자. 앞부분이 같은 키들은 고르기 칸에서 똑같이 잘린다. */
 export function aiKeyDetail(key: Omit<StoredKey, "id">, services: readonly KeyService[]): string {
 	return `${key.name} · ${key.base_url ?? serviceLabel(key.service, services)} · ••••${key.last4}`;
+}
+
+/** 선택한 모델이 속한 연결 대상은 이름이나 비밀값의 끝 네 자리와 관계없다. */
+export function sameKeyTarget(a: AiKeyTarget | undefined, b: AiKeyTarget | undefined): boolean {
+	return a?.service === b?.service && a?.baseUrl === b?.baseUrl;
 }

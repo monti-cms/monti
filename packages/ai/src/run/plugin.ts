@@ -1,5 +1,6 @@
 import type { Plugin } from "@monti-cms/core";
 import { initial } from "../db/migrations/0001-initial";
+import { modelTarget } from "../db/migrations/0002-model-target";
 import { createAiKeyServices } from "../providers/adapters";
 import type { AiPluginOptions } from "./types";
 
@@ -11,7 +12,11 @@ const optionsByPlugin = new WeakMap<Plugin, AiPluginOptions>();
  * 도구에서 뺄 작업 목록(`exclude`)을 보관한다.
  */
 export function ai(options?: AiPluginOptions): Plugin {
-	const plugin: Plugin = { name: "@monti-cms/ai", migrations: [initial], keyServices: createAiKeyServices() };
+	const plugin: Plugin = {
+		name: "@monti-cms/ai",
+		migrations: [initial, modelTarget],
+		keyServices: createAiKeyServices(),
+	};
 	optionsByPlugin.set(plugin, options ?? {});
 	return plugin;
 }

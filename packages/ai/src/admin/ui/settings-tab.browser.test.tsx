@@ -99,7 +99,11 @@ test("AI-ADM-10 AI 키와 모델을 고르고 구역 우측 상단 저장을 누
 	// AI-ADM-10.2
 	await expect.poll(() => page.getByText("저장했어요").element()).toBeVisible();
 	// AI-ADM-10.1
-	expect(ai.update).toHaveBeenCalledExactlyOnceWith({ keyId: ANTHROPIC, model: "claude-sonnet-4" });
+	expect(ai.update).toHaveBeenCalledExactlyOnceWith({
+		keyId: ANTHROPIC,
+		model: "claude-sonnet-4",
+		expectedKeyTarget: { service: "anthropic", baseUrl: null },
+	});
 	// AI-ADM-10.3
 	await expect.poll(() => sectionAction("저장").element().matches('[data-variant="primary"]:disabled')).toBe(true);
 	reading.resolve(NO_SETTINGS);
@@ -124,7 +128,11 @@ test("AI-ADM-10 AI 키와 모델을 고르고 구역 우측 상단 저장을 누
 		await pick("모델", "Claude Sonnet 4");
 		await sectionAction("저장").click();
 		// AI-ADM-10.1
-		expect(ai.update).toHaveBeenLastCalledWith({ keyId: ANTHROPIC, model: "claude-sonnet-4" });
+		expect(ai.update).toHaveBeenLastCalledWith({
+			keyId: ANTHROPIC,
+			model: "claude-sonnet-4",
+			expectedKeyTarget: { service: "anthropic", baseUrl: null },
+		});
 		// AI-ADM-10.2
 		await expect.poll(() => page.getByText("저장했어요").element()).toBeVisible();
 		answer(late);
@@ -395,4 +403,76 @@ test("AI-ADM-63 고른 키의 이름과 주소와 끝 네 자리를 칸 아래�
 		// AI-ADM-63.2
 		expect([line.right <= column.right && line.right <= window.innerWidth, clipped]).toEqual([true, []]);
 	}
+});
+
+test("AI-ADM-64 같은 ID의 AI 키가 다른 연결 대상으로 바뀌면 모델 선택을 다시 받는다", async () => {
+	const ai = fakeAi();
+	const late = deferred<{ id: string }[]>();
+	ai.models.mockReturnValueOnce(late.promise);
+	const { listKeys, listServices, queryClient } = open(pluginOf(ai), "settings");
+	await vi.waitUntil(() => ai.models.mock.calls.length === 1);
+	const first = { ...OPENAI_KEY, service: "openai-compatible", base_url: "https://api.first.example/v1" };
+	listServices.mockResolvedValue([{ service: "openai-compatible", label: "OpenAI 호환", plugin: "@monti-cms/ai" }]);
+	listKeys.mockResolvedValue([first]);
+	ai.getSettings.mockResolvedValue({ keyId: OPENAI, model: null });
+	ai.models.mockResolvedValue([{ id: "first-model" }]);
+	await queryClient.invalidateQueries({ queryKey: ["keys"] });
+	// AI-ADM-64.1
+	await expect
+		.poll(() => [
+			select("모델").element().textContent?.includes("gpt-5"),
+			button("저장").element().matches(":disabled"),
+		])
+		.toEqual([false, true]);
+	const aborted = ai.models.mock.calls[0]?.[1]?.signal?.aborted;
+	late.resolve([{ id: "old-late" }]);
+	await settle();
+	// AI-ADM-64.2
+	expect([aborted, await optionsOf("모델")]).toEqual([true, ["first-model"]]);
+	await pick("모델", "first-model");
+	const modelCalls = ai.models.mock.calls.length;
+	listKeys.mockResolvedValue([{ ...first, name: "새 이름", last4: "9abc" }]);
+	await queryClient.invalidateQueries({ queryKey: ["keys"] });
+	await settle();
+	// AI-ADM-64.4
+	expect([shown("모델"), ai.models.mock.calls.length]).toEqual(["first-model", modelCalls]);
+
+	const second = { ...first, base_url: "https://api.second.example/v1" };
+	listKeys.mockResolvedValue([second]);
+	ai.models.mockResolvedValue([{ id: "second-model" }]);
+	await queryClient.invalidateQueries({ queryKey: ["keys"] });
+	// AI-ADM-64.1
+	await expect
+		.poll(() => [
+			select("모델").element().textContent?.includes("first-model"),
+			button("저장").element().matches(":disabled"),
+		])
+		.toEqual([false, true]);
+	await pick("모델", "second-model");
+	ai.update.mockImplementationOnce(async () => {
+		listKeys.mockResolvedValue([{ ...second, base_url: "https://api.third.example/v1" }]);
+		ai.models.mockResolvedValue([{ id: "third-model" }]);
+		throw failure(409, "CONFLICT");
+	});
+	await button("저장").click();
+	await vi.waitUntil(() => ai.models.mock.calls.length === modelCalls + 2);
+	await settle();
+	// AI-ADM-64.3
+	expect([
+		ai.update.mock.calls,
+		button("저장").element().matches(":disabled"),
+		shown("모델")?.includes("second-model"),
+	]).toEqual([
+		[
+			[
+				{
+					keyId: OPENAI,
+					model: "second-model",
+					expectedKeyTarget: { service: second.service, baseUrl: second.base_url },
+				},
+			],
+		],
+		true,
+		false,
+	]);
 });

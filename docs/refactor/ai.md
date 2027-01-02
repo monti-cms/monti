@@ -125,6 +125,8 @@ export function startAi(options: StartAiOptions): Promise<MontiAi>;
 | `ai.conversations` | `id uuid PRIMARY KEY`, `title text NOT NULL DEFAULT ''`, `created_at timestamptz NOT NULL DEFAULT now()`, `updated_at timestamptz NOT NULL DEFAULT now()` |
 | `ai.messages` | `id uuid PRIMARY KEY`, `conversation_id uuid NOT NULL REFERENCES ai.conversations(id) ON DELETE CASCADE`, `position integer NOT NULL`, `role text NOT NULL` (`'user' \| 'assistant'`, 애플리케이션 타입 계약), `parts jsonb NOT NULL` (`UIMessage["parts"]`), `created_at timestamptz NOT NULL DEFAULT now()`. `UNIQUE (conversation_id, position)` |
 
+- **모델의 연결 대상**: `0002-model-target`은 `ai.settings`에 모델을 고를 때의 `model_service text`와 `model_base_url text` 열을 추가한다. 기존의 유효한 AI 키·모델에는 현재 저장된 공급자와 정규화 주소를 채워 기존 설정을 유지한다. 과거에 이미 키 연결 대상이 달라졌는지는 추론할 수 없다. 키나 모델이 비어 있거나 비-AI 서비스인 경우에는 연결 대상을 채우지 않는다. `0001-initial`은 변경하지 않는다.
+
 ## 4. 핵심 동작 규칙
 
 ### 4.1 설정과 공급자 (`settings`, `models`, `providers`)
@@ -134,6 +136,8 @@ export function startAi(options: StartAiOptions): Promise<MontiAi>;
 - **제한 시간**: 키 연결 확인과 모델 목록 조회는 DNS 조회부터 응답 본문을 다 받을 때까지 15초 안에 끝나지 않으면 연결을 끊고 실패한다. 오래 이어지는 답변(`run`)에는 이 제한을 걸지 않는다.
 - **설정 수정 (`settings.update`)**: 트랜잭션 안에서 현재 설정 행을 기준으로 부분 수정한다(생략한 필드는 유지). `keyId: null`로 키를 비우며 `model`을 생략하면 `model`도 `null`로 비우고, `keyId`를 다른 키로 바꾸며 `model`을 생략하면 이전 키의 모델이 남지 않도록 `model`을 `null`로 비운다. 결과 `keyId`가 `null`인데 `model`이 지정된 경우(`{ keyId: null, model: "..." }` 포함)나, 없거나 비-AI 서비스인 `keyId`(동시 삭제에 의한 FK 오류 `23503` 포함)는 `BAD_REQUEST`다.
 - **모델 목록 (`models.list`)**: `api_keys`에 없는 키는 `NOT_FOUND`, 비-AI 서비스 키는 `BAD_REQUEST`다. DB에 캐시하지 않고 해당 공급자 API에서 바로 조회해 돌려준다.
+- **기본 모델의 유효성**: 설정 행과 현재 키의 공급자·정규화 주소를 함께 읽는다. 키가 없거나 AI 공급자가 아니면 `{ keyId: null, model: null }`, 같은 ID라도 모델을 고른 대상과 다르면 `{ keyId, model: null }`을 반환한다. 조회는 저장값을 변경하지 않는다. 이름·비밀값·동일 정규화 주소만 바뀌면 유지하고, 새 모델을 고르지 않은 채 정확히 원래 연결 대상으로 돌아오면 그 모델을 다시 사용한다. 키 ID를 바꾸거나 명시적으로 모델을 비우는 수정은 기존 연결 대상도 비운다. 모델을 명시하는 저장은 검증한 현재 키 대상에만 묶는다. `expectedKeyTarget: { service, baseUrl }`은 선택적 입력이며 현재 저장된 대상과 불일치하면 `CONFLICT`다(비밀값·주소 원문을 오류에 넣지 않음). 생략하는 호출은 현재 대상에 대해 모델을 명시한 것으로 본다. 검증 직후 키가 바뀌어도 검증하지 않은 대상에 모델을 연결하지 않는다. 기본값 실행에서는 바인딩된 공급자로 `withStoredKey`를 호출하고 실제 키와 함께 받은 주소까지 비교한 뒤 모델을 만들므로 확인과 사용 사이의 대상 변경으로 새 곳에 이전 모델을 보내지 않는다. 명시적 `keyId`와 `model` 실행 및 같은 연결 대상에 저장된 공급자 목록 밖 모델 ID의 허용은 그대로다.
+- **관리자 모델 선택**: 키 목록 변경은 기본 설정 조회도 무효화한다. 모델 목록 캐시는 키 ID·공급자·정규화 주소로 구분하여 같은 ID의 대상 변경도 이전 요청을 중단하고 늦은 결과를 버린다. 이름·비밀값만 바뀌면 모델 조회를 무효화하지 않는다. 미저장 선택도 고를 때의 대상에 속하며, 현재 대상이 바뀌면 모델을 비운다. 관리자는 모델을 명시해 저장할 때 고른 대상의 `expectedKeyTarget`을 함께 보낸다. 키 목록 재조회 실패 중 기존 저장 차단은 유지한다.
 
 ### 4.2 도구 변환과 스트리밍 실행 (`tools`, `run`)
 - **도구 노출과 스키마 정규화**:

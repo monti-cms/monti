@@ -24,12 +24,27 @@ export async function listModels(options: ListModelsOptions): Promise<AiModelInf
  * 키가 아니거나 `openai-compatible` 키에 쓸 수 있는 주소가 없으면 `BAD_REQUEST`다.
  */
 export async function storedModel(options: StoredModelOptions): Promise<LanguageModel> {
-	const service = await serviceOf(options.db, options.keyId);
-	const { model, fetch, network } = options;
+	const { model, fetch, network, target } = options;
+	const service = target?.service ?? (await serviceOf(options.db, options.keyId));
 	async function modelWith(apiKey: string, { baseUrl }: { baseUrl: string | null }): Promise<LanguageModel> {
+		if (target !== undefined && target.baseUrl !== baseUrl) throw changedTarget();
 		return createModel({ service, apiKey, baseUrl, model, fetch, network });
 	}
-	return options.monti.withStoredKey({ id: options.keyId, service }, modelWith);
+	try {
+		return await options.monti.withStoredKey({ id: options.keyId, service }, modelWith);
+	} catch (error) {
+		if (
+			target !== undefined &&
+			error instanceof MontiError &&
+			(error.code === "BAD_REQUEST" || error.code === "NOT_FOUND")
+		)
+			throw changedTarget();
+		throw error;
+	}
+}
+
+function changedTarget(): MontiError {
+	return new MontiError("BAD_REQUEST", "기본 AI 키와 모델을 다시 설정해야 합니다");
 }
 
 /** 저장된 키 `keyId`의 공급자. 키가 없으면 `NOT_FOUND`, 내장 AI 공급자의 키가 아니면 `BAD_REQUEST`다. */
