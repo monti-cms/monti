@@ -1,3 +1,4 @@
+import { checkMigrationStepNames } from "../db/migrate";
 import { MontiError } from "./errors";
 import type { KeyCheckContext, KeyServiceDefinition, KeyServiceInfo, Operation, Plugin, ResourceTree } from "./types";
 
@@ -53,12 +54,19 @@ const RESERVED_SOURCES = ["@monti-cms/core", "project"];
 /**
  * 플러그인 이름은 마이그레이션 출처가 되므로 예약된 출처 이름이면 `BAD_REQUEST`, 서로 겹치면 `CONFLICT`로 거절한다.
  */
-export function checkPluginNames<R extends ResourceTree>(plugins: Plugin<R>[]): void {
+function checkPluginNames<R extends ResourceTree>(plugins: Plugin<R>[]): void {
 	const names = plugins.map((plugin) => plugin.name);
 	const reserved = names.find((name) => RESERVED_SOURCES.includes(name));
 	if (reserved !== undefined) throw new MontiError("BAD_REQUEST", `플러그인 이름 "${reserved}"은 예약된 출처 이름이다`);
 	const duplicate = names.find((name, index) => names.indexOf(name) !== index);
 	if (duplicate !== undefined) throw new MontiError("CONFLICT", `플러그인 이름 "${duplicate}"이 중복된다`);
+}
+
+/** 플러그인 이름·마이그레이션 단계·키 서비스의 구조를 조립과 마이그레이션 전에 공통으로 검사한다. */
+export function checkPluginDefinitions<R extends ResourceTree>(plugins: Plugin<R>[]): RegisteredKeyService[] {
+	checkPluginNames(plugins);
+	for (const plugin of plugins) checkMigrationStepNames(plugin.migrations ?? []);
+	return keyServicesOf(plugins);
 }
 
 /** 등록된 키 서비스: 밖에 보여 주는 정보(`info`)와, 밖에 내놓지 않는 연결 확인 함수. */

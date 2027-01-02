@@ -1,7 +1,12 @@
 import { useRef, useState } from "react";
 import type { Entry } from "../../../data/types.ts";
 import { type MixedSelectionInput, useMixedSelection } from "../../../entities/folder/ui/use-mixed-selection.ts";
-import { type PublicationReview, publicationReview } from "../../../shared/api/publication-review.ts";
+import {
+	type CaptureOwnSave,
+	matchesPublicationReview,
+	type PublicationReview,
+	publicationReview,
+} from "../../../shared/api/publication-review.ts";
 import { useLatestActions } from "../../../shared/lib/use-latest-actions.ts";
 import { publishableIds, unpublishableIds } from "../model/rows.ts";
 
@@ -64,6 +69,19 @@ export function useReviewedSelection(input: MixedSelectionInput<Entry>, locale: 
 			selection.clear();
 		},
 		deselect,
+		/** 저장을 시작한 때 선택 검토본이 같은 작업본이면 성공한 내 저장을 이어 받을 수 있다. */
+		captureOwnSave: ((from) => {
+			const row = current.rows.get(from.id);
+			if (!row || !matchesPublicationReview(row.review, from)) return;
+			return (saved) => {
+				setState((before) => {
+					// 고른 시점부터 직접 이어진 저장만 받는다. 재선택이나 다른 조회 범위는 이미 다른 검토본이다.
+					if (before.scope !== current.scope || before.rows.get(from.id) !== row) return before;
+					const review = publicationReview(saved);
+					return { ...before, rows: new Map(before.rows).set(from.id, { entry: saved, review }) };
+				});
+			};
+		}) satisfies CaptureOwnSave,
 		/** 요청을 시작할 때 골랐던 행만 끝날 때 해제한다. 다시 고른 행이나 다른 조회 범위의 선택은 건드리지 않는다. */
 		captureDeselect: (id: string) => {
 			const row = current.rows.get(id);

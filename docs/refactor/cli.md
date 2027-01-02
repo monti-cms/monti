@@ -96,7 +96,7 @@ migrations/
 
 ### 5.2 SQL 생성 규칙 (`core`와 단일 함수 공유)
 - `core`가 공개하는 순수 함수 `snapshotOf(schema)`와 `planSchemaDiff(prevSnapshot, nextSchema)`를 그대로 사용한다. 개발 서버의 `syncSchemaTables`와 CLI의 `migrate generate`가 **동일한 비교·판단 로직**(FK 대상 변경 시 `DROP`+`ADD`, 타입 변경 시 `castExpression` 등)을 공유한다.
-- `_snapshot.json`에는 사용자 `Schema` 원본이 아니라 DB 테이블·컬럼 스펙, canonical 저장 의미 및 버전 저장 형식의 표식(`snapshotOf` 결과)을 저장해, 이후 `core` 버전이 올라가도 과거 DB 상태가 변질되지 않게 한다. 파괴적인 의미 변경은 새 컬렉션 세대를 SQL에 반영하고 호환 추가·validation-only 변경은 의미 기록만 갱신한다. 실제 epoch 값은 적용 DB에서 생성하며 사본 수정 시각을 일괄 수정하지 않는다. 구형 물리 snapshot에는 다음 번호 SQL을 생성해 기존 사본 버전을 백필한다. 이미 적용한 0001 및 기존 파일은 다시 작성하지 않으며 새 DB에서 구형 project 0001을 실행한 뒤에도 같은 upgrade SQL이 버전 저장을 준비한다.
+- `_snapshot.json`에는 사용자 `Schema` 원본이 아니라 DB 테이블·컬럼 스펙, canonical 저장 의미 및 버전 저장 형식의 표식(`snapshotOf` 결과)을 저장해, 이후 `core` 버전이 올라가도 과거 DB 상태가 변질되지 않게 한다. 고정 열은 사용자 열 목록에 담지 않으며, 해당 목록에 고정 열이 섞인 이전 스냅샷은 변경하지 않고 거절한다. CLI 오류는 `_snapshot.json`의 잘못된 컬렉션 식별자 또는 해당 테이블 이름과 잘못된 열 식별자를 JSON 문자열로 표시한다. 줄바꿈·제어 문자·방향 제어 문자는 이스케이프한다. 현재 정의와 대조하거나 식별자를 ASCII로 제한하지 않고, 나머지 스냅샷 값과 파일 경로는 표시하지 않는다. 개발 서버와 스키마 변경은 같은 검증을 사용하되 출처를 현재 DB 스키마로 안내한다. 파괴적인 의미 변경은 새 컬렉션 세대를 SQL에 반영하고 호환 추가·validation-only 변경은 의미 기록만 갱신한다. 실제 epoch 값은 적용 DB에서 생성하며 사본 수정 시각을 일괄 수정하지 않는다. 구형 물리 snapshot에는 다음 번호 SQL을 생성해 기존 사본 버전을 백필한다. 이미 적용한 0001 및 기존 파일은 다시 작성하지 않으며 새 DB에서 구형 project 0001을 실행한 뒤에도 같은 upgrade SQL이 버전 저장을 준비한다.
 - `prev`와 `next` 사이에 변경 SQL이 없으면 새 `.sql` 파일을 만들지 않고 `stdout`에 `null`, `stderr`에 `"변경 사항이 없다"` 안내를 출력한다.
 - 파일 반영 시 `.sql` 파일을 먼저 기록한 뒤 `_snapshot.json`을 임시 파일에서 교체(원자적 rename)해 중간 중단으로 스냅샷이 깨지지 않게 한다.
 - `--dry-run`을 주면 디스크에 `.sql` 파일과 `_snapshot.json`을 쓰지 않고 `{ "sql": "..." }` JSON만 출력한다.
@@ -106,8 +106,9 @@ migrations/
   - `config.dev === true`이면 DB를 건드리지 않고 실행을 거절한다.
   - 컬렉션이 기록된 구형 물리 스냅샷(`versionStorage: 1` 없음)은 내장·프로젝트 마이그레이션 실행 전에 `up`과 `up --dry-run` 모두 실행 오류(1)로 거절하고 `monti migrate generate --dry-run` 확인 및 `monti migrate generate` 생성 안내를 출력한다. 스냅샷 없이 수동 SQL을 적용하는 흐름과 컬렉션이 없는 스냅샷은 그대로 유지한다.
   - DB 연결 성공 후 서버에서 실제 접속한 호스트·포트·DB 이름(`current_database()`, `inet_server_addr()`, `inet_server_port()`)을 조회해 비밀번호 유출 없이 `stderr`에 출력한다.
-  - 먼저 `migrateMonti({ db, schema, config })`로 `core`·플러그인 내장 마이그레이션을 적용한 뒤, `migrations/*.sql`을 파일명 오름차순으로 읽어 `core`의 공개 `migrate(db, "project", steps)`로 실행한다(`"project"`은 사용자 프로젝트 SQL 마이그레이션 전용 출처이며, 각 `.sql` 파일은 `pg` 드라이버 위에서 바인딩 없는 `sql.raw(text)`로 한 트랜잭션 안에서 실행). 동시 실행 시 각 호출은 자신이 실제 적용한 파일 목록만 반환한다.
-  - `--dry-run`을 주면 스키마·플러그인 사전 검증(`snapshotOf`·`specOf`) 후 단일 트랜잭션 안에서 `migrations` 테이블 준비·미적용 코어(`coreMigrations`)·플러그인·프로젝트 `.sql` 단계 실행 및 이력 기록을 순서대로 시험 실행한 뒤 무조건 롤백해, 빈 DB에서도 테이블을 하나도 남기지 않는다(파일 안에 `COMMIT`이나 `CREATE INDEX CONCURRENTLY` 같은 트랜잭션 외부 구문이 없는 일반 DDL·DML을 기준으로 한다).
+  - 아직 적용하지 않은 `migrations/*.sql`을 파일명 오름차순으로 DB 변경 전에 읽는다. CLI 연동 전용 서버 출구 `@monti-cms/core/migrate-project`의 `migrateProject({ db, schema, config, projectSteps, dryRun })`가 코어의 공용 프로젝트 사전 검사·단계 실행기를 사용해 코어·플러그인 내장 단계와 프로젝트 단계(`source = "project"`)를 순서대로 실행한다. 각 `.sql` 파일은 `pg` 드라이버 위에서 바인딩 없는 `sql.raw(text)`로 실행한다. 실제 적용은 단계마다 한 트랜잭션으로 커밋해 앞선 성공 단계를 남긴다. 한 연결에서 동일한 세션 마이그레이션 잠금으로 전체 계획을 직렬화하고 잠금 안에서 다시 미적용 단계를 확인해 각 호출은 자신이 실제 적용한 파일 목록만 반환한다.
+  - `--dry-run`을 주면 같은 프로젝트 사전 검사(명세의 JSON Schema 변환은 하지 않음)와 같은 세션 잠금·출처 순서·단계 실행/이력 기록을 사용하되 미적용 내장·플러그인·프로젝트 전체 계획을 단일 트랜잭션에서 실행 후 무조건 롤백한다. 빈 DB에서도 테이블을 하나도 남기지 않는다(파일 안에 `COMMIT`이나 `CREATE INDEX CONCURRENTLY` 같은 트랜잭션 외부 구문이 없는 일반 DDL·DML을 기준으로 한다).
+  - 공용 단계 실행기는 기존 컬렉션의 새 저장 의미 등록으로 사용처 교정 대기가 생기면 그 단계의 적용 이력을 기록하기 전에 같은 트랜잭션으로 교정한다. 실패하면 그 프로젝트 단계의 등록·교정·이력이 함께 롤백된다. 적용할 단계가 없어도 대기 교정을 같은 마이그레이션 잠금 아래에서 시도한다. 시험 실행 역시 같은 교정 경로를 실행 후 롤백한다.
   - 실제 적용에 성공한 뒤 선언 컬렉션 중 현재 DB에 버전 기록이 없는 이름을 `stderr`에 경고하고 운영 SQL 마이그레이션 확인을 안내한다. 수동 SQL 적용의 성공 여부와 `stdout` 파일 배열은 바꾸지 않고 스냅샷 없는 기존 테이블에 초기 SQL 생성·적용을 안내하지 않는다.
   - 모든 CLI 명령의 오류 출력(`stderr`)에서는 `DATABASE_URL`의 연결 비밀번호와 `MONTI_SECRET` 원문을 가려 노출하지 않는다.
 - `monti migrate status`:

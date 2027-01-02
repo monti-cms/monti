@@ -5,16 +5,16 @@ import type { Folder } from "../../../data/types.ts";
 /** 주소의 폴더가 지금 어디에 있는지. `unknown`이면 아직 모르므로 판단하지 않는다. */
 export type FolderPlace = "root" | "present" | "missing" | "unknown";
 
-/** 주소의 폴더 판정. 폴더 목록을 아직 모르거나, 캐시에 없는 폴더를 다시 읽는 중이면 낡은 캐시로 없다고 보지 않는다. */
+/** 주소의 폴더 판정. 폴더 목록을 아직 모르거나, 캐시에 없는 폴더의 재조회가 완료되지 않았거나 실패했으면 낡은 캐시로 없다고 보지 않는다. */
 export function folderPlace(
 	folderId: string | null,
 	folders: readonly Folder[] | undefined,
-	fetching: boolean,
+	unconfirmed: boolean,
 ): FolderPlace {
 	if (folderId === null) return "root";
 	if (!folders) return "unknown";
 	if (folders.some((folder) => folder.id === folderId)) return "present";
-	return fetching ? "unknown" : "missing";
+	return unconfirmed ? "unknown" : "missing";
 }
 
 /** 지금 보일 화면: 불러오는 중 · 오류 · 첫 빈 화면 · 빈 하위 폴더 · 결과 없음 · 항목. */

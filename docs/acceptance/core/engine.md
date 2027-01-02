@@ -5,7 +5,7 @@
 | 직접 호출 | 읽기는 트랜잭션 없이, 쓰기는 트랜잭션·커밋·`onEvent` 통지 순으로, 외부 효과(`effect`)는 트랜잭션 없이 실행 뒤 `onEvent` 통지 순으로 실행한다 | 입력 스키마 불일치 `BAD_REQUEST` |
 | `onEvent` · `flushEvents` | 커밋된 쓰기·성공한 외부 효과 이벤트를 구독자마다 독립된 값으로 비동기 격리 통지하고(해제 가능, `sensitive: true` 작업은 미통지), `flushEvents`로 진행 중인 구독자 완료를 기다린다 | 구독자 오류가 커밋·`flushEvents`를 막지 않음, 이벤트로 보낼 입력·결과를 복사할 수 없으면 저장하지 않고 오류 |
 | `transaction` · `dryRun` | 여러 호출을 한 트랜잭션으로 묶거나(`transaction`, 읽기·쓰기만 노출), 쓰기만 시험 실행 후 롤백(`dryRun`)한다. 콜백은 두 번째 인자로 그 트랜잭션의 DB(`trx`)를 받는다 | DB 고유 제약 위반(`23505`) `CONFLICT`, 콜백이 잡아도 쓰기 실행 중 오류 또는 DB 오류면 실패(`trx`로 직접 실행한 쿼리의 오류 포함), 콜백이 기다리지 않은 쓰기가 있으면 실패하고 아무것도 저장하지 않음 |
-| `plugins` · `spec` | 플러그인 작업·이벤트를 연결하고 `ctx.core`로 코어 기본 작업을 단방향 호출하게 하며, 모든 Operation의 이름·종류·민감 여부·JSON Schema를 반환한다 | 중복 경로·`monti` 최상위 메서드 이름(`spec`, `transaction`, `dryRun`, `onEvent`, `flushEvents`, `withStoredKey`) 충돌 시 `CONFLICT`, `ctx.core`에서 플러그인 작업·허용되지 않은 종류 제외, 내부 쓰기 실행 중 오류·DB 오류·미대기 호출(직접·트랜잭션 내) 시 전체 롤백, 큐에 넣은 이벤트 사본 격리 |
+| `plugins` · `spec` | 플러그인 작업·이벤트를 연결하고 `ctx.core`로 코어 기본 작업을 단방향 호출하게 하며, 모든 Operation의 이름·종류·민감 여부·JSON Schema를 반환한다 | 예약 출처 플러그인 이름·빈 키 서비스 식별자 `BAD_REQUEST`, 플러그인 이름·키 서비스 중복 `CONFLICT`, 중복 마이그레이션 단계 이름 오류, 중복 경로·`monti` 최상위 메서드 이름(`spec`, `transaction`, `dryRun`, `onEvent`, `flushEvents`, `withStoredKey`) 충돌 시 `CONFLICT`, `ctx.core`에서 플러그인 작업·허용되지 않은 종류 제외, 내부 쓰기 실행 중 오류·DB 오류·미대기 호출(직접·트랜잭션 내) 시 전체 롤백, 큐에 넣은 이벤트 사본 격리 |
 
 ---
 

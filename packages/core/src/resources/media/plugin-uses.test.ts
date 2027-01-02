@@ -6,7 +6,7 @@ import { createTestDatabase, type TestDatabase } from "../../__test__/database";
 import { createMemoryStorage } from "../../__test__/memory-storage";
 import { codeOf, overlap } from "../../__test__/race";
 import { migrate } from "../../db/migrate";
-import { initial } from "../../db/migrations/0001-initial";
+import { coreMigrations } from "../../db/migrations";
 import type { Database, MediaUsesTable } from "../../db/types";
 import { createMonti } from "../../engine/engine";
 import { defineWrite } from "../../engine/operation";
@@ -63,7 +63,7 @@ function montiOf() {
 
 beforeEach(async () => {
 	testDb = await createTestDatabase();
-	await migrate(testDb.db, "@monti-cms/core", [initial]);
+	await migrate(testDb.db, "@monti-cms/core", coreMigrations);
 	db = testDb.db as Kysely<Database>;
 });
 

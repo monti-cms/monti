@@ -1,146 +1,259 @@
 import { type QueryExecutorProvider, sql } from "kysely";
-import { folderScopeLockPrefix } from "./locks";
-import { sqlString } from "./sql-text";
+import { mediaIdsOf } from "../rich-text/media-ids";
+import { conditionalColumn, conditionalPath } from "./field-address";
+import { collectionVersionsTable } from "./revision-storage";
 
-const bodyRefsFunction = "__monti_entry_body_media_refs";
-const refsFunction = "__monti_entry_media_refs";
-const recountFunction = "__monti_recount_entry_media_uses";
-const registrationFunction = "__monti_reindex_registered_entry_media_uses";
+interface MediaSlot {
+	path: string;
+	column: string;
+	many: boolean;
+	selector?: { column: string; option: string };
+}
+interface MediaMeaning {
+	body: boolean;
+	slots: MediaSlot[];
+}
+interface EntryMediaTarget {
+	collection: string;
+	/** null이면 등록 컬렉션 전체. */
+	ids: string[] | null;
+}
+interface Copy {
+	entry_id: string;
+	locale: string;
+	status: string;
+	data: Record<string, unknown>;
+}
+interface Relation {
+	entry_id: string;
+	locale: string;
+	status: string;
+	path: string;
+	media_id: string;
+}
+interface EntryUse {
+	source_id: string;
+	field_path: string;
+	media_id: string;
+}
+interface Projection {
+	ids: string[];
+	uses: EntryUse[];
+}
 
-export const entryMediaReindexRetry = "글 미디어 사용처 교정과 다른 쓰기가 겹쳤다. 마이그레이션을 다시 실행해야 한다";
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const FIELD_TYPES = ["text", "number", "boolean", "date", "select", "media", "relation"];
 
-/** 블록 트리의 자식만 따라간다. 배열 단위로 실제 하위 목록을 순회해 재귀 CTE의 행 추정치가 기하급수로 증가하지
- * 않으며 깊이 때문에 SQL 함수의 호출 스택이 쌓이지 않는다. ROWS는 바깥의 결합 계획에만 쓰는 본문당 참조 추정치다. */
-const bodyMediaRefsSql = `
-CREATE FUNCTION ${bodyRefsFunction}(p_blocks jsonb)
-RETURNS SETOF text LANGUAGE plpgsql IMMUTABLE ROWS 8 AS $monti_body_media$
-DECLARE batches jsonb[] := ARRAY[p_blocks]; batch_index integer := 1; block jsonb; ref jsonb;
-BEGIN
- IF jsonb_typeof(p_blocks) IS DISTINCT FROM 'array' THEN RETURN; END IF;
- WHILE batch_index <= cardinality(batches) LOOP
-  FOR block IN SELECT value FROM jsonb_array_elements(batches[batch_index]) LOOP
-   IF jsonb_typeof(block#>'{attrs,mediaId}')='string' THEN
-     RETURN NEXT block#>>'{attrs,mediaId}';
-   END IF;
-   IF jsonb_typeof(block#>'{attrs,mediaIds}')='array' THEN
-     FOR ref IN SELECT value FROM jsonb_array_elements(block#>'{attrs,mediaIds}') LOOP
-       IF jsonb_typeof(ref)='string' THEN RETURN NEXT ref#>>'{}'; END IF;
-     END LOOP;
-   END IF;
-   IF jsonb_typeof(block->'children')='array' THEN
-     batches := array_append(batches,block->'children');
-   END IF;
-  END LOOP;
-  batch_index := batch_index+1;
- END LOOP;
-END
-$monti_body_media$;
-`;
+function badMeaning(): Error {
+	return new Error("컬렉션 저장 의미를 확인할 수 없어 미디어 사용처를 교정할 수 없다");
+}
 
-/** 등록된 저장 의미와 실제 사본으로부터 경로별 미디어 참조를 고른다. 모든 언어·사본에서 같은 글과 경로의 같은 미디어는 한 번만
- * 센다. 테이블 식별자는 PostgreSQL의 %I로 인용하고, 스키마 의미와 글 ID는 바인딩한다. */
-const entryMediaRefsSql = `
-CREATE FUNCTION ${refsFunction}(p_schema text, p_collection text, p_entry uuid[])
-RETURNS TABLE(source_id uuid, field_path text, media_id uuid)
-LANGUAGE plpgsql AS $monti_media_uses$
-DECLARE meaning jsonb;
-BEGIN
- EXECUTE format('select semantic::jsonb from %I.__monti_collection_versions where collection=$1',p_schema)
- INTO STRICT meaning USING p_collection;
- RETURN QUERY EXECUTE format($monti_media_query$
- WITH
- copies AS MATERIALIZED (
-    SELECT d.entry_id,d.locale,d.status,to_jsonb(d) AS content
-    FROM %I.%I d WHERE ($2 IS NULL OR d.entry_id=any($2))
- ),
- slots(path,column_name,selector,branch,many) AS (
-    SELECT f.key,f.key,NULL::text,NULL::text,coalesce((f.value->>'many')::boolean,false)
-    FROM jsonb_each($1->'fields') f WHERE f.value->>'type'='media'
-    UNION ALL
-    SELECT f.key||'.'||o.key||'.'||sub.key,f.key||'__'||o.key||'__'||sub.key,
-           f.key,o.key,coalesce((sub.value->>'many')::boolean,false)
-    FROM jsonb_each($1->'fields') f
-    CROSS JOIN LATERAL jsonb_each(CASE WHEN f.value->>'type'='conditional' THEN f.value->'options' ELSE '{}'::jsonb END) o
-    CROSS JOIN LATERAL jsonb_each(o.value) sub WHERE sub.value->>'type'='media'
- ),
- fields(entry_id,path,reference) AS (
-    SELECT c.entry_id,s.path,c.content->>s.column_name
-    FROM copies c CROSS JOIN slots s
-    WHERE NOT s.many AND (s.selector IS NULL OR c.content->>s.selector=s.branch)
-    UNION ALL
-    SELECT c.entry_id,s.path,r.media_id::text
-    FROM copies c JOIN %I.%I r USING (entry_id,locale,status)
-    JOIN slots s ON s.many AND r.path=s.path
-    WHERE s.selector IS NULL OR c.content->>s.selector=s.branch
- ),
- body_refs(entry_id,path,reference) AS (
-    SELECT c.entry_id,'body',r.value FROM copies c
-    CROSS JOIN LATERAL %I.${bodyRefsFunction}(c.content#>'{body,blocks}') r(value)
-    WHERE coalesce(($1->>'body')::boolean,false)
- ),
- wanted AS (SELECT * FROM fields UNION ALL SELECT * FROM body_refs)
- SELECT DISTINCT w.entry_id,w.path,m.id
- FROM wanted w JOIN %I.media m
- ON m.id=CASE WHEN w.reference ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' THEN w.reference::uuid ELSE NULL END
- $monti_media_query$,p_schema,p_collection||'_data',p_schema,p_collection||'_rels',p_schema,p_schema)
- USING meaning,p_entry;
-END
-$monti_media_uses$;
-`;
+function objectOf(value: unknown): Record<string, unknown> {
+	if (typeof value !== "object" || value === null || Array.isArray(value)) throw badMeaning();
+	return value as Record<string, unknown>;
+}
 
-/** 사용처 행을 교체하기 전에 참조 미디어 행을 id 순으로 잠근다. 잠금을 기다리는 동안 지워진 미디어는 다시 고를 때 제외한다. */
-const recountSql = `
-CREATE FUNCTION ${recountFunction}(p_schema text,p_collection text,p_entry uuid[])
-RETURNS void LANGUAGE plpgsql AS $monti_media_uses$
-BEGIN
- EXECUTE format('select m.id from %I.media m where m.id in (select media_id from %I.${refsFunction}($1,$2,$3)) order by m.id for key share',p_schema,p_schema)
- USING p_schema,p_collection,p_entry;
- EXECUTE format('delete from %I.media_uses where source_kind=''entry'' and source_id in (select id from %I.%I where $1 is null or id=any($1))',p_schema,p_schema,p_collection)
- USING p_entry;
- EXECUTE format('insert into %I.media_uses(media_id,source_kind,source_id,field_path) select media_id,''entry'',source_id,field_path from %I.${refsFunction}($1,$2,$3)',p_schema,p_schema)
- USING p_schema,p_collection,p_entry;
-END
-$monti_media_uses$;
-`;
+/** 등록된 저장 의미에서 미디어 필드의 물리 자리만 고른다. 잘못된 의미를 추측하지 않는다. */
+function valueSlot(value: unknown, path: string, column: string, selector?: MediaSlot["selector"]): MediaSlot[] {
+	const field = objectOf(value);
+	if (typeof field.type !== "string" || !FIELD_TYPES.includes(field.type)) throw badMeaning();
+	if (field.type !== "media") return [];
+	if (typeof field.many !== "boolean") throw badMeaning();
+	return [{ path, column, many: field.many, selector }];
+}
 
-/** 구형 DB의 등록은 프로젝트 SQL이 적용될 때 일어난다. 이미 사본이 있는 컬렉션만 교정하고, 스키마 잠금 아래에서 다른 범위 잠금을 기다리지 않는다. */
-const registrationSql = `
-CREATE FUNCTION ${registrationFunction}() RETURNS trigger LANGUAGE plpgsql AS $monti_media_uses$
-DECLARE has_copies boolean; scope_name text;
-BEGIN
- EXECUTE format('select exists(select 1 from %I.%I)',TG_TABLE_SCHEMA,NEW.collection||'_data') INTO has_copies;
- IF NOT has_copies THEN RETURN NEW; END IF;
- FOR scope_name IN SELECT scope FROM unnest(array[NEW.collection,'media']) AS scopes(scope) ORDER BY scope COLLATE "C" LOOP
-   IF NOT pg_try_advisory_xact_lock(hashtextextended(${sqlString(folderScopeLockPrefix)}||scope_name,0)) THEN
-     RAISE EXCEPTION USING ERRCODE='55P03',MESSAGE=${sqlString(entryMediaReindexRetry)};
-   END IF;
- END LOOP;
- EXECUTE format('select %I.${recountFunction}($1,$2,NULL::uuid[])',TG_TABLE_SCHEMA)
- USING TG_TABLE_SCHEMA,NEW.collection;
- RETURN NEW;
-END
-$monti_media_uses$;
-`;
+function slotsOfMeaning(fields: Record<string, unknown>): MediaSlot[] {
+	return Object.entries(fields).flatMap(([key, value]) => {
+		const field = objectOf(value);
+		if (field.type !== "conditional") return valueSlot(field, key, key);
+		return Object.entries(objectOf(field.options)).flatMap(([option, branch]) =>
+			Object.entries(objectOf(branch)).flatMap(([sub, subfield]) =>
+				valueSlot(subfield, conditionalPath(key, option, sub), conditionalColumn(key, option, sub), {
+					column: key,
+					option,
+				}),
+			),
+		);
+	});
+}
 
-const registrationTriggerSql = `
-CREATE TRIGGER ${registrationFunction} AFTER INSERT ON __monti_collection_versions
-FOR EACH ROW EXECUTE FUNCTION ${registrationFunction}();
-`;
+function mediaMeaning(semantic: string): MediaMeaning {
+	let value: unknown;
+	try {
+		value = JSON.parse(semantic);
+	} catch {
+		throw badMeaning();
+	}
+	const meaning = objectOf(value);
+	if (typeof meaning.body !== "boolean") throw badMeaning();
+	return { body: meaning.body, slots: slotsOfMeaning(objectOf(meaning.fields)) };
+}
 
-/** 최초 설치용 SQL. 등록된 컬렉션의 교정과 이후 첫 등록에서 같은 추출·교체 절차를 쓴다. */
-export const entryMediaUsesStatements = [
-	bodyMediaRefsSql,
-	entryMediaRefsSql,
-	recountSql,
-	registrationSql,
-	registrationTriggerSql,
-];
+async function currentStorageSchema(db: QueryExecutorProvider): Promise<string> {
+	const { rows } = await sql<{ name: string }>`select current_schema() as name`.execute(db);
+	return rows[0].name;
+}
 
-/** ids가 null이면 컬렉션 전체, 아니면 지정한 글들의 사용처만 교체한다. */
+async function registeredMeaning(db: QueryExecutorProvider, scope: string, collection: string): Promise<MediaMeaning> {
+	const { rows } = await sql<{ semantic: string }>`
+		select semantic from ${sql.id(scope, collectionVersionsTable)} where collection=${collection}
+	`.execute(db);
+	if (rows[0] === undefined) throw badMeaning();
+	return mediaMeaning(rows[0].semantic);
+}
+
+async function targetIds(db: QueryExecutorProvider, scope: string, target: EntryMediaTarget): Promise<string[]> {
+	if (target.ids !== null) return [...new Set(target.ids)];
+	const { rows } = await sql<{ id: string }>`select id from ${sql.id(scope, target.collection)} order by id`.execute(
+		db,
+	);
+	return rows.map(({ id }) => id);
+}
+
+function* batches<T>(values: readonly T[], size: number): Generator<T[]> {
+	for (let offset = 0; offset < values.length; offset += size) yield values.slice(offset, offset + size);
+}
+
+function copyKey(copy: Pick<Copy, "entry_id" | "locale" | "status">): string {
+	return JSON.stringify([copy.entry_id, copy.locale, copy.status]);
+}
+
+function relationPaths(relations: Relation[]): Map<string, Map<string, Set<string>>> {
+	const copies = new Map<string, Map<string, Set<string>>>();
+	for (const relation of relations) {
+		const key = copyKey(relation);
+		const paths = copies.get(key) ?? new Map<string, Set<string>>();
+		const ids = paths.get(relation.path) ?? new Set<string>();
+		ids.add(relation.media_id);
+		paths.set(relation.path, ids);
+		copies.set(key, paths);
+	}
+	return copies;
+}
+
+function addUses(uses: Map<string, EntryUse>, entry: string, path: string, ids: Iterable<unknown>): void {
+	for (const value of ids) {
+		if (typeof value !== "string" || !UUID.test(value)) continue;
+		const media_id = value.toLowerCase();
+		const row = { source_id: entry, field_path: path, media_id };
+		uses.set(JSON.stringify([entry, path, media_id]), row);
+	}
+}
+
+function slotRefs(copy: Copy, slot: MediaSlot, paths?: Map<string, Set<string>>): Iterable<unknown> {
+	if (slot.selector !== undefined && copy.data[slot.selector.column] !== slot.selector.option) return [];
+	return slot.many ? (paths?.get(slot.path) ?? []) : [copy.data[slot.column]];
+}
+
+/** 모든 저장 사본(휴지통을 포함)의 같은 글·경로·미디어 참조는 한 번만 기록한다. */
+function projectCopies(meaning: MediaMeaning, copies: Copy[], relations: Relation[]): EntryUse[] {
+	const paths = relationPaths(relations);
+	const uses = new Map<string, EntryUse>();
+	for (const copy of copies) {
+		const copyPaths = paths.get(copyKey(copy));
+		for (const slot of meaning.slots) {
+			addUses(uses, copy.entry_id, slot.path, slotRefs(copy, slot, copyPaths));
+		}
+		if (meaning.body) addUses(uses, copy.entry_id, "body", mediaIdsOf(copy.data.body));
+	}
+	return [...uses.values()];
+}
+
+async function readCopies(
+	db: QueryExecutorProvider,
+	scope: string,
+	collection: string,
+	ids: string[],
+): Promise<Copy[]> {
+	const { rows } = await sql<Copy>`
+		select d.entry_id,d.locale,d.status,to_jsonb(d) as data
+		from ${sql.id(scope, `${collection}_data`)} d where d.entry_id=any(${ids}::uuid[])
+	`.execute(db);
+	return rows;
+}
+
+async function readRelations(
+	db: QueryExecutorProvider,
+	scope: string,
+	collection: string,
+	ids: string[],
+): Promise<Relation[]> {
+	const { rows } = await sql<Relation>`
+		select entry_id,locale,status,path,media_id from ${sql.id(scope, `${collection}_rels`)}
+		where entry_id=any(${ids}::uuid[]) and media_id is not null
+	`.execute(db);
+	return rows;
+}
+
+async function projectTarget(db: QueryExecutorProvider, scope: string, target: EntryMediaTarget): Promise<Projection> {
+	const ids = await targetIds(db, scope, target);
+	const meaning = await registeredMeaning(db, scope, target.collection);
+	const uses: EntryUse[] = [];
+	if (!meaning.body && meaning.slots.length === 0) return { ids, uses };
+	const hasMany = meaning.slots.some(({ many }) => many);
+	for (const batch of batches(ids, 512)) {
+		const copies = await readCopies(db, scope, target.collection, batch);
+		const relations = hasMany ? await readRelations(db, scope, target.collection, batch) : [];
+		for (const row of projectCopies(meaning, copies, relations)) uses.push(row);
+	}
+	return { ids, uses };
+}
+
+/** 참조 미디어 전체를 ID 순서로 잠그고 실제로 남은 행만 돌려준다. */
+async function lockExistingMedia(
+	db: QueryExecutorProvider,
+	scope: string,
+	projected: Projection[],
+): Promise<Set<string>> {
+	const ids = new Set<string>();
+	for (const { uses } of projected) for (const { media_id } of uses) ids.add(media_id);
+	if (ids.size === 0) return new Set();
+	const { rows } = await sql<{ id: string }>`
+		select id from ${sql.id(scope, "media")} where id=any(${[...ids]}::uuid[]) order by id for key share
+	`.execute(db);
+	return new Set(rows.map(({ id }) => id));
+}
+
+async function insertUses(db: QueryExecutorProvider, scope: string, uses: EntryUse[]): Promise<void> {
+	for (const batch of batches(uses, 4096)) {
+		const media = batch.map(({ media_id }) => media_id);
+		const sources = batch.map(({ source_id }) => source_id);
+		const paths = batch.map(({ field_path }) => field_path);
+		await sql`
+			insert into ${sql.id(scope, "media_uses")}(media_id,source_kind,source_id,field_path)
+			select media_id,'entry',source_id,field_path
+			from unnest(${media}::uuid[],${sources}::uuid[],${paths}::text[]) as refs(media_id,source_id,field_path)
+		`.execute(db);
+	}
+}
+
+async function replaceProjection(
+	db: QueryExecutorProvider,
+	scope: string,
+	projection: Projection,
+	existing: Set<string>,
+): Promise<void> {
+	for (const batch of batches(projection.ids, 4096)) {
+		await sql`delete from ${sql.id(scope, "media_uses")} where source_kind='entry' and source_id=any(${batch}::uuid[])`.execute(
+			db,
+		);
+	}
+	await insertUses(
+		db,
+		scope,
+		projection.uses.filter(({ media_id }) => existing.has(media_id)),
+	);
+}
+
+/** 같은 저장 사본 추출과 교체를 일반 글 쓰기와 기존 사용처 교정이 쓴다. 대상 범위는 호출자가 먼저 잠근다. */
 export async function reindexEntryMediaUses(
 	db: QueryExecutorProvider,
-	collection: string,
-	ids: string[] | null,
+	targets: readonly EntryMediaTarget[],
 ): Promise<void> {
-	await sql`select ${sql.id(recountFunction)}(current_schema()::text,${collection},${ids}::uuid[])`.execute(db);
+	if (targets.length === 0) return;
+	const scope = await currentStorageSchema(db);
+	const projected: Projection[] = [];
+	for (const target of targets) projected.push(await projectTarget(db, scope, target));
+	const existing = await lockExistingMedia(db, scope, projected);
+	for (const projection of projected) await replaceProjection(db, scope, projection, existing);
 }

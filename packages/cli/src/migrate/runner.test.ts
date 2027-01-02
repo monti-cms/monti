@@ -1,8 +1,9 @@
-import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import {
 	type Database,
+	defineRead,
 	type MigrationDb,
 	type MontiConfig,
 	migrate,
@@ -12,7 +13,8 @@ import {
 } from "@monti-cms/core";
 import { Kysely, PostgresDialect, sql } from "kysely";
 import pg from "pg";
-import { afterEach, beforeEach, expect, it } from "vitest";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { z } from "zod";
 import {
 	columnsOf,
 	createTestDatabase,
@@ -20,6 +22,7 @@ import {
 	type TestDatabase,
 	tableExists,
 } from "../__test__/database";
+import { generateMigration } from "./files";
 import { getMigrationStatus, type LoadedProject, runMigrations } from "./runner";
 
 let testDb: TestDatabase;
@@ -273,4 +276,211 @@ it("CLI-MGR-12 같은 DB에 운영 마이그레이션을 동시에 두 번 실�
 	expect(applied.sort((a, b) => a.length - b.length)).toEqual([[], ["0001_init.sql"]]);
 	// CLI-MGR-12.3
 	expect(await projectRecords()).toEqual([["project", "0001_init.sql"]]);
+});
+
+/** 코드가 없는 마이그레이션 오류도 (공개 migrate와 같이) 그 메시지를 기록한다. */
+function migrationError(run: Promise<unknown>): Promise<string | null> {
+	return run.then(
+		() => null,
+		(error: { code?: string; message: string }) => error.code ?? error.message,
+	);
+}
+
+const duplicateStepMessage = '마이그레이션 단계 이름 "same"이 중복된다';
+
+function invalidProjects(witness: Plugin): { project: LoadedProject; expected: string }[] {
+	const read = defineRead({ input: z.object({}), run: async () => null });
+	const mail = { service: "mail", check: async () => {} };
+	const config = (plugins: Plugin[], expected: string, checkedSchema = schema) => ({
+		project: { ...projectWith({ name: "검사", plugins: [witness, ...plugins] }), schema: checkedSchema },
+		expected,
+	});
+	const invalidSchema: Schema = JSON.parse(
+		JSON.stringify({ locales: ["ko"], collections: { posts: { fields: { bad: { type: "unknown" } } } } }),
+	);
+	const badLocale: Schema = { ...schema, locales: [] };
+	return [
+		config([], "BAD_REQUEST", invalidSchema),
+		config([], "BAD_REQUEST", badLocale),
+		config([{ name: "duplicate" }, { name: "duplicate" }], "CONFLICT"),
+		config([{ name: "@monti-cms/core" }], "BAD_REQUEST"),
+		config([{ name: "project" }], "BAD_REQUEST"),
+		config([{ name: "core-path", operations: { entries: { get: read } } }], "CONFLICT"),
+		config(
+			[
+				{ name: "first", operations: { extra: { read } } },
+				{ name: "second", operations: { extra: { read } } },
+			],
+			"CONFLICT",
+		),
+		config([{ name: "method", operations: { withStoredKey: { read } } }], "CONFLICT"),
+		config([{ name: "blank", keyServices: [{ ...mail, service: " " }] }], "BAD_REQUEST"),
+		config(
+			[
+				{ name: "first-mail", keyServices: [mail] },
+				{ name: "second-mail", keyServices: [mail] },
+			],
+			"CONFLICT",
+		),
+		config(
+			[
+				{
+					name: "duplicate-steps",
+					migrations: [
+						{ name: "same", up: changeNothing },
+						{ name: "same", up: changeNothing },
+					],
+				},
+			],
+			duplicateStepMessage,
+		),
+	];
+}
+
+async function bothMigrationErrors(project: LoadedProject): Promise<(string | null)[]> {
+	const codes = [];
+	for (const dryRun of [true, false])
+		codes.push(await migrationError(runMigrations({ db: testDb.db, project, dir, dryRun })));
+	return codes;
+}
+
+it("CLI-MGR-17 운영 적용과 시험 실행은 같은 프로젝트 사전 검사를 수행한다", async () => {
+	const generated = await generateMigration({ dir, schema });
+	if (!generated) throw new Error("생성한 프로젝트 SQL이 없다");
+	const files = [path.join(dir, generated.filename), path.join(dir, "_snapshot.json")];
+	const readFiles = () => Promise.all(files.map((file) => readFile(file, "utf8")));
+	const before = await readFiles();
+	let executed = 0;
+	const witness: Plugin = {
+		name: "preflight-witness",
+		migrations: [
+			{
+				name: "mark",
+				up: async () => {
+					executed += 1;
+				},
+			},
+		],
+	};
+	const invalid = invalidProjects(witness);
+	const codes = [];
+	for (const { project } of invalid) codes.push(await bothMigrationErrors(project));
+	// CLI-MGR-17.1
+	expect(codes).toEqual(invalid.map(({ expected }) => [expected, expected]));
+	// CLI-MGR-17.2
+	expect([
+		executed,
+		await tableExists(testDb.db, "migrations"),
+		await tableExists(testDb.db, "posts"),
+		await readFiles(),
+	]).toEqual([0, false, false, before]);
+
+	let applied = 0;
+	const step = {
+		name: "same",
+		up: async (tx: MigrationDb) => {
+			applied += 1;
+			await sql`create table prior_step(id int)`.execute(tx);
+		},
+	};
+	const single = { name: "prior", migrations: [step] };
+	await runMigrations({ db: testDb.db, project: projectWith({ name: "검사", plugins: [single] }), dir });
+	const history = await recordedMigrations(testDb.db);
+	const duplicate = projectWith({ name: "검사", plugins: [{ ...single, migrations: [step, step] }] });
+	const repeated = await bothMigrationErrors(duplicate);
+	// CLI-MGR-17.3
+	expect([repeated, applied, await recordedMigrations(testDb.db), await tableExists(testDb.db, "prior_step")]).toEqual([
+		Array(2).fill(duplicateStepMessage),
+		1,
+		history,
+		true,
+	]);
+
+	const fresh = await createTestDatabase();
+	try {
+		const custom = defineRead({ input: z.custom(() => true), run: async () => null });
+		const project = projectWith({
+			name: "검사",
+			plugins: [{ name: "custom-input", operations: { extra: { custom } } }],
+		});
+		const dry = await runMigrations({ db: fresh.db, project, dir, dryRun: true });
+		const dryDb = await tableExists(fresh.db, "migrations");
+		const real = await runMigrations({ db: fresh.db, project, dir });
+		// CLI-MGR-17.4
+		expect([dry, dryDb, real, await tableExists(fresh.db, "posts")]).toEqual([
+			[generated.filename],
+			false,
+			[generated.filename],
+			true,
+		]);
+	} finally {
+		await fresh.drop();
+	}
+});
+
+/** 현재 DB에서 실제 마이그레이션 자문 잠금을 기다리는 연결이 생겼는지 확인한다. */
+async function waitForMigrationLock(): Promise<void> {
+	await vi.waitFor(
+		async () => {
+			const { rows } = await sql<{ waiting: number }>`select count(*)::int waiting from pg_stat_activity
+			where datname=current_database() and wait_event_type='Lock' and wait_event='advisory'`.execute(testDb.db);
+			if (rows[0].waiting === 0) throw new Error("마이그레이션 잠금을 기다리는 연결이 없다");
+		},
+		{ timeout: 3000, interval: 10 },
+	);
+}
+
+it("CLI-MGR-18 실제 적용과 시험 실행이 겹치면 적용된 단계를 두 번 실행하지 않는다", async () => {
+	await migrateBuiltIns();
+	const history = await recordedMigrations(testDb.db);
+	await writeSql("0001_init.sql", "create table project_witness as select id from plugin_witness;");
+	const reached = Promise.withResolvers<void>();
+	const release = Promise.withResolvers<void>();
+	let executed = 0;
+	const plugin: Plugin = {
+		name: "race-witness",
+		migrations: [
+			{
+				name: "first",
+				up: async (tx) => {
+					const call = ++executed;
+					await sql`create table plugin_witness(id int); insert into plugin_witness values(1)`.execute(tx);
+					if (call === 1) {
+						reached.resolve();
+						await release.promise;
+					}
+				},
+			},
+		],
+	};
+	const project = projectWith({ name: "검사", plugins: [plugin] });
+	const other = new Kysely<Database>({
+		dialect: new PostgresDialect({ pool: new pg.Pool({ connectionString: testDb.url, max: 4 }) }),
+	});
+	const real = runMigrations({ db: testDb.db, project, dir });
+	try {
+		await Promise.race([reached.promise, real]);
+		const dry = runMigrations({ db: other, project, dir, dryRun: true });
+		const settled = Promise.allSettled([real, dry]);
+		try {
+			await waitForMigrationLock();
+		} finally {
+			release.resolve();
+		}
+		// CLI-MGR-18.1
+		expect(await settled).toEqual([
+			{ status: "fulfilled", value: ["0001_init.sql"] },
+			{ status: "fulfilled", value: [] },
+		]);
+		const { rows } = await sql<{ id: number }>`select id from project_witness`.execute(testDb.db);
+		// CLI-MGR-18.2
+		expect([executed, rows, await recordedMigrations(testDb.db)]).toEqual([
+			1,
+			[{ id: 1 }],
+			[...history, ["project", "0001_init.sql"], [plugin.name, "first"]],
+		]);
+	} finally {
+		release.resolve();
+		await other.destroy();
+	}
 });

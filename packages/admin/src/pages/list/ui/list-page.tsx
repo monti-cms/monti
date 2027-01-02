@@ -5,6 +5,7 @@ import { moveRequest } from "../../../entities/folder/model/mixed-selection.ts";
 import { LoadMoreItems } from "../../../entities/folder/ui/load-more-items.tsx";
 import { StatusBarScope, useStatusBarFloatingBar } from "../../../entities/plugin/ui/status-bar-scope.tsx";
 import { PublishCopyScope, usePublishCopy } from "../../../entities/schema/ui/publish-copy.tsx";
+import type { CaptureOwnSave, CapturePublicationDeselect } from "../../../shared/api/publication-review.ts";
 import { useMessages } from "../../../shared/i18n/i18n.tsx";
 import type { SearchChangeOptions } from "../../../shared/lib/search-change.ts";
 import { useEscapeKey } from "../../../shared/lib/use-escape-key.ts";
@@ -47,7 +48,7 @@ export interface CreateEntryRequest {
 /** 목록의 조건(폴더 · 검색 · 필터 · 정렬 · 언어)은 모두 주소에서 받는다. */
 export interface ListPageProps extends ListSearch {
 	collection: string;
-	sidePanel?: ReactNode;
+	sidePanel?: (captureOwnSave: CaptureOwnSave, capturePublicationDeselect: CapturePublicationDeselect) => ReactNode;
 	onSearchChange: (next: ListSearch, options?: SearchChangeOptions) => void;
 	onOpenEntry?: (req: OpenEntryRequest) => void;
 	onCreateEntry?: (req: CreateEntryRequest) => void;
@@ -208,7 +209,7 @@ function ListPageBody({
 					<ListToast notice={writes.notice.notice} pending={actions.pending} onUndo={actions.undoTrash} />
 				) : undefined
 			}
-			sidePanel={sidePanel}
+			sidePanel={sidePanel?.(selection.captureOwnSave, selection.captureDeselect)}
 		>
 			{ready ? (
 				<DataTableActiveFilters

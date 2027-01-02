@@ -223,7 +223,7 @@
 <details>
 <summary><strong><code>AI-PRV-8</code></strong> API 주소의 이름이 가리키는 IP 중 하나라도 공개 IP가 아니면 요청하지 않고 거절한다</summary>
 
-- **전제**: API 주소의 이름이 루프백·사설망·CGNAT·메타데이터 IP로 풀리거나, 공개 IP와 비공개 IP로 함께 풀리거나, 아무 IP로도 풀리지 않는다
+- **전제**: API 주소의 이름이 루프백·사설망·CGNAT·메타데이터 IP로 풀리거나, 공개 IP와 비공개 IP로 함께 풀리거나, Node에서 연결 주소로 해석할 수 없는 scope 포함 IPv6(예: `2606:4700:abcd:abcd:abcd:abcd:12.12.12.12%scope0` 또는 `2606:4700:abcd:abcd:abcd:abcd:123.123.123.123%scope0`)로 풀리거나, 아무 IP로도 풀리지 않는다
 - **행동**: 그 API 주소로 `openai-compatible`의 `check`를 실행한다
 - **결과**:
   - `AI-PRV-8.1` 오류를 던진다
@@ -234,13 +234,13 @@
 <details>
 <summary><strong><code>AI-PRV-9</code></strong> 검증한 IP로만 연결하고 원래 호스트 이름으로 인증서를 확인한다</summary>
 
-- **전제**: API 주소의 이름이 첫 조회에서는 공개 IP로, 다음 조회에서는 `127.0.0.1`로 풀리고, 그 호스트 이름의 인증서를 쓰는 대역 HTTPS 서버가 있다
-- **행동**: 서버의 인증서를 믿지 않는 상태와 믿는 상태에서 `openai-compatible`의 `check`를 한 번씩 실행한다
+- **전제**: API 주소의 이름이 첫 조회에서는 공개 IP로, 다음 조회에서는 `127.0.0.1`로 풀리고, 그 호스트 이름의 인증서를 쓰는 대역 HTTPS 서버가 있다. 공개 IP에는 IPv4, IPv4를 포함한 45자 IPv6(`2606:4700:abcd:abcd:abcd:abcd:123.123.123.123`), Node가 연결 주소로 해석할 수 있는 scope 포함 IPv6(`2606:4700:abcd:abcd:abcd:abcd:1.12.12.12%scope0`, 원문은 45자 초과)도 포함한다
+- **행동**: 각 공개 IP에 대해 서버의 인증서를 믿지 않는 상태와 믿는 상태에서 `openai-compatible`의 `check`를 한 번씩 실행한다
 - **결과**:
   - `AI-PRV-9.1` 인증서를 믿지 않으면 오류를 던진다
   - `AI-PRV-9.2` 인증서를 믿지 않으면 서버에 HTTP 요청이 도착하지 않는다
   - `AI-PRV-9.3` 인증서를 믿으면 이름을 한 번만 조회해 통과하고, 요청의 `Host`가 원래 호스트 이름이다
-  - `AI-PRV-9.4` 두 번 모두 검증한 공개 IP의 443 포트로 연결하고 SNI가 원래 호스트 이름이다
+  - `AI-PRV-9.4` 각 경우 두 번 모두 DNS가 돌려준 검증된 공개 IP 원문(있는 scope 포함)의 443 포트로 연결하고 SNI가 원래 호스트 이름이다
 
 </details>
 

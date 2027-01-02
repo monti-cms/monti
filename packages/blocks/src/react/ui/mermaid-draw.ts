@@ -1,3 +1,5 @@
+import { type BlockLabels, labelOf, lineProblem } from "../labels";
+
 /** 한 다이어그램의 글자 수 상한. */
 const MAX_LENGTH = 50_000;
 
@@ -22,11 +24,11 @@ function safeSvg(markup: string): SVGSVGElement | null {
 const MIN_SCALE = 0.7;
 
 /** Mermaid가 던진 것에서 한 줄 까닭을 고른다. 안쪽의 스택은 싣지 않는다. */
-function problemOf(error: unknown): string {
+function problemOf(error: unknown, labels?: BlockLabels): string {
 	const { line, shortMessage } = Object(error) as { line?: unknown; shortMessage?: unknown };
 	const reason = typeof shortMessage === "string" ? (shortMessage.split("\n")[0] ?? "") : "";
-	if (reason === "") return "다이어그램을 그리지 못했어요";
-	return typeof line === "number" ? `${line}줄: ${reason}` : reason;
+	if (reason === "") return labelOf(labels, "mermaidFailed");
+	return typeof line === "number" ? lineProblem(labels, line, reason) : reason;
 }
 
 /** 그린 다이어그램이거나, 그리지 못한 까닭. */
@@ -37,19 +39,20 @@ export async function drawMermaid(
 	id: string,
 	source: string,
 	themeVariables: Record<string, string | boolean>,
+	labels?: BlockLabels,
 ): Promise<MermaidResult> {
-	if (source.length > MAX_LENGTH) return { problem: "50,000자를 넘어 그리지 않았어요" };
+	if (source.length > MAX_LENGTH) return { problem: labelOf(labels, "mermaidTooLong") };
 	try {
 		const { default: mermaid } = await import("mermaid");
 		const { svg: markup } = await mermaid.render(id, source, {
 			config: { securityLevel: "strict", maxTextSize: MAX_LENGTH, theme: "base", themeVariables },
 		});
 		const svg = safeSvg(markup);
-		if (!svg) return { problem: problemOf(undefined) };
+		if (!svg) return { problem: problemOf(undefined, labels) };
 		svg.style.minWidth = `${Math.round(svg.viewBox.baseVal.width * MIN_SCALE)}px`;
 		return { svg };
 	} catch (error) {
-		return { problem: problemOf(error) };
+		return { problem: problemOf(error, labels) };
 	} finally {
 		// Mermaid가 재려고 문서에 잠깐 두는 것이 남지 않게 한다.
 		for (const left of [`d${id}`, `i${id}`]) document.getElementById(left)?.remove();

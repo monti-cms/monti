@@ -1,6 +1,7 @@
 import { ChevronRight, Folder } from "lucide-react";
 import { codeLineId, nameToken } from "../../code/links";
 import type { CodeToken, ResolvedCodeBlock } from "../../code/types";
+import { type BlockLabels, type LabelProps, labelOf } from "../labels";
 import { type CodeLineView, type CodePart, type CodeView, codeViewOf } from "../model/code-view";
 import { CodeFold, CodeTip } from "./code-leaves";
 import { type CodeLeaves, digitsStyle, drawPieces } from "./code-pieces";
@@ -21,13 +22,13 @@ interface CodePlace {
 const lineId = ({ block, scope }: CodePlace, anchor: string) =>
 	[...(scope ? [scope] : []), codeLineId(block, anchor)].join("--");
 
-interface LineContext {
+interface LineContext extends LabelProps {
 	view: CodeView;
 	place: CodePlace;
 	isNumbered: boolean;
 }
 
-function drawLine(line: CodeLineView, { view, place, isNumbered }: LineContext) {
+function drawLine(line: CodeLineView, { view, place, isNumbered, labels }: LineContext) {
 	const { number, effects, anchors, opens, pieces } = line;
 	return (
 		<span
@@ -38,7 +39,7 @@ function drawLine(line: CodeLineView, { view, place, isNumbered }: LineContext) 
 			data-effect={effects.join(" ") || undefined}
 			data-anchor={anchors.map(nameToken).join(" ") || undefined}
 		>
-			{drawPieces(pieces, LEAVES)}
+			{drawPieces(pieces, LEAVES, labels)}
 			{number < view.lineCount ? "\n" : null}
 		</span>
 	);
@@ -72,8 +73,8 @@ function drawTitle(title: string) {
 }
 
 /** 터치 기기에서 보이는, 번호를 붙인 설명 목록. */
-const drawNotes = (notes: readonly string[]) => (
-	<ol aria-label="코드 주석" className="monti-block-code-notes">
+const drawNotes = (notes: readonly string[], labels?: BlockLabels) => (
+	<ol aria-label={labelOf(labels, "codeNotes")} className="monti-block-code-notes">
 		{notes.map((note) => (
 			<li key={note}>{note}</li>
 		))}
@@ -81,21 +82,26 @@ const drawNotes = (notes: readonly string[]) => (
 );
 
 /** 코드 블록의 모양. `painted`는 하이라이터가 칠한 줄들이고, 없으면 색 없이 그린다. */
-export function drawCode(source: ResolvedCodeBlock, place: CodePlace, painted?: readonly CodeToken[][]) {
+export function drawCode(
+	source: ResolvedCodeBlock,
+	place: CodePlace,
+	painted?: readonly CodeToken[][],
+	labels: BlockLabels = {},
+) {
 	const view = codeViewOf(source, painted);
-	const context = { view, place, isNumbered: source.lineNumbers };
+	const context = { view, place, isNumbered: source.lineNumbers, labels };
 	return (
 		<figure className="monti-block monti-block-code" data-code-block={place.block} data-code-scope={place.scope}>
 			{source.title ? drawTitle(source.title) : null}
 			<div className="monti-block-code-copy">
-				<CopyButton code={source.code} />
+				<CopyButton code={source.code} labels={labels} />
 			</div>
 			<pre className="monti-block-code-pre">
 				<code style={source.lineNumbers ? digitsStyle(view.lineCount) : undefined}>
 					{view.parts.map((part) => drawPart(part, context))}
 				</code>
 			</pre>
-			{view.notes.length > 0 ? drawNotes(view.notes) : null}
+			{view.notes.length > 0 ? drawNotes(view.notes, labels) : null}
 		</figure>
 	);
 }

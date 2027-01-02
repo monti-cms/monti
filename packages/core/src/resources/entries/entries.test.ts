@@ -167,7 +167,7 @@ function montiOf(schema: Schema = SCHEMA) {
 const DRAFT_READ = /from "posts" as "e" inner join "posts_data" as "d"/;
 const OWNER_READ = /select "id" from "posts".*where "id" =/;
 /** 모든 사본의 미디어 사용처를 갱신한 직후 커밋 전의 경합을 만든다. */
-const USES_REFRESH = /^select "__monti_recount_entry_media_uses"\(/;
+const USES_REFRESH = /^\s*insert into (?:"[^"]+"\.)?"media_uses"/i;
 /** 폴더 트리 안의 `posts` 글을 읽는 문장(폴더의 휴지통 이동이 함께 보낼 글을 모을 때 실행한다). */
 const TREE_ENTRIES_READ = /from "posts" as "item"/;
 /** `posts` 작업본의 슬러그가 비어 있는지 확인하는 문장. */

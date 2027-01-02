@@ -1,6 +1,7 @@
 import type { QueryClient, QueryKey } from "@tanstack/react-query";
 import type { Collection, Entry } from "../../../data/types.ts";
 import type { AdminClient } from "../../../shared/api/client.ts";
+import type { CaptureOwnSave, CapturePublicationDeselect } from "../../../shared/api/publication-review.ts";
 import type { EditorDraft } from "../model/editor-model.ts";
 import type { SessionNotice, SessionState } from "../model/editor-session.ts";
 import type { SessionTasks } from "./editor-session-tasks.ts";
@@ -9,6 +10,10 @@ import type { SessionTasks } from "./editor-session-tasks.ts";
 export interface SessionHandlers {
 	/** 새 글이 첫 저장으로 글이 되었다. */
 	created: (entry: Entry) => void;
+	/** 붙어 있을 때 시작한 자기 저장의 성공 응답을 받을 목록 검토본을 잡는다. 목록이 응답 시점의 선택을 확인한다. */
+	captureOwnSave?: CaptureOwnSave;
+	/** 붙어 있을 때 공개 요청을 보내면 그때의 목록 선택을 잡는다. */
+	capturePublicationDeselect?: CapturePublicationDeselect;
 	/** 새 글이 서버에 만들어졌다. 화면을 떠난 뒤에 답이 와도 부른다. */
 	entryCreated?: (entry: Entry) => void;
 	/** 화면을 떠났고 줄에 선 쓰기도 모두 끝났다. 이 뒤로는 `entryCreated`를 부르지 않는다. */

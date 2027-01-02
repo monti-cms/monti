@@ -2,6 +2,7 @@
 
 import { ChevronRight, File, Folder } from "lucide-react";
 import { type KeyboardEvent, type MouseEvent, type ReactNode, useRef, useState } from "react";
+import { type LabelProps, labelOf } from "../labels";
 import { ancestorsOf, type TreeFolder, type TreeNode } from "../model/file-tree";
 
 /** 보이는 항목 하나와 그것이 든 폴더의 경로. */
@@ -16,7 +17,7 @@ const rowsOf = (nodes: readonly TreeNode[], isOpen: (folder: TreeFolder) => bool
 		...(node.kind === "folder" && isOpen(node) ? rowsOf(node.children, isOpen, node.path) : []),
 	]);
 
-export interface FileTreeProps {
+export interface FileTreeProps extends LabelProps {
 	id: string;
 	nodes: readonly TreeNode[];
 	/** 열린 파일의 경로. */
@@ -132,7 +133,7 @@ export function FileTree(props: FileTreeProps) {
 			<div
 				ref={tree}
 				role="tree"
-				aria-label="파일"
+				aria-label={labelOf(props.labels, "fileTree")}
 				className="monti-block-files"
 				onKeyDown={onKeyDown}
 				onClick={onClick}

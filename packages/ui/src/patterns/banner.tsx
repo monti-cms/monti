@@ -1,6 +1,6 @@
 import { CircleAlert, Info } from "lucide-react";
 import type { ReactNode } from "react";
-import { Icon } from "../foundation.ts";
+import { Button, Icon } from "../foundation.ts";
 
 // 알림 띠: 높이 48px, 모서리는 안쪽 버튼 + 여백 2, 오류는 소프트 벽돌 바탕 + 벽돌 글자.
 
@@ -23,5 +23,25 @@ export function Banner({ tone = "info", children }: BannerProps) {
 				{children}
 			</div>
 		</div>
+	);
+}
+
+export interface LoadErrorBannerProps {
+	title: string;
+	retryLabel: string;
+	onRetry: () => void;
+}
+
+/** 이미 읽은 내용을 남기는 화면의 일부 조회 오류와 다시 시도. */
+export function LoadErrorBanner({ title, retryLabel, onRetry }: LoadErrorBannerProps) {
+	return (
+		<Banner tone="error">
+			<div className="flex items-center justify-between gap-2">
+				<span className="min-w-0">{title}</span>
+				<Button variant="quiet" size="xs" onClick={onRetry}>
+					{retryLabel}
+				</Button>
+			</div>
+		</Banner>
 	);
 }

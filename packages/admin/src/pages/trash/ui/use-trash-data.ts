@@ -34,7 +34,7 @@ export function useTrashData() {
 
 	const view = listingView({
 		loading: listQuery.isLoading || schemaQuery.isLoading,
-		failed: listQuery.isError,
+		failed: listQuery.isLoadingError,
 		correcting: false,
 		transitioning: false,
 		filtering: isFiltered && allItems.length > 0,

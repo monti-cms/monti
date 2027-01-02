@@ -73,7 +73,7 @@ export async function replaceMediaUses(
 	await writeUses(ctx, source, usesOf(refs));
 }
 
-/** 모든 언어의 작업본·발행본이 참조하는 미디어를 경로별로 합쳐 글들의 사용처를 교체한다. 복원도 한 범위의 글들을 한꺼번에 처리한다. */
+/** 모든 언어의 작업본과 발행본을 공용 저장 사본 추출기로 교정한다. 복원도 같은 범위의 글을 한꺼번에 넘긴다. */
 export async function recountEntryMediaUses(ctx: WriteContext, name: string, ids: string[]): Promise<void> {
-	if (ids.length > 0) await reindexEntryMediaUses(ctx.db, name, ids);
+	if (ids.length > 0) await reindexEntryMediaUses(ctx.db, [{ collection: name, ids }]);
 }

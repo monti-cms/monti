@@ -165,6 +165,7 @@ export interface Messages {
 		searchPlaceholder: string;
 		searchClose: string;
 		loadErrorTitle: string;
+		refreshErrorTitle: string;
 		retry: string;
 		loading: string;
 		booleanYes: string;
@@ -959,6 +960,7 @@ export const ko: Messages = {
 		searchPlaceholder: "검색",
 		searchClose: "검색 닫기",
 		loadErrorTitle: "목록을 불러오지 못했어요",
+		refreshErrorTitle: "최신 목록을 불러오지 못했어요. 이전 목록을 표시하고 있어요.",
 		retry: "다시 시도",
 		loading: "불러오는 중…",
 		booleanYes: "예",

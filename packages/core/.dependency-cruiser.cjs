@@ -5,6 +5,13 @@ module.exports = {
 	extends: "../../dependency-cruiser.base.cjs",
 	forbidden: [
 		{
+			name: "rules-never-import",
+			comment: "The browser-safe rules entry imports nothing, including Node and server code.",
+			severity: "error",
+			from: { path: "^src/rules\\.ts$" },
+			to: { path: ".*" },
+		},
+		{
 			name: "rich-text-imports-no-other-folder",
 			comment: "rich-text/ (layer 0) imports nothing from db/, the engine, or the resources.",
 			severity: "error",

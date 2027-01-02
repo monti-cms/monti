@@ -1,10 +1,11 @@
 "use client";
 
 import { useEffect, useId, useRef, useState } from "react";
+import type { LabelProps } from "../labels";
 import { drawMermaid } from "./mermaid-draw";
 import { mermaidLook, watchLook } from "./mermaid-look";
 
-export interface MermaidOptions {
+export interface MermaidOptions extends LabelProps {
 	/** 글이 이만큼(ms) 멎으면 그린다. */
 	delay?: number;
 	/** 그리지 못하면 앞서 그린 것을 남겨 둘지. */
@@ -15,7 +16,7 @@ export interface MermaidOptions {
  * `source`를 `frame`에 그리고, 화면의 색이 바뀌면 다시 그린다. 그리는 동안 글이나 색이 또 바뀌면 늦게 끝난 앞의 것은 버린다. `problem`은 그리지
  * 못한 까닭이다.
  */
-export function useMermaid(source: string, { delay = 0, keep = false }: MermaidOptions = {}) {
+export function useMermaid(source: string, { delay = 0, keep = false, labels }: MermaidOptions = {}) {
 	const frame = useRef<HTMLDivElement>(null);
 	const [problem, setProblem] = useState<string | null>(null);
 	/** 지금 화면의 색. 아직 읽지 않았으면 비어 있다. */
@@ -38,7 +39,8 @@ export function useMermaid(source: string, { delay = 0, keep = false }: MermaidO
 		const element = frame.current;
 		if (!element || look === "") return;
 		const draw = async () => {
-			const result = source.trim() === "" ? null : await drawMermaid(`${name}-${turn}`, source, JSON.parse(look));
+			const result =
+				source.trim() === "" ? null : await drawMermaid(`${name}-${turn}`, source, JSON.parse(look), labels);
 			if (turn !== latest.current) return;
 			if (result?.svg) element.replaceChildren(result.svg);
 			else if (!result || !keep) element.replaceChildren();
@@ -46,7 +48,7 @@ export function useMermaid(source: string, { delay = 0, keep = false }: MermaidO
 		};
 		const timer = setTimeout(draw, delay);
 		return () => clearTimeout(timer);
-	}, [source, look, name, delay, keep]);
+	}, [source, look, name, delay, keep, labels]);
 
 	useEffect(() => {
 		const element = frame.current;
