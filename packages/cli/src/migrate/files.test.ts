@@ -106,9 +106,42 @@ it("CLI-MGF-5 번호가 없는 `.sql` 파일이 섞여 있어도 숫자 접두�
 });
 
 it("CLI-MGF-6 허용되지 않은 식별자나 고정 열이 섞인 `_snapshot.json`으로는 마이그레이션 파일을 만들 수 없다", async () => {
-	const original = snapshotOf(posts);
+	const schema: Schema = {
+		...postsWithSubtitle,
+		collections: {
+			...postsWithSubtitle.collections,
+			notes: posts.collections.posts,
+			한글: posts.collections.posts,
+			"line\n": posts.collections.posts,
+		},
+	};
+	const original = snapshotOf(schema);
+	const collectionError = (name: string) =>
+		`이전 _snapshot.json의 컬렉션 식별자 ${name}는 허용되지 않는다. 이전 _snapshot.json 확인이 필요하다`;
+	const columnError = (table: string, name: string) =>
+		`이전 _snapshot.json의 ${table} 사용자 열 목록의 열 식별자 ${name}는 허용되지 않는다. 이전 _snapshot.json 확인이 필요하다`;
+	const fixedMessage = (table: string, name: string) =>
+		`이전 _snapshot.json의 ${table} 사용자 열 목록에 고정·예약 열 "${name}"이 있다. 이전 _snapshot.json 확인이 필요하다`;
+	const fixedCase = (collection: string, role: "data" | "rels", name: string, table: string) => {
+		const snapshot = structuredClone(original);
+		snapshot.collections[collection][role].push({ name, type: "text" });
+		return { snapshot, message: fixedMessage(table, name) };
+	};
+	const unsafe = 'bad"\n\r\u001b\u0085\u007f\u2028\u2029\u202e\u2069';
+	const escaped = String.raw`"bad\"\n\r\u001b\u0085\u007f\u2028\u2029\u202e\u2069"`;
 	const snapshots = [
-		{ collections: { 'po"sts': original.collections.posts } },
+		{
+			snapshot: { collections: { 'po"sts': original.collections.posts } },
+			message: collectionError(String.raw`"po\"sts"`),
+		},
+		{
+			snapshot: { collections: { [unsafe]: original.collections.posts } },
+			message: collectionError(escaped),
+		},
+		{
+			snapshot: { collections: { posts: { data: [{ name: unsafe, type: "text" }], rels: [] } } },
+			message: columnError('"posts_data"', escaped),
+		},
 		...[
 			"entry_id",
 			"locale",
@@ -120,20 +153,21 @@ it("CLI-MGF-6 허용되지 않은 식별자나 고정 열이 섞인 `_snapshot.j
 			"translation_seen",
 			"__monti_revision",
 			"__monti_published_from_revision",
-		].map((name) => {
-			const snapshot = structuredClone(original);
-			snapshot.collections.posts.data.push({ name, type: "text" });
-			return snapshot;
-		}),
+		].map((name) => fixedCase("posts", "data", name, '"posts_data"')),
 		...["entry_id", "locale", "status", "path", "position", "__monti_revision", "__monti_published_from_revision"].map(
-			(name) => {
-				const snapshot = structuredClone(original);
-				snapshot.collections.posts.rels.push({ name, type: "text" });
-				return snapshot;
-			},
+			(name) => fixedCase("notes", "rels", name, '"notes_rels"'),
 		),
+		fixedCase("한글", "data", "translation_seen", '"한글_data"'),
+		fixedCase("line\n", "rels", "position", String.raw`"line\n_rels"`),
+		{
+			snapshot: {
+				collections: { old_posts: { data: [{ name: "locale", type: "text" }], rels: [] } },
+				value: "PRIVATE_VALUE_ONLY",
+			},
+			message: fixedMessage('"old_posts_data"', "locale"),
+		},
 	];
-	const cases = snapshots.flatMap((snapshot) => [false, true].map((dryRun) => ({ snapshot, dryRun })));
+	const cases = snapshots.flatMap((item) => [false, true].map((dryRun) => ({ ...item, dryRun })));
 	const results = [];
 	for (const [index, { snapshot, dryRun }] of cases.entries()) {
 		const place = path.join(root, String(index));
@@ -141,11 +175,11 @@ it("CLI-MGF-6 허용되지 않은 식별자나 고정 열이 섞인 `_snapshot.j
 		const saved = `${JSON.stringify(snapshot)}\n`;
 		const file = path.join(place, "_snapshot.json");
 		await writeFile(file, saved);
-		const code = await generateMigration({ dir: place, schema: postsWithSubtitle, dryRun }).then(
-			() => "성공",
-			(error: { code?: string }) => error.code,
+		const failure = await generateMigration({ dir: place, schema, dryRun }).then(
+			() => ({ code: "성공", message: "" }),
+			(error: { code?: string; message: string }) => ({ code: error.code, message: error.message }),
 		);
-		results.push({ code, files: await listMigrationFiles(place), snapshot: await readFile(file, "utf8"), saved });
+		results.push({ ...failure, files: await listMigrationFiles(place), snapshot: await readFile(file, "utf8"), saved });
 	}
 	// CLI-MGF-6.1
 	expect(results.map(({ code }) => code)).toEqual(cases.map(() => "BAD_REQUEST"));
@@ -153,6 +187,8 @@ it("CLI-MGF-6 허용되지 않은 식별자나 고정 열이 섞인 `_snapshot.j
 	expect(results.map(({ files }) => files)).toEqual(cases.map(() => []));
 	// CLI-MGF-6.3
 	expect(results.map(({ snapshot }) => snapshot)).toEqual(results.map(({ saved }) => saved));
+	// CLI-MGF-6.4
+	expect(results.map(({ message }) => message)).toEqual(cases.map(({ message }) => message));
 });
 
 it("CLI-MGF-7 같은 변경을 동시에 생성해도 새 SQL 파일 하나가 추가되고 스냅샷은 그 변경에 맞춰 갱신된다", async () => {
