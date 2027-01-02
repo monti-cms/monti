@@ -96,7 +96,7 @@ migrations/
 
 ### 5.2 SQL 생성 규칙 (`core`와 단일 함수 공유)
 - `core`가 공개하는 순수 함수 `snapshotOf(schema)`와 `planSchemaDiff(prevSnapshot, nextSchema)`를 그대로 사용한다. 개발 서버의 `syncSchemaTables`와 CLI의 `migrate generate`가 **동일한 비교·판단 로직**(FK 대상 변경 시 `DROP`+`ADD`, 타입 변경 시 `castExpression` 등)을 공유한다.
-- `_snapshot.json`에는 사용자 `Schema` 원본이 아니라 DB 테이블·컬럼 스펙, canonical 저장 의미 및 버전 저장 형식의 표식(`snapshotOf` 결과)을 저장해, 이후 `core` 버전이 올라가도 과거 DB 상태가 변질되지 않게 한다. 파괴적인 의미 변경은 새 컬렉션 세대를 SQL에 반영하고 호환 추가·validation-only 변경은 의미 기록만 갱신한다. 실제 epoch 값은 적용 DB에서 생성하며 사본 수정 시각을 일괄 수정하지 않는다. 구형 물리 snapshot에는 다음 번호 SQL을 생성해 기존 사본 버전을 백필한다. 이미 적용한 0001 및 기존 파일은 다시 작성하지 않으며 새 DB에서 구형 project 0001을 실행한 뒤에도 같은 upgrade SQL이 버전 저장을 준비한다.
+- `_snapshot.json`에는 사용자 `Schema` 원본이 아니라 DB 테이블·컬럼 스펙, canonical 저장 의미 및 버전 저장 형식의 표식(`snapshotOf` 결과)을 저장해, 이후 `core` 버전이 올라가도 과거 DB 상태가 변질되지 않게 한다. 고정 열은 사용자 열 목록에 담지 않으며, 해당 목록에 고정 열이 섞인 이전 스냅샷은 변경하지 않고 거절한다. 파괴적인 의미 변경은 새 컬렉션 세대를 SQL에 반영하고 호환 추가·validation-only 변경은 의미 기록만 갱신한다. 실제 epoch 값은 적용 DB에서 생성하며 사본 수정 시각을 일괄 수정하지 않는다. 구형 물리 snapshot에는 다음 번호 SQL을 생성해 기존 사본 버전을 백필한다. 이미 적용한 0001 및 기존 파일은 다시 작성하지 않으며 새 DB에서 구형 project 0001을 실행한 뒤에도 같은 upgrade SQL이 버전 저장을 준비한다.
 - `prev`와 `next` 사이에 변경 SQL이 없으면 새 `.sql` 파일을 만들지 않고 `stdout`에 `null`, `stderr`에 `"변경 사항이 없다"` 안내를 출력한다.
 - 파일 반영 시 `.sql` 파일을 먼저 기록한 뒤 `_snapshot.json`을 임시 파일에서 교체(원자적 rename)해 중간 중단으로 스냅샷이 깨지지 않게 한다.
 - `--dry-run`을 주면 디스크에 `.sql` 파일과 `_snapshot.json`을 쓰지 않고 `{ "sql": "..." }` JSON만 출력한다.

@@ -105,20 +105,54 @@ it("CLI-MGF-5 번호가 없는 `.sql` 파일이 섞여 있어도 숫자 접두�
 	expect({ manual: await migrationText("manual.sql"), init: await migrationText("0001_init.sql") }).toEqual(before);
 });
 
-it("CLI-MGF-6 허용되지 않은 식별자가 들어 있는 `_snapshot.json`으로는 마이그레이션 파일을 만들 수 없다", async () => {
-	await mkdir(dir);
-	const { collections } = snapshotOf(posts);
-	const saved = `${JSON.stringify({ collections: { 'po"sts': collections.posts } })}\n`;
-	await writeFile(path.join(dir, "_snapshot.json"), saved);
-
-	const generating = generateMigration({ dir, schema: postsWithSubtitle });
-
+it("CLI-MGF-6 허용되지 않은 식별자나 고정 열이 섞인 `_snapshot.json`으로는 마이그레이션 파일을 만들 수 없다", async () => {
+	const original = snapshotOf(posts);
+	const snapshots = [
+		{ collections: { 'po"sts': original.collections.posts } },
+		...[
+			"entry_id",
+			"locale",
+			"status",
+			"slug",
+			"published_at",
+			"created_at",
+			"updated_at",
+			"translation_seen",
+			"__monti_revision",
+			"__monti_published_from_revision",
+		].map((name) => {
+			const snapshot = structuredClone(original);
+			snapshot.collections.posts.data.push({ name, type: "text" });
+			return snapshot;
+		}),
+		...["entry_id", "locale", "status", "path", "position", "__monti_revision", "__monti_published_from_revision"].map(
+			(name) => {
+				const snapshot = structuredClone(original);
+				snapshot.collections.posts.rels.push({ name, type: "text" });
+				return snapshot;
+			},
+		),
+	];
+	const cases = snapshots.flatMap((snapshot) => [false, true].map((dryRun) => ({ snapshot, dryRun })));
+	const results = [];
+	for (const [index, { snapshot, dryRun }] of cases.entries()) {
+		const place = path.join(root, String(index));
+		await mkdir(place);
+		const saved = `${JSON.stringify(snapshot)}\n`;
+		const file = path.join(place, "_snapshot.json");
+		await writeFile(file, saved);
+		const code = await generateMigration({ dir: place, schema: postsWithSubtitle, dryRun }).then(
+			() => "성공",
+			(error: { code?: string }) => error.code,
+		);
+		results.push({ code, files: await listMigrationFiles(place), snapshot: await readFile(file, "utf8"), saved });
+	}
 	// CLI-MGF-6.1
-	await expect(generating).rejects.toMatchObject({ code: "BAD_REQUEST" });
+	expect(results.map(({ code }) => code)).toEqual(cases.map(() => "BAD_REQUEST"));
 	// CLI-MGF-6.2
-	expect(await listMigrationFiles(dir)).toEqual([]);
+	expect(results.map(({ files }) => files)).toEqual(cases.map(() => []));
 	// CLI-MGF-6.3
-	expect(await migrationText("_snapshot.json")).toBe(saved);
+	expect(results.map(({ snapshot }) => snapshot)).toEqual(results.map(({ saved }) => saved));
 });
 
 it("CLI-MGF-7 같은 변경을 동시에 생성해도 새 SQL 파일 하나가 추가되고 스냅샷은 그 변경에 맞춰 갱신된다", async () => {
