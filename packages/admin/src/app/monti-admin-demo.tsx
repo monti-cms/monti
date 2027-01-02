@@ -49,7 +49,7 @@ export function MontiAdminDemo({ api, plugins }: { api?: string; plugins?: reado
 		...(api === undefined
 			? createDemo(window.location.search)
 			: { client: createHttpAdminClient({ baseUrl: api }), baseUrl: api }),
-		queryClient: createAdminQueryClient(),
+		queryClient: createAdminQueryClient(api === undefined ? "memory" : "http"),
 	}));
 	const connected = useConnectedHistory(createAdminHashHistory);
 	return connected && <MontiAdminApp key={connected.key} {...demo} history={connected.history} plugins={plugins} />;

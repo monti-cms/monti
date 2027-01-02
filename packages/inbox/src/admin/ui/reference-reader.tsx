@@ -30,7 +30,6 @@ function useBodyMedia(api: AdminPluginApi, doc: Doc | undefined): MediaFile[] {
 		queries: ids.map((id) => ({
 			queryKey: ["media", "detail", id],
 			queryFn: () => api.resource<{ get(input: { id: string }): Promise<MediaFile> }>("media").get({ id }),
-			retry: false,
 		})),
 		combine: (results) => results.flatMap(({ data }) => data ?? []),
 	});

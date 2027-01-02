@@ -45,6 +45,8 @@ function useSelectedRevision(api: AdminPluginApi, context: AdminPluginContext, i
 		queryFn: ({ signal }) =>
 			revisionsOf(api).restore({ id: id as string, expected_version: version }, { dryRun: true, signal }),
 		enabled: id !== undefined && version !== undefined,
+		// 복원 시험 실행은 쓰기 작업이므로 읽기 자동 재시도를 적용하지 않는다.
+		retry: false,
 	});
 	return { detail, check };
 }

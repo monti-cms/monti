@@ -112,7 +112,6 @@ export function useMediaRef(id: unknown): MediaRef {
 	const detail = useQuery({
 		...mediaQueries.detail(client, mediaId ?? ""),
 		enabled: mediaId !== null && settled && listed === undefined,
-		retry: false,
 	});
 	if (mediaId === null) return { status: "none" };
 	const item = listed ?? detail.data;
@@ -129,7 +128,7 @@ function useMediaDetails(ids: readonly string[]) {
 	const { items, settled, unavailable } = useMediaLibrary();
 	const unlisted = [...new Set(ids)].filter((id) => !items.has(id));
 	const details = useQueries({
-		queries: unlisted.map((id) => ({ ...mediaQueries.detail(client, id), enabled: settled, retry: false })),
+		queries: unlisted.map((id) => ({ ...mediaQueries.detail(client, id), enabled: settled })),
 	});
 	return { items, unavailable, unlisted: unlisted.map((id, index) => ({ id, detail: details[index] })) };
 }

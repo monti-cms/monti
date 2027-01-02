@@ -66,7 +66,6 @@ export const itemOptions = (api: AdminPluginApi, id: string) =>
 	queryOptions({
 		queryKey: ["inbox", "get", id],
 		queryFn: ({ signal }) => inboxOf(api).get({ id }, { signal }),
-		retry: false,
 		gcTime: 0,
 	});
 
@@ -158,5 +157,4 @@ export const useMediaFile = (api: AdminPluginApi, id: string | null) =>
 		queryKey: ["media", "detail", id],
 		queryFn: () => api.resource<Monti["media"]>("media").get({ id: id ?? "" }),
 		enabled: id !== null,
-		retry: false,
 	}).data;
