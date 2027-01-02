@@ -1,7 +1,9 @@
 import { sql } from "kysely";
 import { MontiError } from "../../engine/errors";
 import type { CollectionSchema, ReadContext, StorageAdapter } from "../../engine/types";
+import { checkSnapshotVersions, versionMetadata } from "../entries/read-snapshot";
 import { tablesOf } from "../entries/tables";
+import { type CollectionVersionRow, withCollectionRead } from "../schema/guard";
 
 /** 휴지통 동작이 돌려주는 휴지통의 글·폴더·미디어. */
 export type TrashItem =
@@ -44,6 +46,11 @@ interface ShownRow extends TrashTarget {
 	media_key: string | null;
 	trashed_at: Date;
 }
+
+/** 앵커 행은 휴지통이 비었을 때도 같은 SQL의 스키마 메타데이터를 돌려준다. */
+type ShownSnapshot = (ShownRow | { [K in keyof ShownRow]: null }) & {
+	version_metadata: CollectionVersionRow[];
+};
 
 const SHOWN = [
 	"item.kind",
@@ -222,11 +229,31 @@ export function listedTargets(ctx: ReadContext) {
 	return trashedTargets(ctx).where("item.together", "=", false).select(TARGET);
 }
 
+/** 전체 컬렉션의 휴지통 작업본과 적용 정의를 같은 읽기 시점에서 확인한다. */
+async function readItems(ctx: ReadContext, id?: string): Promise<TrashItem[]> {
+	const names = Object.keys(ctx.schema.collections);
+	return withCollectionRead(ctx, names, true, true, async (preflight) => {
+		const query = trashedItems(ctx).select(SHOWN);
+		const shown = id === undefined ? query.where("item.together", "=", false) : query.where("item.id", "=", id);
+		const rows = await ctx.db
+			.with("shown", () => shown)
+			.selectFrom(sql<{ one: number }>`(select 1 as one)`.as("anchor"))
+			.leftJoin("shown", (join) => join.onTrue())
+			.selectAll("shown")
+			.select(versionMetadata(names, true))
+			.orderBy("shown.trashed_at", "desc")
+			.$castTo<ShownSnapshot>()
+			.execute();
+		checkSnapshotVersions(ctx, names, true, true, rows[0].version_metadata, preflight);
+		return rows.flatMap((row) => (row.id === null ? [] : [itemOf(row, ctx.storage)]));
+	});
+}
+
 /** 휴지통 항목 `id`. 휴지통 항목이 아니면(없거나 활성이면) 거절한다. */
 export async function findItem(ctx: ReadContext, id: string): Promise<TrashItem> {
-	const row = await trashedItems(ctx).select(SHOWN).where("item.id", "=", id).$castTo<ShownRow>().executeTakeFirst();
+	const row = (await readItems(ctx, id))[0];
 	if (row === undefined) throw new MontiError("NOT_FOUND", "이 id의 휴지통 항목이 없다");
-	return itemOf(row, ctx.storage);
+	return row;
 }
 
 /** 지정한 휴지통 항목을 한 문장으로 찾고, 중복을 뺀 입력 순서를 유지한다. 하나라도 휴지통에 없으면 거절한다. */
@@ -260,12 +287,6 @@ export async function findActive(ctx: ReadContext, id: string): Promise<TrashTar
 }
 
 /** 자기 줄이 있는 휴지통 항목들: 최근에 버린 것부터. */
-export async function listItems(ctx: ReadContext): Promise<TrashItem[]> {
-	const rows = await trashedItems(ctx)
-		.where("item.together", "=", false)
-		.select(SHOWN)
-		.orderBy("item.trashed_at", "desc")
-		.$castTo<ShownRow>()
-		.execute();
-	return rows.map((row) => itemOf(row, ctx.storage));
+export function listItems(ctx: ReadContext): Promise<TrashItem[]> {
+	return readItems(ctx);
 }

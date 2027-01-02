@@ -9,7 +9,7 @@ import { freeSlug } from "../entries/duplicate";
 import { tablesOf } from "../entries/tables";
 import { activeChildren } from "../folders/folders";
 import { recountEntryMediaUses } from "../media/uses";
-import { guardCollectionWrite } from "../schema/guard";
+import { guardCollectionWrite, guardWholeSchemaWrite } from "../schema/guard";
 import type { idInput } from "./input";
 import { anyOf, findTarget, type TrashRef, type TrashTarget } from "./items";
 import { itemsOf } from "./tree";
@@ -107,6 +107,7 @@ async function restoreTarget(ctx: WriteContext, target: TrashTarget): Promise<vo
  * 겹친 복원이 만든 대체 폴더와 정한 슬러그를 본다.
  */
 export async function restoreItem(input: z.infer<typeof idInput>, ctx: WriteContext): Promise<TrashRef> {
+	await guardWholeSchemaWrite(ctx);
 	const { scope } = await findTarget(ctx, input.id);
 	await lockFolderScope(ctx.db, scope);
 	// 잠금을 기다리는 동안 겹친 되살리기나 영구 삭제가 이 항목을 휴지통에서 뺐을 수 있다: 그러면 `NOT_FOUND`다.
