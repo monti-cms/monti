@@ -47,13 +47,19 @@ export interface ContextMenuProps {
 	children: ReactNode;
 	/** 메뉴 열기를 잠시 끌 때. */
 	disabled?: boolean;
+	/** 메뉴를 열고 닫은 순간을 호출자에게 알린다. */
+	onOpenChange?: (open: boolean) => void;
 }
 
 /** 우클릭으로 여는 컨텍스트 메뉴. 떠 있는 판(popover)이다. */
-export function ContextMenu({ trigger, children, disabled }: ContextMenuProps) {
+export function ContextMenu({ trigger, children, disabled, onOpenChange }: ContextMenuProps) {
 	const host = useOverlayHost();
 	return (
-		<ContextMenuPrimitive.Root data-slot="context-menu" disabled={disabled}>
+		<ContextMenuPrimitive.Root
+			data-slot="context-menu"
+			disabled={disabled}
+			onOpenChange={(open) => onOpenChange?.(open)}
+		>
 			<ContextMenuPrimitive.Trigger data-slot="context-menu-trigger" render={trigger} />
 			<ContextMenuPrimitive.Portal container={host.container}>
 				<ContextMenuPrimitive.Positioner {...POPUP_POSITIONER} className="isolate outline-none">

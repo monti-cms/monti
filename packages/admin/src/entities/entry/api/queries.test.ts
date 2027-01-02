@@ -7,7 +7,9 @@ describe("글 쿼리", () => {
 	it("목록과 작업본을 클라이언트에서 읽고 `entries` 키 아래에 둔다", async () => {
 		const client = createMemoryClient();
 		const queryClient = createAdminQueryClient();
-		const list = await queryClient.fetchQuery(entryQueries.list(client, { collection: "posts", limit: 1 }));
+		const list = await queryClient.fetchQuery(
+			entryQueries.list(client, { collection: "posts", draft: true, limit: 1 }),
+		);
 		const first = list.items[0];
 		if (first === undefined) throw new Error("기본 시나리오에 글이 있어야 한다");
 		expect(list.total).toBeGreaterThan(1);
@@ -17,7 +19,7 @@ describe("글 쿼리", () => {
 			.findAll({ queryKey: entryQueries.all })
 			.map((query) => query.queryKey);
 		expect(keys).toEqual([
-			["entries", "list", { collection: "posts", limit: 1 }],
+			["entries", "list", { collection: "posts", draft: true, limit: 1 }],
 			["entries", "detail", first.id],
 		]);
 	});
@@ -25,12 +27,12 @@ describe("글 쿼리", () => {
 	it("`all` 키로 무효로 하면 바뀐 글을 다시 읽는다", async () => {
 		const client = createMemoryClient();
 		const queryClient = createAdminQueryClient();
-		const list = await queryClient.fetchQuery(entryQueries.list(client));
+		const list = await queryClient.fetchQuery(entryQueries.list(client, { draft: true }));
 		const first = list.items[0];
 		if (first === undefined) throw new Error("기본 시나리오에 글이 있어야 한다");
 		await client.entries.update({ id: first.id, fields: { title: "바꾼 제목" } });
 		await queryClient.invalidateQueries({ queryKey: entryQueries.all });
-		const again = await queryClient.fetchQuery(entryQueries.list(client));
+		const again = await queryClient.fetchQuery(entryQueries.list(client, { draft: true }));
 		expect(again.items[0]?.fields.title).toBe("바꾼 제목");
 	});
 

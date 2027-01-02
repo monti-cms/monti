@@ -2,6 +2,7 @@ import { createServer, type IncomingMessage, type ServerResponse } from "node:ht
 import type { AddressInfo } from "node:net";
 import {
 	type Database,
+	type Monti,
 	type MontiConfig,
 	migrateMonti,
 	type Schema,
@@ -215,4 +216,17 @@ export function errorCodeOf(run: Promise<unknown>): Promise<string | null> {
 		() => null,
 		(error: { code?: string }) => error.code ?? "UNKNOWN",
 	);
+}
+
+/** 테스트에서 현재 작업본을 검토한 뒤 명시적인 발행 시각으로 발행한다. */
+export async function publishFixture(monti: Monti, input: { id: string; locale: string; published_at: string }) {
+	const draft = await monti.entries.get({ id: input.id, locale: input.locale, draft: true });
+	return monti.entries.publish({
+		...input,
+		expected_updated_at: draft.updated_at.toISOString(),
+		expected_published:
+			draft.published_at === null || draft.published_updated_at === null
+				? null
+				: { updated_at: draft.published_updated_at.toISOString(), published_at: draft.published_at.toISOString() },
+	});
 }

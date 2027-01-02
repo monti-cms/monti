@@ -1,5 +1,6 @@
 import { ConfirmDialog } from "@monti-cms/ui";
 import { usePublishCopy } from "../../../entities/schema/ui/publish-copy.tsx";
+import type { PublicationReview } from "../../../shared/api/publication-review.ts";
 import { useMessages } from "../../../shared/i18n/i18n.tsx";
 
 export interface TrashConfirmState {
@@ -11,10 +12,9 @@ export interface TrashConfirmState {
 }
 
 export interface UnpublishConfirmState {
-	ids: string[];
+	/** 창을 연 순간에 검토해 둔 각 글·언어와 버전. 확인할 때 그대로 보낸다. */
+	reviews: PublicationReview[];
 	bulk: boolean;
-	/** 창을 연 순간의 언어. 확인할 때 이 언어로 보낸다. */
-	locale: string;
 }
 
 export interface UnpublishConfirmDialogProps {

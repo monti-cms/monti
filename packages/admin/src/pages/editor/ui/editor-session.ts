@@ -2,6 +2,7 @@ import type { Entry } from "../../../data/types.ts";
 import { entryQueries } from "../../../entities/entry/api/queries.ts";
 import { trashQueries } from "../../../entities/trash/api/queries.ts";
 import { AdminClientError } from "../../../shared/api/client.ts";
+import type { PublicationReview } from "../../../shared/api/publication-review.ts";
 import {
 	afterSave,
 	conflictKind,
@@ -24,7 +25,8 @@ import {
 	uploadEnded,
 	uploadStarted,
 } from "../model/editor-session.ts";
-import { type SessionCore, sessionTasks, singleEntry } from "./editor-session-tasks.ts";
+import type { SessionCore } from "./editor-session-core.ts";
+import { sessionTasks, singleEntry } from "./editor-session-tasks.ts";
 import type { EditorSession, EditorSessionInput } from "./editor-session-types.ts";
 
 export type { EditorSession, EditorSessionInput, SessionHandlers } from "./editor-session-types.ts";
@@ -42,6 +44,7 @@ export function createEditorSession(input: EditorSessionInput): EditorSession {
 	let timer: ReturnType<typeof setTimeout> | null = null;
 	let line: Promise<unknown> = Promise.resolve();
 	let reads = 0;
+	let lastLocalSave: { from: Pick<Entry, "id" | "locale" | "updated_at">; to: Entry } | null = null;
 	let waitingSave: { promise: Promise<Entry | null>; reason: SaveReason } | null = null;
 
 	const emit = () => {
@@ -140,6 +143,7 @@ export function createEditorSession(input: EditorSessionInput): EditorSession {
 
 	async function sendSave(expected?: string): Promise<Entry | null> {
 		const sent = state.draft;
+		const from = state.entry;
 		const request = saveRequest(state, collectionKey, hasBody, expected);
 		update(sendStarted);
 		try {
@@ -147,6 +151,7 @@ export function createEditorSession(input: EditorSessionInput): EditorSession {
 				"create" in request
 					? await client.entries.create(request.create)
 					: singleEntry(await client.entries.update(request.update), state.entry);
+			lastLocalSave = { from: { ...from, updated_at: expected ?? from.updated_at }, to: entry };
 			update((s) => afterSave(s, sent, entry));
 			invalidate();
 			if ("create" in request) {
@@ -187,6 +192,22 @@ export function createEditorSession(input: EditorSessionInput): EditorSession {
 		return waiting.promise;
 	}
 
+	/** 백그라운드 조회와 내가 먼저 끝낸 저장을 구별한다. */
+	function reviewedDraft(review: PublicationReview): boolean {
+		const same = (entry: Pick<Entry, "id" | "locale" | "updated_at">) =>
+			entry.id === review.id &&
+			entry.locale === review.locale &&
+			Date.parse(entry.updated_at) === Date.parse(review.expected_updated_at);
+		if (same(state.entry)) return true;
+		return (
+			lastLocalSave !== null &&
+			same(lastLocalSave.from) &&
+			lastLocalSave.to.id === state.entry.id &&
+			lastLocalSave.to.locale === state.entry.locale &&
+			lastLocalSave.to.updated_at === state.entry.updated_at
+		);
+	}
+
 	function discard() {
 		clearTimer();
 		discarded = true;
@@ -207,6 +228,7 @@ export function createEditorSession(input: EditorSessionInput): EditorSession {
 		inLine,
 		enqueue,
 		ensureSaved,
+		reviewedDraft,
 		sendSave,
 		clearTimer,
 		schedule,

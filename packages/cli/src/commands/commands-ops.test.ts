@@ -6,6 +6,8 @@ import {
 	type Database,
 	type MontiConfig,
 	migrate,
+	migrateMonti,
+	type OperationSpec,
 	type Plugin,
 	specOf,
 	startMonti,
@@ -174,6 +176,14 @@ it("CLI-OPS-5 `spec`은 DB 없이 코어와 플러그인의 작업 명세를 JSO
 	expect(parseOutput(stdout())).toEqual(specOf(config.plugins));
 	// CLI-OPS-5.3
 	expect(stderr()).toBe("");
+	const specs = parseOutput(stdout()) as OperationSpec[];
+	// CLI-OPS-5.4
+	expect(
+		["entries.publish", "entries.unpublish"].map((name) => specs.find((spec) => spec.name === name)?.input.required),
+	).toEqual([
+		expect.arrayContaining(["locale", "expected_updated_at", "expected_published"]),
+		expect.arrayContaining(["locale", "expected_updated_at", "expected_published"]),
+	]);
 });
 
 it("CLI-OPS-6 알 수 없는 리소스나 작업의 `--help`는 사용법 오류로 거절한다", async () => {
@@ -427,4 +437,86 @@ it("CLI-OPS-20 `spec --dry-run`이나 오타 옵션을 붙인 작업은 DB를 �
 		{ stderr: true, stdout: "" },
 		{ stderr: true, stdout: "" },
 	]);
+});
+
+/** 새 테스트 프로젝트에 발행 가능한 글을 준비한다. */
+async function publicationSite() {
+	const { url, db } = await database();
+	const config = { ...siteConfig, dev: true };
+	await migrateMonti({ db, schema: postsSchema, config });
+	await writeProject(cwd, { "monti.config.ts": devConfig });
+	const monti = startMonti({
+		db,
+		schema: postsSchema,
+		config,
+		configFile: path.join(cwd, "monti.config.ts"),
+		schemaFile: path.join(cwd, "monti.schema.ts"),
+	});
+	const draft = await monti.entries.create({ collection: "posts", locale: "ko", slug: "hello" });
+	await monti.entries.publish({
+		id: draft.id,
+		locale: draft.locale,
+		expected_updated_at: draft.updated_at.toISOString(),
+		expected_published: null,
+		published_at: "2026-12-01T00:00:00.000Z",
+	});
+	const reviewed = await monti.entries.get({ id: draft.id, locale: "ko", draft: true });
+	return { url, db, monti, reviewed };
+}
+
+function entryRows(db: Kysely<Database>, id: string) {
+	return db
+		.withTables<Record<string, Record<string, unknown>>>()
+		.selectFrom("posts_data")
+		.selectAll()
+		.where("entry_id", "=", id)
+		.orderBy("locale")
+		.orderBy("status")
+		.execute();
+}
+
+it("CLI-OPS-21 CLI에서 검토했던 버전과 다른 글을 발행할 수 없다", async () => {
+	const { url, db, monti, reviewed } = await publicationSite();
+	if (reviewed.published_at === null || reviewed.published_updated_at === null) throw new Error("발행본이 없다");
+	const input = {
+		id: reviewed.id,
+		locale: reviewed.locale,
+		expected_updated_at: reviewed.updated_at.toISOString(),
+		expected_published: {
+			published_at: reviewed.published_at.toISOString(),
+			updated_at: reviewed.published_updated_at.toISOString(),
+		},
+	};
+	await monti.entries.publish({ ...input, published_at: "2026-12-02T00:00:00.000Z" });
+	const before = await entryRows(db, reviewed.id);
+	const { io, stdout, stderr } = testIo(cwd, { env: { DATABASE_URL: url } });
+
+	const code = await runCli(["entries", "publish", "--input", JSON.stringify(input)], io);
+
+	// CLI-OPS-21.1
+	expect(code).toBe(1);
+	// CLI-OPS-21.2
+	expect(stderr()).toMatch(/^\[CONFLICT\] /);
+	// CLI-OPS-21.3
+	expect(stdout()).toBe("");
+	// CLI-OPS-21.4
+	expect(await entryRows(db, reviewed.id)).toEqual(before);
+});
+
+it("CLI-OPS-22 이전 방식의 버전 없는 발행 취소 명령은 거절한다", async () => {
+	const { url, db, reviewed } = await publicationSite();
+	const input = { id: reviewed.id, locale: reviewed.locale };
+	const before = await entryRows(db, reviewed.id);
+	const { io, stdout, stderr } = testIo(cwd, { env: { DATABASE_URL: url } });
+
+	const code = await runCli(["entries", "unpublish", "--input", JSON.stringify(input)], io);
+
+	// CLI-OPS-22.1
+	expect(code).toBe(1);
+	// CLI-OPS-22.2
+	expect(stderr()).toMatch(/^\[BAD_REQUEST\] /);
+	// CLI-OPS-22.3
+	expect(stdout()).toBe("");
+	// CLI-OPS-22.4
+	expect(await entryRows(db, reviewed.id)).toEqual(before);
 });

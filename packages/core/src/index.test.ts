@@ -36,6 +36,7 @@ import {
 	specOf,
 	startMonti,
 } from "./index";
+import { timestampInput } from "./resources/_shared/input";
 
 let testDb: TestDatabase;
 let db: Kysely<Database>;
@@ -365,6 +366,33 @@ it("START-9 DB 연결 없이도 코어와 플러그인의 Operation 명세를 �
 	expect(spec.map((entry) => entry.name).sort()).toEqual([...coreOperations, "albums.tag"].sort());
 	// START-9.2
 	expect(spec).toEqual(monti.spec());
+});
+
+it("ENG-SPEC-2 글을 발행하거나 발행을 취소하는 도구의 명세에는 확인해야 할 글 버전이 필수로 들어 있다", () => {
+	const specs = start([])
+		.spec()
+		.filter((spec) => ["entries.publish", "entries.unpublish"].includes(spec.name));
+	const required = ["expected_published", "expected_updated_at", "id", "locale"];
+	const { $schema: _schema, ...timestamp } = z.toJSONSchema(timestampInput, { io: "input" });
+	// ENG-SPEC-2.1
+	expect(specs.map((spec) => [...(spec.input.required as string[])].sort())).toEqual([required, required]);
+	// ENG-SPEC-2.2
+	expect(specs.map((spec) => spec.input.properties)).toEqual(
+		Array(2).fill(
+			expect.objectContaining({
+				expected_published: {
+					anyOf: [
+						{
+							type: "object",
+							properties: { updated_at: timestamp, published_at: timestamp },
+							required: ["updated_at", "published_at"],
+						},
+						{ type: "null" },
+					],
+				},
+			}),
+		),
+	);
 });
 
 it("START-10 공개 마이그레이션 실행기로 프로젝트 출처의 마이그레이션 단계를 실행할 수 있다", async () => {

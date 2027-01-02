@@ -3,6 +3,7 @@ import { MontiError } from "../../engine/errors";
 import type { FieldSchema, WriteContext } from "../../engine/types";
 import { collectionOf } from "../_shared/collection";
 import { timestampInput, uuidInput } from "../_shared/input";
+import { rejectStale } from "../_shared/updated-at";
 import { referencesOf, rejectInactive } from "./active";
 import { saveCopy } from "./copies";
 import { findLockedEntry } from "./locks";
@@ -12,13 +13,30 @@ import { tablesOf } from "./tables";
 import type { Entry } from "./types";
 import { rejectTakenSlug } from "./validate";
 
-export const publishInput = z.object({
+/** 명시한 언어의 작업본과 발행본을 검토한 시각. 발행본이 없으면 null을 반드시 전달한다. */
+const guardedPublicationInput = z.object({
 	id: uuidInput,
-	locale: z.string().optional(),
-	published_at: timestampInput.optional(),
+	locale: z.string().min(1),
+	expected_updated_at: timestampInput,
+	expected_published: z.object({ updated_at: timestampInput, published_at: timestampInput }).nullable(),
 });
 
-export const unpublishInput = z.object({ id: uuidInput, locale: z.string().optional() });
+export const publishInput = guardedPublicationInput.extend({ published_at: timestampInput.optional() });
+export const unpublishInput = guardedPublicationInput;
+
+/** 대상 글을 잠근 뒤 작업본과 같은 언어의 발행본이 검토한 상태와 모두 일치하는지 확인한다. */
+async function reviewedDraft(input: z.infer<typeof guardedPublicationInput>, ctx: WriteContext): Promise<Entry> {
+	const entry = await findLockedEntry(ctx, { id: input.id, locale: input.locale }, "draft");
+	rejectStale(input.expected_updated_at, entry.updated_at);
+	const expected = input.expected_published;
+	const same =
+		expected === null
+			? entry.published_updated_at === null
+			: entry.published_updated_at?.getTime() === new Date(expected.updated_at).getTime() &&
+				entry.published_at?.getTime() === new Date(expected.published_at).getTime();
+	if (!same) throw new MontiError("CONFLICT", "검토한 뒤 발행본이 바뀌었다");
+	return entry;
+}
 
 /** 비어 있는 값인지: 없거나 빈 문자열이나 빈 목록. `0`과 `false`는 채워진 값이다. */
 function isEmpty(value: unknown): boolean {
@@ -54,12 +72,12 @@ async function rejectUnfilled(ctx: WriteContext, entry: Entry): Promise<void> {
 }
 
 /**
- * 활성 글의 `locale`(생략하면 원문 언어) 작업본을 그 언어의 발행본으로 저장한다. `published_at`을 생략하면 처음
+ * 활성 글의 명시한 `locale`에서 검토한 작업본과 발행본이 현재와 일치할 때 작업본을 발행본으로 저장한다. `published_at`을 생략하면 처음
  * 발행은 지금, 다시 발행은 이미 발행된 시각이다. 발행본은 작업본의 `created_at`·`updated_at`을 그대로 받아, 그 언어가
  * 다시 `"published"` 상태가 된다.
  */
 export async function publishEntry(input: z.infer<typeof publishInput>, ctx: WriteContext): Promise<Entry> {
-	const entry = await findLockedEntry(ctx, { id: input.id, locale: input.locale }, "draft");
+	const entry = await reviewedDraft(input, ctx);
 	const { id, locale, collection: name, slug } = entry;
 	await rejectUnfilled(ctx, entry);
 	await rejectTakenSlug(ctx, name, { id, locale, slug }, "published");
@@ -70,9 +88,9 @@ export async function publishEntry(input: z.infer<typeof publishInput>, ctx: Wri
 	return findEntry(ctx, { id, locale }, "published");
 }
 
-/** 활성 글의 `locale`(생략하면 원문 언어) 발행본이 있으면 지우고 그 뒤의 작업본을 돌려준다. */
+/** 명시한 언어의 검토 버전이 현재와 일치하면 발행본이 있을 때만 지우고 그 뒤의 작업본을 돌려준다. */
 export async function unpublishEntry(input: z.infer<typeof unpublishInput>, ctx: WriteContext): Promise<Entry> {
-	const entry = await findEntry(ctx, { id: input.id, locale: input.locale }, "draft");
+	const entry = await reviewedDraft(input, ctx);
 	await tablesOf(ctx.db)
 		.deleteFrom(`${entry.collection}_data`)
 		.where("entry_id", "=", entry.id)

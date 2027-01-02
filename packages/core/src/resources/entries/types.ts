@@ -14,7 +14,8 @@ export type PublicationState = "draft" | "published" | "changed";
 
 /**
  * 글 액션이 돌려주는 한 언어의 글: 작업본과 발행본이 같은 모양이다. 필드 값과 본문은 껍데기 없이 펼친다. `created_at`과
- * `updated_at`은 읽은 행의 시각이고, `locales`는 그 글의 언어별 발행 상태다.
+ * `updated_at`은 읽은 행의 시각이고, `published_updated_at`은 같은 언어의 발행본 수정 시각이다(미발행이면 null).
+ * `locales`는 그 글의 언어별 발행 상태다.
  */
 export interface Entry extends EntryData {
 	id: string;
@@ -24,6 +25,7 @@ export interface Entry extends EntryData {
 	folder_id: string | null;
 	slug: string | null;
 	published_at: Date | null;
+	published_updated_at: Date | null;
 	created_at: Date;
 	updated_at: Date;
 	locales: Record<string, PublicationState>;

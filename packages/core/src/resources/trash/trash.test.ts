@@ -3,6 +3,7 @@ import { type Kysely, sql } from "kysely";
 import { afterEach, beforeEach, expect, it } from "vitest";
 import { createTestDatabase, type TestDatabase } from "../../__test__/database";
 import { createMemoryStorage, type MemoryStorage } from "../../__test__/memory-storage";
+import { reviewedPublication } from "../../__test__/publication";
 import { holdingAfter, overlap } from "../../__test__/race";
 import { migrate } from "../../db/migrate";
 import { initial } from "../../db/migrations/0001-initial";
@@ -107,9 +108,9 @@ async function createEntry(seed: EntrySeed = {}) {
 /** `ko`와 `en` 작업본을 가지고 두 언어 모두 발행된 글. */
 async function createPublishedEntry(seed: EntrySeed = {}) {
 	const entry = await createEntry(seed);
-	await montiOf().entries.addLocale({ id: entry.id, locale: "en", slug: `entry-${randomUUID()}` });
-	await montiOf().entries.publish({ id: entry.id });
-	await montiOf().entries.publish({ id: entry.id, locale: "en" });
+	const translated = await montiOf().entries.addLocale({ id: entry.id, locale: "en", slug: `entry-${randomUUID()}` });
+	await montiOf().entries.publish(reviewedPublication(entry));
+	await montiOf().entries.publish(reviewedPublication(translated));
 	return entry;
 }
 
@@ -347,7 +348,7 @@ it("TRH-MOVE-8 폴더를 휴지통에 보내는 동안 그 폴더에 새 글을 
 
 it("TRH-READ-1 휴지통의 글·폴더·미디어만 최근에 버린 것부터 돌려준다", async () => {
 	const entry = await createEntry({ fields: { title: "발행 제목" } });
-	await montiOf().entries.publish({ id: entry.id });
+	await montiOf().entries.publish(reviewedPublication(entry));
 	await montiOf().entries.addLocale({
 		id: entry.id,
 		locale: "en",

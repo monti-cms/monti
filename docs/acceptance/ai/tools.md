@@ -4,7 +4,7 @@
 
 | 대상 | 하는 일 | 주요 거절 |
 |---|---|---|
-| `buildTools` | `monti.spec()`에서 `sensitive: true`가 아닌 코어·플러그인 작업을 `<resource>_<action>` AI SDK 도구와 `toolApproval`(`read`는 `"not-applicable"`, `write`·`effect`는 `"user-approval"`)로 변환한다(`exclude` 필터, 최상위 `anyOf`·`oneOf` 객체 정규화, 실행 결과 안전 직렬화) | `exclude`에 명세에 없는 작업·리소스 지정 시 `BAD_REQUEST`, 변환 도구 이름 충돌 시 `BAD_REQUEST` |
+| `buildTools` | `monti.spec()`에서 `sensitive: true`가 아닌 코어·플러그인 작업을 `<resource>_<action>` AI SDK 도구와 `toolApproval`(`read`는 `"not-applicable"`, `write`·`effect`는 `"user-approval"`)로 변환한다(`exclude` 필터, 최상위 `anyOf`·`oneOf` 객체 정규화, 실행 결과 안전 직렬화, 발행·취소의 명시 언어 및 비교 버전 필수 명세 노출) | `exclude`에 명세에 없는 작업·리소스 지정 시 `BAD_REQUEST`, 변환 도구 이름 충돌 시 `BAD_REQUEST` |
 
 ---
 
@@ -44,6 +44,9 @@
 - **결과**:
   - `AI-TL-3.1` `entries_get`을 포함한 모든 도구의 입력 JSON Schema 최상위 `type`이 `"object"`이고 최상위 `anyOf`·`oneOf`가 없다
   - `AI-TL-3.2` `entries_get`의 입력 스키마 `properties`에 `collection`, `id`, `locale`, `slug`가 모두 들어 있다
+  - `AI-TL-3.3` `entries_publish`와 `entries_unpublish` 도구 입력 스키마에서 `id`, `locale`, `expected_updated_at`, `expected_published`가 모두 필수이다
+  - `AI-TL-3.4` `expected_published`는 `null` 또는 두 시각을 모두 담은 객체인 Core 입력 명세와 같다
+  - `AI-TL-3.5` 두 도구의 승인 정책은 `user-approval`이다
 
 </details>
 

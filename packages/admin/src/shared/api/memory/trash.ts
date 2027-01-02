@@ -87,6 +87,7 @@ function takenOut(state: Fixtures, items: readonly TrashItem[], restore: boolean
 	const drafts = entries.picked.map((entry) => ({
 		...entry,
 		published_at: null,
+		published_updated_at: null,
 		locales: Object.fromEntries(Object.keys(entry.locales).map((code) => [code, "draft" as const])),
 	}));
 	return {

@@ -16,6 +16,14 @@ import {
 	threadText,
 } from "./__test__/harness.tsx";
 
+const publicationInput = {
+	id: "e1",
+	locale: "ko",
+	published_at: "2026-03-01T12:30:00.000Z",
+	expected_updated_at: "2026-03-05T13:31:00.000Z",
+	expected_published: null,
+};
+
 const answers = (...approvals: [string, boolean][]) => ({
 	conversationId: "conv-1",
 	approvals: approvals.map(([approvalId, approved]) => ({ approvalId, approved })),
@@ -23,7 +31,15 @@ const answers = (...approvals: [string, boolean][]) => ({
 
 /** 승인을 묻고 끝난 대화를 연다. */
 async function openWaiting(...requests: [tool: string, approvalId: string][]) {
-	const ai = fakeAi({ conversations: [waiting(...requests.map(([tool, id]) => toolPart(tool, id)))] });
+	const ai = fakeAi({
+		conversations: [
+			waiting(
+				...requests.map(([tool, id]) =>
+					toolPart(tool, id, "approval-requested", tool === "entries_publish" ? publicationInput : undefined),
+				),
+			),
+		],
+	});
 	const screen = open(pluginOf(ai), "agent");
 	await row("승인할 대화").click();
 	await cardButton("승인").findElement();
@@ -31,11 +47,11 @@ async function openWaiting(...requests: [tool: string, approvalId: string][]) {
 }
 
 /** 새 메시지의 답이 승인을 묻고 끝난 상태. */
-async function askedBy(ai: FakeAi, tool: string, approvalId: string) {
+async function askedBy(ai: FakeAi, tool: string, approvalId: string, input?: { id: string }) {
 	const screen = open(pluginOf(ai), "agent");
 	await send("부탁해");
 	const run = await runAt(ai, 1);
-	run.ask(tool, approvalId);
+	run.ask(tool, approvalId, input);
 	run.end();
 	return screen;
 }
@@ -45,9 +61,25 @@ const enabled = () =>
 
 test("AI-ADM-25 승인이 필요한 도구를 승인하면 서버에 전달해 도구 완료 청크가 도착하는 시점에 해당 리소스 캐시를 한 번 무효화한다", async () => {
 	const ai = fakeAi();
-	const { invalidate } = await askedBy(ai, "entries_publish", "appr-1");
+	const { invalidate } = await askedBy(ai, "entries_publish", "appr-1", publicationInput);
 	// AI-ADM-25.1
 	await expect.poll(cardStatuses).toEqual(["pending"]);
+	const text = cards()[0]?.textContent ?? "";
+	// AI-ADM-25.8
+	expect([
+		text.includes("expected_updated_at"),
+		text.includes("expected_published"),
+		text.includes(publicationInput.expected_updated_at),
+	]).toEqual([false, false, false]);
+	// AI-ADM-25.9
+	expect([
+		text.includes("한국어"),
+		text.includes(
+			new Intl.DateTimeFormat("ko", { dateStyle: "medium", timeStyle: "short" }).format(
+				new Date(publicationInput.published_at),
+			),
+		),
+	]).toEqual([true, true]);
 	await cardButton("승인").click();
 	const run = await runAt(ai, 2);
 	// AI-ADM-25.2
@@ -176,7 +208,12 @@ test("AI-ADM-57 승인한 도구가 실행 오류로 끝나고 스트림이 정�
 	const { ai, invalidate } = await openWaiting(["entries_publish", "appr-err"]);
 	await cardButton("승인").click();
 	const run = await runAt(ai, 1);
-	run.send({ type: "tool-output-error", toolCallId: "call-appr-err", errorText: "실패", dynamic: true });
+	run.send({
+		type: "tool-output-error",
+		toolCallId: "call-appr-err",
+		errorText: "검토한 뒤 발행본이 바뀌었다",
+		dynamic: true,
+	});
 	run.answer("발행에 실패했어요");
 	// AI-ADM-57.2
 	await expect.poll(threadText).toContain("발행에 실패했어요");

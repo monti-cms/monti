@@ -19,6 +19,7 @@ import {
 	type EntryMenuActions,
 	EntryMenuItems,
 	EntryMoreMenu,
+	usePublicationMenu,
 } from "./list-menus.tsx";
 import { ListSheetFolderShelf } from "./list-sheet-folders.tsx";
 
@@ -46,7 +47,6 @@ export interface ListSheetGridProps {
 }
 
 const EntrySheetTile = memo(function EntrySheetTile({
-	collection,
 	entry,
 	schema,
 	columns,
@@ -66,6 +66,7 @@ const EntrySheetTile = memo(function EntrySheetTile({
 	const hrefOf = useHrefOf();
 	const { rawTitle, displayTitle, status, statusLabel, isFallback, sourceLocale, listeners, setNodeRef, isDragging } =
 		useEntryItemDrag({ entry, schema, selectedLocale });
+	const reviewed = usePublicationMenu(entry, status);
 	const coverId = extractCoverMediaId(entry, columns);
 	const coverUrl = coverId ? mediaLookup.get(coverId) : undefined;
 	const previewLines = coverUrl ? [] : extractPreviewLines(entry);
@@ -105,10 +106,19 @@ const EntrySheetTile = memo(function EntrySheetTile({
 			checkboxLabel={m.list.select(displayTitle)}
 			onToggleSelect={(checked, shiftKey) => onToggleSelect(entry.id, checked, shiftKey)}
 			moreMenu={<EntryMoreMenu displayTitle={displayTitle} entry={entry} status={status} actions={actions} size="xs" />}
+			onContextMenuOpenChange={reviewed.onOpenChange}
 			contextMenu={
 				<RowContextMenu
 					selected={selected}
-					single={<EntryMenuItems entry={entry} status={status} kind="context" actions={actions} />}
+					single={
+						<EntryMenuItems
+							entry={entry}
+							review={reviewed.review}
+							status={reviewed.status}
+							kind="context"
+							actions={actions}
+						/>
+					}
 				/>
 			}
 		/>

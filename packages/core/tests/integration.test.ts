@@ -7,6 +7,7 @@ import { type Kysely, sql } from "kysely";
 import { afterEach, expect, it, vi } from "vitest";
 import { z } from "zod";
 import { createTestDatabase } from "../src/__test__/database";
+import { reviewedPublication } from "../src/__test__/publication";
 import {
 	type Database,
 	defineRead,
@@ -231,7 +232,7 @@ type Library = Awaited<ReturnType<typeof prepareLibrary>>;
 /** 발행된 작가 글의 `id`. */
 async function publishedAuthor(cms: Cms, slug: string, name: string): Promise<string> {
 	const author = await cms.monti.entries.create({ collection: "authors", locale: "ko", slug, fields: { name } });
-	await cms.monti.entries.publish({ id: author.id });
+	await cms.monti.entries.publish(reviewedPublication(author));
 	return author.id;
 }
 
@@ -299,8 +300,12 @@ async function editSourceTitle(cms: Cms, post: Post) {
 
 /** 원문과 번역본을 발행하면 언어마다 발행본이 생긴다. */
 async function publishBoth(cms: Cms, post: Post) {
-	const ko = await cms.monti.entries.publish({ id: post.id });
-	const en = await cms.monti.entries.publish({ id: post.id, locale: "en" });
+	const ko = await cms.monti.entries.publish(
+		reviewedPublication(await cms.monti.entries.get({ id: post.id, locale: "ko", draft: true })),
+	);
+	const en = await cms.monti.entries.publish(
+		reviewedPublication(await cms.monti.entries.get({ id: post.id, locale: "en", draft: true })),
+	);
 	expect(ko).toMatchObject({ locale: "ko", slug: "hello", fields: postFields(post.refs, EDITED_TITLE, CAPTION) });
 	expect(en).toMatchObject({ locale: "en", slug: "hello", fields: { title: "Introducing Monti" } });
 	expect(ko.published_at).toBeInstanceOf(Date);
@@ -317,10 +322,18 @@ async function trashAndRestoreCover(cms: Cms, post: Post) {
 	await cms.monti.trash.move({ id: refs.cover });
 	expect((await cms.monti.entries.get({ id })).fields).toEqual({ ...fields, cover: undefined });
 	expect((await cms.monti.entries.get({ id, draft: true })).fields).toEqual(fields);
-	await expect(cms.monti.entries.publish({ id })).rejects.toMatchObject({ code: "BAD_REQUEST" });
+	await expect(
+		cms.monti.entries.publish(reviewedPublication(await cms.monti.entries.get({ id, locale: "ko", draft: true }))),
+	).rejects.toMatchObject({ code: "BAD_REQUEST" });
 	await cms.monti.trash.restore({ id: refs.cover });
 	expect((await cms.monti.entries.get({ id })).fields).toEqual(fields);
-	expect((await cms.monti.entries.publish({ id })).fields).toEqual(fields);
+	expect(
+		(
+			await cms.monti.entries.publish(
+				reviewedPublication(await cms.monti.entries.get({ id, locale: "ko", draft: true })),
+			)
+		).fields,
+	).toEqual(fields);
 }
 
 /** 정리 대기열(`loose_files`)의 키들, 정렬해서. */
@@ -446,7 +459,7 @@ async function seedBeforeChange(stack: Stack) {
 	await entries.create({ collection: "legacy", locale: "ko", fields: { note: "지울 컬렉션의 글" } });
 	const fields = { title: "스키마 진화", code: 42, category: "news", contributors: [author.id] };
 	const post = await entries.create({ collection: "posts", locale: "ko", slug: "evolve", fields });
-	return { published: await entries.publish({ id: post.id }), memberId: member.id };
+	return { published: await entries.publish(reviewedPublication(post)), memberId: member.id };
 }
 
 type Seeded = Awaited<ReturnType<typeof seedBeforeChange>>;
@@ -469,7 +482,13 @@ async function evolveOnDev(dev: Stack, seeded: Seeded) {
 		new_col: "새 열",
 	};
 	await dev.monti.entries.update({ id, fields });
-	expect((await dev.monti.entries.publish({ id })).fields).toEqual(fields);
+	expect(
+		(
+			await dev.monti.entries.publish(
+				reviewedPublication(await dev.monti.entries.get({ id, locale: "ko", draft: true })),
+			)
+		).fields,
+	).toEqual(fields);
 	expect(await schemaInFile(dev.schemaFile)).toEqual(AFTER);
 	expect(await tableExists(dev.db, "legacy")).toBe(false);
 }
@@ -532,7 +551,7 @@ async function useProduction(prod: Stack, memberId: string, existing: Entry) {
 		new_col: "운영 값",
 	};
 	const post = await entries.create({ collection: "posts", locale: "ko", slug: "launch", fields });
-	const published = await entries.publish({ id: post.id });
+	const published = await entries.publish(reviewedPublication(post));
 	expect(published.fields).toEqual(fields);
 	// 순서는 이 시나리오가 보는 것이 아니다.
 	const listed = await entries.list({ collection: "posts" });
@@ -611,7 +630,7 @@ async function writeBundle(tx: WriteClient) {
 		folder_id: folder.id,
 		fields,
 	});
-	const published = await tx.entries.publish({ id: entry.id });
+	const published = await tx.entries.publish(reviewedPublication(entry));
 	const schema = await tx.schema.update(BLOG_WITH_NOTES);
 	return { folder, entry, published, schema };
 }
@@ -850,7 +869,7 @@ async function publishWithAudit(stack: Stack, probe: AuditProbe) {
 		folder_id: folder.id,
 		fields,
 	});
-	const published = await stack.monti.entries.publish({ id: post.id });
+	const published = await stack.monti.entries.publish(reviewedPublication(post));
 	await Promise.all(probe.hooks);
 	// 훅이 통지를 받은 시점에 발행본이 이미 커밋되어 있어 `ctx.monti`로 읽힌다.
 	expect(probe.published).toEqual([published]);

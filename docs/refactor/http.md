@@ -242,6 +242,8 @@ export function createHttpClient<M extends object = Monti>(options?: HttpClientO
 | `<res>.delete` | `DELETE` | `id`가 있으면 `<base>/<res>/<encodeURIComponent(id)>`, 없으면 `<base>/<res>` | 남는 필드가 있으면 JSON 본문, 없으면 본문·`Content-Type` 없이 전송 |
 | `<res>.<action>` | `POST` | `<base>/<res>/<encodeURIComponent(action)>` | 전체 입력(`id` 포함)을 JSON 본문으로 전송 |
 
+`entries.publish`·`entries.unpublish`도 실제 조회한 글·언어의 `id`·`locale`·`expected_updated_at`·`expected_published`를 고유 액션 JSON 본문에 그대로 전달한다. 버전 누락·형식 오류의 `400 BAD_REQUEST` 및 불일치의 `409 CONFLICT`는 HTTP 경계에서 자동 조회·재시도하지 않고 그대로 반환하며, 발행본의 수정 시각 `published_updated_at`은 ISO 문자열 또는 `null`로 직렬화한다.
+
 - **경로 식별자 검증**: `get`·`update`·`delete`에서 문자열 `id`가 `""`·`"."`·`".."`이면 요청을 보내지 않고 `HttpClientError(400, "BAD_REQUEST", ...)`로 거절한다.
 - **쿼리 직렬화 제약 (`GET`)**:
   - `undefined` 속성은 생략하고, 스칼라 `null`은 `"null"`, `boolean`·`number`·`string`은 문자열, 중첩 일반 객체는 `.` 표기, 스칼라 배열은 같은 키 반복으로 직렬화한다.

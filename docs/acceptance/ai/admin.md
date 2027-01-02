@@ -386,7 +386,7 @@
 <details>
 <summary><strong><code>AI-ADM-25</code></strong> 승인이 필요한 도구를 승인하면 서버에 전달해 도구 완료 청크가 도착하는 시점에 해당 리소스 캐시를 한 번 무효화한다</summary>
 
-- **전제**: 첫 `POST /api/ai/run` 응답이 끝나며 `entries_publish` 도구의 `state: "approval-requested"`, `approval: { id: "appr-1" }` 파트가 표시되고, 승인 후속 스트림은 ① `tool-output-available` 청크 전송 전 보류, ② `tool-output-available` 전송 후 스트림을 열어 둔 채 보류, ③ `"발행을 마쳤어요"` 텍스트 전송 후 종료 순서로 제어된다
+- **전제**: 첫 `POST /api/ai/run` 응답이 끝나며 `entries_publish` 도구의 `state: "approval-requested"`, `approval: { id: "appr-1" }`과 명시적 언어·사용자 지정 `published_at`·비교용 `expected_updated_at`·`expected_published: null` 입력을 가진 파트가 표시되고, 승인 후속 스트림은 ① `tool-output-available` 청크 전송 전 보류, ② `tool-output-available` 전송 후 스트림을 열어 둔 채 보류, ③ `"발행을 마쳤어요"` 텍스트 전송 후 종료 순서로 제어된다
 - **행동**: 표시된 승인 상자에서 `승인` 버튼을 누른 뒤 각 단계(① 도구 결과 전, ② `tool-output-available` 직후 스트림 열린 상태, ③ 스트림 종료 후)의 무효화 횟수와 화면 상태를 확인한다
 - **결과**:
   - `AI-ADM-25.1` 승인 전에는 `ToolApprovalCard`가 `pending` 상태로 표시된다
@@ -396,6 +396,8 @@
   - `AI-ADM-25.5` 스트림 완료 후 카드가 승인됨 상태로 접힌다
   - `AI-ADM-25.6` 스트림 완료 후에도 `api.invalidate`는 추가로 호출되지 않는다
   - `AI-ADM-25.7` 후속 응답 `"발행을 마쳤어요"`가 표시된다
+  - `AI-ADM-25.8` 승인 카드에 보호용 `expected_updated_at`·`expected_published` 내부 키나 값이 표시되지 않는다
+  - `AI-ADM-25.9` 승인 카드에 언어 및 사용자가 지정한 `published_at`은 기존 표시 방법으로 나타난다
 
 </details>
 
@@ -415,7 +417,7 @@
 <details>
 <summary><strong><code>AI-ADM-27</code></strong> 한 차례에 승인 요청이 여러 건이면 모두 결정한 뒤에 한꺼번에 서버로 보낸다</summary>
 
-- **전제**: 한 응답에 `entries_publish`(`approval.id: "appr-a"`)와 `revisions_restore`(`approval.id: "appr-b"`) 두 승인 요청이 함께 도착했고, 두 결정을 모두 보낸 후속 응답에서 `revisions_restore`가 `output-available`로 완료된다
+- **전제**: 한 응답에 필수 언어·두 버전 입력이 있는 `entries_publish`(`approval.id: "appr-a"`)와 `revisions_restore`(`approval.id: "appr-b"`) 두 승인 요청이 함께 도착했고, 두 결정을 모두 보낸 후속 응답에서 `revisions_restore`가 `output-available`로 완료된다
 - **행동**: 첫 번째 카드에서 `거절`을 누른 뒤 두 번째 카드에서 `승인`을 누른다
 - **결과**:
   - `AI-ADM-27.1` 첫 번째 카드만 눌렀을 때는 `POST /api/ai/run`이 호출되지 않는다
@@ -528,7 +530,7 @@
 <details>
 <summary><strong><code>AI-ADM-57</code></strong> 승인한 도구가 실행 오류로 끝나고 스트림이 정상 종료하면 캐시를 무효화하지 않는다</summary>
 
-- **전제**: `entries_publish` 승인 상자(`approval.id: "appr-err"`)에서 `승인`을 눌렀을 때 후속 `POST /api/ai/run` 스트림이 `tool-output-error` 청크와 `"발행에 실패했어요"` 텍스트를 보내고 정상 종료한다
+- **전제**: `entries_publish` 승인 상자(`approval.id: "appr-err"`)에서 `승인`을 눌렀을 때 후속 `POST /api/ai/run` 스트림이 검토 버전 불일치로 인한 `tool-output-error` 청크와 `"발행에 실패했어요"` 텍스트를 보내고 정상 종료한다
 - **행동**: 승인 상자에서 `승인` 버튼을 누르고 스트림이 끝날 때까지 기다린다
 - **결과**:
   - `AI-ADM-57.1` 대화에 도구 실행 오류 상태가 표시된다

@@ -11,15 +11,17 @@ import {
 	Trash2,
 	Upload,
 } from "lucide-react";
+import { useState } from "react";
 import type { Entry, Template } from "../../../data/types.ts";
 import { usePublishCopy } from "../../../entities/schema/ui/publish-copy.tsx";
+import { type PublicationReview, publicationReview } from "../../../shared/api/publication-review.ts";
 import { useMessages } from "../../../shared/i18n/i18n.tsx";
 import type { RowStatus } from "../model/rows.ts";
 
 export interface EntryMenuActions {
 	onOpenEntry: (entry: Entry) => void;
-	onPublishEntry: (entry: Entry) => void;
-	onUnpublishEntry: (entry: Entry) => void;
+	onPublishEntry: (review: PublicationReview) => void;
+	onUnpublishEntry: (review: PublicationReview) => void;
 	onDuplicateEntry: (entry: Entry) => void;
 	onMoveEntry: (entry: Entry) => void;
 	onTrashEntry: (entry: Entry) => void;
@@ -56,14 +58,28 @@ export function CanvasContextItems({ collectionLabel, templates, onCreateEntry, 
 	);
 }
 
+/** 메뉴를 여는 때의 언어·두 버전과 발행 가능 상태를 보존한다. 목록이 다시 읽혀도 열린 메뉴의 선택은 바뀌지 않는다. */
+export function usePublicationMenu(entry: Entry, status: RowStatus) {
+	const capture = () => ({ review: publicationReview(entry), status });
+	const [reviewed, setReviewed] = useState(capture);
+	return {
+		...reviewed,
+		onOpenChange: (open: boolean) => {
+			if (open) setReviewed(capture());
+		},
+	};
+}
+
 /** 글 행/타일의 `Menu` 또는 `ContextMenu` 항목. 미번역 글에서는 발행·발행 취소를 숨긴다. */
 export function EntryMenuItems({
 	entry,
+	review,
 	status,
 	kind,
 	actions,
 }: {
 	entry: Entry;
+	review: PublicationReview;
 	status: RowStatus;
 	kind: "menu" | "context";
 	actions: EntryMenuActions;
@@ -81,13 +97,13 @@ export function EntryMenuItems({
 				{m.list.open}
 			</Item>
 			{canPublish ? (
-				<Item onClick={() => actions.onPublishEntry(entry)}>
+				<Item onClick={() => actions.onPublishEntry(review)}>
 					<Icon icon={Upload} size="sm" />
 					{copy.publish}
 				</Item>
 			) : null}
 			{canUnpublish ? (
-				<Item onClick={() => actions.onUnpublishEntry(entry)}>
+				<Item onClick={() => actions.onUnpublishEntry(review)}>
 					<Icon icon={RotateCcw} size="sm" />
 					{copy.unpublish}
 				</Item>
@@ -124,16 +140,18 @@ export function EntryMoreMenu({
 	size?: "xs" | "sm";
 }) {
 	const m = useMessages();
+	const reviewed = usePublicationMenu(entry, status);
 	return (
 		<Menu
 			align="end"
+			onOpenChange={reviewed.onOpenChange}
 			trigger={
 				<Button variant="quiet" size={size} iconOnly aria-label={`${displayTitle} ${m.list.more}`}>
 					<Icon icon={MoreHorizontal} size="sm" />
 				</Button>
 			}
 		>
-			<EntryMenuItems entry={entry} status={status} kind="menu" actions={actions} />
+			<EntryMenuItems entry={entry} review={reviewed.review} status={reviewed.status} kind="menu" actions={actions} />
 		</Menu>
 	);
 }

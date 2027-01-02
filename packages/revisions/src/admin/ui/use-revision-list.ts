@@ -49,7 +49,7 @@ const SYNC_DELAYS = [0, 300, 700, 1500, 3000];
 function publicationOf({ entry, locale }: AdminPluginContext): string | null | undefined {
 	if (!entry) return undefined;
 	return locale !== undefined && entry.locales[locale] === "published"
-		? `${entry.published_at} ${entry.updated_at}`
+		? `${entry.published_at} ${entry.published_updated_at}`
 		: null;
 }
 

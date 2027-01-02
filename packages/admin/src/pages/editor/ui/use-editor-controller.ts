@@ -5,6 +5,7 @@ import { usePluginApi } from "../../../entities/plugin/api/plugin-api.ts";
 import { notifyEditorSessionEnd, notifyEntryCreated } from "../../../entities/plugin/model/entry-created.ts";
 import { usePlugins } from "../../../entities/plugin/ui/plugins-provider.tsx";
 import { usePublishCopy } from "../../../entities/schema/ui/publish-copy.tsx";
+import type { PublicationReview } from "../../../shared/api/publication-review.ts";
 import { errorMessage, useMessages } from "../../../shared/i18n/i18n.tsx";
 import type { EditorDraft } from "../model/editor-model.ts";
 import { isBusy, isNewEntry } from "../model/editor-session.ts";
@@ -56,7 +57,7 @@ export function useEditorController({
 	const m = useMessages();
 	const copy = usePublishCopy();
 	const [version, setVersionState] = useState<"draft" | "published">("draft");
-	const [unpublishConfirmOpen, setUnpublishConfirmOpen] = useState(false);
+	const [unpublishReview, setUnpublishReview] = useState<PublicationReview | null>(null);
 	const [revertConfirmOpen, setRevertConfirmOpen] = useState(false);
 	const [trashConfirmOpen, setTrashConfirmOpen] = useState(false);
 	const isPublishedView = version === "published";
@@ -136,7 +137,7 @@ export function useEditorController({
 		actionPending: busy,
 		leaveOpen: leave.open,
 		leaveNote: leave.unsaved ? m.editor.leaveNote : m.editor.upload.leaveNote,
-		unpublishOpen: unpublishConfirmOpen,
+		unpublishOpen: unpublishReview !== null,
 		revertOpen: revertConfirmOpen,
 		trashOpen: trashConfirmOpen,
 		onConflictOpenChange: (open) => {
@@ -148,11 +149,13 @@ export function useEditorController({
 			if (!open) leave.answer(false);
 		},
 		onConfirmLeave: () => leave.answer(true),
-		onUnpublishOpenChange: setUnpublishConfirmOpen,
+		onUnpublishOpenChange: (open) => {
+			if (!open) setUnpublishReview(null);
+		},
 		onConfirmUnpublish: async () => {
-			if (!(await session?.unpublish())) return;
-			showDraft();
-			setUnpublishConfirmOpen(false);
+			if (!unpublishReview || busy) return;
+			setUnpublishReview(null);
+			if (await session?.unpublish(unpublishReview)) showDraft();
 		},
 		onRevertOpenChange: setRevertConfirmOpen,
 		onConfirmRevert: async () => {
@@ -171,7 +174,9 @@ export function useEditorController({
 		actionPending: busy,
 		onPublish: () => void session?.publish(),
 		onRepublishNow: () => void session?.publish(new Date().toISOString()),
-		onUnpublish: () => setUnpublishConfirmOpen(true),
+		onUnpublish: () => {
+			if (session) setUnpublishReview(session.reviewPublication());
+		},
 		onRequestRevert: () => setRevertConfirmOpen(true),
 		onDuplicate: async () => {
 			const duplicated = await session?.duplicate();

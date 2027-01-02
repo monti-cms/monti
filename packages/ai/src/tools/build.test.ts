@@ -150,7 +150,7 @@ it("AI-TL-2 exclude에 적은 개별 작업과 리소스 전체는 도구 목록
 it("AI-TL-3 최상위가 anyOf·oneOf인 스키마도 모든 공급자가 받는 객체 스키마로 변환한다", async () => {
 	const monti = start();
 
-	const { tools } = buildTools(monti);
+	const { tools, toolApproval } = buildTools(monti);
 
 	const schemas = await inputSchemas(tools);
 	const invalid = Object.entries(schemas)
@@ -162,6 +162,20 @@ it("AI-TL-3 최상위가 anyOf·oneOf인 스키마도 모든 공급자가 받는
 	expect(Object.keys(schemas.entries_get?.properties ?? {})).toEqual(
 		expect.arrayContaining(["collection", "id", "locale", "slug"]),
 	);
+	const names = ["entries_publish", "entries_unpublish"] as const;
+	// AI-TL-3.3
+	expect(names.map((name) => schemas[name].required)).toEqual(
+		names.map(() => expect.arrayContaining(["id", "locale", "expected_updated_at", "expected_published"])),
+	);
+	// AI-TL-3.4
+	expect(names.map((name) => Object(schemas[name].properties).expected_published)).toEqual(
+		names.map(
+			(name) =>
+				Object(monti.spec().find((spec) => spec.name === name.replace("_", "."))?.input.properties).expected_published,
+		),
+	);
+	// AI-TL-3.5
+	expect(names.map((name) => toolApproval[name])).toEqual(["user-approval", "user-approval"]);
 });
 
 it("AI-TL-4 도구 실행 결과에 함수나 순환 참조가 섞여 있어도 안전하게 직렬화해 돌려준다", async () => {

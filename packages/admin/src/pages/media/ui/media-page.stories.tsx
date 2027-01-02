@@ -103,6 +103,7 @@ function makePostEntry(id: string, title: string): Entry {
 		folder_id: null,
 		slug: `post-${id}`,
 		published_at: new Date(BASE_TIME),
+		published_updated_at: new Date(BASE_TIME),
 		created_at: new Date(BASE_TIME),
 		updated_at: new Date(BASE_TIME),
 		locales: { ko: "published" },

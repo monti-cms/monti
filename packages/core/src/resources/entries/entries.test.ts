@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import type { Kysely } from "kysely";
 import { afterEach, beforeEach, expect, it } from "vitest";
 import { createTestDatabase, type TestDatabase } from "../../__test__/database";
+import { reviewedPublication } from "../../__test__/publication";
 import { holdingAfter, overlap } from "../../__test__/race";
 import { between } from "../../__test__/time";
 import { migrate } from "../../db/migrate";
@@ -292,10 +293,10 @@ const THREE_LOCALES: Schema = { ...SCHEMA, locales: ["ko", "en", "ja"] };
 async function seedThreeStates() {
 	const monti = montiOf(THREE_LOCALES);
 	const entry = await monti.entries.create({ collection: TOPICS, locale: "ko", slug: "three" });
-	await monti.entries.addLocale({ id: entry.id, locale: "en" });
+	const en = await monti.entries.addLocale({ id: entry.id, locale: "en" });
 	await monti.entries.addLocale({ id: entry.id, locale: "ja" });
-	await monti.entries.publish({ id: entry.id });
-	await monti.entries.publish({ id: entry.id, locale: "en" });
+	await monti.entries.publish(reviewedPublication(entry));
+	await monti.entries.publish(reviewedPublication(en));
 	await monti.entries.update({ id: entry.id, locale: "en", fields: { name: "고친 이름" } });
 	return { monti, entry };
 }
@@ -304,7 +305,7 @@ async function seedThreeStates() {
 async function publishedTopic(name = "이름") {
 	const monti = montiOf();
 	const created = await monti.entries.create({ collection: TOPICS, locale: "ko", slug: "topic", fields: { name } });
-	await monti.entries.publish({ id: created.id });
+	await monti.entries.publish(reviewedPublication(created));
 	return { monti, draft: await monti.entries.get({ id: created.id, draft: true }) };
 }
 
@@ -377,6 +378,29 @@ async function relsRows(collection: string, entry_id: string, column: string) {
 			position: row.position,
 			id: row[column],
 		}));
+}
+
+/** 검토했다는 테스트 입력. 직접 DB를 준비한 fixture에서 실제 두 행의 시각을 읽는다. */
+async function reviewedSeed(
+	entry: Pick<Entry, "id" | "collection" | "source_locale">,
+	locale = entry.source_locale,
+	observedLocale = locale,
+) {
+	const draft = await dataRow(entry.collection, entry.id, observedLocale, "draft");
+	const published = await dataRow(entry.collection, entry.id, observedLocale, "published");
+	if (draft === undefined) throw new Error("검토할 작업본이 없다");
+	return {
+		id: entry.id,
+		locale,
+		expected_updated_at: (draft.updated_at as Date).toISOString(),
+		expected_published:
+			published === undefined
+				? null
+				: {
+						updated_at: (published.updated_at as Date).toISOString(),
+						published_at: (published.published_at as Date).toISOString(),
+					},
+	};
 }
 
 async function useRows(source_kind: "entry" | "template", source_id: string) {
@@ -478,6 +502,7 @@ it("ENT-CRT-1 필수 정보만으로 빈 초안 작업본을 만들면 슬러그
 		slug: null,
 		fields: {},
 		published_at: null,
+		published_updated_at: null,
 		created_at: expect.any(Date),
 		updated_at: expect.any(Date),
 		locales: expect.any(Object),
@@ -780,7 +805,7 @@ it("ENT-CRT-18 같은 컬렉션과 언어에 같은 슬러그로 글을 동시�
 });
 
 it("ENT-READ-1 기본 단건 조회는 발행된 글의 원문 언어 발행본을 돌려준다", async () => {
-	const { entry, published } = await seedPublishedEntry();
+	const { entry, published } = await seedPublishedEntry({ columns: { title: "Draft", updated_at: dayOf(6) } });
 
 	const output = await montiOf().entries.get({ id: entry.id });
 
@@ -798,6 +823,9 @@ it("ENT-READ-1 기본 단건 조회는 발행된 글의 원문 언어 발행본�
 		fields: { title: "Live" },
 		published_at: PUBLISHED_AT,
 	});
+	const live = await dataRow(POSTS, entry.id, "ko", "published");
+	// ENT-READ-1.3
+	expect([output.updated_at, output.published_updated_at]).toEqual([live?.updated_at, live?.updated_at]);
 });
 
 it("ENT-READ-2 컬렉션·언어·발행 슬러그로 발행본을 단건 조회한다", async () => {
@@ -819,14 +847,36 @@ it("ENT-READ-2 컬렉션·언어·발행 슬러그로 발행본을 단건 조회
 });
 
 it("ENT-READ-3 초안 상태로 단건 조회하면 발행본이 있더라도 작업본을 돌려준다", async () => {
-	const { entry } = await seedPublishedEntry();
+	// 사용자가 만든 필드 키는 내부 발행본 조회 별칭과 겹칠 수 없다.
+	const schema: Schema = {
+		...SCHEMA,
+		collections: {
+			...SCHEMA.collections,
+			[POSTS]: {
+				...SCHEMA.collections[POSTS],
+				fields: {
+					...SCHEMA.collections[POSTS].fields,
+					live_at: { type: "text" },
+					live_updated_at: { type: "text" },
+				},
+			},
+		},
+	};
+	await syncSchemaTables(testDb.db, schema);
+	const fields = { title: "Draft", live_at: "사용자 발행일", live_updated_at: "사용자 수정일" };
+	const { entry } = await seedPublishedEntry({ columns: { ...fields, updated_at: dayOf(6) } });
 
-	const output = await montiOf().entries.get({ id: entry.id, draft: true });
+	const output = await montiOf(schema).entries.get({ id: entry.id, draft: true });
 
 	// ENT-READ-3.1
-	expect(output).toMatchObject({ slug: entry.slug, fields: { title: "Draft" } });
+	expect(output).toMatchObject({ slug: entry.slug, fields });
 	// ENT-READ-3.2
 	expect(output.published_at).toEqual(PUBLISHED_AT);
+	// ENT-READ-3.3
+	expect([output.updated_at, output.published_updated_at]).toEqual([
+		(await dataRow(POSTS, entry.id, "ko", "draft"))?.updated_at,
+		(await dataRow(POSTS, entry.id, "ko", "published"))?.updated_at,
+	]);
 });
 
 it("ENT-READ-4 아직 발행하지 않은 글은 기본 발행본 조회에서 찾을 수 없다", async () => {
@@ -869,6 +919,8 @@ it("ENT-READ-6 조건 없이 목록을 조회하면 활성 글의 발행된 원�
 		fields: { title: "Live" },
 		published_at: PUBLISHED_AT,
 	});
+	// ENT-READ-6.3
+	expect(item.published_updated_at).toEqual((await dataRow(POSTS, both.id, "ko", "published"))?.updated_at);
 });
 
 /** `gallery` 필드가 미디어 `id` 하나를 담는 `<collection>_rels` 행. */
@@ -912,6 +964,13 @@ it("ENT-READ-7 초안 상태로 목록을 조회하면 모든 활성 글의 원�
 	expect(byId.get(unpublished.id)?.published_at).toBeNull();
 	// ENT-READ-7.4
 	expect(orderOf(output)).toEqual([unpublished.id, publishedEntry.id]);
+	// ENT-READ-7.5
+	expect([byId.get(publishedEntry.id)?.updated_at, byId.get(unpublished.id)?.updated_at]).toEqual([dayOf(1), dayOf(2)]);
+	// ENT-READ-7.6
+	expect([byId.get(publishedEntry.id)?.published_updated_at, byId.get(unpublished.id)?.published_updated_at]).toEqual([
+		(await dataRow(POSTS, publishedEntry.id, "ko", "published"))?.updated_at,
+		null,
+	]);
 });
 
 it("ENT-READ-8 컬렉션·언어·폴더를 지정하면 모두 일치하는 해당 폴더 직속 글만 돌려준다", async () => {
@@ -1084,10 +1143,10 @@ it("ENT-READ-18 발행 상태 조건으로 해당 언어 행이 초안·발행�
 	const monti = montiOf();
 	const unpublished = await monti.entries.create({ collection: TOPICS, locale: "ko", slug: "draft" });
 	const kept = await monti.entries.create({ collection: TOPICS, locale: "ko", slug: "kept" });
-	await monti.entries.publish({ id: kept.id });
+	await monti.entries.publish(reviewedPublication(kept));
 	await monti.entries.addLocale({ id: kept.id, locale: "en" });
 	const changed = await monti.entries.create({ collection: TOPICS, locale: "ko", slug: "changed" });
-	await monti.entries.publish({ id: changed.id });
+	await monti.entries.publish(reviewedPublication(changed));
 	await monti.entries.update({ id: changed.id, fields: { name: "고침" } });
 
 	const output = await monti.entries.list({ collection: TOPICS, draft: true, publication: ["draft", "changed"] });
@@ -1321,6 +1380,26 @@ it("ENT-READ-31 원문 대체 옵션으로 특정 언어 목록을 조회하면 
 	const a = await monti.entries.create({ collection: POSTS, locale: "ko", fields: { title: "한국어 A" } });
 	await monti.entries.addLocale({ id: a.id, locale: "en", fields: { title: "Alpha EN" } });
 	const b = await monti.entries.create({ collection: POSTS, locale: "ko", fields: { title: "Beta 원문" } });
+	await seedCopy(POSTS, a.id, "ko", "published", {
+		columns: { title: "한국어 A 공개", updated_at: dayOf(1) },
+		published_at: dayOf(2),
+	});
+	await seedCopy(POSTS, a.id, "en", "published", {
+		columns: { title: "Alpha EN 공개", updated_at: dayOf(3) },
+		published_at: dayOf(4),
+	});
+	for (const [locale, date] of [
+		["ko", dayOf(5)],
+		["en", dayOf(6)],
+	] as const) {
+		await tables
+			.updateTable(`${POSTS}_data`)
+			.set({ updated_at: date })
+			.where("entry_id", "=", a.id)
+			.where("locale", "=", locale)
+			.where("status", "=", "draft")
+			.execute();
+	}
 	const list = (input: { sort?: string; order?: "asc"; search?: string }) =>
 		monti.entries.list({ collection: POSTS, locale: "en", draft: true, fallback: true, ...input });
 
@@ -1343,13 +1422,21 @@ it("ENT-READ-31 원문 대체 옵션으로 특정 언어 목록을 조회하면 
 		{ ids: [b.id], total: 1 },
 		{ ids: [], total: 0 },
 	]);
+	const versions = new Map(
+		all.items.map((entry) => [entry.id, [entry.updated_at, entry.published_updated_at, entry.published_at]]),
+	);
+	// ENT-READ-31.4
+	expect([versions.get(a.id), versions.get(b.id)]).toEqual([
+		[dayOf(6), dayOf(3), dayOf(4)],
+		[b.updated_at, null, null],
+	]);
 });
 
 it("ENT-READ-32 원문 대체 목록 조회에서 미번역 발행 상태 조건으로 해당 언어 번역이 없는 글만 골라 돌려준다", async () => {
 	const monti = montiOf();
 	const live = await monti.entries.create({ collection: TOPICS, locale: "ko", slug: "live" });
 	await monti.entries.addLocale({ id: live.id, locale: "en", slug: "live" });
-	await monti.entries.publish({ id: live.id, locale: "en" });
+	await monti.entries.publish(reviewedPublication(await monti.entries.get({ id: live.id, locale: "en", draft: true })));
 	const drafted = await monti.entries.create({ collection: TOPICS, locale: "ko", slug: "drafted" });
 	await monti.entries.addLocale({ id: drafted.id, locale: "en", slug: "drafted" });
 	const untranslated = await monti.entries.create({ collection: TOPICS, locale: "ko", slug: "untranslated" });
@@ -1388,7 +1475,7 @@ it("ENT-READ-30 공개 발행본 조회에서는 미발행 번역과 수정 중�
 		slug: "secret",
 		fields: { title: "공개 제목" },
 	});
-	await monti.entries.publish({ id: entry.id });
+	await monti.entries.publish(reviewedPublication(entry));
 	await monti.entries.update({ id: entry.id, fields: { title: "비밀 초안" } });
 	await monti.entries.addLocale({ id: entry.id, locale: "ja" });
 
@@ -1454,7 +1541,7 @@ it("ENT-READ-25 컬렉션을 지정하지 않고 특정 컬렉션의 필드로 �
 it("ENT-READ-33 공개 발행본 목록에서 원문 대체를 켜도 미발행 번역 초안은 드러나지 않고 발행된 원문만 대체 반환한다", async () => {
 	const monti = montiOf();
 	const a = await monti.entries.create({ collection: POSTS, locale: "ko", slug: "a", fields: { title: "공개 원문" } });
-	await monti.entries.publish({ id: a.id });
+	await monti.entries.publish(reviewedPublication(a));
 	await monti.entries.addLocale({ id: a.id, locale: "en", slug: "a", fields: { title: "비밀 영어 초안" } });
 	const b = await monti.entries.create({ collection: POSTS, locale: "ko", slug: "b", fields: { title: "비공개" } });
 	await monti.entries.addLocale({ id: b.id, locale: "en", slug: "b", fields: { title: "비밀 영어" } });
@@ -1925,6 +2012,8 @@ it("ENT-UPD-24 마지막 수정 시각이 일치하면 글을 수정하고 수�
 	expect([output.created_at, output.updated_at > draft.updated_at]).toEqual([draft.created_at, true]);
 	// ENT-UPD-24.3
 	expect(output.locales.ko).toBe("changed");
+	// ENT-UPD-24.4
+	expect([output.published_updated_at, output.published_at]).toEqual([draft.published_updated_at, draft.published_at]);
 });
 
 it("ENT-UPD-25 발행된 글의 폴더만 옮겨도 작업본의 수정 시각과 발행 상태는 바뀌지 않는다", async () => {
@@ -2046,9 +2135,10 @@ it("ENT-PUB-1 슬러그와 필수 필드가 채워진 작업본으로 발행본�
 	const columns = { ...FILLED_NOTE, kind: "plain", kind__plain__note: "메모" };
 	const fields = { ...FILLED_NOTE, kind: { option: "plain", fields: { note: "메모" } } };
 	const entry = await seedEntry({ collection: NOTES, slug: "note", columns });
+	const draft = await dataRow(NOTES, entry.id, "ko", "draft");
 	const before = new Date();
 
-	const output = await montiOf().entries.publish({ id: entry.id });
+	const output = await montiOf().entries.publish(await reviewedSeed(entry));
 
 	const after = new Date();
 	// ENT-PUB-1.1
@@ -2063,13 +2153,18 @@ it("ENT-PUB-1 슬러그와 필수 필드가 채워진 작업본으로 발행본�
 		...columns,
 		published_at: output.published_at,
 	});
+	// ENT-PUB-1.3
+	expect(await dataRow(NOTES, entry.id, "ko", "draft")).toEqual(draft);
+	const live = await dataRow(NOTES, entry.id, "ko", "published");
+	// ENT-PUB-1.4
+	expect([output.updated_at, output.published_updated_at]).toEqual([live?.updated_at, live?.updated_at]);
 });
 
 it("ENT-PUB-2 이미 발행된 글을 다시 발행하면 기존 발행 시각을 유지한다", async () => {
 	const entry = await seedEntry({ collection: NOTES, slug: "new", columns: { ...FILLED_NOTE, title: "New" } });
 	await seedCopy(NOTES, entry.id, "ko", "published", { slug: "old", columns: FILLED_NOTE });
 
-	const output = await montiOf().entries.publish({ id: entry.id });
+	const output = await montiOf().entries.publish(await reviewedSeed(entry));
 
 	// ENT-PUB-2.1
 	expect(output).toMatchObject({
@@ -2090,7 +2185,7 @@ it("ENT-PUB-3 발행 시각을 지정해 발행하면 그 시각으로 저장한
 	await seedCopy(NOTES, entry.id, "ko", "published", { slug: "note", columns: FILLED_NOTE });
 	const at = "2026-12-25T10:00:00+09:00";
 
-	const output = await montiOf().entries.publish({ id: entry.id, published_at: at });
+	const output = await montiOf().entries.publish({ ...(await reviewedSeed(entry)), published_at: at });
 
 	// ENT-PUB-3.1
 	expect(output.published_at).toEqual(new Date(at));
@@ -2102,7 +2197,7 @@ it("ENT-PUB-4 슬러그가 비어 있으면 글을 발행할 수 없다", async 
 	const entry = await seedEntry({ collection: NOTES, slug: null, columns: FILLED_NOTE });
 
 	// ENT-PUB-4.1
-	await expect(montiOf().entries.publish({ id: entry.id })).rejects.toMatchObject({ code: "BAD_REQUEST" });
+	await expect(montiOf().entries.publish(await reviewedSeed(entry))).rejects.toMatchObject({ code: "BAD_REQUEST" });
 	// ENT-PUB-4.2
 	expect(await dataRow(NOTES, entry.id, "ko", "published")).toBeUndefined();
 });
@@ -2117,7 +2212,7 @@ it("ENT-PUB-5 필수 필드가 비어 있으면 글을 발행할 수 없다", as
 	const monti = montiOf();
 
 	const codes: (string | null)[] = [];
-	for (const note of notes) codes.push(await codeOf(monti.entries.publish({ id: note.id })));
+	for (const note of notes) codes.push(await codeOf(monti.entries.publish(await reviewedSeed(note))));
 
 	// ENT-PUB-5.1
 	expect(codes).toEqual(["BAD_REQUEST", "BAD_REQUEST", "BAD_REQUEST"]);
@@ -2129,7 +2224,7 @@ it("ENT-PUB-6 선택한 조건부 분기의 필수 하위 필드가 비어 있�
 	const entry = await seedEntry({ collection: NOTES, columns: { ...FILLED_NOTE, kind: "link" } });
 
 	// ENT-PUB-6.1
-	await expect(montiOf().entries.publish({ id: entry.id })).rejects.toMatchObject({ code: "BAD_REQUEST" });
+	await expect(montiOf().entries.publish(await reviewedSeed(entry))).rejects.toMatchObject({ code: "BAD_REQUEST" });
 	// ENT-PUB-6.2
 	expect(await dataRow(NOTES, entry.id, "ko", "published")).toBeUndefined();
 });
@@ -2140,7 +2235,7 @@ it("ENT-PUB-7 같은 슬러그로 이미 발행된 다른 활성 글이 있으�
 	const second = await seedEntry({ collection: NOTES, slug: "old", columns: FILLED_NOTE });
 
 	// ENT-PUB-7.1
-	await expect(montiOf().entries.publish({ id: second.id })).rejects.toMatchObject({ code: "CONFLICT" });
+	await expect(montiOf().entries.publish(await reviewedSeed(second))).rejects.toMatchObject({ code: "CONFLICT" });
 	// ENT-PUB-7.2
 	expect((await dataRows(NOTES)).filter((row) => row.status === "published")).toMatchObject([
 		{ entry_id: first.id, slug: "old" },
@@ -2148,10 +2243,12 @@ it("ENT-PUB-7 같은 슬러그로 이미 발행된 다른 활성 글이 있으�
 });
 
 it("ENT-PUB-8 휴지통에 있는 글은 발행할 수 없다", async () => {
-	const entry = await seedEntry({ collection: NOTES, slug: "note", columns: FILLED_NOTE, trashed: true });
+	const entry = await seedEntry({ collection: NOTES, slug: "note", columns: FILLED_NOTE });
+	const reviewed = reviewedPublication(await montiOf().entries.get({ id: entry.id, locale: "ko", draft: true }));
+	await trashEntry(NOTES, entry.id);
 
 	// ENT-PUB-8.1
-	await expect(montiOf().entries.publish({ id: entry.id })).rejects.toMatchObject({ code: "NOT_FOUND" });
+	await expect(montiOf().entries.publish(reviewed)).rejects.toMatchObject({ code: "NOT_FOUND" });
 	// ENT-PUB-8.2
 	expect(await dataRow(NOTES, entry.id, "ko", "published")).toBeUndefined();
 });
@@ -2161,7 +2258,7 @@ it("ENT-PUB-9 비원문 언어를 지정해 발행하면 그 언어의 발행본
 	const en = { ...FILLED_NOTE, title: "En" };
 	await seedCopy(NOTES, entry.id, "en", "draft", { slug: "en-note", columns: en });
 
-	const output = await montiOf().entries.publish({ id: entry.id, locale: "en" });
+	const output = await montiOf().entries.publish(await reviewedSeed(entry, "en"));
 
 	// ENT-PUB-9.1
 	expect(output).toMatchObject({ locale: "en", source_locale: "ko", slug: "en-note", fields: en });
@@ -2175,7 +2272,7 @@ it("ENT-PUB-10 글에 없는 언어를 지정하면 발행할 수 없다", async
 	const entry = await seedEntry({ collection: NOTES, slug: "note", columns: FILLED_NOTE });
 
 	// ENT-PUB-10.1
-	await expect(montiOf().entries.publish({ id: entry.id, locale: "en" })).rejects.toMatchObject({
+	await expect(montiOf().entries.publish(await reviewedSeed(entry, "en", "ko"))).rejects.toMatchObject({
 		code: "NOT_FOUND",
 	});
 	// ENT-PUB-10.2
@@ -2195,9 +2292,9 @@ it("ENT-PUB-11 참조 필드나 본문이 가리키던 대상이 휴지통에 �
 	await trashMedia(image);
 
 	const codes = [
-		await codeOf(montiOf().entries.publish({ id: optional.id })),
-		await codeOf(montiOf().entries.publish({ id: required.id })),
-		await codeOf(montiOf().entries.publish({ id: post.id })),
+		await codeOf(montiOf().entries.publish(await reviewedSeed(optional))),
+		await codeOf(montiOf().entries.publish(await reviewedSeed(required))),
+		await codeOf(montiOf().entries.publish(await reviewedSeed(post))),
 	];
 
 	// ENT-PUB-11.1
@@ -2236,7 +2333,7 @@ it("ENT-PUB-13 조건부 필드에 스키마에서 사라진 분기가 저장되
 	await syncSchemaTables(testDb.db, WITHOUT_PLAIN);
 
 	// ENT-PUB-13.1
-	await expect(montiOf(WITHOUT_PLAIN).entries.publish({ id: entry.id })).rejects.toMatchObject({
+	await expect(montiOf(WITHOUT_PLAIN).entries.publish(await reviewedSeed(entry))).rejects.toMatchObject({
 		code: "BAD_REQUEST",
 	});
 	// ENT-PUB-13.2
@@ -2247,9 +2344,9 @@ it("ENT-PUB-13 조건부 필드에 스키마에서 사라진 분기가 저장되
 
 it("ENT-PUB-14 발행 뒤 고친 글을 다시 발행하면 바뀜 상태가 발행됨으로 돌아오고 생성 시각을 유지한다", async () => {
 	const { monti, draft } = await publishedTopic();
-	await monti.entries.update({ id: draft.id, fields: { name: "고친 이름" } });
+	const saved = (await monti.entries.update({ id: draft.id, fields: { name: "고친 이름" } })) as Entry;
 
-	const output = await monti.entries.publish({ id: draft.id });
+	const output = await monti.entries.publish(reviewedPublication(saved));
 
 	// ENT-PUB-14.1
 	expect([output.locales.ko, output.created_at]).toEqual(["published", draft.created_at]);
@@ -2263,13 +2360,14 @@ it("ENT-UNPUB-1 발행을 취소하면 발행본만 지우고 작업본과 미�
 	await seedCopy(POSTS, entry.id, "ko", "published", { columns: { cover: media } });
 	const draft = await dataRow(POSTS, entry.id, "ko", "draft");
 
-	const output = await montiOf().entries.unpublish({ id: entry.id });
+	const output = await montiOf().entries.unpublish(await reviewedSeed(entry));
 
 	// ENT-UNPUB-1.1
 	expect(output).toMatchObject({
 		slug: entry.slug,
 		fields: { title: "Draft", cover: media },
 		published_at: null,
+		published_updated_at: null,
 	});
 	// ENT-UNPUB-1.2
 	expect(await dataRow(POSTS, entry.id, "ko", "published")).toBeUndefined();
@@ -2282,7 +2380,7 @@ it("ENT-UNPUB-1 발행을 취소하면 발행본만 지우고 작업본과 미�
 it("ENT-UNPUB-2 이미 미발행 상태인 글도 오류 없이 발행 취소된다", async () => {
 	const entry = await seedEntry({ columns: { title: "Draft" } });
 
-	const output = await montiOf().entries.unpublish({ id: entry.id });
+	const output = await montiOf().entries.unpublish(await reviewedSeed(entry));
 
 	// ENT-UNPUB-2.1
 	expect(output).toMatchObject({
@@ -2290,14 +2388,17 @@ it("ENT-UNPUB-2 이미 미발행 상태인 글도 오류 없이 발행 취소된
 		slug: entry.slug,
 		fields: { title: "Draft" },
 		published_at: null,
+		published_updated_at: null,
 	});
 });
 
 it("ENT-UNPUB-3 휴지통에 있는 글은 발행을 취소할 수 없다", async () => {
-	const { entry, published } = await seedPublishedEntry({ trashed: true });
+	const { entry, published } = await seedPublishedEntry();
+	const reviewed = reviewedPublication(await montiOf().entries.get({ id: entry.id, locale: "ko", draft: true }));
+	await trashEntry(POSTS, entry.id);
 
 	// ENT-UNPUB-3.1
-	await expect(montiOf().entries.unpublish({ id: entry.id })).rejects.toMatchObject({ code: "NOT_FOUND" });
+	await expect(montiOf().entries.unpublish(reviewed)).rejects.toMatchObject({ code: "NOT_FOUND" });
 	// ENT-UNPUB-3.2
 	expect(await dataRow(POSTS, entry.id, "ko", "published")).toMatchObject({
 		slug: published.slug,
@@ -2310,7 +2411,7 @@ it("ENT-UNPUB-4 비원문 언어를 지정해 발행을 취소하면 그 언어�
 	await seedCopy(POSTS, entry.id, "en", "draft");
 	await seedCopy(POSTS, entry.id, "en", "published");
 
-	const output = await montiOf().entries.unpublish({ id: entry.id, locale: "en" });
+	const output = await montiOf().entries.unpublish(await reviewedSeed(entry, "en"));
 
 	// ENT-UNPUB-4.1
 	expect(output).toMatchObject({ locale: "en", published_at: null });
@@ -2324,13 +2425,305 @@ it("ENT-UNPUB-5 글에 없는 언어를 지정하면 발행을 취소할 수 없
 	const { entry } = await seedPublishedEntry();
 
 	// ENT-UNPUB-5.1
-	await expect(montiOf().entries.unpublish({ id: entry.id, locale: "en" })).rejects.toMatchObject({
+	await expect(montiOf().entries.unpublish(await reviewedSeed(entry, "en", "ko"))).rejects.toMatchObject({
 		code: "NOT_FOUND",
 	});
 	// ENT-UNPUB-5.2
 	expect((await dataRows(POSTS, entry.id)).filter((row) => row.status === "published")).toMatchObject([
 		{ locale: "ko" },
 	]);
+});
+
+/** 실제 작업으로 미디어·다건 연결이 있는 글을 준비하고, 필요하면 발행·수정한다. */
+async function guardedPost(published = true, changed = false) {
+	const monti = montiOf();
+	const [first, second] = [await seedMedia(), await seedMedia()];
+	const entry = await monti.entries.create({
+		collection: POSTS,
+		locale: "ko",
+		slug: `guard-${randomUUID()}`,
+		fields: { title: "처음", cover: first, gallery: [first, second] },
+		body: imageDoc(first),
+	});
+	if (published) await monti.entries.publish(reviewedPublication(entry));
+	if (changed)
+		await monti.entries.update({
+			id: entry.id,
+			locale: "ko",
+			fields: { title: "새 작업본", cover: second, gallery: [second] },
+			body: imageDoc(second),
+		});
+	return { monti, entry, first, second };
+}
+
+/** 요청 전후를 비교할 실제 작업본/발행본 및 그 연결·미디어 사용처. */
+async function publicationRows(entry: Entry) {
+	const rows = await dataRows(entry.collection, entry.id);
+	const rels = await tables
+		.selectFrom(`${entry.collection}_rels`)
+		.selectAll()
+		.where("entry_id", "=", entry.id)
+		.where("locale", "=", entry.locale)
+		.orderBy("status")
+		.orderBy("path")
+		.orderBy("position")
+		.execute();
+	return {
+		draft: {
+			row: rows.find((row) => row.locale === entry.locale && row.status === "draft"),
+			rels: rels.filter((row) => row.status === "draft"),
+		},
+		published: {
+			row: rows.find((row) => row.locale === entry.locale && row.status === "published"),
+			rels: rels.filter((row) => row.status === "published"),
+		},
+		uses: await useRows("entry", entry.id),
+	};
+}
+
+/** 검토 뒤 각 경계만 바꾼 상태에서 거절된 호출과 실제 DB 상태, 성공 이벤트를 모은다. */
+async function stalePublicationCases(action: "publish" | "unpublish") {
+	const outcomes = [];
+	for (const change of ["draft", "copy", "date", "first", "removed"] as const) {
+		const { monti, entry, second } = await guardedPost(change !== "first", change === "copy");
+		const reviewed = reviewedPublication(await monti.entries.get({ id: entry.id, locale: entry.locale, draft: true }));
+		if (change === "draft")
+			await monti.entries.update({
+				id: entry.id,
+				locale: entry.locale,
+				fields: { title: "다른 수정", cover: second, gallery: [second] },
+			});
+		else if (change === "removed")
+			await monti.entries.unpublish(
+				reviewedPublication(await monti.entries.get({ id: entry.id, locale: entry.locale, draft: true })),
+			);
+		else
+			await monti.entries.publish({
+				...reviewedPublication(await monti.entries.get({ id: entry.id, locale: entry.locale, draft: true })),
+				...(change === "date" ? { published_at: dayOf(8).toISOString() } : {}),
+			});
+		const before = await publicationRows(entry);
+		await monti.flushEvents();
+		const events: string[] = [];
+		const off = monti.onEvent((event) => {
+			events.push(event.operation);
+		});
+		const code = await codeOf(monti.entries[action](reviewed));
+		await monti.flushEvents();
+		off();
+		outcomes.push({ code, before, after: await publicationRows(entry), events });
+	}
+	return outcomes;
+}
+
+it("ENT-PUB-15 검토한 초안이나 발행본이 바뀌면 지금 보려던 글을 발행할 수 없다", async () => {
+	const results = await stalePublicationCases("publish");
+	// ENT-PUB-15.1
+	expect(results.map((r) => r.code)).toEqual(Array(5).fill("CONFLICT"));
+	// ENT-PUB-15.2
+	expect(results.map((r) => r.after.draft)).toEqual(results.map((r) => r.before.draft));
+	// ENT-PUB-15.3
+	expect(results.map((r) => r.after.published)).toEqual(results.map((r) => r.before.published));
+	// ENT-PUB-15.4
+	expect(results.map((r) => r.after.uses)).toEqual(results.map((r) => r.before.uses));
+	// ENT-PUB-15.5
+	expect(results.flatMap((r) => r.events)).toEqual([]);
+});
+
+it("ENT-UNPUB-6 검토한 작업본이나 발행본이 바뀌면 보아 두었던 글의 발행을 취소하지 못한다", async () => {
+	const results = await stalePublicationCases("unpublish");
+	// ENT-UNPUB-6.1
+	expect(results.map((r) => r.code)).toEqual(Array(5).fill("CONFLICT"));
+	// ENT-UNPUB-6.2
+	expect(results.map((r) => r.after.draft)).toEqual(results.map((r) => r.before.draft));
+	// ENT-UNPUB-6.3
+	expect(results.map((r) => r.after.published)).toEqual(results.map((r) => r.before.published));
+	// ENT-UNPUB-6.4
+	expect(results.map((r) => r.after.uses)).toEqual(results.map((r) => r.before.uses));
+	// ENT-UNPUB-6.5
+	expect(results.flatMap((r) => r.events)).toEqual([]);
+});
+
+/** 필수 입력과 발행쌍 자체의 누락·형식 오류. 나머지 입력은 정확한 검토 값이다. */
+function invalidPublicationInputs(valid: Awaited<ReturnType<typeof reviewedSeed>>) {
+	const { locale: _locale, ...noLocale } = valid;
+	const { expected_updated_at: _draft, ...noDraft } = valid;
+	const { expected_published: _published, ...noPublished } = valid;
+	const date = dayOf(1).toISOString();
+	return [
+		noLocale,
+		{ ...valid, locale: "" },
+		{ ...valid, locale: 1 },
+		noDraft,
+		{ ...valid, expected_updated_at: "not-time" },
+		noPublished,
+		{ ...valid, expected_published: "not-object" },
+		{ ...valid, expected_published: { updated_at: date } },
+		{ ...valid, expected_published: { published_at: date } },
+		{ ...valid, expected_published: { updated_at: "not-time", published_at: date } },
+		{ ...valid, expected_published: { updated_at: date, published_at: "not-time" } },
+	];
+}
+
+async function invalidPublicationCases(action: "publish" | "unpublish") {
+	const { monti, entry } = await guardedPost(action === "unpublish");
+	const valid = reviewedPublication(await monti.entries.get({ id: entry.id, locale: entry.locale, draft: true }));
+	const before = await publicationRows(entry);
+	const results = [];
+	for (const input of invalidPublicationInputs(valid)) {
+		const code = await codeOf(monti.entries[action](input as typeof valid));
+		results.push({ code, rows: await publicationRows(entry) });
+	}
+	return { before, results };
+}
+
+it("ENT-PUB-16 검토한 초안과 발행본의 정보를 빠뜨린 발행 요청은 실행하지 않는다", async () => {
+	const { before, results } = await invalidPublicationCases("publish");
+	// ENT-PUB-16.1
+	expect(results.map((r) => r.code)).toEqual(Array(results.length).fill("BAD_REQUEST"));
+	// ENT-PUB-16.2
+	expect(results.map((r) => r.rows.draft)).toEqual(Array(results.length).fill(before.draft));
+	// ENT-PUB-16.3
+	expect(results.map((r) => r.rows.published)).toEqual(Array(results.length).fill({ row: undefined, rels: [] }));
+});
+
+it("ENT-UNPUB-7 검토한 초안과 발행본의 정보를 빠뜨린 취소 요청은 실행하지 않는다", async () => {
+	const { before, results } = await invalidPublicationCases("unpublish");
+	// ENT-UNPUB-7.1
+	expect(results.map((r) => r.code)).toEqual(Array(results.length).fill("BAD_REQUEST"));
+	// ENT-UNPUB-7.2
+	expect(results.map((r) => r.rows.draft)).toEqual(Array(results.length).fill(before.draft));
+	// ENT-UNPUB-7.3
+	expect(results.map((r) => r.rows.published)).toEqual(Array(results.length).fill(before.published));
+});
+
+it("ENT-PUB-17 다른 편집기의 수정이 먼저 저장되면 예전 검토본으로 발행하지 못한다", async () => {
+	const { monti, entry, first, second } = await guardedPost();
+	const savedByReviewer = (await monti.entries.update({
+		id: entry.id,
+		locale: entry.locale,
+		fields: { title: "내 저장", cover: first, gallery: [first, second] },
+	})) as Entry;
+	const reviewed = reviewedPublication(savedByReviewer);
+	const before = await publicationRows(entry);
+	const savedFields = { title: "다른 편집기의 저장", cover: second, gallery: [second] };
+	const [saved, rejected] = await overlap(
+		db,
+		(hold) =>
+			monti.transaction(async (tx) => {
+				const output = await tx.entries.update({
+					id: entry.id,
+					locale: entry.locale,
+					fields: savedFields,
+					body: imageDoc(second),
+				});
+				await hold();
+				return output as Entry;
+			}),
+		() => monti.entries.publish(reviewed),
+	);
+	const current = await publicationRows(entry);
+	// ENT-PUB-17.1
+	expect([saved.code, rejected.code]).toEqual([null, "CONFLICT"]);
+	// ENT-PUB-17.2
+	expect(current.draft.row).toMatchObject({
+		title: savedFields.title,
+		cover: second,
+		body: imageDoc(second),
+		updated_at: saved.value?.updated_at,
+	});
+	// ENT-PUB-17.3
+	expect(current.published).toEqual(before.published);
+});
+
+it("ENT-PUB-18 미발행 글을 두 곳에서 동시에 처음 발행하면 한 곳의 발행만 반영된다", async () => {
+	const { monti, entry } = await guardedPost(false);
+	const reviewed = reviewedPublication(await monti.entries.get({ id: entry.id, locale: entry.locale, draft: true }));
+	const before = await publicationRows(entry);
+	const [first, second] = await overlap(
+		db,
+		(hold) =>
+			monti.transaction(async (tx) => {
+				const output = await tx.entries.publish(reviewed);
+				await hold();
+				return output;
+			}),
+		() => monti.entries.publish(reviewed),
+	);
+	const current = await publicationRows(entry);
+	// ENT-PUB-18.1
+	expect([first.code, second.code]).toEqual([null, "CONFLICT"]);
+	// ENT-PUB-18.2
+	expect(
+		(await dataRows(entry.collection, entry.id)).filter(
+			(row) => row.locale === entry.locale && row.status === "published",
+		),
+	).toEqual([
+		{
+			...before.draft.row,
+			slug: first.value?.slug,
+			status: "published",
+			published_at: first.value?.published_at,
+			updated_at: first.value?.updated_at,
+		},
+	]);
+	// ENT-PUB-18.3
+	expect(current.draft.row).toEqual(before.draft.row);
+});
+
+it("ENT-UNPUB-8 취소를 준비하는 동안 다른 편집기가 새로운 공개본을 발행하면 그 새 공개본을 내리지 않는다", async () => {
+	const { monti, entry, second } = await guardedPost(true, true);
+	const reviewed = reviewedPublication(await monti.entries.get({ id: entry.id, locale: entry.locale, draft: true }));
+	const before = await publicationRows(entry);
+	const [published, rejected] = await overlap(
+		db,
+		(hold) =>
+			monti.transaction(async (tx) => {
+				const output = await tx.entries.publish(reviewed);
+				await hold();
+				return output;
+			}),
+		() => monti.entries.unpublish(reviewed),
+	);
+	const current = await publicationRows(entry);
+	// ENT-UNPUB-8.1
+	expect([published.code, rejected.code]).toEqual([null, "CONFLICT"]);
+	// ENT-UNPUB-8.2
+	expect(current.draft.row).toEqual(before.draft.row);
+	// ENT-UNPUB-8.3
+	expect(current.published).toEqual({
+		row: {
+			...before.draft.row,
+			status: "published",
+			cover: second,
+			published_at: published.value?.published_at,
+			updated_at: published.value?.updated_at,
+		},
+		rels: before.draft.rels.map((row) => ({ ...row, status: "published" })),
+	});
+});
+
+it("ENT-UNPUB-9 동일한 발행 상태를 검토한 두 곳이 동시에 취소하면 한 취소만 반영된다", async () => {
+	const { monti, entry } = await guardedPost();
+	const reviewed = reviewedPublication(await monti.entries.get({ id: entry.id, locale: entry.locale, draft: true }));
+	const before = await publicationRows(entry);
+	const [first, second] = await overlap(
+		db,
+		(hold) =>
+			monti.transaction(async (tx) => {
+				const output = await tx.entries.unpublish(reviewed);
+				await hold();
+				return output;
+			}),
+		() => monti.entries.unpublish(reviewed),
+	);
+	const current = await publicationRows(entry);
+	// ENT-UNPUB-9.1
+	expect([first.code, second.code]).toEqual([null, "CONFLICT"]);
+	// ENT-UNPUB-9.2
+	expect(current.published.row).toBeUndefined();
+	// ENT-UNPUB-9.3
+	expect(current.draft.row).toEqual(before.draft.row);
 });
 
 // ---- 6. 복제 ----
@@ -2924,9 +3317,10 @@ it("ENT-RLOC-8 번역 언어를 삭제하는 동안 그 언어의 발행이 겹�
 	const entry = await seedTranslatedEntry();
 
 	// `"en"` 발행이 작업본을 읽은 직후 멈춘 동안 `"en"` 삭제가 커밋된다.
+	const reviewed = reviewedPublication(await montiOf().entries.get({ id: entry.id, locale: "en", draft: true }));
 	const [publish, removal] = await overlap(
 		db,
-		(hold) => heldMonti(DRAFT_READ, hold).entries.publish({ id: entry.id, locale: "en" }),
+		(hold) => heldMonti(DRAFT_READ, hold).entries.publish(reviewed),
 		() => montiOf().entries.removeLocale({ id: entry.id, locale: "en" }),
 		{ commits: true },
 	);

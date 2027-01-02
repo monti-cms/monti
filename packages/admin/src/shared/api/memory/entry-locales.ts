@@ -36,6 +36,7 @@ export const addLocale: EntryHandlers["addLocale"] = (state, input) => {
 		fields: input.fields ?? {},
 		body: (input.body as Doc | undefined) ?? emptyBody,
 		published_at: null,
+		published_updated_at: null,
 		created_at: now,
 		updated_at: now,
 	};
@@ -71,7 +72,12 @@ export const setSourceLocale: EntryHandlers["setSourceLocale"] = (state, { id, l
 	// 글 id만 적은 발행본은 이전 원문 언어의 것이므로 그 언어의 키로 옮긴다.
 	const snapshot = snapshotOf(state, entry, previous);
 	const kept =
-		snapshot && newSnapshot({ ...entry, ...snapshot, body: snapshot.body ?? undefined }, snapshot.published_at);
+		snapshot &&
+		newSnapshot(
+			{ ...entry, ...snapshot, body: snapshot.body ?? undefined },
+			snapshot.published_at,
+			snapshot.updated_at,
+		);
 	const next = {
 		...state,
 		entries: replaced(state.entries, id, () => out),

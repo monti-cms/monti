@@ -6,7 +6,7 @@
 |---|---|---|
 | `ai` · `startAi` | `ai(options?)` 플러그인(`migrations`, `keyServices`, `exclude`)을 등록하고 `startAi({ db, monti })`로 시작 시 등록 여부와 `exclude`를 검증한다 | `ai()` 미등록·`exclude` 오타 `BAD_REQUEST` |
 | `conversations.*` | 대화를 생성·목록 조회(최근 갱신순)·상세 조회(`UIMessage[]`)·삭제한다 | 없는·잘못된 ID `NOT_FOUND`, 실행 중 삭제 `CONFLICT` |
-| `run` | 저장형 대화(`conversationId`, `read` 즉시 실행, `write`·`effect` 승인 일시정지/선저장 재개, 미응답 자동 거절, 선택 `keyId`·`model`)와 임시 대화(`messages`, 무저장·서버 CMS 도구 없음)를 표준 `UIMessageChunk` 스트림으로 실행한다 | 없는 대화·없는 `keyId` `NOT_FOUND`, 키·모델 미설정·단독 지정·비-AI 키·없는/중복/누락/빈 `approvals` `BAD_REQUEST`, 이미 응답된 `approvalId`·동시 실행·실행 중 삭제 `CONFLICT`, 스트림·로그 비-`MontiError` 오류 마스킹 |
+| `run` | 저장형 대화(`conversationId`, `read` 즉시 실행, `write`·`effect` 승인 일시정지/선저장 재개, 미응답 자동 거절, 발행·취소 승인 당시의 입력 유지와 낡거나 누락된 버전의 실행 오류 처리, 선택 `keyId`·`model`)와 임시 대화(`messages`, 무저장·서버 CMS 도구 없음)를 표준 `UIMessageChunk` 스트림으로 실행한다 | 없는 대화·없는 `keyId` `NOT_FOUND`, 키·모델 미설정·단독 지정·비-AI 키·없는/중복/누락/빈 `approvals` `BAD_REQUEST`, 이미 응답된 `approvalId`·동시 실행·실행 중 삭제 `CONFLICT`, 스트림·로그 비-`MontiError` 오류 마스킹 |
 
 ---
 
@@ -269,5 +269,34 @@
 - **결과**:
   - `AI-RUN-14.1` 공급자 오류 시 스트림의 `error` 청크와 콘솔 오류 출력 어디에도 저장된 키 원문과 공급자 원본 본문이 들어 있지 않다
   - `AI-RUN-14.2` `read` 도구가 `MontiError`를 던진 경우 스트림의 `tool-output-error` 청크 `errorText`에 해당 `MontiError`의 메시지가 전달된다
+
+</details>
+
+<details>
+<summary><strong><code>AI-RUN-21</code></strong> 발행이나 취소를 승인하기 전에 글이 바뀌면 이전 승인 요청으로 실행할 수 없다</summary>
+
+- **전제**: 실제 Core 글의 작업본·발행본 조회 값을 입력에 담은 `entries_publish` 또는 `entries_unpublish` 도구 호출이 대화에 `approval-requested` 상태로 저장되어 있다. 승인 전에 다른 편집기가 발행본만 변경하거나 작업본을 수정했다.
+- **행동**: 저장된 `approvalId`에 `approved: true`를 보내 `ai.run({ conversationId, approvals })` 스트림을 끝까지 읽는다.
+- **결과**:
+  - `AI-RUN-21.1` Core로 전달되는 도구 입력은 저장된 승인 요청의 `id`·`locale` 및 두 버전 그대로이며 새 버전으로 대체되지 않는다.
+  - `AI-RUN-21.2` `tool-output-error`와 해당 `CONFLICT`의 안전한 오류 메시지가 전달된다.
+  - `AI-RUN-21.3` `conversations.get`의 해당 도구 파트가 `output-error`로 남는다.
+  - `AI-RUN-21.4` 요청 직전의 실제 작업본·발행본이 그대로이다.
+  - `AI-RUN-21.5` 해당 발행·취소 도구를 자동으로 다시 실행하지 않는다.
+
+
+</details>
+
+<details>
+<summary><strong><code>AI-RUN-22</code></strong> 예전 방식으로 저장된 승인 요청에 확인한 글 버전이 없으면 승인해도 실행하지 않는다</summary>
+
+- **전제**: 입력에 명시 언어 또는 두 필수 버전 중 하나 이상이 빠진 과거 `entries_publish` 또는 `entries_unpublish` 도구 호출이 `approval-requested` 상태로 저장되어 있다.
+- **행동**: 그 기존 `approvalId`에 `approved: true`를 보내 스트림을 끝까지 읽는다.
+- **결과**:
+  - `AI-RUN-22.1` 해당 호출에서 버전 입력 오류가 전달된다.
+  - `AI-RUN-22.2` `conversations.get`의 해당 도구 파트는 `output-error` 상태로 남는다.
+  - `AI-RUN-22.3` 실제 작업본과 발행본이 그대로이다.
+  - `AI-RUN-22.4` 누락된 버전을 자동으로 채워 넣지 않는다.
+  - `AI-RUN-22.5` 해당 도구를 자동으로 다시 실행하지 않는다.
 
 </details>

@@ -1,4 +1,4 @@
-import type { CollectionSchema, Schema, WriteContext } from "@monti-cms/core";
+import type { CollectionSchema, Entry, Schema, WriteContext } from "@monti-cms/core";
 import { compareText, parseBundle } from "../schema";
 import type { ExportedCopy, ExportedFolder, ImportResult } from "../types";
 import { type ImportPlan, type PlannedEntry, planImport } from "./plan";
@@ -102,8 +102,18 @@ async function runPublishPhase(ctx: WriteContext, plan: ImportPlan, schema: Sche
 			const loc = entry.locales[locale];
 			if (loc.published === undefined) continue;
 			const pubSource = loc.published.copy ?? loc.draft;
-			await ctx.core.entries.update({ id, locale, ...remappedCopy(colSchema, pubSource, state) });
-			await ctx.core.entries.publish({ id, locale, published_at: loc.published.published_at });
+			const saved = (await ctx.core.entries.update({
+				id,
+				locale,
+				...remappedCopy(colSchema, pubSource, state),
+			})) as Entry;
+			await ctx.core.entries.publish({
+				id,
+				locale,
+				expected_updated_at: saved.updated_at.toISOString(),
+				expected_published: null,
+				published_at: loc.published.published_at,
+			});
 			if (loc.published.copy !== undefined) {
 				await ctx.core.entries.update({ id, locale, slug: null });
 			}

@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import type { Doc, Schema } from "@monti-cms/core";
 import { afterEach, expect, it, vi } from "vitest";
-import { createTestSite, errorCodeOf, type TestSite, uploadAndCreateMedia } from "../__test__/env";
+import { createTestSite, errorCodeOf, publishFixture, type TestSite, uploadAndCreateMedia } from "../__test__/env";
 import { jsonFormat } from "../format/json";
 import { dirSource, dirTarget } from "../store/dir";
 import { memoryStore } from "../store/memory";
@@ -242,10 +242,10 @@ it("TRF-FIL-6 `exportTo`로 내보낸 디렉터리 번들(미디어 바이너리
 		fields: { title: "발행 원문", cover: m1.id },
 		body: imgDoc,
 	});
-	await src.monti.entries.publish({ id: entry.id, locale: "ko", published_at: "2026-12-01T00:00:00.000Z" });
+	await publishFixture(src.monti, { id: entry.id, locale: "ko", published_at: "2026-12-01T00:00:00.000Z" });
 	await src.monti.entries.update({ id: entry.id, locale: "ko", fields: { title: "수정 초안", cover: m1.id } });
 	await src.monti.entries.addLocale({ id: entry.id, locale: "en", slug: "full-rt-en", fields: { title: "EN" } });
-	await src.monti.entries.publish({ id: entry.id, locale: "en", published_at: "2026-12-02T00:00:00.000Z" });
+	await publishFixture(src.monti, { id: entry.id, locale: "en", published_at: "2026-12-02T00:00:00.000Z" });
 
 	await exportTo(src.monti, dirTarget(root));
 	const result = await importFrom(dst.monti, dirSource(root));

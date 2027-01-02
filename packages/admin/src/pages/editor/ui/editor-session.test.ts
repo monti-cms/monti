@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Collection, Entry } from "../../../data/types.ts";
 import { entryQueries } from "../../../entities/entry/api/queries.ts";
 import { type AdminClient, AdminClientError } from "../../../shared/api/client.ts";
+import { publicationReview } from "../../../shared/api/publication-review.ts";
 import { createEditorSession, type EditorSession } from "./editor-session.ts";
 
 const AT = Date.UTC(2026, 11, 10, 9, 0);
@@ -17,6 +18,7 @@ function entry(title: string, at = AT, change: Partial<Entry> = {}): Entry {
 		folder_id: null,
 		slug: "post",
 		published_at: null,
+		published_updated_at: null,
 		created_at: new Date(AT).toISOString(),
 		updated_at: new Date(at).toISOString(),
 		locales: { ko: "draft" },
@@ -500,7 +502,11 @@ describe("글 작업의 요청과 결과", () => {
 
 	it("발행은 준 시각만 보내고, 끝나면 받은 글로 상태를 바꿔 알리며 줄을 비운다", async () => {
 		const { session, handlers, invalidate, sent, answer } = scene();
-		const live = entry("가", AT + 1, { locales: { ko: "published" } });
+		const live = entry("가", AT + 1, {
+			locales: { ko: "published" },
+			published_at: new Date(AT + 1).toISOString(),
+			published_updated_at: new Date(AT + 1).toISOString(),
+		});
 		void session.publish();
 		await settle();
 		expect(session.getState().tasks).toEqual(["publish"]);
@@ -510,8 +516,8 @@ describe("글 작업의 요청과 결과", () => {
 		await answer("publish", { value: live });
 		await answer("get", { value: live });
 		expect(sent("publish").map(({ input }) => input)).toEqual([
-			DRAFT,
-			{ ...DRAFT, published_at: "2026-12-01T00:00:00.000Z" },
+			publicationReview(entry("가")),
+			{ ...publicationReview(live), published_at: "2026-12-01T00:00:00.000Z" },
 		]);
 		expect([session.getState().entry, session.getState().tasks]).toEqual([live, []]);
 		expect([kindsOf(handlers), invalidate.mock.calls.length]).toEqual([["published", "published"], 2]);
@@ -597,7 +603,11 @@ describe("글 작업의 요청과 결과", () => {
 		const down = entry("가", AT + 1);
 		const done = session.unpublish();
 		await answer("unpublish", { value: down });
-		expect([await done, sent("unpublish")[0]?.input, session.getState().entry]).toEqual([true, DRAFT, down]);
+		expect([await done, sent("unpublish")[0]?.input, session.getState().entry]).toEqual([
+			true,
+			publicationReview(entry("가")),
+			down,
+		]);
 		expect([kindsOf(handlers), invalidate.mock.calls.length]).toEqual([["unpublished"], 1]);
 	});
 

@@ -3,7 +3,6 @@ import type { ReactNode } from "react";
 import type { Entry, Folder } from "../../../data/types.ts";
 import { moveRequest } from "../../../entities/folder/model/mixed-selection.ts";
 import { LoadMoreItems } from "../../../entities/folder/ui/load-more-items.tsx";
-import { useMixedSelection } from "../../../entities/folder/ui/use-mixed-selection.ts";
 import { StatusBarScope, useStatusBarFloatingBar } from "../../../entities/plugin/ui/status-bar-scope.tsx";
 import { PublishCopyScope, usePublishCopy } from "../../../entities/schema/ui/publish-copy.tsx";
 import { useMessages } from "../../../shared/i18n/i18n.tsx";
@@ -16,7 +15,7 @@ import { BulkContextMenuProvider } from "../../../shared/ui/bulk-context-menu.ts
 import { DataTableActiveFilters } from "../../../shared/ui/data-table.tsx";
 import { ScopeScroll } from "../../../shared/ui/scope-scroll.tsx";
 import type { ListSearch } from "../model/query.ts";
-import { publishableIds, resolveRowStatus, unpublishableIds } from "../model/rows.ts";
+import { resolveRowStatus } from "../model/rows.ts";
 import { ListBulkBar, ListBulkContextMenu, ListStatusBar } from "./list-bars.tsx";
 import { buildActiveFilterChips } from "./list-column-controls.tsx";
 import { ListDndProvider } from "./list-dnd.tsx";
@@ -30,6 +29,7 @@ import { type UseListActionsInput, useListActions } from "./use-list-actions.ts"
 import { useListData } from "./use-list-data.ts";
 import { useListScopeGuards } from "./use-list-guards.ts";
 import { useListState } from "./use-list-state.ts";
+import { useReviewedSelection } from "./use-reviewed-selection.ts";
 
 export interface OpenEntryRequest {
 	id: string;
@@ -88,17 +88,19 @@ function ListPageBody({
 	const state = useListState({ collection, search, onSearchChange });
 	const data = useListData({ collection, place: state.place, savedCols: state.savedCols });
 	const { filters } = data;
-	const selection = useMixedSelection({
-		scope: data.selectionScope,
-		folders: data.folderListing.folders,
-		items: data.entries,
-		transitioning: data.isTransitioning,
-	});
+	const selection = useReviewedSelection(
+		{
+			scope: data.selectionScope,
+			folders: data.folderListing.folders,
+			items: data.entries,
+			transitioning: data.isTransitioning,
+		},
+		data.locale,
+	);
 	const { selectedIds, selected } = selection;
 	const actions = useListActions({
 		collection,
 		folderId: data.currentFolderId,
-		selectedLocale: data.locale,
 		...writes,
 		onClearSelection: selection.clear,
 		onDeselect: selection.deselect,
@@ -151,15 +153,14 @@ function ListPageBody({
 		onTrashEntry: actions.requestTrashEntry,
 	});
 
-	const publishIds = publishableIds(data.entries, selectedIds, data.locale);
-	const unpublishIds = unpublishableIds(data.entries, selectedIds, data.locale);
+	const { publishReviews, unpublishReviews } = selection;
 	const bulkContextMenu =
 		selectedIds.size > 1 ? (
 			<ListBulkContextMenu
 				count={selectedIds.size}
 				pending={actions.pending}
-				publishIds={publishIds}
-				unpublishIds={unpublishIds}
+				publishReviews={publishReviews}
+				unpublishReviews={unpublishReviews}
 				onBulkMove={() => actions.openMoveSelection(selected)}
 				onBulkPublish={actions.bulkPublish}
 				onBulkUnpublish={actions.bulkUnpublish}
@@ -191,8 +192,8 @@ function ListPageBody({
 					<ListBulkBar
 						count={selectedIds.size}
 						pending={actions.pending}
-						publishIds={publishIds}
-						unpublishIds={unpublishIds}
+						publishReviews={publishReviews}
+						unpublishReviews={unpublishReviews}
 						onClear={selection.clear}
 						onBulkMove={() => actions.openMoveSelection(selected)}
 						onBulkPublish={actions.bulkPublish}

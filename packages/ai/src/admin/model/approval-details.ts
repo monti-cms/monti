@@ -30,7 +30,17 @@ const MAX_VALUE = 120;
 export const MAX_ROWS = 4;
 const UUID = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 /** 대상 이름으로 이미 보였거나, 사람이 판단할 때 쓰지 않는 입력. */
-const HIDDEN = new Set(["collection", "scope", "fields", "body", "folder_id", "all", "before", "expected_updated_at"]);
+const HIDDEN = new Set([
+	"collection",
+	"scope",
+	"fields",
+	"body",
+	"folder_id",
+	"all",
+	"before",
+	"expected_updated_at",
+	"expected_published",
+]);
 
 const isRecord = (value: unknown): value is Input =>
 	typeof value === "object" && value !== null && !Array.isArray(value);

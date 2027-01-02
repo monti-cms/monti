@@ -1,5 +1,6 @@
 import { useCallback, useMemo, useState } from "react";
 import type { Doc } from "../../../data/types.ts";
+import type { PublicationReview } from "../../../shared/api/publication-review.ts";
 import { canonicalEqual } from "../../../shared/lib/canonical-equal.ts";
 import { useSiteBlocks } from "../../../shared/lib/site-blocks.ts";
 import { collectBodyDiagnostics, type MarkDiagnostic } from "../model/body-diagnostics.ts";
@@ -20,6 +21,7 @@ interface PublishQuestion {
 	warnings: readonly MarkDiagnostic[];
 	seen: Seen;
 	publishedAt?: string;
+	review: PublicationReview;
 }
 
 interface UsePublishCheckInput {
@@ -63,7 +65,8 @@ export function usePublishCheck({ ctrl, translation }: UsePublishCheckInput) {
 	};
 
 	/** `accepted`(확인하고 넘어간 본문)가 있으면 그때와 같은 본문은 다시 묻지 않는다. */
-	const publish = (publishedAt?: string, accepted?: Seen) => {
+	const publish = (publishedAt?: string, accepted?: Seen, review = session?.reviewPublication()) => {
+		if (!session || !review) return;
 		let passed = accepted;
 		const passes = () => {
 			const seen = now();
@@ -71,14 +74,18 @@ export function usePublishCheck({ ctrl, translation }: UsePublishCheckInput) {
 			const warnings = find(seen).filter(({ warnsOnPublish }) => warnsOnPublish);
 			passed = seen;
 			if (warnings.length === 0) return true;
-			setQuestion({ warnings, seen, publishedAt });
+			setQuestion({ warnings, seen, publishedAt, review });
 			setOpen(true);
 			return false;
 		};
-		void session?.publish(publishedAt, {
-			prepare: () => translation.waitForStatus(),
-			atTurn: passes,
-		});
+		void session?.publish(
+			publishedAt,
+			{
+				prepare: () => translation.waitForStatus(),
+				atTurn: passes,
+			},
+			review,
+		);
 	};
 
 	return {
@@ -93,7 +100,7 @@ export function usePublishCheck({ ctrl, translation }: UsePublishCheckInput) {
 			warnings: question?.warnings ?? [],
 			onConfirm: () => {
 				setOpen(false);
-				if (question) publish(question.publishedAt, question.seen);
+				if (question) publish(question.publishedAt, question.seen, question.review);
 			},
 			/** 발행하지 않고 첫 문제 블록으로 간다. */
 			onBack: () => {

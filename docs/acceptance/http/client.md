@@ -6,7 +6,7 @@
 |---|---|---|
 | 요청 매핑과 직렬화 (`request`) | `list`·`get`·`create`·`update`·`delete`, 고유 액션(`<action>`), `dryRun`을 REST 메서드·경로(`/:id`)·쿼리·JSON 본문으로 바꿔 요청한다. 실수로 `await client`나 `JSON.stringify(client.entries)`를 해도 요청을 보내지 않는다 | 빈 `id`·`.`·`..`, 서버가 복원 못 하는 쿼리 배열(빈 배열·`null`/객체/중첩 배열), `.` 포함 키·`dryRun` 키·금지 키(`__proto__` 등)·순환 참조, JSON으로 못 만드는 본문 시 요청 전 `BAD_REQUEST` |
 | 옵션과 응답 처리 (`client`) | `baseUrl` 정리, 쿠키 전송 설정(기본 `"same-origin"`), 기본·호출별 헤더 병합, 동시 요청 격리, JSON 성공 응답과 빈 응답(`204`) 처리, 서버 오류 JSON의 `HttpClientError` 변환을 수행한다 | `?`·`#`가 붙은 `baseUrl` 생성 거절, 취소·네트워크 오류 그대로 전파(재시도 없음), 비표준·HTML 오류의 상태별 코드 변환(원문·비밀번호 비노출), 깨진 `200` JSON 시 `INVALID_RESPONSE` |
-| 서버 핸들러 종단간 연결 (`integration`) | 실제 `createHttpHandler(monti)`에 메모리 `fetch`로 연결해 쿠키 로그인·로그아웃, 중첩 필터 목록, `dryRun` 수정, 플러그인 고유 액션, 서버 도메인 오류 전달을 검증한다 | 미인증 `401`, 중복 슬러그 `409` 등 서버 오류가 같은 상태와 코드의 `HttpClientError`로 전달 |
+| 서버 핸들러 종단간 연결 (`integration`) | 실제 `createHttpHandler(monti)`에 메모리 `fetch`로 연결해 쿠키 로그인·로그아웃, 중첩 필터 목록, `dryRun` 수정, 플러그인 고유 액션, 서버 도메인 오류 전달을 검증한다 | 미인증 `401`, 중복 슬러그 `409` 등 서버 오류가 같은 상태와 코드의 `HttpClientError`로 전달, 발행·취소의 검토 버전 누락/형식 오류 `400 BAD_REQUEST` 및 불일치 `409 CONFLICT` 그대로 전달 |
 
 > **공통 계약**: `client/`가 `@monti-cms/core` 런타임 값·`routing/`·`handler/`를 import하지 않는 규칙은 `.dependency-cruiser.cjs`로 자동 검증한다. 실패 시 클라이언트는 요청을 자동으로 다시 보내지 않는다.
 
@@ -135,12 +135,12 @@
 <summary><strong><code>HTTP-CLI-10</code></strong> 발행(<code>publish</code>) 같은 고유 액션은 입력에 <code>id</code>가 있어도 <code>POST /api/&lt;리소스&gt;/&lt;액션&gt;</code> 본문으로 보낸다</summary>
 
 - **전제**: 요청을 기록하고 `200` JSON 응답을 돌려주는 커스텀 `fetch`로 `createHttpClient()`를 만들었다
-- **행동**: `{ id: "entry-1", locale: "ko" }`로 `entries.publish`를 호출한다
+- **행동**: `{ id: "entry-1", locale: "ko", expected_updated_at: "2026-12-01T00:00:00.000Z", expected_published: null }`로 `entries.publish`를 호출한다
 - **결과**:
   - `HTTP-CLI-10.1` 요청 메서드가 `"POST"`이다
   - `HTTP-CLI-10.2` 요청 URL이 `"/api/entries/publish"`이다
   - `HTTP-CLI-10.3` `content-type` 헤더가 `"application/json"`이다
-  - `HTTP-CLI-10.4` 요청 본문 JSON이 `{ id: "entry-1", locale: "ko" }`이다
+  - `HTTP-CLI-10.4` 요청 본문 JSON이 `{ id: "entry-1", locale: "ko", expected_updated_at: "2026-12-01T00:00:00.000Z", expected_published: null }`이다
 
 </details>
 
@@ -426,5 +426,18 @@
 - **행동**: 같은 컬렉션과 언어에 슬러그 `"hello"`로 `entries.create`를 호출한다
 - **결과**:
   - `HTTP-CLI-33.1` `status`가 `409`이고 `code`가 `"CONFLICT"`인 `HttpClientError`로 거절된다
+
+</details>
+
+<details>
+<summary><strong><code>HTTP-CLI-36</code></strong> HTTP 클라이언트도 조회했던 공개본의 버전이 바뀌면 취소할 수 없다</summary>
+
+- **전제**: 로그인된 메모리 `fetch`와 실제 PostgreSQL `startMonti`+`createHttpHandler`를 연결했다. 클라이언트가 `entries.get({ id, locale, draft: true })`로 발행 글을 조회한 뒤 다른 편집기가 발행일만 변경했다.
+- **행동**: 첫 조회의 `updated_at`·`published_updated_at`·`published_at`으로 구성한 입력으로 클라이언트의 `entries.unpublish`를 호출한다.
+- **결과**:
+  - `HTTP-CLI-36.1` `POST /api/entries/unpublish` JSON 본문에 최초 조회한 ISO 8601 버전과 명시적 `id`·`locale`가 그대로 전달된다.
+  - `HTTP-CLI-36.2` `HttpClientError`의 `status`는 `409`, `code`는 `CONFLICT`이다.
+  - `HTTP-CLI-36.3` 취소 재시도 요청이 없다.
+  - `HTTP-CLI-36.4` 실제 DB의 최신 발행본과 작업본이 그대로이다.
 
 </details>

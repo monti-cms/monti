@@ -59,6 +59,7 @@ monti <command> [options]
 1. **JSON 표준 입력 (`--input`)**:
    - `--input '{"collection":"posts"}'` 또는 `--input -`(`stdin`에서 JSON 읽기)로 모든 Operation 입력(union `anyOf`, `null`, 중첩 객체 `fields`·`body`, 배열 등)을 그대로 전달한다.
 2. **단순 스칼라 플래그 (`--<key> <value>`)**:
+   - `entries.publish`·`entries.unpublish`는 검토한 해당 언어의 작업본과 발행본 버전을 필수로 받는다. 객체 또는 `null`인 `expected_published`를 포함한 JSON은 `--input`으로 전달하며 CLI는 비교 버전을 자동 조회·채우거나 충돌 시 재시도하지 않는다.
    - `--input`을 쓰지 않을 때, 해당 속성이 허용하는 스칼라 타입(`string`, `number`, `integer`, `boolean`)에 맞춰 변환해 전달한다(`body`·`fields` 같은 객체/배열이나 `string | null`의 `null`은 `--input` 사용).
    - `--input`과 개별 `--<key>` 플래그를 동시에 주면 모호함을 막기 위해 종료 코드 `2`로 거절한다.
 3. **민감 입력 보호 (비밀값 가리기)**:

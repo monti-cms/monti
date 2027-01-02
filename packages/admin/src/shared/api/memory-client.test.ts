@@ -7,6 +7,7 @@ import { fixturesOf } from "../../fixtures/scenarios.ts";
 import { adminCallOf, observeAdminCall } from "./call.ts";
 import { type AdminClient, AdminClientError } from "./client.ts";
 import { createMemoryClient } from "./memory-client.ts";
+import { publicationReview } from "./publication-review.ts";
 
 const posts = () => fixturesOf("default").entries.filter((entry) => entry.collection === "posts");
 
@@ -27,6 +28,9 @@ async function codeOf(call: Promise<unknown>): Promise<string> {
 	}
 	return "성공";
 }
+
+const reviewed = async (client: AdminClient, id: string, locale?: string) =>
+	publicationReview(await client.entries.get({ id, locale, draft: true }));
 
 afterEach(() => {
 	vi.useRealTimers();
@@ -93,7 +97,7 @@ describe("응답 지연과 일부러 낸 오류", () => {
 	it("failOn에 오류 객체를 주면 그 오류를 그대로 던진다", async () => {
 		const error = new AdminClientError("BAD_REQUEST", "필수 필드가 비었다", { path: "fields.title" });
 		const client = createMemoryClient({ failOn: { "entries.publish": error } });
-		await expect(client.entries.publish({ id: aPost().id })).rejects.toBe(error);
+		await expect(client.entries.publish(await reviewed(client, aPost().id))).rejects.toBe(error);
 	});
 
 	it("failOn에 함수를 주면 입력과 호출 순서에 따라 선택적으로 실패한다", async () => {
@@ -222,10 +226,13 @@ describe("글", () => {
 	it("발행하면 그 언어가 발행 상태가 되고, 발행을 내리면 초안이 된다", async () => {
 		const client = createMemoryClient();
 		const post = aPost();
-		const published = await client.entries.publish({ id: post.id, published_at: "2026-12-01T00:00:00.000Z" });
+		const published = await client.entries.publish({
+			...(await reviewed(client, post.id)),
+			published_at: "2026-12-01T00:00:00.000Z",
+		});
 		expect(published.locales[post.source_locale]).toBe("published");
 		expect(published.published_at).toBe("2026-12-01T00:00:00.000Z");
-		const drafted = await client.entries.unpublish({ id: post.id });
+		const drafted = await client.entries.unpublish(await reviewed(client, post.id));
 		expect(drafted).toMatchObject({ published_at: null, locales: { [post.source_locale]: "draft" } });
 	});
 
@@ -255,11 +262,11 @@ describe("글", () => {
 		const client = createMemoryClient();
 		const noSlug = posts().find((entry) => entry.slug === null);
 		if (noSlug === undefined) throw new Error("기본 시나리오에 슬러그 없는 글이 있어야 한다");
-		expect(await codeOf(client.entries.publish({ id: noSlug.id }))).toBe("BAD_REQUEST");
+		expect(await codeOf(client.entries.publish(await reviewed(client, noSlug.id)))).toBe("BAD_REQUEST");
 		expect((await client.entries.get({ id: noSlug.id })).locales).toEqual(noSlug.locales);
 		const post = aPost();
 		await client.entries.update({ id: post.id, fields: { ...post.fields, title: "" } });
-		expect(await codeOf(client.entries.publish({ id: post.id }))).toBe("BAD_REQUEST");
+		expect(await codeOf(client.entries.publish(await reviewed(client, post.id)))).toBe("BAD_REQUEST");
 	});
 
 	it("고른 분기의 필수 하위 필드가 비거나 분기가 스키마에 없으면 발행을 거절한다", async () => {
@@ -274,11 +281,11 @@ describe("글", () => {
 		const withSource = (source: unknown) =>
 			client.entries.update({ id: post.id, fields: { ...post.fields, source } as Record<string, unknown> });
 		await withSource({ option: "link", fields: { url: "" } });
-		expect(await codeOf(client.entries.publish({ id: post.id }))).toBe("BAD_REQUEST");
+		expect(await codeOf(client.entries.publish(await reviewed(client, post.id)))).toBe("BAD_REQUEST");
 		await withSource({ option: "사라짐", fields: {} });
-		expect(await codeOf(client.entries.publish({ id: post.id }))).toBe("BAD_REQUEST");
+		expect(await codeOf(client.entries.publish(await reviewed(client, post.id)))).toBe("BAD_REQUEST");
 		await withSource({ option: "link", fields: { url: "https://monti.dev" } });
-		expect((await client.entries.publish({ id: post.id })).locales.ko).toBe("published");
+		expect((await client.entries.publish(await reviewed(client, post.id))).locales.ko).toBe("published");
 	});
 
 	it("필드나 본문이 휴지통에 있는 대상을 가리키면 발행을 거절하고, 되살리면 발행한다", async () => {
@@ -288,10 +295,10 @@ describe("글", () => {
 		const bodyImage = post.body?.blocks.find((block) => block.type === "image")?.attrs?.mediaId;
 		for (const id of [tag, String(post.fields.cover), String(bodyImage)]) {
 			await client.trash.move({ id });
-			expect(await codeOf(client.entries.publish({ id: post.id }))).toBe("BAD_REQUEST");
+			expect(await codeOf(client.entries.publish(await reviewed(client, post.id)))).toBe("BAD_REQUEST");
 			await client.trash.restore({ id });
 		}
-		expect((await client.entries.publish({ id: post.id })).locales.ko).toBe("published");
+		expect((await client.entries.publish(await reviewed(client, post.id))).locales.ko).toBe("published");
 	});
 
 	it("다른 글이 이미 발행한 주소로는 발행하지 못한다", async () => {
@@ -301,9 +308,9 @@ describe("글", () => {
 		// 발행본은 옛 주소 그대로이고 작업본만 새 주소다.
 		await client.entries.update({ id: live.id, slug: "moved-away" });
 		await client.entries.update({ id: aPost().id, slug: live.slug });
-		expect(await codeOf(client.entries.publish({ id: aPost().id }))).toBe("CONFLICT");
-		await client.entries.unpublish({ id: live.id });
-		expect((await client.entries.publish({ id: aPost().id })).slug).toBe(live.slug);
+		expect(await codeOf(client.entries.publish(await reviewed(client, aPost().id)))).toBe("CONFLICT");
+		await client.entries.unpublish(await reviewed(client, live.id));
+		expect((await client.entries.publish(await reviewed(client, aPost().id))).slug).toBe(live.slug);
 	});
 
 	it("복제한 글은 원문 언어만 있는 새 초안이고, 겹치지 않는 `-copy` 주소를 받는다", async () => {
@@ -927,11 +934,14 @@ describe("언어마다의 작업본", () => {
 describe("언어마다의 발행본", () => {
 	it("한 언어를 발행하고 내려도 다른 언어의 발행본과 발행 시각은 그대로다", async () => {
 		const { client, id, live, draft } = await translatedPost();
-		await client.entries.publish({ id, published_at: "2026-12-01T00:00:00.000Z" });
+		await client.entries.publish({ ...(await reviewed(client, id)), published_at: "2026-12-01T00:00:00.000Z" });
 		await client.entries.update({ id, fields: { title: "발행 뒤 고친 원문" } });
 		const ko = await live("ko");
 		expect(ko.fields.title).toBe("한국어 제목");
-		const en = await client.entries.publish({ id, locale: "en", published_at: "2026-12-05T00:00:00.000Z" });
+		const en = await client.entries.publish({
+			...(await reviewed(client, id, "en")),
+			published_at: "2026-12-05T00:00:00.000Z",
+		});
 		expect(en).toMatchObject({
 			locale: "en",
 			slug: "english",
@@ -941,7 +951,7 @@ describe("언어마다의 발행본", () => {
 		await client.entries.update({ id, locale: "en", fields: { title: "Edited" } });
 		expect((await live("en")).fields.title).toBe("English title");
 		expect((await draft("en")).locales).toMatchObject({ ko: "changed", en: "changed" });
-		await client.entries.unpublish({ id, locale: "en" });
+		await client.entries.unpublish(await reviewed(client, id, "en"));
 		expect(await codeOf(live("en"))).toBe("NOT_FOUND");
 		expect((await draft("en")).published_at).toBeNull();
 		expect(await live("ko")).toMatchObject({ slug: ko.slug, fields: ko.fields, published_at: ko.published_at });
@@ -954,9 +964,9 @@ describe("언어마다의 발행본", () => {
 		const live = (locale: string) => client.entries.get({ id: post.id, locale, draft: false });
 		const locale = Object.hasOwn(post.locales, "en") ? "ja" : "en";
 		await client.entries.addLocale({ id: post.id, locale, slug: "other", fields: { title: "Other" } });
-		await client.entries.publish({ id: post.id, locale });
+		await client.entries.publish(await reviewed(client, post.id, locale));
 		expect((await live(locale)).fields).toEqual({ title: "Other" });
-		await client.entries.unpublish({ id: post.id, locale });
+		await client.entries.unpublish(await reviewed(client, post.id, locale));
 		expect((await live("ko")).body).toEqual(snapshot?.body);
 		await client.entries.setSourceLocale({ id: post.id, locale });
 		expect((await live("ko")).body).toEqual(snapshot?.body);
@@ -965,15 +975,76 @@ describe("언어마다의 발행본", () => {
 
 	it("발행 전 검사는 발행할 언어의 값과 그 언어에서 발행된 주소로 한다", async () => {
 		const { client, id } = await translatedPost();
-		expect(await codeOf(client.entries.publish({ id, locale: "ja" }))).toBe("BAD_REQUEST");
-		await client.entries.publish({ id, locale: "en" });
+		expect(await codeOf(client.entries.publish(await reviewed(client, id, "ja")))).toBe("BAD_REQUEST");
+		await client.entries.publish(await reviewed(client, id, "en"));
 		await client.entries.update({ id, locale: "en", slug: "moved" });
 		const fields = { title: "다른 글" };
 		const other = await client.entries.create({ collection: "posts", locale: "ko", slug: "english", fields });
-		expect((await client.entries.publish({ id: other.id })).locales.ko).toBe("published");
+		expect((await client.entries.publish(await reviewed(client, other.id))).locales.ko).toBe("published");
 		await client.entries.addLocale({ id: other.id, locale: "en", fields });
-		expect(await codeOf(client.entries.publish({ id: other.id, locale: "en" }))).toBe("CONFLICT");
+		expect(await codeOf(client.entries.publish(await reviewed(client, other.id, "en")))).toBe("CONFLICT");
 	});
+});
+
+it("ADM-API-43 발행과 발행 취소의 메모리 대역도 실제 글과 같은 버전 확인을 한다", async () => {
+	const { client, id, draft, live } = await translatedPost();
+	const review = await reviewed(client, id, "en");
+	const first = await client.entries.publish({ ...review, published_at: "2026-12-01T00:00:00.000Z" });
+	const published = await draft("en");
+	const down = await client.entries.unpublish(publicationReview(published));
+	// ADM-API-43.1
+	expect({ first, published, down, ko: await draft("ko"), enPublicAfter: await codeOf(live("en")) }).toMatchObject({
+		first: { locale: "en", updated_at: review.expected_updated_at, published_updated_at: review.expected_updated_at },
+		published: {
+			updated_at: review.expected_updated_at,
+			published_updated_at: review.expected_updated_at,
+			published_at: "2026-12-01T00:00:00.000Z",
+		},
+		down: { updated_at: review.expected_updated_at, published_updated_at: null, published_at: null },
+		ko: { locale: "ko", published_at: null, published_updated_at: null },
+		enPublicAfter: "NOT_FOUND",
+	});
+	await client.entries.publish(publicationReview(down));
+	const active = await reviewed(client, id, "en");
+	const { expected_published: publicVersion } = active;
+	if (!publicVersion) throw new Error("발행한 영어 글이 있어야 한다");
+	const { locale: _locale, ...missingLocale } = active;
+	const { expected_updated_at: _draft, ...missingDraft } = active;
+	const { expected_published: _published, ...missingPublic } = active;
+	const invalid = [
+		missingLocale,
+		missingDraft,
+		missingPublic,
+		{ ...active, locale: "" },
+		{ ...active, expected_updated_at: "잘못된 시각" },
+		{ ...active, expected_published: { updated_at: publicVersion.updated_at } },
+		{ ...active, expected_published: { ...publicVersion, published_at: "2026-12-01" } },
+	];
+	const old = "2020-01-01T00:00:00.000Z";
+	const stale = [
+		{ ...active, expected_updated_at: old },
+		{ ...active, expected_published: null },
+		{ ...active, expected_published: { ...publicVersion, updated_at: old } },
+		{ ...active, expected_published: { ...publicVersion, published_at: old } },
+	];
+	const unchanged: boolean[] = [];
+	async function rejectAll(inputs: unknown[]) {
+		const codes: string[] = [];
+		for (const operation of ["publish", "unpublish"] as const) {
+			for (const input of inputs) {
+				const before = client.getSnapshot();
+				codes.push(await codeOf(client.entries[operation](input as In<"entries", "unpublish">)));
+				unchanged.push(client.getSnapshot() === before);
+			}
+		}
+		return codes;
+	}
+	// ADM-API-43.2
+	expect(await rejectAll(invalid)).toEqual(Array(invalid.length * 2).fill("BAD_REQUEST"));
+	// ADM-API-43.3
+	expect(await rejectAll(stale)).toEqual(Array(stale.length * 2).fill("CONFLICT"));
+	// ADM-API-43.4
+	expect(unchanged).toEqual(Array((invalid.length + stale.length) * 2).fill(true));
 });
 
 describe("글의 언어 더하기 · 빼기 · 원문 바꾸기", () => {
@@ -1005,7 +1076,7 @@ describe("글의 언어 더하기 · 빼기 · 원문 바꾸기", () => {
 
 	it("언어를 지우면 작업본 · 발행본 · 확인 기록도 지워져, 다시 더하면 처음부터다", async () => {
 		const { client, id, live, draft } = await translatedPost();
-		await client.entries.publish({ id, locale: "en" });
+		await client.entries.publish(await reviewed(client, id, "en"));
 		await client.translationStatus.update({ id, locale: "en", fields: { title: true } });
 		expect(client.getSnapshot().publishedSnapshots).toHaveProperty([`${id}:en`]);
 		await client.entries.removeLocale({ id, locale: "en" });

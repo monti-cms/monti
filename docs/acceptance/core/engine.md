@@ -504,3 +504,14 @@
   - `ENG-SPEC-1.5` `sensitive: true`인 Operation만 명세에 `sensitive: true`가 포함된다
 
 </details>
+
+<details>
+<summary><strong><code>ENG-SPEC-2</code></strong> 글을 발행하거나 발행을 취소하는 도구의 명세에는 확인해야 할 글 버전이 필수로 들어 있다</summary>
+
+- **전제**: 코어의 `entries` 리소스가 등록된 `monti`가 있다.
+- **행동**: `monti.spec()`을 실행한다.
+- **결과**:
+  - `ENG-SPEC-2.1` `entries.publish`·`entries.unpublish` 입력 JSON Schema에서 `id`, `locale`, `expected_updated_at`, `expected_published`가 모두 필수 속성이다.
+  - `ENG-SPEC-2.2` 두 `expected_published` 입력은 `null` 또는 `updated_at`·`published_at` 두 속성이 모두 필수인 객체이며 각 시각은 기존 타임존 포함 ISO 8601 계약을 따른다.
+
+</details>

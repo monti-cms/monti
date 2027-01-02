@@ -8,7 +8,9 @@ import { type MoveRequest, moveRequest } from "../../../entities/folder/model/mi
 import { useFolderActions } from "../../../entities/folder/ui/use-folder-actions.ts";
 import { usePublishCopy } from "../../../entities/schema/ui/publish-copy.tsx";
 import { trashQueries } from "../../../entities/trash/api/queries.ts";
+import { AdminClientError } from "../../../shared/api/client.ts";
 import { useAdminClient } from "../../../shared/api/provider.tsx";
+import { matchesPublicationReview, type PublicationReview } from "../../../shared/api/publication-review.ts";
 import { errorMessage, useMessages } from "../../../shared/i18n/i18n.tsx";
 import { runPerEntry } from "../../../shared/lib/run-per-entry.ts";
 import type { NoticeState } from "../../../shared/lib/use-notice.ts";
@@ -23,7 +25,6 @@ type ListNotice = NoticeState<ListUndo>;
 export interface UseListActionsInput {
 	collection: string;
 	folderId: string | null;
-	selectedLocale: string;
 	/** 컬렉션을 바꿔도 남도록 바깥 `ListPage`가 갖는 잠금과 알림. */
 	lock: WriteLock;
 	notice: ListNotice;
@@ -43,7 +44,6 @@ export type ListActions = ReturnType<typeof useListActions>;
 export function useListActions({
 	collection,
 	folderId,
-	selectedLocale,
 	lock,
 	notice,
 	onClearSelection,
@@ -94,13 +94,13 @@ export function useListActions({
 
 	// 잠금 없이 실행하는 본문들. 잠금은 바깥에서 한 번만 얻는다(잠금은 다시 들어갈 수 없다).
 	const single = useCallback(
-		async (task: () => Promise<void>, successMessage: string) => {
+		async (task: () => Promise<void>, successMessage: string, failure?: (error: unknown) => Promise<string>) => {
 			try {
 				await task();
 				await invalidateEntries();
 				showToast(successMessage);
 			} catch (error) {
-				showToast(errorMessage(m, error));
+				showToast(failure ? await failure(error) : errorMessage(m, error));
 			}
 		},
 		[invalidateEntries, m, showToast],
@@ -110,6 +110,31 @@ export function useListActions({
 			await runLocked(() => single(task, successMessage));
 		},
 		[runLocked, single],
+	);
+
+	/** 발행 충돌의 원인이 검토 이후의 변경인 경우만 전용 안내를 쓴다. 최신본 조회 실패나 슬러그 충돌은 원래 오류를 보인다. */
+	const publicationError = useCallback(
+		async (review: PublicationReview, error: unknown, staleMessage: string) => {
+			if (!(error instanceof AdminClientError) || error.code !== "CONFLICT") return errorMessage(m, error);
+			const latest = await client.entries.get({ id: review.id, locale: review.locale, draft: true }).catch(() => null);
+			await invalidateEntries();
+			return latest && !matchesPublicationReview(review, latest) ? staleMessage : errorMessage(m, error);
+		},
+		[client, invalidateEntries, m],
+	);
+	const singlePublication = useCallback(
+		(
+			review: PublicationReview,
+			action: (review: PublicationReview) => Promise<unknown>,
+			success: string,
+			stale: string,
+		) =>
+			single(
+				() => action(review).then(() => {}),
+				success,
+				(error) => publicationError(review, error, stale),
+			),
+		[publicationError, single],
 	);
 
 	/** `withFolders`면 편 수가 아니라 개수로 알린다. `toDraft`면 되돌릴 때 발행 글이 초안으로 돌아감을 알린다. */
@@ -153,8 +178,20 @@ export function useListActions({
 	}, [client, invalidateAll, m, notice.notice, runLocked, showToast]);
 
 	const bulk = useCallback(
-		async (ids: string[], action: (id: string) => Promise<unknown>, successMessage: string) => {
-			const { ok, fail } = await runPerEntry(ids, action);
+		async (
+			reviews: PublicationReview[],
+			action: (review: PublicationReview) => Promise<unknown>,
+			successMessage: string,
+		) => {
+			const byId = new Map(reviews.map((review) => [review.id, review]));
+			const { ok, fail } = await runPerEntry(
+				reviews.map(({ id }) => id),
+				(id) => {
+					const review = byId.get(id);
+					if (!review) throw new Error("검토한 발행 대상이 없다");
+					return action(review);
+				},
+			);
 			await invalidateEntries();
 			onClearSelection();
 			showToast(fail > 0 ? m.list.bulkSummary(ok, fail) : successMessage);
@@ -162,9 +199,13 @@ export function useListActions({
 		[invalidateEntries, m, onClearSelection, showToast],
 	);
 	const runBulk = useCallback(
-		async (ids: string[], action: (id: string) => Promise<unknown>, successMessage: string) => {
-			if (ids.length === 0) return;
-			await runLocked(() => bulk(ids, action, successMessage));
+		async (
+			reviews: PublicationReview[],
+			action: (review: PublicationReview) => Promise<unknown>,
+			successMessage: string,
+		) => {
+			if (reviews.length === 0) return;
+			await runLocked(() => bulk(reviews, action, successMessage));
 		},
 		[bulk, runLocked],
 	);
@@ -176,21 +217,20 @@ export function useListActions({
 		});
 	const requestTrashFolder = (folder: Folder) => setTrashConfirm({ kind: "folder", ids: [folder.id] });
 
-	// 창을 연 순간의 언어로 보낸다. 잠금을 얻은 다음에 창을 닫는다.
+	// 창을 연 순간의 검토본으로 보낸다. 잠금을 얻은 다음에 창을 닫는다.
 	const confirmUnpublish = useCallback(async () => {
 		const target = unpublishConfirm;
-		if (!target || target.ids.length === 0) return;
-		const { locale } = target;
+		const first = target?.reviews[0];
+		if (!target || !first) return;
 		await runLocked(async () => {
 			setUnpublishConfirm(null);
 			if (target.bulk) {
-				await bulk(target.ids, (id) => client.entries.unpublish({ id, locale }), copy.unpublished);
+				await bulk(target.reviews, client.entries.unpublish, copy.unpublished);
 				return;
 			}
-			const id = target.ids[0] ?? "";
-			await single(() => client.entries.unpublish({ id, locale }).then(() => {}), copy.unpublished);
+			await singlePublication(first, client.entries.unpublish, copy.unpublished, copy.unpublishStale);
 		});
-	}, [bulk, client, copy.unpublished, runLocked, single, unpublishConfirm]);
+	}, [bulk, client, copy.unpublished, copy.unpublishStale, runLocked, singlePublication, unpublishConfirm]);
 
 	return {
 		pending: lock.pending,
@@ -205,9 +245,9 @@ export function useListActions({
 		openMoveSelection: (picked: ListSelection) => setMoving(moveRequest(picked.folders, picked.items)),
 		closeMoveDialog: () => setMoving(null),
 		move,
-		publishOne: (entry: Entry) =>
-			runSingle(() => client.entries.publish({ id: entry.id, locale: selectedLocale }).then(() => {}), copy.published),
-		unpublishOne: (entry: Entry) => setUnpublishConfirm({ ids: [entry.id], bulk: false, locale: selectedLocale }),
+		publishOne: (review: PublicationReview) =>
+			runLocked(() => singlePublication(review, client.entries.publish, copy.published, copy.publishStale)),
+		unpublishOne: (review: PublicationReview) => setUnpublishConfirm({ reviews: [review], bulk: false }),
 		duplicateOne: (entry: Entry) =>
 			runSingle(() => client.entries.duplicate({ id: entry.id }).then(() => {}), copy.duplicated),
 		requestTrashEntry: (entry: Entry) => {
@@ -230,10 +270,9 @@ export function useListActions({
 		closeUnpublishConfirm: () => setUnpublishConfirm(null),
 		confirmUnpublish,
 		undoTrash,
-		bulkPublish: (ids: string[]) =>
-			runBulk(ids, (id) => client.entries.publish({ id, locale: selectedLocale }), copy.published),
-		bulkUnpublish: (ids: string[]) => {
-			if (ids.length > 0) setUnpublishConfirm({ ids, bulk: true, locale: selectedLocale });
+		bulkPublish: (reviews: PublicationReview[]) => runBulk(reviews, client.entries.publish, copy.published),
+		bulkUnpublish: (reviews: PublicationReview[]) => {
+			if (reviews.length > 0) setUnpublishConfirm({ reviews, bulk: true });
 		},
 	};
 }

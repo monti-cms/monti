@@ -300,7 +300,7 @@ packages/revisions/src/
   - `when(ctx)`는 저장된 글의 편집 화면(`ctx.screen === "editor"`, `ctx.entryId`가 비어 있지 않고 `"new"`가 아니며 `ctx.locale`이 있음)에서만 참을 돌려준다.
   - 편집기 상단 `발행 및 글 작업` 메뉴의 `발행 이력`과 하단 상태 줄의 `이력` 단추 양쪽에서 같은 전체 화면 이력 모드를 열고 닫는다.
   - `useBadge(api, ctx)`와 이력 화면은 같은 무한 쿼리 훅(`queryKey: ["revisions", "list", entryId, locale]`)을 공유해 캐시 모양 충돌을 막고, 배지는 첫 묶음의 `total`을 읽는다(`0` 이하는 숨김).
-  - 코어의 `onEvent`는 `entries.publish` 응답 뒤에 비동기로 이력을 기록하므로, `ctx.entry`의 발행 상태가 `"published"`로 바뀌거나 `published_at`이 바뀌면 맨 위 이력의 `version`이 바뀔 때까지 짧게(최대 5회) 목록을 다시 조회한다.
+  - 코어의 `onEvent`는 `entries.publish` 응답 뒤에 비동기로 이력을 기록하므로, `ctx.entry`의 발행 상태가 `"published"`로 바뀌거나 실제 공개본의 `published_at`·`published_updated_at`이 바뀌면 맨 위 이력의 `version`이 바뀔 때까지 짧게(최대 5회) 목록을 다시 조회한다.
 - **전체 화면 이력 모드 (편집기 안 전용 보기)**:
   - 작은 팝업·모달 대신 편집기 전체 화면을 쓰는 이력 보기로 구성한다. `@monti-cms/ui` 부품만 조합해 Monti 어드민의 편집기 문법과 자연스럽게 어우러지게 설계한다.
   - 최신순 이력 목록(`revisions.list`, `order: "desc"`, `limit: 20`, 페이지네이션, 로딩·빈 상태·조회 오류 재시도, 각 줄의 시각은 `created_at`)에서 최신 이력이 자동 선택되고, 다른 이력을 고르면 문서 보기가 즉시 전환된다.

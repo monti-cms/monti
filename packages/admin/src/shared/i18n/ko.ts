@@ -24,6 +24,8 @@ export interface PublishCopy {
 	unpublishNote: string;
 	published: string;
 	unpublished: string;
+	publishStale: string;
+	unpublishStale: string;
 	/** 공개된 내용을 볼 때 제목 옆에 서는 말. 시각을 모르면 `publishedVersion`이다. */
 	publishedAt: (date: string) => string;
 	publishedVersion: string;
@@ -831,6 +833,8 @@ export const ko: Messages = {
 			unpublishNote: "공개 중인 글이 방문자 화면에서 내려가고 초안으로 돌아가요.",
 			published: "발행했어요",
 			unpublished: "발행을 취소했어요",
+			publishStale: "다른 곳에서 글이 바뀌어 발행하지 못했어요.",
+			unpublishStale: "다른 곳에서 글이 바뀌어 발행을 취소하지 못했어요.",
 			publishedAt: (date) => `${date} 발행`,
 			publishedVersion: "발행본",
 			missing: (fields) => `발행하려면 먼저 채워야 할 항목이 있어요: ${fields}`,
@@ -859,6 +863,8 @@ export const ko: Messages = {
 			unpublishNote: "공개 중인 항목이 방문자 화면에서 내려가고 초안으로 돌아가요.",
 			published: "공개했어요",
 			unpublished: "공개를 취소했어요",
+			publishStale: "다른 곳에서 내용이 바뀌어 공개하지 못했어요.",
+			unpublishStale: "다른 곳에서 내용이 바뀌어 공개를 취소하지 못했어요.",
 			publishedAt: (date) => `${date} 공개`,
 			publishedVersion: "공개본",
 			missing: (fields) => `공개하려면 먼저 채워야 할 항목이 있어요: ${fields}`,

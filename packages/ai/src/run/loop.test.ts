@@ -15,7 +15,9 @@ import {
 	openaiToolCalls,
 	streamReply,
 } from "../__test__/fake-llm";
+import { saveMessages } from "../db/conversations";
 import { ai } from "./plugin";
+import { startAi } from "./start";
 
 /** 쓰기 작업 `notes.create`의 진입·종료 기록과 실제로 만든 메모 제목들. */
 const log: string[] = [];
@@ -71,7 +73,10 @@ beforeEach(async () => {
 	created.length = 0;
 	sent.length = 0;
 	onPublish = async () => undefined;
-	t = await startAiTest([ai({ exclude: ["trash.delete"] }), notesPlugin, mailPlugin]);
+	t = await startAiTest([ai({ exclude: ["trash.delete"] }), notesPlugin, mailPlugin], {
+		locales: ["ko", "en"],
+		collections: { posts: { fields: {} } },
+	});
 });
 
 afterEach(async () => {
@@ -479,4 +484,163 @@ it("AI-RUN-14 스트림 오류 시 MontiError 메시지만 전달하고 내부·
 	expect(withTool.flatMap((chunk) => (chunk.type === "tool-output-error" ? [chunk.errorText] : []))).toEqual([
 		"찾는 메모가 없습니다",
 	]);
+});
+
+/** 작업본·발행본을 실제로 읽어 비교할 언어와 두 버전을 정한다. */
+async function publicationReview(id: string, locale: string) {
+	const draft = await t.monti.entries.get({ id, locale, draft: true });
+	const published = await t.monti.entries.get({ id, locale });
+	return {
+		id,
+		locale,
+		expected_updated_at: draft.updated_at.toISOString(),
+		expected_published: {
+			updated_at: published.updated_at.toISOString(),
+			published_at: published.published_at?.toISOString() ?? "",
+		},
+	};
+}
+
+/** 같은 글의 원문과 번역 작업본·발행본을 모두 읽는다. */
+async function publicationCopies(id: string) {
+	return Promise.all(
+		["ko", "en"].flatMap((locale) => [true, false].map((draft) => t.monti.entries.get({ id, locale, draft }))),
+	);
+}
+
+/** 영문 번역도 실제 발행한 글을 만든다. */
+async function publishedTranslation() {
+	const { id, updated_at } = await t.monti.entries.create({ collection: "posts", locale: "ko", slug: randomUUID() });
+	await t.monti.entries.publish({
+		id,
+		locale: "ko",
+		expected_updated_at: updated_at.toISOString(),
+		expected_published: null,
+	});
+	const translation = await t.monti.entries.addLocale({ id, locale: "en" });
+	await t.monti.entries.publish({
+		id,
+		locale: "en",
+		expected_updated_at: translation.updated_at.toISOString(),
+		expected_published: null,
+		published_at: "2026-01-01T00:00:00.000Z",
+	});
+	return id;
+}
+
+/** 실제 Core 작업 호출을 관찰한다. 도구를 새로 조립하기 전에 실제 호출 함수를 감싼다. */
+async function watchPublications() {
+	const publish = vi.spyOn(t.monti.entries, "publish");
+	const unpublish = vi.spyOn(t.monti.entries, "unpublish");
+	t.ai = await startAi({ db: t.db, monti: t.monti });
+	return { publish, unpublish };
+}
+
+it("AI-RUN-21 발행이나 취소를 승인하기 전에 글이 바뀌면 이전 승인 요청으로 실행할 수 없다", async () => {
+	await t.useDefault();
+	const spies = await watchPublications();
+	const draftId = await publishedTranslation();
+	const publishedId = await publishedTranslation();
+	const draftReview = await publicationReview(draftId, "en");
+	const publishedReview = await publicationReview(publishedId, "en");
+	const actions = ["publish", "unpublish"] as const;
+	const reviews = [draftReview, publishedReview];
+	const pending = await pendingConversation(
+		actions.flatMap((action) => reviews.map((input) => ({ name: `entries_${action}`, input }))),
+	);
+	await t.monti.entries.update({
+		id: draftId,
+		locale: "en",
+		slug: randomUUID(),
+		expected_updated_at: draftReview.expected_updated_at,
+	});
+	await t.monti.entries.publish({ ...publishedReview, published_at: "2026-02-01T00:00:00.000Z" });
+	const copies = () => Promise.all([draftId, publishedId].map(publicationCopies));
+	const before = await copies();
+	spies.publish.mockClear();
+	spies.unpublish.mockClear();
+	t.fake.reply(inOrder([streamReply(openaiText("검토한 뒤 글이 바뀌었어요"))]));
+	const chunks = await readAll(
+		await t.ai.run({
+			conversationId: pending.id,
+			approvals: pending.approvalIds.map((approvalId) => ({ approvalId, approved: true })),
+		}),
+	);
+	// AI-RUN-21.1
+	expect(actions.map((action) => spies[action].mock.calls)).toEqual(
+		actions.map(() => reviews.map((review) => [review])),
+	);
+	// AI-RUN-21.2
+	expect({
+		codes: await Promise.all(
+			actions.flatMap((action) => spies[action].mock.results.map((result) => codeOf(result.value))),
+		),
+		errors: chunks.flatMap((chunk) => (chunk.type === "tool-output-error" ? [chunk.errorText] : [])),
+	}).toEqual({
+		codes: Array(4).fill("CONFLICT"),
+		errors: actions.flatMap(() => ["읽어 둔 뒤 다른 수정이 먼저 저장되었다", "검토한 뒤 발행본이 바뀌었다"]),
+	});
+	// AI-RUN-21.3
+	expect(await statesOf(pending.id)).toEqual(Array(4).fill("output-error"));
+	// AI-RUN-21.4
+	expect(await copies()).toEqual(before);
+	// AI-RUN-21.5
+	expect(spies.publish.mock.calls.length + spies.unpublish.mock.calls.length).toBe(4);
+});
+
+it("AI-RUN-22 예전 방식으로 저장된 승인 요청에 확인한 글 버전이 없으면 승인해도 실행하지 않는다", async () => {
+	await t.useDefault();
+	const spies = await watchPublications();
+	const id = await publishedTranslation();
+	const review = await publicationReview(id, "en");
+	const actions = ["publish", "unpublish"] as const;
+	const missing = ["locale", "expected_updated_at", "expected_published"] as const;
+	// 저장본에 언어만 없거나, 작업본 버전만 없거나, 발행본 버전만 없는 경우를 모두 만든다.
+	const legacy = missing.map((key) => {
+		const input: Partial<typeof review> = { ...review };
+		delete input[key];
+		return input;
+	});
+	const conversation = await t.ai.conversations.create();
+	const parts = actions.flatMap((action) =>
+		legacy.map((input) => ({
+			type: `tool-entries_${action}` as const,
+			toolCallId: randomUUID(),
+			state: "approval-requested" as const,
+			approval: { id: randomUUID() },
+			input,
+		})),
+	);
+	await saveMessages(t.db, conversation.id, [
+		{ id: randomUUID(), role: "user", parts: [{ type: "text", text: "글을 발행해 줘" }] },
+		{ id: randomUUID(), role: "assistant", parts },
+	]);
+	const before = await publicationCopies(id);
+	spies.publish.mockClear();
+	spies.unpublish.mockClear();
+	t.fake.reply(inOrder([streamReply(openaiText("다시 글을 확인해야 해요"))]));
+	const chunks = await readAll(
+		await t.ai.run({
+			conversationId: conversation.id,
+			approvals: parts.map((part) => ({ approvalId: part.approval.id, approved: true })),
+		}),
+	);
+	// AI-RUN-22.1
+	expect({
+		codes: await Promise.all(
+			actions.flatMap((action) => spies[action].mock.results.map((result) => codeOf(result.value))),
+		),
+		errors: chunks.flatMap((chunk) => (chunk.type === "tool-output-error" ? [chunk.errorText] : [])),
+	}).toEqual({
+		codes: Array(6).fill("BAD_REQUEST"),
+		errors: actions.flatMap(() => missing.map((key) => expect.stringContaining(key))),
+	});
+	// AI-RUN-22.2
+	expect(await statesOf(conversation.id)).toEqual(Array(6).fill("output-error"));
+	// AI-RUN-22.3
+	expect(await publicationCopies(id)).toEqual(before);
+	// AI-RUN-22.4
+	expect(actions.map((action) => spies[action].mock.calls)).toEqual(actions.map(() => legacy.map((input) => [input])));
+	// AI-RUN-22.5
+	expect(spies.publish.mock.calls.length + spies.unpublish.mock.calls.length).toBe(6);
 });

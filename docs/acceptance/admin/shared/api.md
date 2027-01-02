@@ -9,6 +9,7 @@
 
 > **공통 계약**:
 > - **번들 경계**: `packages/admin/src/shared/api/http-client.ts`와 런타임 코드는 `@monti-cms/http/client`만 `import`하며, `@monti-cms/http` 서버 입구(`handler/`·`routing/`·루트)와 `@monti-cms/core` 런타임은 가져오지 않는다(`.dependency-cruiser.cjs`로 자동 강제, `@monti-cms/http`는 `packages/admin/package.json`의 런타임 `dependencies`에 선언한다).
+> - **발행·취소 비교 입력**: Storybook·데모의 메모리 API도 `entries.publish`·`entries.unpublish`의 필수 입력 및 버전 보호 계약은 실제 Core와 같다. HTTP 어댑터는 비교 입력을 임의로 보충·갱신하지 않는다.
 > - **오류 정규화**: 허용 코드 집합(`BAD_REQUEST`·`UNAUTHORIZED`·`FORBIDDEN`·`NOT_FOUND`·`CONFLICT`·`INTERNAL_ERROR`)은 그대로 유지하고, 그 밖의 HTTP 코드(`METHOD_NOT_ALLOWED`·`PAYLOAD_TOO_LARGE`·`INVALID_RESPONSE`)와 네트워크 오류는 `details`가 없고 안전한 고정 문구(`"요청을 처리하지 못했어요"`)만 담은 `INTERNAL_ERROR` `AdminClientError`로 정규화한다. 비표준 예외·허용 밖 HTTP 오류·응답 HTML·요청 비밀값의 원문은 노출하지 않으며 자동 재시도는 하지 않는다.
 > - **취소 신호 보존**: `signal`이 취소되면 `AdminClientError`로 감싸지 않고 `signal.reason`(없으면 `AbortError` `DOMException`) 값을 그대로 던지며(`abort(null)`·`UNAUTHORIZED` 사유 포함), `onUnauthorized`를 호출하지 않는다.
 > - **업로드 주소 정책**: `putFile`은 `https:`·`http:` 절대 URL 또는 기준 출처로 해석했을 때 동일 출처의 `http:`·`https:` URL이 되는 상대 경로(`/...`)만 허용한다(`//...`, `/\...`, `javascript:` 등 다른 출처나 비허용 스킴으로 해석되는 주소는 거절). 허용되지 않은 주소는 `XMLHttpRequest`를 열기 전에 거절하며, 업로드 오류 메시지에는 서명된 `ticket.url`이나 `ticket.headers` 값을 싣지 않는다.
@@ -510,5 +511,22 @@
 - **결과**:
   - `ADM-API-40.1` `controller.abort()` 호출 전에 등록했던 `"abort"` 리스너와 같은 함수로 `removeEventListener`가 호출된다
   - `ADM-API-40.2` 이후 `controller.abort()`가 실행되어도 XHR의 `abort()`가 호출되지 않는다
+
+</details>
+
+## 3. 데모·스토리 메모리 클라이언트 (`createMemoryClient`, `[unit]`)
+
+### 경계 · 방어 검증
+
+<details>
+<summary><strong><code>ADM-API-43</code></strong> <code>[unit]</code> 발행과 발행 취소의 메모리 대역도 실제 글과 같은 버전 확인을 한다</summary>
+
+- **전제**: 서로 다른 작업본·발행본 버전을 가진 메모리 글, 발행 전 초안 글, 여러 언어를 가진 글이 준비된다.
+- **행동**: 메모리 `entries.publish`와 `entries.unpublish`를 실제 Core와 같은 정상 검토 버전, 누락/잘못된 버전 입력, 작업본 또는 발행본의 버전·발행일·존재 여부가 어긋난 입력으로 각각 호출한다.
+- **결과**:
+  - `ADM-API-43.1` 정상 입력의 발행·취소 반환값과 실제 메모리 저장 상태가 Core의 같은 계약을 따른다.
+  - `ADM-API-43.2` 필수 입력 누락/잘못된 형식이 `BAD_REQUEST`이다.
+  - `ADM-API-43.3` 검토 버전 불일치가 `CONFLICT`이다.
+  - `ADM-API-43.4` 두 거절 경우의 작업본·발행본 저장 상태는 각 호출 전 그대로이다.
 
 </details>

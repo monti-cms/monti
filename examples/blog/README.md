@@ -44,11 +44,10 @@ pnpm exec monti admin create --email you@example.com
 pnpm exec monti entries create --input '{"collection":"post","locale":"ko","slug":"hello","fields":{"title":"Hello Monti","summary":"First post"}}'
 ```
 
-Copy the `id` from the returned JSON and substitute it for `POST_ID` below. Publish the post before building: the build reads the database
-to draw the home page and post list.
+Copy the `id` and `updated_at` from the newly created draft JSON into `POST_ID` and `DRAFT_UPDATED_AT` below. The post has no published copy yet, so pass `expected_published: null` explicitly. Publish before building: the build reads the database to draw the home page and post list. If the version has changed, review the latest draft instead of automatically retrying.
 
 ```sh
-pnpm exec monti entries publish --id POST_ID
+pnpm exec monti entries publish --input '{"id":"POST_ID","locale":"ko","expected_updated_at":"DRAFT_UPDATED_AT","expected_published":null}'
 pnpm build
 pnpm start --hostname 127.0.0.1
 ```

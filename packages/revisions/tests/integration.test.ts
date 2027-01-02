@@ -4,6 +4,7 @@ import path from "node:path";
 import { type Doc, migrateMonti, type Schema, startMonti } from "@monti-cms/core";
 import { afterEach, beforeEach, expect, it } from "vitest";
 import { createTestDatabase, type TestDatabase } from "../src/__test__/database";
+import { reviewedPublication } from "../src/__test__/publication";
 import { createMemoryStorage } from "../src/__test__/storage";
 import { revisions, revisionsOf } from "../src/index";
 
@@ -66,7 +67,7 @@ it("발행·수정·스키마 진화·시험 복원·복원 재발행·보관 �
 			],
 		},
 	});
-	await monti.entries.publish({ id: post.id, locale: "ko" });
+	await monti.entries.publish(await reviewedPublication(monti, post.id, "ko"));
 	await monti.entries.update({
 		id: post.id,
 		locale: "ko",
@@ -74,7 +75,7 @@ it("발행·수정·스키마 진화·시험 복원·복원 재발행·보관 �
 		fields: { title: "둘째 버전", legacy: "둘째 값" },
 		body: paragraph("둘째 본문"),
 	});
-	await monti.entries.publish({ id: post.id, locale: "ko" });
+	await monti.entries.publish(await reviewedPublication(monti, post.id, "ko"));
 	await monti.flushEvents();
 
 	const revClient = revisionsOf(monti);
@@ -122,7 +123,7 @@ it("발행·수정·스키마 진화·시험 복원·복원 재발행·보관 �
 			{ id: "img1", type: "image", attrs: { alt: "표지" } },
 		],
 	});
-	await monti.entries.publish({ id: post.id, locale: "ko" });
+	await monti.entries.publish(await reviewedPublication(monti, post.id, "ko"));
 	await monti.flushEvents();
 
 	const afterRepublish = await revClient.list({ entry_id: post.id, locale: "ko", order: "asc" });

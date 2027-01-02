@@ -58,7 +58,11 @@ export function demoTranslationData({ clean, outdated }: { clean: Entry; outdate
 			[outdated.id]: { en: outdatedSince(outdated, confirmed(outdated, ["en-drafts-1", "en-drafts-2"])) },
 		},
 		publishedSnapshots: {
-			[`${outdated.id}:en`]: { ...structuredClone(drafts), published_at: outdated.published_at ?? outdated.created_at },
+			[`${outdated.id}:en`]: {
+				...structuredClone(drafts),
+				published_at: outdated.published_at ?? outdated.created_at,
+				updated_at: outdated.published_updated_at ?? outdated.updated_at,
+			},
 		},
 	} satisfies Pick<Fixtures, "translations" | "translationSeen" | "publishedSnapshots">;
 }

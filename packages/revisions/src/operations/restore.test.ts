@@ -26,6 +26,7 @@ import {
 	testServer,
 	waitForLockWaits,
 } from "../__test__/database";
+import { reviewedPublication } from "../__test__/publication";
 import { createMemoryStorage } from "../__test__/storage";
 import { revisions, revisionsOf } from "../plugin";
 import type { RevisionsDatabase } from "../types";
@@ -127,7 +128,7 @@ it("REV-RST-1 선택한 이력의 슬러그·필드·본문을 현재 글의 작
 		fields: { title: "v1 제목" },
 		body: paragraph("v1 본문"),
 	});
-	await monti.entries.publish({ id: created.id, locale: "ko" });
+	await monti.entries.publish(await reviewedPublication(monti, created.id, "ko"));
 	await monti.entries.update({
 		id: created.id,
 		locale: "ko",
@@ -135,7 +136,7 @@ it("REV-RST-1 선택한 이력의 슬러그·필드·본문을 현재 글의 작
 		fields: { title: "v2 제목" },
 		body: paragraph("v2 본문"),
 	});
-	await monti.entries.publish({ id: created.id, locale: "ko" });
+	await monti.entries.publish(await reviewedPublication(monti, created.id, "ko"));
 	await monti.entries.update({
 		id: created.id,
 		locale: "ko",
@@ -184,7 +185,7 @@ it("REV-RST-2 시험 실행에서 복원하면 보정 결과와 경고를 돌려
 		fields: { title: "v1 제목" },
 		body: paragraph("v1 본문"),
 	});
-	await monti.entries.publish({ id: created.id, locale: "ko" });
+	await monti.entries.publish(await reviewedPublication(monti, created.id, "ko"));
 	await monti.flushEvents();
 	await monti.entries.update({
 		id: created.id,
@@ -257,7 +258,7 @@ it("REV-RST-3 현재 스키마에서 사라진 필드와 조건부 선택지·�
 			hero: { option: "quote", fields: { text: "인용문", note: "각주" } },
 		},
 	});
-	await monti.entries.publish({ id: created.id, locale: "ko" });
+	await monti.entries.publish(await reviewedPublication(monti, created.id, "ko"));
 	await monti.flushEvents();
 	const nextSchema: Schema = {
 		locales: ["ko"],
@@ -326,7 +327,7 @@ it("REV-RST-4 현재 스키마의 타입이나 제약에 맞지 않는 필드 �
 			tags: "a",
 		},
 	});
-	await monti.entries.publish({ id: created.id, locale: "ko" });
+	await monti.entries.publish(await reviewedPublication(monti, created.id, "ko"));
 	await monti.flushEvents();
 	const nextSchema: Schema = {
 		locales: ["ko"],
@@ -397,7 +398,7 @@ it("REV-RST-5 휴지통에 있거나 삭제된 미디어·관계 참조 필드�
 		},
 		body: paragraph("본문"),
 	});
-	await monti.entries.publish({ id: post.id, locale: "ko" });
+	await monti.entries.publish(await reviewedPublication(monti, post.id, "ko"));
 	await monti.flushEvents();
 	await monti.trash.move({ id: trashMedia.id });
 	await monti.trash.move({ id: delAuthor.id });
@@ -440,7 +441,7 @@ it("REV-RST-6 관계 필드의 대상 컬렉션이 바뀌었으면 이전 컬렉
 		fields: { title: "대상 변경", author: author.id },
 		body: paragraph("본문"),
 	});
-	await monti.entries.publish({ id: post.id, locale: "ko" });
+	await monti.entries.publish(await reviewedPublication(monti, post.id, "ko"));
 	await monti.flushEvents();
 	const nextSchema: Schema = {
 		...baseSchema,
@@ -487,7 +488,7 @@ it("REV-RST-7 본문 안에 휴지통이나 삭제된 미디어 참조가 있으
 		fields: { title: "본문 미디어" },
 		body: originalBody,
 	});
-	await monti.entries.publish({ id: post.id, locale: "ko" });
+	await monti.entries.publish(await reviewedPublication(monti, post.id, "ko"));
 	await monti.flushEvents();
 	await monti.trash.move({ id: trashMedia.id });
 	await monti.entries.update({
@@ -525,7 +526,7 @@ it("REV-RST-8 저장소가 설정되지 않은 사이트에서도 미디어 참�
 		slug: "no-storage",
 		fields: { title: "초기 제목", cover: media.id },
 	});
-	await withStorage.entries.publish({ id: note.id, locale: "ko" });
+	await withStorage.entries.publish(await reviewedPublication(withStorage, note.id, "ko"));
 	await withStorage.flushEvents();
 	await withStorage.entries.update({ id: note.id, locale: "ko", fields: { title: "바뀐 제목" } });
 	const v1 = (await revisionsOf(withStorage).list({ entry_id: note.id, locale: "ko" })).items[0];
@@ -554,7 +555,7 @@ it("REV-RST-9 컬렉션에서 본문이 꺼졌으면 이력의 본문을 버리�
 		fields: { title: "원래 제목" },
 		body: paragraph("원래 본문"),
 	});
-	await monti.entries.publish({ id: post.id, locale: "ko" });
+	await monti.entries.publish(await reviewedPublication(monti, post.id, "ko"));
 	await monti.flushEvents();
 	await monti.schema.update({
 		...baseSchema,
@@ -586,7 +587,7 @@ it("REV-RST-10 이력의 본문이 현재 블록·마크 규칙에 맞지 않으
 		fields: { title: "원래 제목" },
 		body: { blocks: [{ id: "c1", type: "callout", content: [{ type: "text", text: "안내" }] }] },
 	});
-	await withCallout.entries.publish({ id: post.id, locale: "ko" });
+	await withCallout.entries.publish(await reviewedPublication(withCallout, post.id, "ko"));
 	await withCallout.flushEvents();
 	const v1 = (await revisionsOf(withCallout).list({ entry_id: post.id, locale: "ko" })).items[0];
 
@@ -625,7 +626,7 @@ it("REV-RST-11 본문이 없던 이력을 본문이 있는 현재 작업본에 �
 		slug: "body-unchanged",
 		fields: { title: "원래 제목" },
 	});
-	await monti.entries.publish({ id: post.id, locale: "ko" });
+	await monti.entries.publish(await reviewedPublication(monti, post.id, "ko"));
 	await monti.flushEvents();
 	await monti.entries.update({
 		id: post.id,
@@ -655,7 +656,7 @@ it("REV-RST-12 이력의 슬러그를 다른 활성 글이 이미 쓰고 있으�
 		fields: { title: "원래 제목" },
 		body: paragraph("원래 본문"),
 	});
-	await monti.entries.publish({ id: target.id, locale: "ko" });
+	await monti.entries.publish(await reviewedPublication(monti, target.id, "ko"));
 	await monti.flushEvents();
 	await monti.entries.update({
 		id: target.id,
@@ -693,7 +694,7 @@ it("REV-RST-13 유지하려는 현재 작업본 본문 자체가 현재 규칙�
 		fields: { title: "원래 제목" },
 		body: { blocks: [{ id: "c1", type: "callout", content: [{ type: "text", text: "안내" }] }] },
 	});
-	await withCallout.entries.publish({ id: post.id, locale: "ko" });
+	await withCallout.entries.publish(await reviewedPublication(withCallout, post.id, "ko"));
 	await withCallout.flushEvents();
 	await withCallout.entries.update({ id: post.id, locale: "ko", slug: "kept-slug", fields: { title: "바뀐 제목" } });
 	const v1 = (await revisionsOf(withCallout).list({ entry_id: post.id, locale: "ko" })).items[0];
@@ -727,7 +728,7 @@ it("REV-RST-14 작업본이 그사이 수정되어 기대한 수정 시각과 �
 		fields: { title: "v1" },
 		body: paragraph("v1 본문"),
 	});
-	await monti.entries.publish({ id: post.id, locale: "ko" });
+	await monti.entries.publish(await reviewedPublication(monti, post.id, "ko"));
 	await monti.flushEvents();
 	await monti.entries.update({
 		id: post.id,
@@ -767,9 +768,9 @@ it("REV-RST-15 같은 수정 시각을 기대하며 복원을 동시에 두 번 
 			slug: "race-v1",
 			fields: { title: "v1" },
 		});
-		await setupMonti.entries.publish({ id: post.id, locale: "ko" });
+		await setupMonti.entries.publish(await reviewedPublication(setupMonti, post.id, "ko"));
 		await setupMonti.entries.update({ id: post.id, locale: "ko", slug: "race-v2", fields: { title: "v2" } });
-		const current = await setupMonti.entries.publish({ id: post.id, locale: "ko" });
+		const current = await setupMonti.entries.publish(await reviewedPublication(setupMonti, post.id, "ko"));
 		await setupMonti.flushEvents();
 		const list = await revisionsOf(setupMonti).list({ entry_id: post.id, locale: "ko", order: "asc" });
 		const expected = current.updated_at.toISOString();
@@ -834,7 +835,7 @@ it("REV-RST-17 휴지통에 있는 글의 이력은 복원할 수 없다", async
 		slug: "trashed-post",
 		fields: { title: "휴지통" },
 	});
-	await monti.entries.publish({ id: post.id, locale: "ko" });
+	await monti.entries.publish(await reviewedPublication(monti, post.id, "ko"));
 	await monti.flushEvents();
 	await monti.trash.move({ id: post.id });
 	const v1 = (await revisionsOf(monti).list({ entry_id: post.id, locale: "ko" })).items[0];

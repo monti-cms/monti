@@ -203,8 +203,8 @@
 <details>
 <summary><strong><code>HTTP-HDL-16</code></strong> 검증 실패·잘못된 로그인·권한 없음·없는 대상·중복 관리자가 각각의 HTTP 오류 상태와 JSON 형식으로 반환된다</summary>
 
-- **전제**: 운영 모드(`dev: false`)로 시작한 `monti`에 관리자와 로그인된 세션 쿠키, 활성 글 1건이 있다
-- **행동**: 검증 실패, 잘못된 로그인, 운영 서버의 설정 변경, 없는 대상 조회, 중복 관리자 생성, 잘못된 경로 `:id`의 요청을 보낸다
+- **전제**: 운영 모드(`dev: false`)로 시작한 `monti`에 관리자와 로그인된 세션 쿠키, 발행 가능한 활성 글 1건이 있다
+- **행동**: 검증 실패, 잘못된 로그인, 운영 서버의 설정 변경, 없는 대상 조회, 중복 관리자 생성, 잘못된 경로 `:id`의 요청과 `expected_published`를 생략한 `POST /api/entries/publish` 및 `POST /api/entries/unpublish` 요청을 각각 보낸다
 - **결과**:
   - `HTTP-HDL-16.1` 검증 실패는 `400`과 `error.code === "BAD_REQUEST"`이다
   - `HTTP-HDL-16.2` 잘못된 로그인은 `401`과 `error.code === "UNAUTHORIZED"`이고 `set-cookie` 헤더가 없다
@@ -212,6 +212,8 @@
   - `HTTP-HDL-16.4` 없는 대상 조회는 `404`과 `error.code === "NOT_FOUND"`이다
   - `HTTP-HDL-16.5` 중복 관리자 생성은 `409`와 `error.code === "CONFLICT"`이고 `set-cookie` 헤더가 없다
   - `HTTP-HDL-16.6` 잘못된 경로 `:id`의 단건 요청은 다건·슬러그 분기로 넘어가지 않고 `400`(`BAD_REQUEST`)으로 거절된다
+  - `HTTP-HDL-16.7` 버전 입력이 누락된 두 요청의 응답 상태가 각각 `400`이고 오류 코드가 `BAD_REQUEST`이다
+  - `HTTP-HDL-16.8` 그 두 요청의 실제 작업본·발행본 행이 각 요청 전과 같다
 
 </details>
 

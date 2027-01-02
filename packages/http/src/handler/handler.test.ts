@@ -14,7 +14,7 @@ import {
 } from "@monti-cms/core";
 import { afterEach, expect, it, vi } from "vitest";
 import { z } from "zod";
-import { createTestDatabase } from "../__test__/database";
+import { createTestDatabase, publicationInput, publicationRows } from "../__test__/database";
 import type { HttpHandler, HttpHandlerOptions } from "../protocol/types";
 import { createHttpHandler } from "./handler";
 
@@ -389,8 +389,10 @@ it("HTTP-HDL-15 로그인하지 않았거나 만료·위조된 세션 쿠키로 
 });
 
 it("HTTP-HDL-16 검증 실패·잘못된 로그인·권한 없음·없는 대상·중복 관리자가 각각의 HTTP 오류 상태와 JSON 형식으로 반환된다", async () => {
-	const { monti, handler, session: cookie } = await setup({ config: { dev: false } });
+	const { db, monti, handler, session: cookie } = await setup({ config: { dev: false } });
 	const entry = await monti.entries.create({ collection: "posts", locale: "ko", slug: "hello" });
+	await monti.entries.publish(publicationInput(entry));
+	const reviewed = await monti.entries.get({ id: entry.id, locale: "ko", draft: true });
 	const invalid = await send(handler, "POST", "/api/templates", { cookie, json: { collection: "posts" } });
 	const wrong = await send(handler, "POST", "/api/session", { json: { email: EMAIL, password: "wrong-password" } });
 	const forbidden = await send(handler, "PATCH", "/api/config", { cookie, json: { name: "새 이름" } });
@@ -403,6 +405,12 @@ it("HTTP-HDL-16 검증 실패·잘못된 로그인·권한 없음·없는 대상
 	const bypassSlug = await send(handler, "GET", "/api/entries/invalid-id?collection=posts&locale=ko&slug=hello", {
 		cookie,
 	});
+	const json = { id: reviewed.id, locale: reviewed.locale, expected_updated_at: reviewed.updated_at.toISOString() };
+	const beforePublish = await publicationRows(db, entry.id);
+	const missingPublish = await send(handler, "POST", "/api/entries/publish", { cookie, json });
+	const afterPublish = await publicationRows(db, entry.id);
+	const missingUnpublish = await send(handler, "POST", "/api/entries/unpublish", { cookie, json });
+	const afterUnpublish = await publicationRows(db, entry.id);
 	// HTTP-HDL-16.1
 	expect([invalid.status, (await bodyOf(invalid)).error.code]).toEqual([400, "BAD_REQUEST"]);
 	// HTTP-HDL-16.2
@@ -428,6 +436,15 @@ it("HTTP-HDL-16 검증 실패·잘못된 로그인·권한 없음·없는 대상
 		bypassSlug.status,
 		(await bodyOf(bypassSlug)).error.code,
 	]).toEqual([400, "BAD_REQUEST", 400, "BAD_REQUEST"]);
+	// HTTP-HDL-16.7
+	expect([
+		missingPublish.status,
+		(await bodyOf(missingPublish)).error.code,
+		missingUnpublish.status,
+		(await bodyOf(missingUnpublish)).error.code,
+	]).toEqual([400, "BAD_REQUEST", 400, "BAD_REQUEST"]);
+	// HTTP-HDL-16.8
+	expect([afterPublish, afterUnpublish]).toEqual([beforePublish, afterPublish]);
 });
 
 it("HTTP-HDL-17 작업 실행 중 예기치 않은 내부 오류가 나면 내부 상세를 숨기고 서버 오류(`500`)를 돌려준다", async () => {
