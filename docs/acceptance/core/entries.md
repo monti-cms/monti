@@ -981,6 +981,18 @@
 
 </details>
 
+<details>
+<summary><strong><code>ENT-UPD-31</code></strong> 거절된 참조를 정확히 알려 주되 작업본을 바꾸지 않는다</summary>
+
+- **전제**: 활성 글의 작업본에 사용 가능한 미디어, 존재하지 않는 미디어, 새로 참조하는 휴지통 미디어, 존재하지 않는 관계 대상이 있고 기존에 보존할 수 있는 휴지통 참조도 있다.
+- **행동**: 현재 버전으로 이 참조들을 함께 저장하려 하고, 별도로 형식이 잘못된 본문도 저장하려 한다.
+- **결과**:
+  - `ENT-UPD-31.1` 참조 검사 오류는 기존 `BAD_REQUEST`와 첫 거절 문구를 유지하며 `details`에 거절된 모든 참조의 경로, 미디어·글 구분, ID, 없음·휴지통 구분을 담는다. 사용 가능한 대상과 기존에 허용된 참조는 담지 않는다.
+  - `ENT-UPD-31.2` 두 거절 전후의 작업본·버전·미디어 사용처와 관계 행이 같다.
+  - `ENT-UPD-31.3` 문서 형식 오류는 기존 검증 상세를 유지하며 참조 검사 오류로 분류되지 않는다.
+
+</details>
+
 ## 4. 발행 (`publish`)
 
 > **발행·취소 공통 계약**: `entries.publish({ id, locale, expected_version, expected_published_version, published_at? })`와 `entries.unpublish({ id, locale, expected_version, expected_published_version })`에서 `id`, `locale`, `expected_version`, `expected_published_version`는 필수이다. `expected_version`은 검토한 해당 글·언어 작업본의 `version`이고, `expected_published_version`은 검토한 발행본의 `published_version`(없으면 명시적 `null`)이다. `entries.get({ id, locale, draft: true })` 또는 작업본 목록의 실제 반환 행에서 확인한 값을 사용한다. 원문으로 대체된 행의 버전은 실제 반환 언어에만 해당한다.

@@ -2062,6 +2062,74 @@ it("ENT-UPD-4 단건 수정에서 존재하지 않거나 기존에 없던 휴지
 	expect(await useRows("entry", entry.id)).toEqual([use]);
 });
 
+it("ENT-UPD-31 거절된 참조를 정확히 알려 주되 작업본을 바꾸지 않는다", async () => {
+	const monti = montiOf();
+	const [active, kept, trashed] = [await seedMedia(), await seedMedia(), await seedMedia(true)];
+	const missing = randomUUID();
+	const missingTopic = randomUUID();
+	const topic = await monti.entries.create({ collection: TOPICS, locale: "ko", fields: { name: "기존 관계" } });
+	const draft = await monti.entries.create({
+		collection: POSTS,
+		locale: "ko",
+		fields: { cover: kept, topic: topic.id },
+		body: imageDoc(active),
+	});
+	await trashMedia(kept);
+	const snapshot = async () => ({
+		draft: await dataRow(POSTS, draft.id, "ko", "draft"),
+		version: (await monti.entries.get({ id: draft.id, draft: true })).version,
+		uses: await useRows("entry", draft.id),
+		rels: await tables
+			.selectFrom("posts_rels")
+			.selectAll()
+			.where("entry_id", "=", draft.id)
+			.orderBy("path")
+			.orderBy("position")
+			.execute(),
+	});
+	const before = await snapshot();
+	const rejected = await monti.entries
+		.update({
+			id: draft.id,
+			expected_version: draft.version,
+			fields: { cover: kept, topic: missingTopic },
+			body: {
+				blocks: [
+					{ id: "active", type: "image", attrs: { mediaId: active } },
+					{ id: "missing", type: "image", attrs: { mediaId: missing.toUpperCase() } },
+					{ id: "trashed", type: "file", attrs: { mediaId: trashed } },
+				],
+			},
+		})
+		.catch((error: unknown) => error);
+	const afterRefs = await snapshot();
+	const badBody = { blocks: [{ id: "invalid", type: "image", attrs: { mediaId: "not-a-uuid" } }] };
+	const invalid = await monti.entries
+		.update({ id: draft.id, expected_version: draft.version, body: badBody })
+		.catch((error: unknown) => error);
+	// ENT-UPD-31.1
+	expect(rejected).toMatchObject({
+		code: "BAD_REQUEST",
+		message: '"topic" 경로가 없는 대상을 참조한다',
+		details: {
+			reason: "inactive_references",
+			references: [
+				{ path: "topic", kind: "entry", id: missingTopic, state: "missing" },
+				{ path: "body", kind: "media", id: missing, state: "missing" },
+				{ path: "body", kind: "media", id: trashed, state: "trashed" },
+			],
+		},
+	});
+	// ENT-UPD-31.2
+	expect([afterRefs, await snapshot()]).toEqual([before, before]);
+	// ENT-UPD-31.3
+	expect(invalid).toMatchObject({
+		code: "BAD_REQUEST",
+		message: "The body is not a valid document",
+		details: [{ path: "blocks[0].attrs.mediaId", message: "Invalid UUID" }],
+	});
+});
+
 it("ENT-UPD-5 단건 수정에서 기존에 없던 휴지통 글을 관계 필드에 새로 연결하려 하면 거절한다", async () => {
 	const entry = await seedEntry();
 	const trashed = await seedEntry({ collection: TOPICS, trashed: true });

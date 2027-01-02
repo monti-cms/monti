@@ -32,11 +32,10 @@ export const addLocale: EntryHandlers["addLocale"] = (state, input) => {
 	rejectTakenSlug(state, { id, collection, locale, slug });
 	const now = new Date();
 	const issued = issueVersion(state, collection);
-	const emptyBody = state.schema.collections[collection]?.body ? { blocks: [] } : undefined;
 	const copy = {
 		slug,
 		fields: input.fields ?? {},
-		body: (input.body as Doc | undefined) ?? emptyBody,
+		body: input.body as Doc | undefined,
 		published_at: null,
 		published_updated_at: null,
 		created_at: now,

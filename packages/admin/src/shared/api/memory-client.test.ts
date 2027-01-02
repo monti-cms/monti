@@ -1167,7 +1167,8 @@ it("회귀: 발행 시각만 바꾸거나 언어를 삭제 후 다시 만들 때
 describe("글의 언어 더하기 · 빼기 · 원문 바꾸기", () => {
 	it("언어를 더할 때 슬러그를 생략하면 원문의 것을 쓰고, 필드와 본문은 비어 있다", async () => {
 		const { client, ja } = await translatedPost();
-		expect(ja).toMatchObject({ locale: "ja", slug: "source", fields: {}, body: { blocks: [] }, published_at: null });
+		expect(ja).toMatchObject({ locale: "ja", slug: "source", fields: {}, published_at: null });
+		expect(Object.hasOwn(ja, "body")).toBe(false);
 		const tag = await client.entries.create({
 			collection: "tags",
 			locale: "ko",
@@ -1176,7 +1177,7 @@ describe("글의 언어 더하기 · 빼기 · 원문 바꾸기", () => {
 		});
 		const en = await client.entries.addLocale({ id: tag.id, locale: "en", slug: null });
 		expect(en).toMatchObject({ slug: null, fields: {} });
-		expect(en.body).toBeUndefined();
+		expect(Object.hasOwn(en, "body")).toBe(false);
 	});
 
 	it("스키마에 없는 언어, 같은 언어에서 겹치는 슬러그, 휴지통의 글에는 언어를 더하지 못한다", async () => {

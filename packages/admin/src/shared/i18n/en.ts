@@ -353,6 +353,8 @@ export const en: Messages = {
 			startTitle: (locale) => `No ${locale} translation yet`,
 			unknownLocale: "This site does not use this language",
 			slugCleared: "Another entry uses the same URL, so it was left empty",
+			mediaOmitted: (blocks) =>
+				`Unavailable source blocks were omitted: ${blocks.map(({ position, type }) => `${type} ${position}`).join(", ")}`,
 			setSourceTitle: (locale) => `Make ${locale} the source language?`,
 			setSourceNote: "Source checks in every language will be reset.",
 			removeTitle: (locale) => `Delete the ${locale} translation?`,

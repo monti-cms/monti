@@ -43,7 +43,14 @@ export function useEditorTranslation({
 
 	const confirmation = useTranslationStatus({ translation, session, pushToast });
 	const { status, confirmBlock, confirmBlocks } = confirmation;
-	const locales = useLocaleActions({ entry, session, leaveCheck: ctrl.leaveCheck, onOpenEntry, pushToast });
+	const locales = useLocaleActions({
+		entry,
+		hasBody: data.hasBody,
+		session,
+		leaveCheck: ctrl.leaveCheck,
+		onOpenEntry,
+		pushToast,
+	});
 	const jump = useSourceJump({
 		status,
 		titleKey: data.titleKey,

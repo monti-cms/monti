@@ -94,3 +94,15 @@ const CONTENT_ADMIN_ONLY = new Set([
 	"folders.update",
 	"media.create",
 ]);
+
+/** 본문 블록의 예약 미디어 참조 속성. 중복을 유지하고 문자열 ID를 정규화한다. 서버와 화면은 같은 참조 규칙을 쓴다. */
+export function mediaReferenceIds(attrs: unknown): string[] {
+	if (typeof attrs !== "object" || attrs === null || Array.isArray(attrs)) return [];
+	const { mediaId, mediaIds } = attrs as Record<string, unknown>;
+	const ids: string[] = [];
+	if (typeof mediaId === "string") ids.push(mediaId.toLowerCase());
+	if (Array.isArray(mediaIds)) {
+		for (const id of mediaIds) if (typeof id === "string") ids.push(id.toLowerCase());
+	}
+	return ids;
+}

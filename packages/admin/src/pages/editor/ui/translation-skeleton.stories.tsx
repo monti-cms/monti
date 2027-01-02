@@ -33,6 +33,7 @@ const startKo = {
 	fields: { title: "안녕" },
 	blocks: [line("ko-1", "원문 첫 문단"), DIVIDER, line("ko-code", "const x = 1;", "codeBlock")],
 };
+// 실제 HTTP처럼 새 언어의 빈 작업본 응답에는 body가 없다. 본문 컬렉션이면 그래도 원문 골격을 깐다.
 const starting = translationScene({ locale: "en", seed: (fixtures) => addPost(fixtures, { ko: startKo }) });
 
 const blockIdOf = (element: Element | null | undefined) =>

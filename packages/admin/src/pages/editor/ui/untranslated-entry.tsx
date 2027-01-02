@@ -25,9 +25,12 @@ interface UntranslatedProps {
 }
 
 /** 원문 제목과 `번역 시작하기`. 번역은 사람이 누를 때만 만든다. 만들면 같은 화면이 그대로 편집 화면이 된다. */
-function useStartTranslation({ source, locale, siteLocales, titleKey, pushToast }: UntranslatedProps) {
+function useStartTranslation(
+	{ source, locale, siteLocales, titleKey, pushToast }: UntranslatedProps,
+	hasBody: boolean,
+) {
 	const m = useMessages();
-	const { pending, add } = useAddLocale(source.id, pushToast, source);
+	const { pending, add } = useAddLocale(source.id, pushToast, hasBody, source);
 	const known = siteLocales.includes(locale);
 	return {
 		title: String(source.fields[titleKey] ?? "") || m.list.untitled,
@@ -44,10 +47,10 @@ function useStartTranslation({ source, locale, siteLocales, titleKey, pushToast 
 }
 
 /** 번역이 없는 언어로 연 글: 왼쪽에 원문, 오른쪽에 `번역 시작하기`, 하단 상태 줄에 언어 메뉴. */
-export function UntranslatedEntry(props: UntranslatedProps) {
+export function UntranslatedEntry(props: UntranslatedProps & { hasBody: boolean }) {
 	const m = useMessages();
 	const { translation: t } = m.editor;
-	const { title, known, start, pending, add } = useStartTranslation(props);
+	const { title, known, start, pending, add } = useStartTranslation(props, props.hasBody);
 	const [open, setOpen] = useState(true);
 	const { source, locale, siteLocales, onBack, onOpenEntry } = props;
 	const pane = useSourcePane(source.source_locale, setOpen);
@@ -101,7 +104,7 @@ export function UntranslatedSidePanel({
 	const m = useMessages();
 	const copy = usePublishCopy();
 	const { translation: t } = m.editor;
-	const { title, known, start } = useStartTranslation(props);
+	const { title, known, start } = useStartTranslation(props, collection.body === true);
 	const { source, titleKey, onBack } = props;
 	const values = Object.fromEntries(
 		Object.entries(source.fields).map(([key, value]) => [key, collection.fields[key]?.type === "text" ? "" : value]),

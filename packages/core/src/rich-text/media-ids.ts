@@ -1,3 +1,5 @@
+import { mediaReferenceIds } from "../rules";
+
 function recordOf(value: unknown): Record<string, unknown> | undefined {
 	return typeof value === "object" && value !== null && !Array.isArray(value)
 		? (value as Record<string, unknown>)
@@ -14,11 +16,7 @@ export function mediaIdsOf(doc: unknown): Set<string> {
 		for (const value of list) {
 			const block = recordOf(value);
 			if (block === undefined) continue;
-			const attrs = recordOf(block.attrs);
-			if (typeof attrs?.mediaId === "string") ids.add(attrs.mediaId.toLowerCase());
-			if (Array.isArray(attrs?.mediaIds)) {
-				for (const id of attrs.mediaIds) if (typeof id === "string") ids.add(id.toLowerCase());
-			}
+			for (const id of mediaReferenceIds(block.attrs)) ids.add(id);
 			if (Array.isArray(block.children)) pending.push(block.children);
 		}
 	}

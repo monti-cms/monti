@@ -170,6 +170,7 @@ function EditorScreen({
 			return (
 				<UntranslatedEntry
 					source={data.untranslatedSource}
+					hasBody={data.hasBody}
 					locale={locale}
 					siteLocales={data.schema?.locales ?? []}
 					titleKey={data.titleKey}

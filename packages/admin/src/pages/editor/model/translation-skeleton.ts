@@ -27,15 +27,12 @@ export interface TranslationSkeleton {
 
 interface SkeletonOptions {
 	makeId?: () => string;
-	/** 그림 · 파일 블록을 빼고 만든다(원문이 가리키는 미디어를 쓸 수 없을 때). */
-	skipMedia?: boolean;
 	/** 사이트가 등록한 맞춤 블록 정의. */
 	blocks?: readonly BlockDefinition[];
 }
 
 interface Build {
 	fresh: () => string;
-	skipMedia: boolean;
 	holdsOf: HoldsOf;
 	immediateLinks: [string, string][];
 	pendingLinks: PendingLinks;
@@ -85,11 +82,15 @@ function copied(block: Block, build: Build): Block {
 	return copy;
 }
 
+/** 내장 컨테이너는 빈 채로 남기지 않고, 맞춤 컨테이너는 빈 상태의 구조와 속성도 보존한다. */
+export const keepsTranslationContainer = (type: string, children: readonly Block[]): boolean =>
+	children.length > 0 || !isBuiltInBlock(type);
+
 /** 품은 블록을 하나씩 바꾼 블록. 담을 것이 없는 내장 블록은 빼고, 맞춤 블록은 비어 있어도 구조와 속성을 지킨다. */
 function container(block: Block, build: Build): Block[] {
 	const id = build.fresh();
 	const children = (block.children ?? []).flatMap((child) => skeletonOf(child, build));
-	if (children.length === 0 && isBuiltInBlock(block.type)) return [];
+	if (!keepsTranslationContainer(block.type, children)) return [];
 	return [{ id, type: block.type, ...(block.attrs ? { attrs: structuredClone(block.attrs) } : {}), children }];
 }
 
@@ -102,7 +103,6 @@ function skeletonOf(block: Block, build: Build): Block[] {
 	// 코드는 옮길 글이 아니라 그대로 베낀다.
 	if (holds === "text" && block.type !== "codeBlock") return [emptyText(block, build)];
 	if (block.type === "table") return [emptyTable(block, build)];
-	if ((block.type === "image" || block.type === "file") && build.skipMedia) return [];
 	return [copied(block, build)];
 }
 
@@ -110,7 +110,6 @@ function skeletonOf(block: Block, build: Build): Block[] {
 export function buildTranslationSkeleton(sourceBody: Doc, options: SkeletonOptions = {}): TranslationSkeleton {
 	const build: Build = {
 		fresh: idIssuer(sourceBody, options.makeId ?? (() => crypto.randomUUID())),
-		skipMedia: options.skipMedia ?? false,
 		holdsOf: holdsIn(options.blocks),
 		immediateLinks: [],
 		pendingLinks: {},
