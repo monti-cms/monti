@@ -333,3 +333,66 @@ test("AI-ADM-61 키 서비스를 불러오지 못하면 오류 안내를 보여 
 	// AI-ADM-61.3
 	expect(listKeys.mock.calls.length).toBe(before + 1);
 });
+
+test("AI-ADM-62 열어 둔 화면에서 키 정보를 다시 읽지 못하면 오류를 안내하고 다시 읽을 때까지 저장할 수 없다", async () => {
+	const ai = fakeAi({ settings: NO_SETTINGS });
+	modelsByKey(ai);
+	const { listKeys, listServices, queryClient } = open(pluginOf(ai), "settings");
+	await pick("AI 키", /Anthropic/);
+	await pick("모델", "Claude Sonnet 4");
+	for (const failing of [listServices, listKeys]) {
+		await vi.waitUntil(() => (button("저장").element() as HTMLButtonElement).disabled === false);
+		failing.mockRejectedValueOnce(new Error("실패"));
+		await queryClient.invalidateQueries({ queryKey: ["keys"] });
+		// AI-ADM-62.1
+		await expect.poll(alertText).toContain("키 목록을 불러오지 못했어요");
+		// AI-ADM-62.1
+		expect(chosen()).toEqual([expect.stringContaining("Anthropic"), "Claude Sonnet 4"]);
+		// AI-ADM-62.2
+		expect(button("저장").element()).toBeDisabled();
+		const before = [listKeys, listServices].map((read) => read.mock.calls.length);
+		await button("다시 시도").click();
+		// AI-ADM-62.4
+		await expect
+			.poll(() => [page.getByRole("alert").elements().length, button("저장").element().matches(":disabled")])
+			.toEqual([0, false]);
+		// AI-ADM-62.3
+		expect([listKeys, listServices].map((read) => read.mock.calls.length)).toEqual(before.map((count) => count + 1));
+	}
+});
+
+test("AI-ADM-63 고른 키의 이름과 주소와 끝 네 자리를 칸 아래에서 끝까지 볼 수 있다", async () => {
+	await page.viewport(900, 800);
+	const prefix = "editorial-team-shared-long-form-translation-and-drafting";
+	const gateway = `https://${prefix}.gateway.example.com/openai/deployments/v1`;
+	const twins = ["production", "staging"].map((stage) => ({
+		id: `key-${stage}`,
+		service: "openai-compatible",
+		name: `${prefix}-${prefix}-${stage}`,
+		last4: stage.slice(-4),
+		base_url: `${gateway}/${stage}`,
+	}));
+	const { listKeys, listServices } = open(pluginOf(fakeAi()), "settings");
+	listKeys.mockResolvedValue([OPENAI_KEY, ...twins]);
+	listServices.mockResolvedValue([
+		{ service: "openai", label: "OpenAI", plugin: "@monti-cms/ai" },
+		{ service: "openai-compatible", label: "OpenAI 호환", plugin: "@monti-cms/ai" },
+	]);
+	const details = [
+		...twins.map(({ name, last4, base_url }) => `${name} · ${base_url} · ••••${last4}`),
+		"블로그용 · OpenAI · ••••1a2b",
+	];
+	for (const detail of details) {
+		await pick("AI 키", new RegExp(`${detail.slice(-4)}\\)$`));
+		// AI-ADM-63.1
+		await expect.poll(() => select("AI 키").element()).toHaveAccessibleDescription(detail);
+		const text = page.getByText(detail, { exact: true }).element();
+		const line = text.getBoundingClientRect();
+		const column = (text.closest("form") as HTMLElement).getBoundingClientRect();
+		const clipped = [text, text.parentElement as HTMLElement].filter(
+			(box) => getComputedStyle(box).overflowX !== "visible" && box.scrollWidth > box.clientWidth,
+		);
+		// AI-ADM-63.2
+		expect([line.right <= column.right && line.right <= window.innerWidth, clipped]).toEqual([true, []]);
+	}
+});

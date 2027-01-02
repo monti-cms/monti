@@ -4,10 +4,12 @@ import path from "node:path";
 import { coreMigrations, type Database, migrate, startMonti } from "@monti-cms/core";
 import { generateText } from "ai";
 import type { Kysely } from "kysely";
-import { afterEach, beforeEach, expect, it } from "vitest";
+import { afterEach, beforeEach, expect, it, onTestFinished } from "vitest";
 import { keyServicesPlugin } from "../__test__/ai";
 import { codeOf, createTestDatabase, type TestDatabase } from "../__test__/database";
 import { exposes, type FakeLlm, modelListBody, secretOf, sentOf, startFakeLlm } from "../__test__/fake-llm";
+import { openTlsWeb } from "../__test__/tls-web";
+import { createAiKeyServices } from "./adapters";
 import { listModels, storedModel } from "./models";
 
 let testDb: TestDatabase;
@@ -208,4 +210,33 @@ it("AI-MDL-7 OpenAI 호환 키는 저장된 API 주소에서 모델 목록을 �
 		["https://api.moonshot.ai/v1/models", "Bearer sk-kimi"],
 		["https://api.moonshot.ai/v1/chat/completions", "Bearer sk-kimi"],
 	]);
+});
+
+it("AI-PRV-13 공급자가 응답을 끝내지 않으면 연결 확인과 모델 목록 조회를 제한 시간 뒤에 그만둔다", async () => {
+	const closed: Promise<boolean>[] = [];
+	const web = await openTlsWeb("llm.example.com", (request, response) => {
+		closed.push(new Promise((done) => response.on("close", () => done(response.writableEnded))));
+		if (secretOf(request.headers) === "sk-partial") response.writeHead(200).write('{"data":[');
+	});
+	onTestFinished(web.close);
+	web.trust();
+	const base_url = "https://llm.example.com/v1";
+	const services = createAiKeyServices(undefined, web.network, 200);
+	const compatible = services.find(({ service }) => service === "openai-compatible");
+	const attempts: Promise<unknown>[] = [];
+	for (const secret of ["sk-silent", "sk-partial"]) {
+		const { id: keyId } = await monti.keys.create({ service: "openai-compatible", name: secret, secret, base_url });
+		attempts.push(
+			Promise.resolve(compatible?.check(secret, { baseUrl: base_url })),
+			listModels({ db, monti, keyId, network: web.network, timeoutMs: 200 }),
+		);
+	}
+	const results = await Promise.allSettled(attempts);
+
+	// AI-PRV-13.1
+	expect(results.map((result) => result.status === "rejected" && String(result.reason))).toEqual(
+		Array.from({ length: 4 }, () => expect.stringContaining("제한 시간 안에 답하지 않았습니다")),
+	);
+	// AI-PRV-13.2
+	expect(await Promise.all(closed)).toEqual([false, false, false, false]);
 });

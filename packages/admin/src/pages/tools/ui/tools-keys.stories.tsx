@@ -890,6 +890,43 @@ export const AdmTls42: Story = {
 	},
 };
 
+export const AdmTls44: Story = {
+	name: "ADM-TLS-44 저장된 키의 공급자를 바꾸면 새 비밀 키를 받아 연결을 확인하고 저장한다",
+	render: () => <RecordingHost items={[makeKey("k-openai", "openai", "작업용 OpenAI", "a1F9", 1)]} />,
+	play: async ({ canvas }) => {
+		const dialog = await openEditKeyDialog(canvas, "작업용 OpenAI");
+		const secret = within(dialog).getByLabelText("비밀 키");
+		await userEvent.type(secret, "sk-openai-1234");
+		await pickProvider(dialog, "OpenAI 호환");
+		const baseUrl = within(dialog).getByLabelText("Base URL");
+		// ADM-TLS-44.1
+		expect([secret, baseUrl]).toEqual(["", ""].map((value) => expect.objectContaining({ value })));
+		await userEvent.type(baseUrl, KIMI_URL);
+		for (const name of ["연결 확인", "저장"]) {
+			await userEvent.click(within(dialog).getByRole("button", { name }));
+			// ADM-TLS-44.2
+			expect(secret).toHaveAccessibleDescription("공급자나 Base URL을 바꾸려면 비밀 키도 함께 입력해 주세요.");
+			await waitFor(() => {
+				// ADM-TLS-44.2
+				expect(secret).toHaveFocus();
+			});
+		}
+		await userEvent.type(secret, "sk-kimi-9f2A");
+		await userEvent.click(within(dialog).getByRole("button", { name: "연결 확인" }));
+		await within(dialog).findByText("연결을 확인했어요");
+		const sent = { service: "openai-compatible", secret: "sk-kimi-9f2A", base_url: KIMI_URL };
+		// ADM-TLS-44.3
+		expect(baseUrlCalls.current.checks).toEqual([sent]);
+		await userEvent.click(within(dialog).getByRole("button", { name: "저장" }));
+		await waitFor(() => {
+			// ADM-TLS-44.4
+			expect(baseUrlCalls.current.updates).toEqual([{ id: "k-openai", name: "작업용 OpenAI", ...sent }]);
+		});
+		// ADM-TLS-44.5
+		expect(await canvas.findByText("api.moonshot.ai")).toBeVisible();
+	},
+};
+
 export const AdmTls43: Story = {
 	name: "ADM-TLS-43 API 주소가 있는 키도 Base URL을 그대로 두면 비밀 키 없이 이름을 바꾼다",
 	render: () => <RecordingHost items={[kimiKey()]} />,
