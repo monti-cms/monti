@@ -31,23 +31,6 @@ export interface DetailDialogProps {
 	leave: RefObject<() => Promise<boolean>>;
 }
 
-/** 모달이 열린 동안 본문 편집기 바깥(헤더 · 배경 포함)에 파일을 놓아도 브라우저가 파일을 열어 화면을 떠나지 않게 막는다. */
-function useBlockOuterFileDrop() {
-	useEffect(() => {
-		const block = (event: DragEvent) => {
-			if (!event.dataTransfer?.types.includes("Files")) return;
-			if (event.target instanceof Element && event.target.closest(".ProseMirror")) return;
-			event.preventDefault();
-		};
-		window.addEventListener("dragover", block);
-		window.addEventListener("drop", block);
-		return () => {
-			window.removeEventListener("dragover", block);
-			window.removeEventListener("drop", block);
-		};
-	}, []);
-}
-
 /** 이 조각을 떠나도 되는지. 보내는 중인 저장이 있으면 그 결과를 보고, 그래도 남은 변경이 있을 때만 묻는다. */
 function useAskLeave(session: ItemSession | undefined, state: ItemState | undefined) {
 	const { confirmDiscard } = useUnsavedGuard(state !== undefined && state.draft !== state.saved);
@@ -93,7 +76,6 @@ function Problem({ message, onReload }: { message: string; onReload?: () => void
 
 /** 조각 하나를 읽고 고치는 창: 왼쪽은 모은 것, 오른쪽은 정리하는 것. 창을 연 채 목록의 앞뒤 조각으로 넘긴다. */
 export function DetailDialog({ id, ids, onClosed, onMoved, onMutated, onSaved, leave }: DetailDialogProps) {
-	useBlockOuterFileDrop();
 	const { api, m } = useInboxUi();
 	const query = useQuery(itemOptions(api, id));
 	const item = query.data;

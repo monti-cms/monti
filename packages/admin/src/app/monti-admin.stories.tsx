@@ -575,3 +575,37 @@ export const RegressionTrashSidebarSync: Story = {
 		await waitFor(() => expect(trashNav()).toHaveTextContent("휴지통3"));
 	},
 };
+
+export const FileDropOutsideUploadKeepsEditor: Story = {
+	name: "ADM-APP-73 업로드 영역 밖에 파일을 놓아도 작성 중인 글을 유지한다",
+	args: { hash: "#/c/posts/00000001-0000-4000-8000-000000000001" },
+	play: async ({ canvas, userEvent }) => {
+		const title = await canvas.findByRole("textbox", { name: "제목" });
+		await userEvent.type(title, " 작성 중");
+		const editedTitle = (title as HTMLInputElement).value;
+		await userEvent.click(canvas.getByRole("button", { name: /^글 설정$/ }));
+		const settings = await canvas.findByRole("region", { name: "글 설정" });
+		const targets = [
+			title,
+			canvas.getByRole("button", { name: /^설정$/ }),
+			within(settings).getByRole("textbox", { name: "주소" }),
+		];
+		const address = window.location.href;
+		for (const target of targets) {
+			const dataTransfer = new DataTransfer();
+			dataTransfer.items.add(new File(["test"], "첨부.txt", { type: "text/plain" }));
+			const dragover = new DragEvent("dragover", { bubbles: true, cancelable: true, dataTransfer });
+			const drop = new DragEvent("drop", { bubbles: true, cancelable: true, dataTransfer });
+			target.dispatchEvent(dragover);
+			target.dispatchEvent(drop);
+			// ADM-APP-73.1
+			expect(dragover.defaultPrevented).toBe(true);
+			// ADM-APP-73.1
+			expect(drop.defaultPrevented).toBe(true);
+			// ADM-APP-73.2
+			expect(window.location.href).toBe(address);
+			// ADM-APP-73.3
+			expect(canvas.getByRole("textbox", { name: "제목" })).toHaveValue(editedTitle);
+		}
+	},
+};

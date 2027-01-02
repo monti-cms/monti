@@ -36,6 +36,24 @@ function useScreenMode(mode: "system" | "light" | "dark") {
 	}, [mode]);
 }
 
+/** 업로드하는 자리는 각 화면이 처리한다. 처리되지 않은 파일 드롭으로 관리자 문서가 바뀌지 않도록 기본 동작만 막는다. */
+function useFileDropGuard() {
+	useEffect(() => {
+		const prevent = (event: DragEvent) => {
+			if (event.dataTransfer?.types && Array.from(event.dataTransfer.types).includes("Files")) {
+				event.preventDefault();
+			}
+		};
+		// 본문 편집기가 먼저 드롭을 처리할 수 있도록 캡처 단계가 아닌 버블 단계에서 받는다.
+		window.addEventListener("dragover", prevent);
+		window.addEventListener("drop", prevent);
+		return () => {
+			window.removeEventListener("dragover", prevent);
+			window.removeEventListener("drop", prevent);
+		};
+	}, []);
+}
+
 export interface MontiAdminProps {
 	/** 서버 API의 주소(기본 `"/api"`). 바뀌면 새 서버의 세션부터 다시 확인하고, 이전 서버의 화면과 캐시는 버린다. */
 	baseUrl?: string;
@@ -105,6 +123,7 @@ export function MontiAdminApp({
 	const [language] = usePref("language");
 	const [screenMode] = usePref("screenMode");
 	useScreenMode(screenMode);
+	useFileDropGuard();
 	const handleUnauthorized = useCallback(() => {
 		const cached = queryClient.getQueryData<{ admin: unknown }>(sessionQueries.currentKey);
 		if (cached?.admin != null) void queryClient.invalidateQueries({ queryKey: sessionQueries.all });

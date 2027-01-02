@@ -1,6 +1,6 @@
 import { Button, ContextMenu, EmptyState, FileDropOverlay, Icon, PageCanvas, Skeleton } from "@monti-cms/ui";
 import { Upload } from "lucide-react";
-import { type DragEvent, type ReactNode, useEffect, useRef, useState } from "react";
+import { type DragEvent, type ReactNode, useRef, useState } from "react";
 import type { Folder } from "../../../data/types.ts";
 import type { MoveRequest } from "../../../entities/folder/model/mixed-selection.ts";
 import { FolderDialog, MoveFolderDialog } from "../../../entities/folder/ui/folder-dialogs.tsx";
@@ -131,21 +131,6 @@ export function MediaDropZone({
 	const m = useMessages();
 	const dragDepthRef = useRef(0);
 	const [dragOver, setDragOver] = useState(false);
-
-	// 미디어 화면 바깥(사이드바·배경)에 파일을 놓아도 브라우저가 파일을 직접 열지 못하게 막는다.
-	useEffect(() => {
-		const prevent = (event: globalThis.DragEvent) => {
-			if (event.dataTransfer?.types && Array.from(event.dataTransfer.types).includes("Files")) {
-				event.preventDefault();
-			}
-		};
-		window.addEventListener("dragover", prevent);
-		window.addEventListener("drop", prevent);
-		return () => {
-			window.removeEventListener("dragover", prevent);
-			window.removeEventListener("drop", prevent);
-		};
-	}, []);
 
 	const hasFiles = (event: DragEvent<HTMLDivElement>) => {
 		const types = event.dataTransfer?.types;
