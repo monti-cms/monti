@@ -10,8 +10,8 @@ import { tablesOf } from "../entries/tables";
 import { activeChildren } from "../folders/folders";
 import { guardCollectionWrite } from "../schema/guard";
 import type { idInput } from "./input";
-import { findTarget, type TrashRef, type TrashTarget } from "./items";
-import { anyOf, itemsOf } from "./tree";
+import { anyOf, findTarget, type TrashRef, type TrashTarget } from "./items";
+import { itemsOf } from "./tree";
 
 /**
  * `folderId` 폴더에 있던 항목이 돌아갈 활성 폴더: 그 폴더가 활성이면 그 폴더, 아니면 같은 위치의 같은 `scope`·이름의

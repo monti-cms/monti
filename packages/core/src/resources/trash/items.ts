@@ -57,6 +57,11 @@ const SHOWN = [
 
 const TARGET = ["item.kind", "item.id", "item.scope"] as const;
 
+/** `= any(ids)`: `ids` 가운데 하나와 같다. `ids`가 비면 아무것도 고르지 않는다. */
+export function anyOf(ids: string[]) {
+	return sql<string>`any(${ids}::uuid[])`;
+}
+
 function kindOf(kind: TrashItem["kind"]) {
 	return sql<TrashItem["kind"]>`${sql.lit(kind)}`.as("kind");
 }
@@ -224,11 +229,23 @@ export async function findItem(ctx: ReadContext, id: string): Promise<TrashItem>
 	return itemOf(row, ctx.storage);
 }
 
+/** 지정한 휴지통 항목을 한 문장으로 찾고, 중복을 뺀 입력 순서를 유지한다. 하나라도 휴지통에 없으면 거절한다. */
+export async function findTargets(ctx: ReadContext, ids: string[]): Promise<TrashTarget[]> {
+	const unique = [...new Set(ids)];
+	if (unique.length === 0) return [];
+	const rows = await trashedTargets(ctx).select(TARGET).where("item.id", "=", anyOf(unique)).execute();
+	const byId = new Map<string, TrashTarget>();
+	for (const row of rows) if (!byId.has(row.id)) byId.set(row.id, row);
+	return unique.map((id) => {
+		const target = byId.get(id);
+		if (target === undefined) throw new MontiError("NOT_FOUND", "이 id의 휴지통 항목이 없다");
+		return target;
+	});
+}
+
 /** 휴지통 항목 `id`와 그 `scope`. 휴지통 항목이 아니면 거절한다. */
 export async function findTarget(ctx: ReadContext, id: string): Promise<TrashTarget> {
-	const target = await trashedTargets(ctx).select(TARGET).where("item.id", "=", id).executeTakeFirst();
-	if (target === undefined) throw new MontiError("NOT_FOUND", "이 id의 휴지통 항목이 없다");
-	return target;
+	return (await findTargets(ctx, [id]))[0];
 }
 
 /** 활성 항목 `id`와 그 `scope`. 활성 항목이 아니면(없거나 휴지통에 있으면) 거절한다. */
