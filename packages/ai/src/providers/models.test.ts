@@ -221,17 +221,28 @@ it("AI-PRV-13 공급자가 응답을 끝내지 않으면 연결 확인과 모델
 	onTestFinished(web.close);
 	web.trust();
 	const base_url = "https://llm.example.com/v1";
-	const services = createAiKeyServices(undefined, web.network, 200);
+	// 제품 제한 시간은 그대로 두고, 테스트의 실제 DNS/TLS 연결이 준비될 여유를 둔다.
+	const timeoutMs = 1500;
+	const services = createAiKeyServices(undefined, web.network, timeoutMs);
 	const compatible = services.find(({ service }) => service === "openai-compatible");
 	const keys: { secret: string; keyId: string }[] = [];
 	for (const secret of ["sk-silent", "sk-partial"]) {
 		const { id: keyId } = await monti.keys.create({ service: "openai-compatible", name: secret, secret, base_url });
 		keys.push({ secret, keyId });
 	}
+	const elapsed: number[] = [];
+	async function timed(run: () => Promise<unknown> | undefined): Promise<unknown> {
+		const start = performance.now();
+		try {
+			return await run();
+		} finally {
+			elapsed.push(performance.now() - start);
+		}
+	}
 	const results = await Promise.allSettled(
 		keys.flatMap(({ secret, keyId }) => [
-			compatible?.check(secret, { baseUrl: base_url }),
-			listModels({ db, monti, keyId, network: web.network, timeoutMs: 200 }),
+			timed(() => compatible?.check(secret, { baseUrl: base_url })),
+			timed(() => listModels({ db, monti, keyId, network: web.network, timeoutMs })),
 		]),
 	);
 
@@ -239,6 +250,9 @@ it("AI-PRV-13 공급자가 응답을 끝내지 않으면 연결 확인과 모델
 	expect(results.map((result) => result.status === "rejected" && String(result.reason))).toEqual(
 		Array.from({ length: 4 }, () => expect.stringContaining("제한 시간 안에 답하지 않았습니다")),
 	);
+	// 타이머의 눈금 차이는 허용하고, 네 호출이 모두 지정한 제한 시간까지 실제로 기다렸는지 확인한다.
+	// AI-PRV-13.1
+	expect(elapsed.map((ms) => ms >= timeoutMs - 50)).toEqual([true, true, true, true]);
 	// AI-PRV-13.2
 	expect(await Promise.all(closed)).toEqual([false, false, false, false]);
 });
