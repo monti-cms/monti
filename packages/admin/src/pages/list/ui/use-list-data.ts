@@ -37,6 +37,7 @@ export function useListData(input: UseListDataInput) {
 	const templatesQuery = useQuery(templateQueries.list(client, input.collection));
 
 	const schema = schemaQuery.data;
+	const schemaReady = schema !== undefined;
 	const locales = schema?.locales ?? ["ko"];
 	const isMultilingual = locales.length > 1;
 	const { place } = input;
@@ -150,7 +151,7 @@ export function useListData(input: UseListDataInput) {
 
 	const entriesQuery = useInfiniteQuery({
 		...entryQueries.batches(client, listQueryInput),
-		enabled: schemaQuery.isSuccess,
+		enabled: schemaReady,
 		placeholderData: (prev, prevQuery) => {
 			const prevInput = prevQuery?.queryKey[2] as EntryListInput | undefined;
 			if (!prevInput) return undefined;
@@ -167,17 +168,14 @@ export function useListData(input: UseListDataInput) {
 	// 배지에만 쓰므로, 아직 오지 않았거나 못 읽어도 목록은 그대로 선다.
 	const outdatedQuery = useQuery({
 		...entryQueries.outdatedCounts(client, input.collection, locale),
-		enabled: schemaQuery.isSuccess && isMultilingual,
+		enabled: schemaReady && isMultilingual,
 	});
 
 	const allFolders = foldersQuery.data ?? [];
 	// 다시 불러오는 중에는 판단하지 않는다. 다른 탭에서 막 만든 폴더를 낡은 캐시로 없다고 보지 않게 한다.
-	const folderState = folderPlace(
-		currentFolderId,
-		foldersQuery.isSuccess ? allFolders : undefined,
-		foldersQuery.isFetching,
-	);
+	const folderState = folderPlace(currentFolderId, foldersQuery.data, foldersQuery.isFetching || foldersQuery.isError);
 	const folderMissing = folderState === "missing";
+	const foldersFailed = foldersQuery.isLoadingError || (foldersQuery.isError && folderState === "unknown");
 	const breadcrumbs = useMemo(
 		() => folderPath(allFolders, currentFolderId ?? undefined),
 		[allFolders, currentFolderId],
@@ -193,7 +191,7 @@ export function useListData(input: UseListDataInput) {
 	// 폴더를 아직 모르거나 없는 폴더를 바로잡는 중이면 빈 화면이 잠깐 비치지 않게 불러오는 중으로 둔다.
 	const view = listingView({
 		loading: schemaQuery.isPending || entriesQuery.isPending || foldersQuery.isPending,
-		failed: schemaQuery.isError || foldersQuery.isError || entriesFailed,
+		failed: schemaQuery.isLoadingError || foldersFailed || entriesFailed,
 		correcting: folderMissing || folderState === "unknown",
 		transitioning: entriesQuery.isPlaceholderData,
 		filtering,
@@ -234,7 +232,7 @@ export function useListData(input: UseListDataInput) {
 		/** 선택을 비우고 스크롤을 맨 위로 올리는 범위: 조회 조건 전체(폴더 · 언어 · 검색 · 필터 · 정렬). */
 		selectionScope: scope,
 		templates: templatesQuery.data ?? [],
-		schemaReady: schemaQuery.isSuccess,
+		schemaReady,
 		entriesReady: entriesQuery.data !== undefined && !entriesQuery.isPlaceholderData,
 		isTransitioning: entriesQuery.isPlaceholderData,
 		refetchEntries: () => {

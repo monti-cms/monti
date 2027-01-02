@@ -768,19 +768,13 @@ export const BackgroundRefetchFailure: Story = {
 		await canvas.findByText("old-notice");
 		refetchFails = true;
 		await refetchQueries.invalidateQueries({ queryKey: ["trash", "list"] });
-		await waitFor(() =>
-			expect(
-				refetchQueries
-					.getQueryCache()
-					.findAll({ queryKey: ["trash", "list"] })
-					.some((q) => q.state.status === "error"),
-			).toBe(true),
-		);
+		await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
 		// ADM-TRH-22.1
-		expect([canvas.getByText("old-notice").isConnected, canvas.queryByText("휴지통을 불러오지 못했어요")]).toEqual([
-			true,
-			null,
-		]);
+		expect([
+			refetchQueries.getQueryState(["trash", "list"])?.status,
+			canvas.getByText("old-notice").isConnected,
+			canvas.queryByText("휴지통을 불러오지 못했어요"),
+		]).toEqual(["error", true, null]);
 		refetchFails = false;
 		refetchClient.updateSnapshot((prev) => ({ ...prev, ...sceneRows("new-notice") }));
 		await refetchQueries.invalidateQueries({ queryKey: ["trash", "list"] });

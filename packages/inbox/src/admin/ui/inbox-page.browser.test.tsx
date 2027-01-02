@@ -1,4 +1,4 @@
-import { expect, it } from "vitest";
+import { expect, it, vi } from "vitest";
 import { page } from "vitest/browser";
 import { doc, stored } from "../../../dev/memory-store.ts";
 import inboxAdmin from "../index.ts";
@@ -194,7 +194,9 @@ it("INB-ADM-55 백그라운드 목록 재조회에 실패해도 기존 목록을
 	const rows = notes("기존 조각");
 	const inbox = fakeInbox(rows);
 	const { invalidate } = openInbox(inbox);
-	await expect.poll(() => shown(card("기존 조각"))).toBe(true);
+	await vi.waitFor(() => {
+		if (!shown(card("기존 조각"))) throw new Error("아직 기존 조각을 불러오지 않았다");
+	});
 	inbox.list.mockRejectedValueOnce(failure("INTERNAL_ERROR"));
 	await invalidate("inbox");
 	// INB-ADM-55.1
