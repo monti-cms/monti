@@ -533,9 +533,9 @@ describe("글 작업의 요청과 결과", () => {
 		expect(sent("update")[0]?.input.fields).toEqual({ title: "다른 제목", cover });
 	});
 
-	it("회귀: 발행 성공 뒤 작업본 읽기가 실패하면 다시 읽을 때까지 저장하지 않고 기존 값과 기준을 지킨다", async () => {
+	it("회귀: 발행 뒤 작업본 읽기가 실패해도 옛 저장 기준을 보내고 다른 세션이 고쳤다면 기존 충돌 창을 기다린다", async () => {
 		const original = entry("가", AT, { fields: { title: "가", cover: "media-ref" } });
-		const { session, answer, sent, handlers } = scene(original);
+		const { session, answer, sent, handlers, invalidate } = scene(original);
 		const publishing = session.publish();
 		const projected = entry("다른 글", AT + 5_000, { locales: { ko: "published" } });
 		await answer("publish", { value: projected });
@@ -546,37 +546,50 @@ describe("글 작업의 요청과 결과", () => {
 			session.getState().entry.updated_at,
 			session.getState().entry.locales.ko,
 		]).toEqual([original.fields, original.updated_at, "published"]);
-		expect(kindsOf(handlers)).toEqual(["publishedRefreshFailed"]);
+		expect([kindsOf(handlers), invalidate.mock.calls.length]).toEqual([["published"], 1]);
 		retitle(session, "내가 이어서 고친 제목");
-		await vi.advanceTimersByTimeAsync(500);
-		expect(sent("update")).toHaveLength(0);
-		const first = session.save();
-		await answer("get", { error: new AdminClientError("INTERNAL_ERROR", "읽기 실패") });
-		expect(await first).toBeNull();
-		expect(sent("update")).toHaveLength(0);
-		const second = session.save();
-		await answer("get", { value: { ...projected, fields: { title: "다른 글", cover: "media-ref" } } });
-		expect(await second).toBeNull();
-		expect(sent("update")).toHaveLength(0);
-		expect(session.getState().conflict?.latestEntry.fields.title).toBe("다른 글");
-		expect(session.getState().draft.fields.title).toBe("내가 이어서 고친 제목");
+		await vi.advanceTimersByTimeAsync(100);
+		expect(updatesOf(sent)).toEqual([["내가 이어서 고친 제목", original.updated_at]]);
+		await answer("update", { error: conflict() });
+		const latest = { ...projected, fields: { title: "다른 글", cover: "media-ref" } };
+		await answer("get", { value: latest });
+		expect(session.getState().conflict?.latestEntry).toEqual(latest);
+		expect(session.getState().draft.fields).toEqual({ title: "내가 이어서 고친 제목", cover: "media-ref" });
+		await vi.advanceTimersByTimeAsync(1_000);
+		expect(sent("update")).toHaveLength(1);
 	});
 
-	it("회귀: 발행 뒤 읽기 실패에서 같은 작업본을 다시 읽으면 내 수정본 저장을 이어 간다", async () => {
-		const { session, answer, sent } = scene();
+	it("회귀: 발행 뒤 읽기가 실패해도 다른 곳에서 고치지 않았다면 다음 자동 저장은 정상으로 끝난다", async () => {
+		const { session, answer, sent, ops } = scene();
 		const publishing = session.publish();
 		const live = entry("가", AT, { locales: { ko: "published" } });
 		await answer("publish", { value: live });
 		await answer("get", { error: new AdminClientError("INTERNAL_ERROR", "읽기 실패") });
 		await publishing;
 		retitle(session, "내 제목");
-		const saving = session.save();
-		await answer("get", { value: live });
-		await answer("update", { value: entry("내 제목", AT + 1) });
-		await saving;
+		await vi.advanceTimersByTimeAsync(100);
+		expect(ops()).toEqual(["publish", "get", "update"]);
+		await answer("update", { value: entry("내 제목", AT + 1, { locales: { ko: "changed" } }) });
 		expect(updatesOf(sent)).toEqual([["내 제목", live.updated_at]]);
-		expect(session.getState().refreshNeeded).toBe(false);
+		expect(session.getState().saved.fields.title).toBe("내 제목");
 		expect(session.getState().conflict).toBeNull();
+	});
+
+	it("회귀: 발행 뒤 읽기가 실패해도 무효화한 작업본을 받으면 깨끗한 초안은 실제 최신본으로 갱신된다", async () => {
+		const { session, answer, sent } = scene();
+		const publishing = session.publish();
+		const latest = entry("다른 글", AT + 1, { locales: { ko: "published" } });
+		await answer("publish", { value: latest });
+		await answer("get", { error: new AdminClientError("INTERNAL_ERROR", "읽기 실패") });
+		await publishing;
+		expect(session.getState().draft.fields.title).toBe("가");
+		session.receive(latest);
+		expect(session.getState().draft.fields.title).toBe("다른 글");
+		retitle(session, "내 제목");
+		const saving = session.save();
+		await answer("update", { value: entry("내 제목", AT + 2) });
+		await saving;
+		expect(updatesOf(sent)).toEqual([["내 제목", latest.updated_at]]);
 	});
 
 	it("발행 취소는 이 언어만 내리고, 끝나면 `true`와 함께 상태를 바꿔 알린다", async () => {

@@ -7,7 +7,14 @@ import { type AdminClient, AdminClientError } from "../../../shared/api/client.t
 import { EditorPage } from "./editor-page.tsx";
 import { createEditorSession } from "./editor-session.ts";
 import { DRAFT_ID, makeBaseSchema, makeDoc, PUBLISHED_ID, seedFixtures, TAG_ID } from "./story-fixtures.ts";
-import { EditorHarness, EditorProviders, isSaved, pressSave, SideEditorHarness } from "./story-harness.tsx";
+import {
+	EditorHarness,
+	EditorProviders,
+	isPanelSaved,
+	isSaved,
+	pressSave,
+	SideEditorHarness,
+} from "./story-harness.tsx";
 
 const meta: Meta<typeof EditorHarness> = {
 	title: "Tests/Editor/Server Change",
@@ -18,35 +25,60 @@ export default meta;
 type Story = StoryObj<typeof EditorHarness>;
 
 /** 화면의 세션과 다른 쿼리 캐시를 가진 편집 세션 하나가 같은 글을 쓴다. */
-function scene(id: string, failRefresh = false) {
+function scene(id: string, failure?: "stale" | "unchanged") {
 	let client: AdminClient;
-	let allowReads = !failRefresh;
+	let allowReads = !failure;
+	let failedReads = 0;
+	const updates: string[] = [];
 	let published = false;
 	let refresh: () => Promise<void>;
 	function Page() {
 		const queryClient = useQueryClient();
 		refresh = () => queryClient.invalidateQueries({ queryKey: entryQueries.all });
-		return <EditorPage collection="posts" id={id} autosaveDelayMs={60_000} onBack={fn()} onOpenEntry={fn()} />;
+		return (
+			<EditorPage
+				collection="posts"
+				id={id}
+				autosaveDelayMs={failure ? undefined : 60_000}
+				onBack={fn()}
+				onOpenEntry={fn()}
+			/>
+		);
 	}
 	function Scene() {
 		const [base] = useState(seedFixtures);
-		const [viewClient] = useState<AdminClient>(() => ({
-			...base,
-			entries: {
-				...base.entries,
-				publish: async (input) => {
-					const result = await base.entries.publish(input);
-					published = true;
-					return result;
+		const [viewClient] = useState<AdminClient>(() => {
+			allowReads = !failure;
+			published = false;
+			failedReads = 0;
+			updates.length = 0;
+			return {
+				...base,
+				entries: {
+					...base.entries,
+					publish: async (input) => {
+						const result = await base.entries.publish(input);
+						published = true;
+						return result;
+					},
+					get: (input) => {
+						if (published && !allowReads && "id" in input && input.id === id && input.draft !== false) {
+							failedReads += 1;
+							return Promise.reject(new AdminClientError("INTERNAL_ERROR", "작업본 읽기 실패"));
+						}
+						return base.entries.get(input);
+					},
+					update: (input) => {
+						if ("id" in input && input.id === id && input.expected_updated_at !== undefined) {
+							updates.push(input.expected_updated_at);
+							// 동시 수정 거절 후 기존 비교창이 최신본을 읽는 경우에만 읽기를 허용한다.
+							if (failure === "stale") allowReads = true;
+						}
+						return base.entries.update(input);
+					},
 				},
-				get: (input) => {
-					if (published && !allowReads && "id" in input && input.id === id && input.draft !== false) {
-						return Promise.reject(new AdminClientError("INTERNAL_ERROR", "작업본 읽기 실패"));
-					}
-					return base.entries.get(input);
-				},
-			},
-		}));
+			};
+		});
 		client = base;
 		return (
 			<EditorProviders client={viewClient}>
@@ -87,16 +119,16 @@ function scene(id: string, failRefresh = false) {
 		remote,
 		read,
 		refresh: () => refresh(),
-		allowRefresh: () => {
-			allowReads = true;
-		},
+		failedReads: () => failedReads,
+		updates: () => [...updates],
 	};
 }
 
 const publication = scene(DRAFT_ID);
 const removal = scene(PUBLISHED_ID);
 const refreshed = scene(DRAFT_ID);
-const failedRefresh = scene(DRAFT_ID, true);
+const failedRefresh = scene(DRAFT_ID, "stale");
+const unchangedRefresh = scene(DRAFT_ID, "unchanged");
 
 async function editTitle(canvasElement: HTMLElement, title: string) {
 	const input = within(canvasElement).getByRole("textbox", { name: "제목" });
@@ -168,48 +200,65 @@ export const RefetchPreservesDirtyDraft: Story = {
 	},
 };
 
-export const PublishedRefreshFailure: Story = {
-	name: "회귀: 발행 성공 뒤 작업본 다시 읽기 실패에는 내 입력을 보존하고 새 읽기 전에는 저장하지 않는다",
+export const PublishedRefreshFailureConflict: Story = {
+	name: "회귀: 발행 뒤 읽기 실패와 다른 세션의 저장이 겹치면 자동 저장에서 기존 충돌 창을 보여 준다",
 	render: failedRefresh.render,
 	play: async ({ canvas, canvasElement }) => {
 		const body = within(document.body);
 		const title = await canvas.findByRole("textbox", { name: "제목" });
 		const was = (title as HTMLTextAreaElement).value;
+		const original = await failedRefresh.read();
 		await failedRefresh.remote("다른 세션");
 		await userEvent.click(canvas.getByRole("button", { name: "발행하기" }));
-		await waitFor(() => expect(body.getByText(/발행했어요.*최신 작업본을 다시 불러오지 못했어요/)).toBeVisible());
+		await waitFor(() => expect(body.getByText(/발행했어요/)).toBeVisible());
 		await expect(canvas.getByRole("textbox", { name: "제목" })).toHaveValue(was);
-		const reload = canvas.getByRole("button", { name: "최신 작업본 다시 불러오기" });
-		await expect(reload).toBeEnabled();
-		await userEvent.click(reload);
-		await waitFor(() => expect(body.getByText(/서버에 닿지 못했어요/)).toBeVisible());
-		await expect((await failedRefresh.read()).fields.title).toBe("다른 세션 제목");
+		await expect(failedRefresh.failedReads()).toBeGreaterThan(0);
 		await editTitle(canvasElement, "내 미저장 제목");
-		// 먼저 읽기가 다시 실패하면 클릭해도 서버의 내용을 바꾸지 않고 쓴 글을 보존한다.
-		await userEvent.click(canvas.getByRole("button", { name: "다시 조회 후 저장" }));
-		await waitFor(() => expect(body.getByText(/서버에 닿지 못했어요/)).toBeVisible());
 		await expect(canvas.getByRole("textbox", { name: "제목" })).toHaveValue("내 미저장 제목");
-		await expect((await failedRefresh.read()).fields.title).toBe("다른 세션 제목");
-		failedRefresh.allowRefresh();
-		await userEvent.click(canvas.getByRole("button", { name: "다시 조회 후 저장" }));
-		const dialog = within(await body.findByRole("dialog"));
+		const dialog = within(await body.findByRole("dialog", {}, { timeout: 8_000 }));
 		await waitFor(() => expect(dialog.getByText("내 미저장 제목")).toBeVisible());
 		await expect(dialog.getByText("다른 세션 제목")).toBeVisible();
-		await expect((await failedRefresh.read()).fields.title).toBe("다른 세션 제목");
+		await expect(failedRefresh.updates()).toEqual([original.updated_at]);
+		await expect((await failedRefresh.read()).fields).toMatchObject({
+			title: "다른 세션 제목",
+			summary: "다른 세션 요약",
+		});
+		await expect((await failedRefresh.read()).body).toEqual(makeDoc("다른 세션 본문"));
 		await userEvent.click(dialog.getByRole("button", { name: "최신본 불러오기" }));
 		await waitFor(() => expect(canvas.getByRole("textbox", { name: "제목" })).toHaveValue("다른 세션 제목"));
 	},
 };
 
-let sideReadFails = true;
+export const PublishedRefreshFailureAutosave: Story = {
+	name: "회귀: 발행 뒤 읽기가 실패해도 다른 수정이 없다면 평소처럼 자동 저장된다",
+	render: unchangedRefresh.render,
+	play: async ({ canvas, canvasElement }) => {
+		const body = within(document.body);
+		await canvas.findByRole("textbox", { name: "제목" });
+		const original = await unchangedRefresh.read();
+		await userEvent.click(canvas.getByRole("button", { name: "발행하기" }));
+		await waitFor(() => expect(body.getByText(/발행했어요/)).toBeVisible());
+		await expect(unchangedRefresh.failedReads()).toBeGreaterThan(0);
+		await editTitle(canvasElement, "자동 저장 제목");
+		await expect(canvas.getByRole("textbox", { name: "제목" })).toHaveValue("자동 저장 제목");
+		await waitFor(() => expect(isSaved(canvasElement)).toBe(true), { timeout: 8_000 });
+		await expect(unchangedRefresh.updates()).toEqual([original.updated_at]);
+		const saved = await unchangedRefresh.read();
+		await expect(saved.fields).toEqual({ ...original.fields, title: "자동 저장 제목" });
+		await expect(saved.body).toEqual(original.body);
+		await expect(body.queryByRole("dialog")).toBeNull();
+	},
+};
+
 let sideClient: AdminClient;
-let sideUpdates = 0;
+let sideUpdates: string[] = [];
+let sideReadFailures = 0;
 
 export const SidePublishedRefreshFailure: Story = {
-	name: "회귀: 본문 없는 항목도 공개 뒤 작업본 다시 읽기가 실패하면 저장 없이 다시 조회할 수 있다",
+	name: "회귀: 본문 없는 항목도 공개 뒤 작업본 읽기가 실패해도 평소처럼 자동 저장된다",
 	render: () => {
-		sideReadFails = true;
-		sideUpdates = 0;
+		sideUpdates = [];
+		sideReadFailures = 0;
 		sideClient = seedFixtures();
 		let published = false;
 		const client: AdminClient = {
@@ -222,36 +271,36 @@ export const SidePublishedRefreshFailure: Story = {
 					return result;
 				},
 				get: (input) => {
-					if (published && sideReadFails && "id" in input && input.id === TAG_ID && input.draft !== false)
+					if (published && "id" in input && input.id === TAG_ID && input.draft !== false) {
+						sideReadFailures += 1;
 						return Promise.reject(new AdminClientError("INTERNAL_ERROR", "작업본 읽기 실패"));
+					}
 					return sideClient.entries.get(input);
 				},
 				update: async (input) => {
-					sideUpdates += 1;
+					if ("id" in input && input.id === TAG_ID && input.expected_updated_at !== undefined)
+						sideUpdates.push(input.expected_updated_at);
 					return sideClient.entries.update(input);
 				},
 			},
 		};
-		return <SideEditorHarness client={client} collection="tags" id={TAG_ID} autosaveDelayMs={60_000} />;
+		return <SideEditorHarness client={client} collection="tags" id={TAG_ID} />;
 	},
-	play: async ({ canvas }) => {
+	play: async ({ canvas, canvasElement }) => {
 		const body = within(document.body);
 		const name = await canvas.findByRole("textbox", { name: "이름" });
-		await sideClient.entries.update({ id: TAG_ID, locale: "ko", fields: { name: "다른 세션 이름" } });
+		const original = await sideClient.entries.get({ id: TAG_ID, locale: "ko", draft: true });
 		await userEvent.click(canvas.getByRole("button", { name: "공개하기" }));
-		await waitFor(() => expect(body.getByText(/최신 작업본을 다시 불러오지 못했어요/)).toBeVisible());
-		await expect(name).toHaveValue("리뷰");
-		await expect(canvas.getByText("재조회", { exact: true })).toBeVisible();
-		await expect(canvas.getByText("재조회 필요", { exact: true })).toBeInTheDocument();
-		const reload = canvas.getByRole("button", { name: "최신 작업본 다시 불러오기" });
-		await expect(reload).toBeEnabled();
-		await userEvent.click(reload);
-		await waitFor(() => expect(body.getByText(/서버에 닿지 못했어요/)).toBeVisible());
-		await expect(name).toHaveValue("리뷰");
-		sideReadFails = false;
-		await userEvent.click(reload);
-		await waitFor(() => expect(canvas.getByRole("textbox", { name: "이름" })).toHaveValue("다른 세션 이름"));
-		await expect(canvas.queryByRole("button", { name: "최신 작업본 다시 불러오기" })).toBeNull();
-		await expect(sideUpdates).toBe(0);
+		await waitFor(() => expect(body.getByText(/공개했어요/)).toBeVisible());
+		await expect(sideReadFailures).toBeGreaterThan(0);
+		await userEvent.clear(name);
+		await userEvent.type(name, "자동 저장 이름");
+		await expect(name).toHaveValue("자동 저장 이름");
+		await waitFor(() => expect(isPanelSaved(canvasElement)).toBe(true), { timeout: 5_000 });
+		await expect(sideUpdates).toEqual([original.updated_at]);
+		await expect((await sideClient.entries.get({ id: TAG_ID, locale: "ko", draft: true })).fields).toEqual({
+			name: "자동 저장 이름",
+		});
+		await expect(body.queryByRole("dialog")).toBeNull();
 	},
 };

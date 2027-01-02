@@ -140,13 +140,11 @@ function SideEditor({
 	const saveLabel =
 		status === "saving"
 			? m.editor.saving
-			: status === "refresh"
-				? m.editor.reloadRequired
-				: status === "unsaved"
-					? m.editor.unsavedShort
-					: isPersisted
-						? m.editor.savedShort
-						: null;
+			: status === "unsaved"
+				? m.editor.unsavedShort
+				: isPersisted
+					? m.editor.savedShort
+					: null;
 	const formSource = isPublishedView && data.publishedEntry ? data.publishedEntry : state.draft;
 	const publishedAt = data.publishedEntry?.published_at ?? state.entry.published_at;
 
@@ -188,27 +186,16 @@ function SideEditor({
 						<div className="flex items-center justify-between gap-2">
 							<output className="inline-flex items-center gap-1 text-ink-soft text-type-label">
 								{status === "saved" && isPersisted ? <Icon icon={Check} size="sm" /> : null}
-								{status === "refresh" ? (
-									<>
-										<span aria-hidden="true">{m.editor.reloadShort}</span>
-										<span className="sr-only">{saveLabel}</span>
-									</>
-								) : (
-									saveLabel
-								)}
+								{saveLabel}
 							</output>
 							<div className="flex items-center gap-1.5">
 								{/* 저장할 것이 없으면 왼쪽의 `저장됨`이 이미 말하므로 단추를 두지 않는다. 저장에 실패하면 고친 것이 남아 다시 선다. */}
 								{status === "saved" ? null : (
 									<SideSaveButton
-										disabled={(!isDirty(state) && status !== "refresh") || ctrl.publishProps.actionPending}
+										disabled={!isDirty(state) || ctrl.publishProps.actionPending}
 										onClick={() => void session.save()}
 									>
-										{status === "refresh"
-											? isDirty(state)
-												? m.editor.reloadAndSave
-												: m.editor.reloadDraft
-											: m.editor.save}
+										{m.editor.save}
 									</SideSaveButton>
 								)}
 								<PublishSplitControl

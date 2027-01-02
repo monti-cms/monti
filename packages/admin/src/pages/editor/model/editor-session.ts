@@ -26,7 +26,6 @@ export interface ConflictState {
 
 type NoticeKind =
 	| "published"
-	| "publishedRefreshFailed"
 	| "unpublished"
 	| "reverted"
 	| "duplicated"
@@ -62,8 +61,6 @@ export interface SessionState {
 	/** 본문에 올리는 중인 파일 id. */
 	uploads: ReadonlySet<string>;
 	conflict: ConflictState | null;
-	/** 발행은 끝났지만 최신 작업본 조회가 실패해 다시 읽어야 한다. */
-	refreshNeeded: boolean;
 	slugTaken: boolean;
 	missing: readonly string[];
 	/** 초안을 서버 값으로 통째로 바꾼 횟수. 본문 편집기의 `key`다. */
@@ -81,7 +78,6 @@ export function openSession(entry: Entry, hasBody: boolean): SessionState {
 		sending: false,
 		uploads: new Set(),
 		conflict: null,
-		refreshNeeded: false,
 		slugTaken: false,
 		missing: [],
 		docVersion: 0,
@@ -95,9 +91,8 @@ export const isBusy = (s: SessionState) => s.tasks.some((kind) => kind !== "save
 /** 지금 나가면 잃는 것이 있다: 저장하지 않은 글이나 올리는 중인 파일. */
 export const losesWork = (s: SessionState) => isDirty(s) || s.uploads.size > 0;
 
-export function saveStatus(s: SessionState): "saving" | "unsaved" | "saved" | "refresh" {
+export function saveStatus(s: SessionState): "saving" | "unsaved" | "saved" {
 	if (s.sending) return "saving";
-	if (s.refreshNeeded) return "refresh";
 	return isDirty(s) ? "unsaved" : "saved";
 }
 
@@ -113,7 +108,7 @@ export type SaveReason = "auto" | "button" | "action";
  * 자동 저장은 실패한 같은 초안을 다시 보내지 않고, `저장` 단추와 작업 앞의 저장은 새 글이거나 고쳤으면 보낸다.
  */
 export function saveStep(s: SessionState, reason: SaveReason): "clean" | "send" | "blocked" {
-	if (s.refreshNeeded || (reason !== "button" && s.conflict !== null)) return "blocked";
+	if (reason !== "button" && s.conflict !== null) return "blocked";
 	if (reason === "auto") return isDirty(s) && s.draft !== s.attempted ? "send" : "clean";
 	return isNewEntry(s) || isDirty(s) ? "send" : "clean";
 }
@@ -155,7 +150,7 @@ export const sendEnded = (s: SessionState): SessionState => ({ ...s, sending: fa
 
 /** 저장 응답을 받았다. 서버가 받아들인 초안은 보낸 초안이다. */
 export function afterSave(s: SessionState, sent: EditorDraft, entry: Entry): SessionState {
-	return { ...s, entry, saved: sent, refreshNeeded: false, slugTaken: false };
+	return { ...s, entry, saved: sent, slugTaken: false };
 }
 
 /** `CONFLICT` 뒤 다시 읽은 작업본의 `updated_at`이 보낸 값과 같으면 주소 중복, 다르면 동시 수정이다. */
@@ -182,19 +177,17 @@ export function replaced(s: SessionState, entry: Entry, hasBody: boolean): Sessi
 		draft: structuredClone(saved),
 		attempted: null,
 		conflict: null,
-		refreshNeeded: false,
 		slugTaken: false,
 		missing: [],
 		docVersion: s.docVersion + 1,
 	};
 }
 
-/** 발행본은 휴지통 참조 등이 걸러진 읽기용 사본이다. 작업본 조회가 실패하면 확인된 발행 상태만 받고 편집 값과 저장 기준은 그대로 지킨다. */
+/** 발행본은 휴지통 참조 등이 걸러진 읽기용 사본이다. 발행 사실만 받고 편집 값과 저장 기준은 실제 작업본을 읽기 전까지 지킨다. */
 export function publicationAcknowledged(s: SessionState, published: Entry): SessionState {
 	if (published.id !== s.entry.id || published.locale !== s.entry.locale) return s;
 	return {
 		...s,
-		refreshNeeded: true,
 		entry: {
 			...s.entry,
 			published_at: published.published_at,
@@ -210,11 +203,10 @@ export function entryChanged(s: SessionState, entry: Entry, collection: Collecti
 	if (entry.id !== s.entry.id || entry.locale !== s.entry.locale) return s;
 	const known = s.conflict?.latestEntry ?? s.entry;
 	if (Date.parse(entry.updated_at) < Date.parse(known.updated_at)) return s;
-	const ready = s.refreshNeeded ? { ...s, refreshNeeded: false } : s;
-	if (canonicalEqual(entry, known)) return ready;
-	if (ready.conflict) return staleConflict(ready, entry, collection, hasBody);
-	if (!isDraftDirty(draftFromEntry(ready.entry, hasBody), draftFromEntry(entry, hasBody))) return { ...ready, entry };
-	return losesWork(ready) ? staleConflict(ready, entry, collection, hasBody) : replaced(ready, entry, hasBody);
+	if (canonicalEqual(entry, known)) return s;
+	if (s.conflict) return staleConflict(s, entry, collection, hasBody);
+	if (!isDraftDirty(draftFromEntry(s.entry, hasBody), draftFromEntry(entry, hasBody))) return { ...s, entry };
+	return losesWork(s) ? staleConflict(s, entry, collection, hasBody) : replaced(s, entry, hasBody);
 }
 
 export const conflictClosed = (s: SessionState): SessionState => ({ ...s, conflict: null });

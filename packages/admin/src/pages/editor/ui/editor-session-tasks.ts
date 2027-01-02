@@ -112,15 +112,12 @@ export function sessionTasks(core: SessionCore) {
 			if (!ready) return null;
 			const at = publishedAt === undefined ? {} : { published_at: publishedAt };
 			const published = await client.entries.publish({ id: ready.id, locale: ready.locale, ...at });
-			// 발행본 반환값은 편집용 사본이 아니다. 휴지통 참조는 발행본에서 빠지므로 작업본을 다시 읽는다.
+			// 발행본은 편집용 사본이 아니다. 실제 작업본을 읽기 전에는 저장 기준과 편집 내용을 지키고 발행 사실만 받는다.
+			core.update((s) => publicationAcknowledged(s, published));
 			const latest = await client.entries.get({ id: ready.id, locale: ready.locale, draft: true }).catch(() => null);
 			if (latest) core.applyServerEntry(latest);
-			else {
-				core.update((s) => publicationAcknowledged(s, published));
-				core.schedule();
-			}
 			core.invalidate();
-			core.notify({ kind: latest ? "published" : "publishedRefreshFailed" });
+			core.notify({ kind: "published" });
 			return published;
 		});
 	}

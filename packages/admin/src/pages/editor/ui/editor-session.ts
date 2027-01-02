@@ -168,20 +168,6 @@ export function createEditorSession(input: EditorSessionInput): EditorSession {
 		return step === "send" ? sendSave() : step === "clean" ? state.entry : null;
 	}
 
-	/** 발행 뒤 작업본을 읽지 못했을 때는 새 읽기 없이 다시 저장하지 않는다. */
-	async function refreshBeforeSave(): Promise<boolean> {
-		if (!state.refreshNeeded) return true;
-		try {
-			const { id, locale } = state.entry;
-			applyServerEntry(await client.entries.get({ id, locale, draft: true }));
-			clearTimer();
-			return !state.refreshNeeded && state.conflict === null;
-		} catch (error) {
-			notify({ kind: "error", error });
-			return false;
-		}
-	}
-
 	/** 기다리는 저장은 하나로 합친다. 차례가 오면 그때의 상태로 보낼지 정한다. */
 	function save(reason: "auto" | "button"): Promise<Entry | null> {
 		clearTimer();
@@ -194,8 +180,6 @@ export function createEditorSession(input: EditorSessionInput): EditorSession {
 			waitingSave = null;
 			// 버린 글은 어떤 까닭으로도 저장하지 않고, 사용자가 누르지 않은 자동 저장은 떠난 세션에서도 보내지 않는다.
 			if (discarded || (waiting.reason === "auto" && !attached)) return null;
-			if (waiting.reason === "button" && state.refreshNeeded && (!(await refreshBeforeSave()) || discarded))
-				return null;
 			const step = saveStep(state, waiting.reason);
 			return step === "send" ? sendSave() : step === "clean" ? state.entry : null;
 		});
