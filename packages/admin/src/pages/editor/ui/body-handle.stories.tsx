@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, screen, userEvent, waitFor, within } from "storybook/test";
 import type { Block } from "../../../data/types.ts";
+import { pointerAt, renderedInput, touch, withTouch } from "../../../fixtures/pointer-gesture.ts";
 import { mediaFile } from "./story-fixtures.ts";
 import {
 	bodyScene,
@@ -418,6 +419,68 @@ export const HandleLinePerBlock: Story = {
 			구분선: 1,
 			표: 23,
 			"첫 행이 두 줄인 표": 14,
+		});
+	},
+};
+
+const moveTouch = bodyScene([line("p-1", "첫째"), line("p-2", "둘째"), line("p-3", "셋째")]);
+
+export const MoveBlockWithSecondPointer: Story = {
+	name: "ADM-INT-27 블록 끌어 옮기기 중 다른 포인터가 끼어도 처음 포인터만 이동을 결정한다",
+	render: moveTouch.render,
+	play: async ({ canvasElement }) => {
+		const body = await findBody(canvasElement);
+		const before = linesOf(body);
+		await userEvent.hover(within(body).getByText("첫째"));
+		const grip = await screen.findByRole("button", { name: "옮기기 · 메뉴" });
+		const targetLine = () => canvasElement.querySelector('[data-slot="drop-line"]')?.getBoundingClientRect().top;
+		await withTouch(async () => {
+			const first = pointerAt(grip, 1);
+			await touch("touchStart", [first]);
+			const moved = pointerAt(within(body).getByText("둘째"), 1, 0.8);
+			await touch("touchMove", [moved]);
+			await waitFor(() => {
+				if (targetLine() === undefined) throw new Error("놓일 위치가 나타나지 않았다");
+			});
+			const drop = targetLine();
+			const second = pointerAt(grip, 2);
+			let otherId: number | undefined;
+			const recordOther = (event: PointerEvent) => {
+				if (!event.isPrimary) otherId = event.pointerId;
+			};
+			grip.addEventListener("pointerdown", recordOther, { once: true });
+			await touch("touchStart", [moved, second]);
+			if (otherId === undefined) throw new Error("두 번째 포인터 입력을 받지 못했다");
+			const other = pointerAt(within(body).getByText("셋째"), 2, 0.8);
+			await touch("touchMove", [moved, other]);
+			const afterMove = [targetLine(), linesOf(body)];
+			// Chrome의 터치 취소 입력은 모든 손가락을 취소하므로, 두 번째 포인터만의 취소 이벤트를 보낸다.
+			grip.dispatchEvent(
+				new PointerEvent("pointercancel", { pointerId: otherId, pointerType: "touch", bubbles: true }),
+			);
+			await renderedInput();
+			const afterCancel = [targetLine(), linesOf(body)];
+			await touch("touchEnd", [other]);
+			// ADM-INT-27.1
+			expect([afterMove, afterCancel, [targetLine(), linesOf(body)]]).toEqual([
+				[drop, before],
+				[drop, before],
+				[drop, before],
+			]);
+
+			const last = pointerAt(within(body).getByText("셋째"), 1, 0.8);
+			await touch("touchMove", [last]);
+			await waitFor(() => {
+				if (targetLine() === drop || targetLine() === undefined) throw new Error("처음 손가락이 이동을 계속한다");
+			});
+			await touch("touchEnd", [last]);
+			await waitFor(() => {
+				if (targetLine() !== undefined) throw new Error("블록 이동이 끝나지 않았다");
+			});
+			const movedLines = linesOf(body);
+			await press("되돌리기");
+			// ADM-INT-27.2
+			expect([movedLines, linesOf(body)]).toEqual([["둘째", "셋째", "첫째"], before]);
 		});
 	},
 };

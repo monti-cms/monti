@@ -1,12 +1,14 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, fireEvent, screen, userEvent, waitFor, within } from "storybook/test";
 import type { Block } from "../../../data/types.ts";
+import { pointerAt, sliderValue, touch, withTouch } from "../../../fixtures/pointer-gesture.ts";
 import { DRAFT_ID, mediaFile } from "./story-fixtures.ts";
 import {
 	bodyScene,
 	caretIn,
 	EditorHarness,
 	EMPTY_PARAGRAPH,
+	editorOf,
 	editorScene,
 	findBody,
 	focusReturns,
@@ -18,6 +20,7 @@ import {
 	saveBody,
 	slash,
 } from "./story-harness.tsx";
+import { resizeCancellationWitness } from "./story-resize.ts";
 
 // 본문 이미지 · 파일(docs/acceptance/admin/pages/editor/blocks.md).
 
@@ -375,5 +378,92 @@ export const RecoverMissing: Story = {
 		await pick("recovery.png");
 		// ADM-BLK-24.2
 		expect(blockOf(await saveBody(canvasElement, recovering), "image")?.attrs?.mediaId).toBe("recovery");
+	},
+};
+
+const resizeCancel = bodyScene([image({ mediaId: "shot-1", alt: "강가" }), line("p-1", "아래 글")], SHOTS);
+
+export const CancelResizeImage: Story = {
+	name: "ADM-BLK-36 이미지 크기 조절을 취소하면 원래 크기와 글이 그대로 남는다",
+	render: resizeCancel.render,
+	play: async ({ canvasElement }) => {
+		const body = await findBody(canvasElement);
+		const picture = await within(body).findByAltText("강가");
+		await userEvent.click(picture);
+		const grip = await screen.findByRole("slider", { name: "오른쪽에서 크기 조절" });
+		const size = () => Math.round(picture.getBoundingClientRect().width);
+		const { sizes, edits } = await resizeCancellationWitness(
+			canvasElement,
+			body,
+			grip,
+			-50,
+			size,
+			resizeCancel,
+			() => putCaret(within(body).getByText("아래 글")),
+			async () => {
+				await userEvent.click(picture);
+				await screen.findByRole("slider", { name: "오른쪽에서 크기 조절" });
+			},
+		);
+		// ADM-BLK-36.1
+		expect(sizes.observed).toEqual(sizes.expected);
+		// ADM-BLK-36.2
+		expect(edits.observed).toEqual(edits.expected);
+	},
+};
+
+const resizeTouch = bodyScene([image({ mediaId: "shot-1", alt: "강가" }), EMPTY_PARAGRAPH], SHOTS);
+
+export const ResizeImageWithSecondPointer: Story = {
+	name: "ADM-BLK-38 이미지 크기 조절 중 다른 포인터가 끼어도 처음 포인터만 크기를 결정한다",
+	render: resizeTouch.render,
+	play: async ({ canvasElement }) => {
+		const body = await findBody(canvasElement);
+		const picture = await within(body).findByAltText("강가");
+		await userEvent.click(picture);
+		const grip = await screen.findByRole("slider", { name: "오른쪽에서 크기 조절" });
+		const doc = editorOf(body).getJSON();
+		const original = sliderValue(grip);
+		await withTouch(async () => {
+			const first = pointerAt(grip, 1);
+			await touch("touchStart", [first]);
+			const moved = { ...first, x: first.x - 45 };
+			await touch("touchMove", [moved]);
+			await waitFor(() => {
+				if (sliderValue(grip) >= original) throw new Error("처음 손가락으로 너비를 줄인다");
+			});
+			const preview = sliderValue(grip);
+			const second = pointerAt(grip, 2);
+			await touch("touchStart", [moved, second]);
+			const other = { ...second, x: second.x + 25 };
+			await touch("touchMove", [moved, other]);
+			const afterMove = [sliderValue(grip), editorOf(body).getJSON()];
+			await touch("touchEnd", [other]);
+			// ADM-BLK-38.1
+			expect([afterMove, [sliderValue(grip), editorOf(body).getJSON()]]).toEqual([
+				[preview, doc],
+				[preview, doc],
+			]);
+
+			const last = { ...moved, x: moved.x - 30 };
+			await touch("touchMove", [last]);
+			await waitFor(() => {
+				if (sliderValue(grip) >= preview) throw new Error("처음 손가락이 조절을 계속한다");
+			});
+			const finalWidth = sliderValue(grip);
+			await touch("touchEnd", [last]);
+			await waitFor(() => {
+				if (grip.hasAttribute("data-dragging")) throw new Error("크기 조절이 끝날 때까지 기다린다");
+			});
+			const shown = sliderValue(grip);
+			const saved = blockOf(await saveBody(canvasElement, resizeTouch), "image")?.attrs?.widthPercent;
+			await press("되돌리기");
+			// ADM-BLK-38.2
+			expect([shown, saved, editorOf(body).getJSON()]).toEqual([
+				finalWidth,
+				Math.round((finalWidth / original) * 100),
+				doc,
+			]);
+		});
 	},
 };

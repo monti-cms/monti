@@ -32,6 +32,8 @@ export interface SourceSplitProps {
 	defaultRatio?: number;
 	/** 끄는 동안은 `done`이 거짓, 놓거나 글쇠 · 두 번 누르기로 바꾸면 참이다. */
 	onRatioChange?: (ratio: number, done: boolean) => void;
+	/** 끌다 그만둘 때의 원래 비율. 생략하면 기존 onRatioChange 계약으로 돌려준다. */
+	onRatioCancel?: (ratio: number) => void;
 	/** 두 칸을 하나의 스크롤로 묶어 행 높이를 맞출지. */
 	aligned?: boolean;
 	labels?: Partial<SourceSplitLabels>;
@@ -62,6 +64,7 @@ export function SourceSplit({
 	ratio: ratioProp,
 	defaultRatio = 0.5,
 	onRatioChange,
+	onRatioCancel,
 	aligned = false,
 	labels,
 	children,
@@ -78,6 +81,11 @@ export function SourceSplit({
 	const setRatio = (next: number, done: boolean) => {
 		if (ratioProp === undefined) setInnerRatio(next);
 		onRatioChange?.(next, done);
+	};
+	const cancelRatio = (start: number) => {
+		if (ratioProp === undefined) setInnerRatio(start);
+		if (onRatioCancel) onRatioCancel(start);
+		else onRatioChange?.(start, true);
 	};
 	const split = { "--monti-split": `${ratio * 100}%` } as CSSProperties;
 	return (
@@ -136,6 +144,7 @@ export function SourceSplit({
 					ratio={ratio}
 					bounds={bounds}
 					onChange={setRatio}
+					onCancel={cancelRatio}
 					onReset={() => setRatio(0.5, true)}
 				/>
 			) : null}
@@ -227,6 +236,7 @@ function SplitDivider({
 	ratio,
 	bounds,
 	onChange,
+	onCancel,
 	onReset,
 }: {
 	label: string;
@@ -234,6 +244,7 @@ function SplitDivider({
 	ratio: number;
 	bounds: { min: number; max: number };
 	onChange: (ratio: number, done: boolean) => void;
+	onCancel: (ratio: number) => void;
 	onReset: () => void;
 }) {
 	const measured = width > 0;
@@ -241,6 +252,9 @@ function SplitDivider({
 		value: ratio * width,
 		min: bounds.min,
 		max: bounds.max,
+		onCancel: (start) => {
+			if (measured) onCancel(start / width);
+		},
 		onChange: (next, done) => {
 			if (measured) onChange(next / width, done);
 		},

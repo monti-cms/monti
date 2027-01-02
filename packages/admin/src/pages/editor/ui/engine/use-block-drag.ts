@@ -52,9 +52,8 @@ export function useBlockDrag(editor: Editor) {
 	const canvas = useCanvas(editor);
 	useEffect(() => () => finish.current?.(), []);
 
-	const start = ({ button, pointerId, clientX, clientY }: ReactPointerEvent, pos: number) => {
-		if (button !== 0 || !canvas) return;
-		finish.current?.();
+	const start = ({ button, pointerId, clientX, clientY, isPrimary }: ReactPointerEvent, pos: number) => {
+		if (button !== 0 || !isPrimary || !canvas || finish.current) return;
 		const listening = new AbortController();
 		const on = { signal: listening.signal, capture: true };
 		let now: BlockDrag | null = null;
@@ -102,7 +101,13 @@ export function useBlockDrag(editor: Editor) {
 		};
 		window.addEventListener("pointermove", onMove, on);
 		window.addEventListener("pointerup", onUp, on);
-		window.addEventListener("pointercancel", stop, on);
+		window.addEventListener(
+			"pointercancel",
+			(event) => {
+				if (event.pointerId === pointerId) stop();
+			},
+			on,
+		);
 		window.addEventListener("keydown", onKeyDown, on);
 		canvas.addEventListener("scroll", onScroll, on);
 		// 창이 초점을 잃을 때만 받는다. `capture`로 받으면 안의 요소가 초점을 잃을 때도 온다.

@@ -8,12 +8,14 @@ import {
 	EMPTY_PARAGRAPH,
 	findBody,
 	focusReturns,
+	line,
 	menuClosed,
 	press,
 	putCaret,
 	saveBody,
 	slash,
 } from "./story-harness.tsx";
+import { resizeCancellationWitness } from "./story-resize.ts";
 
 // 본문 표(docs/acceptance/admin/pages/editor/blocks.md).
 
@@ -203,5 +205,46 @@ export const ColumnGripFollowsNewColumn: Story = {
 		await chooseItem("왼쪽에 열 추가");
 		await twoFrames();
 		expect(near(columnGripGap(table))).toEqual(["3열", true]);
+	},
+};
+
+const resizeTableCancel = bodyScene([
+	tableOf([
+		["가", "나"],
+		["다", "라"],
+	]),
+	line("p-1", "아래 글"),
+]);
+
+export const CancelResizeTable: Story = {
+	name: "ADM-BLK-37 표 열 너비 조절을 취소하면 원래 너비와 글이 그대로 남는다",
+	render: resizeTableCancel.render,
+	play: async ({ canvasElement }) => {
+		const body = await findBody(canvasElement);
+		await userEvent.click(within(body).getByText("가"));
+		const grip = await screen.findByRole("slider", { name: "1열 너비" });
+		const table = within(body).getByRole("table") as HTMLTableElement;
+		const widths = () => Array.from(table.rows[0].cells, (cell) => Math.round(cell.getBoundingClientRect().width));
+		const { sizes, edits } = await resizeCancellationWitness(
+			canvasElement,
+			body,
+			grip,
+			50,
+			widths,
+			resizeTableCancel,
+			async () => {
+				const outside = within(body).getByText("아래 글");
+				await putCaret(outside);
+				await userEvent.hover(outside);
+			},
+			async () => {
+				await userEvent.click(within(body).getByText("가"));
+				await screen.findByRole("slider", { name: "1열 너비" });
+			},
+		);
+		// ADM-BLK-37.1
+		expect(sizes.observed).toEqual(sizes.expected);
+		// ADM-BLK-37.2
+		expect(edits.observed).toEqual(edits.expected);
 	},
 };

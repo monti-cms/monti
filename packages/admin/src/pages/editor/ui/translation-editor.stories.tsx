@@ -2,6 +2,7 @@ import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, screen, userEvent, waitFor, within } from "storybook/test";
 import type { Block } from "../../../data/types.ts";
 import { seoPlugin, summaryCheckPlugin } from "../../../fixtures/plugins.tsx";
+import { cancelResize, sliderValue } from "../../../fixtures/pointer-gesture.ts";
 import { openStatusPopup } from "../../../fixtures/status-bar.ts";
 import { COVER_ID, DRAFT_ID, makeBaseSchema } from "./story-fixtures.ts";
 import { EditorHarness, findBody, line, press, pressSave, putCaret } from "./story-harness.tsx";
@@ -1016,5 +1017,37 @@ export const IssueRowsKeepStatusColumn: Story = {
 		const danger = getComputedStyle(await screen.findByRole("button", { name: "원문 삭제" })).color;
 		expect(toneOf("원문 삭제")).toBe(danger);
 		expect(new Set(["원문 바뀜", "원문 삭제", "미확인"].map(toneOf)).size).toBe(3);
+	},
+};
+
+export const CancelSourceWidth: Story = {
+	name: "ADM-TRN-46 원문 칸 너비 조절을 취소하면 이전 너비와 설정을 보존한다",
+	render: split.render,
+	play: async ({ canvas }) => {
+		await loadedTitle("Hello");
+		await sourceBlock("바뀐 원문 문단");
+		const grip = await canvas.findByRole("separator", { name: "원문 칸 너비 조절" });
+		const before = sliderValue(grip);
+		const stored = localStorage.getItem(SPLIT_KEY);
+		const widths: [number, boolean][] = [];
+		const settings: (string | null)[] = [];
+		for (const method of ["escape", "capture"] as const) {
+			const ended = await cancelResize(grip, 40, method);
+			widths.push([sliderValue(grip), ended]);
+			settings.push(localStorage.getItem(SPLIT_KEY));
+		}
+		const ended = await cancelResize(grip, 40, closeSourcePane);
+		await userEvent.click(canvas.getByRole("button", OPEN_SOURCE));
+		const reopened = await canvas.findByRole("separator", { name: "원문 칸 너비 조절" });
+		widths.push([sliderValue(reopened), ended]);
+		settings.push(localStorage.getItem(SPLIT_KEY));
+		// ADM-TRN-46.1
+		expect(widths).toEqual([
+			[before, true],
+			[before, true],
+			[before, true],
+		]);
+		// ADM-TRN-46.2
+		expect(settings).toEqual([stored, stored, stored]);
 	},
 };

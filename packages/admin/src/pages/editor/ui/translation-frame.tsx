@@ -118,6 +118,7 @@ export function SourceFrame({
 				floatingBar={floatingBar}
 				ratio={ratio}
 				onRatioChange={setRatio}
+				onRatioCancel={(start) => setRatio(start, false)}
 				labels={{ resize: split.resize, source: split.source }}
 			>
 				{children}

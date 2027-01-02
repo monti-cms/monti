@@ -59,13 +59,17 @@ function ColumnBorders({ editor, table, element }: { editor: Editor; table: Tabl
 	const px = (share: number) => (share / 100) * width;
 	const endOf = (border: number) => shares.slice(0, border + 1).reduce((sum, share) => sum + share, 0);
 
+	const cancelResize = () => {
+		paintShares(element, saved);
+		setDragged(null);
+	};
 	const resize = (border: number, to: number, done: boolean) => {
 		const next = moveBorder(shares, border, (to / width) * 100);
 		paintShares(element, next);
 		setDragged(done ? null : next);
 		if (!done) return;
 		const before = columnShares(table.node.attrs.colWidths, columns);
-		// 끌다가 그만두면 처음 폭이 온다. 저장한 적 없는 표에 폭을 적지 않는다.
+		// 반올림 때문에 실제 열의 몫이 바뀌지 않으면 저장하지 않는다.
 		if (Math.abs((before[border] ?? 0) - (next[border] ?? 0)) < 0.1) paintShares(element, saved);
 		else editor.view.dispatch(closeHistory(editor.state.tr).setNodeAttribute(table.pos, "colWidths", next));
 	};
@@ -94,6 +98,7 @@ function ColumnBorders({ editor, table, element }: { editor: Editor; table: Tabl
 				label={m.editor.table.columnWidth(border + 1)}
 				{...size}
 				onChange={(to, done) => resize(border, to, done)}
+				onCancel={cancelResize}
 			/>
 		</Anchored>
 	));
