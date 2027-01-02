@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import type { Kysely } from "kysely";
+import { type Kysely, sql } from "kysely";
 import { afterEach, beforeEach, expect, it } from "vitest";
 import { createTestDatabase, type TestDatabase } from "../../__test__/database";
 import { reviewedPublication } from "../../__test__/publication";
@@ -148,14 +148,52 @@ const SLUG_CHECK = /"d"\."slug" = \$/;
 /**
  * 휴지통 동작도 쓰는 엔진. `hold`를 주면 SQL이 `pattern`에 맞는 첫 문장을 실행한 직후 `hold`가 끝날 때까지 멈춘다.
  */
-function heldMonti(pattern?: RegExp, hold?: () => Promise<void>) {
+function heldMonti(pattern?: RegExp, hold?: () => Promise<void>, schema = SCHEMA) {
 	const on = pattern === undefined || hold === undefined ? db : holdingAfter(db, pattern, hold);
 	return createMonti(on, { entries, trash }, [], {
-		schema: SCHEMA,
+		schema,
 		config: CONFIG,
 		schemaFile: "unused-schema-file",
 		configFile: "unused-config-file",
 	});
+}
+
+/** 실제 DB 세션의 타임존이 달라도 같은 사본을 돌려주는지 확인한다. */
+async function readInZones<T>(schema: Schema, read: (monti: ReturnType<typeof montiOf>) => Promise<T>): Promise<T[]> {
+	return db.connection().execute(async (connection) => {
+		const previous = await sql<{ zone: string }>`select current_setting('TimeZone') as zone`.execute(connection);
+		try {
+			const results: T[] = [];
+			for (const zone of ["Asia/Seoul", "UTC"]) {
+				await sql`select set_config('TimeZone', ${zone}, false)`.execute(connection);
+				const monti = createMonti(connection, { entries }, [], {
+					schema,
+					config: CONFIG,
+					schemaFile: "unused-schema-file",
+					configFile: "unused-config-file",
+				});
+				results.push(await read(monti));
+			}
+			return results;
+		} finally {
+			await sql`select set_config('TimeZone', ${previous.rows[0].zone}, false)`.execute(connection);
+		}
+	});
+}
+
+/** 서울의 옛 초 단위 UTC 오프셋과 다음 현지 연도로 넘어가는 날짜. */
+const HISTORICAL = "1900-01-01T00:00:00.123Z";
+const YEAR_END = "9999-12-31T23:59:59.999Z";
+const FIRST_YEAR = "0001-01-01T00:00:00.123Z";
+const POSITIVE_FRACTION = "2026-11-01T00:00:00.123Z";
+
+/** 먼저 읽은 행을 돌려주기 전에 별도 쓰기의 커밋을 기다린 읽기. */
+async function readAcrossCommit<T>(read: (hold: () => Promise<void>) => Promise<T>, write: () => Promise<unknown>) {
+	const [reader, writer] = await overlap(db, read, write, { commits: true });
+	if (writer.code !== null || reader.code !== null || reader.value === undefined) {
+		throw new Error(`조회와 별도 커밋이 겹치지 않았다: ${reader.code}, ${writer.code}`);
+	}
+	return reader.value;
 }
 
 beforeEach(async () => {
@@ -806,26 +844,68 @@ it("ENT-CRT-18 같은 컬렉션과 언어에 같은 슬러그로 글을 동시�
 
 it("ENT-READ-1 기본 단건 조회는 발행된 글의 원문 언어 발행본을 돌려준다", async () => {
 	const { entry, published } = await seedPublishedEntry({ columns: { title: "Draft", updated_at: dayOf(6) } });
-
-	const output = await montiOf().entries.get({ id: entry.id });
-
-	// ENT-READ-1.1
-	expect(output).toMatchObject({
-		id: entry.id,
-		collection: POSTS,
-		source_locale: "ko",
-		folder_id: null,
-		locale: "ko",
-	});
-	// ENT-READ-1.2
-	expect(output).toMatchObject({
-		slug: published.slug,
-		fields: { title: "Live" },
-		published_at: PUBLISHED_AT,
-	});
+	await tables
+		.updateTable(`${POSTS}_data`)
+		.set({
+			date: "1900-01-01T00:00:00.123987Z",
+			published_at: "1900-01-01T00:00:00.123987Z",
+			created_at: HISTORICAL,
+			updated_at: HISTORICAL,
+		})
+		.where("entry_id", "=", entry.id)
+		.where("status", "=", "published")
+		.execute();
+	const [oldImage, newImage] = [await seedMedia(), await seedMedia()];
+	await tables
+		.insertInto(`${POSTS}_rels`)
+		.values({
+			entry_id: entry.id,
+			locale: "ko",
+			status: "published",
+			path: "gallery",
+			position: 0,
+			media_id: oldImage,
+		})
+		.execute();
 	const live = await dataRow(POSTS, entry.id, "ko", "published");
+	const output = await montiOf().entries.get({ id: entry.id });
+	const zoned = await readInZones(SCHEMA, (monti) => monti.entries.get({ id: entry.id }));
+	const overlapped = await readAcrossCommit(
+		(hold) => heldMonti(DRAFT_READ, hold).entries.get({ id: entry.id }),
+		() =>
+			tables.transaction().execute(async (trx) => {
+				await trx
+					.updateTable(`${POSTS}_data`)
+					.set({ title: "New live", updated_at: dayOf(7) })
+					.where("entry_id", "=", entry.id)
+					.where("locale", "=", "ko")
+					.where("status", "=", "published")
+					.execute();
+				await trx
+					.updateTable(`${POSTS}_rels`)
+					.set({ media_id: newImage })
+					.where("entry_id", "=", entry.id)
+					.where("locale", "=", "ko")
+					.where("status", "=", "published")
+					.execute();
+			}),
+	);
+	const reads = [output, ...zoned, overlapped];
+	const identity = { id: entry.id, collection: POSTS, source_locale: "ko", folder_id: null, locale: "ko" };
+	// ENT-READ-1.1
+	expect(reads).toMatchObject(reads.map(() => identity));
+	const copy = {
+		slug: published.slug,
+		fields: { title: "Live", date: HISTORICAL, gallery: [oldImage] },
+		published_at: live?.published_at,
+		created_at: live?.created_at,
+	};
+	// ENT-READ-1.2
+	expect(reads).toMatchObject(reads.map(() => copy));
 	// ENT-READ-1.3
-	expect([output.updated_at, output.published_updated_at]).toEqual([live?.updated_at, live?.updated_at]);
+	expect(reads.map((one) => [one.updated_at, one.published_updated_at])).toEqual(
+		reads.map(() => [live?.updated_at, live?.updated_at]),
+	);
 });
 
 it("ENT-READ-2 컬렉션·언어·발행 슬러그로 발행본을 단건 조회한다", async () => {
@@ -858,25 +938,89 @@ it("ENT-READ-3 초안 상태로 단건 조회하면 발행본이 있더라도 �
 					...SCHEMA.collections[POSTS].fields,
 					live_at: { type: "text" },
 					live_updated_at: { type: "text" },
+					timeline: {
+						type: "conditional",
+						options: {
+							historical: {
+								fields: {
+									since: { type: "date" },
+									first: { type: "date" },
+									recent: { type: "date" },
+									empty: { type: "date" },
+								},
+							},
+							boundary: { fields: { until: { type: "date" } } },
+						},
+					},
 				},
 			},
 		},
 	};
 	await syncSchemaTables(testDb.db, schema);
-	const fields = { title: "Draft", live_at: "사용자 발행일", live_updated_at: "사용자 수정일" };
-	const { entry } = await seedPublishedEntry({ columns: { ...fields, updated_at: dayOf(6) } });
+	const [oldImage, newImage] = [await seedMedia(), await seedMedia()];
+	const columns = { title: "Draft", live_at: "사용자 발행일", live_updated_at: "사용자 수정일" };
+	const fields = {
+		...columns,
+		gallery: [oldImage],
+		date: YEAR_END,
+		timeline: { option: "historical", fields: { since: HISTORICAL, first: FIRST_YEAR, recent: POSITIVE_FRACTION } },
+	};
+	const { entry } = await seedPublishedEntry({
+		columns: {
+			...columns,
+			date: YEAR_END,
+			timeline: "historical",
+			timeline__historical__since: "1900-01-01T00:00:00.123987Z",
+			timeline__historical__first: FIRST_YEAR,
+			timeline__historical__recent: "2026-11-01T00:00:00.123987Z",
+			updated_at: YEAR_END,
+			created_at: HISTORICAL,
+		},
+		rels: galleryOf(oldImage),
+	});
+	await tables
+		.updateTable(`${POSTS}_data`)
+		.set({ published_at: YEAR_END, updated_at: HISTORICAL })
+		.where("entry_id", "=", entry.id)
+		.where("status", "=", "published")
+		.execute();
+	const draft = await dataRow(POSTS, entry.id, "ko", "draft");
+	const published = await dataRow(POSTS, entry.id, "ko", "published");
 
 	const output = await montiOf(schema).entries.get({ id: entry.id, draft: true });
+	const zoned = await readInZones(schema, (monti) => monti.entries.get({ id: entry.id, draft: true }));
+	const overlapped = await readAcrossCommit(
+		(hold) => heldMonti(DRAFT_READ, hold, schema).transaction((tx) => tx.entries.get({ id: entry.id, draft: true })),
+		() =>
+			tables.transaction().execute(async (trx) => {
+				await trx
+					.updateTable(`${POSTS}_data`)
+					.set({ title: "New draft", updated_at: dayOf(7) })
+					.where("entry_id", "=", entry.id)
+					.where("locale", "=", "ko")
+					.where("status", "=", "draft")
+					.execute();
+				await trx
+					.updateTable(`${POSTS}_rels`)
+					.set({ media_id: newImage })
+					.where("entry_id", "=", entry.id)
+					.where("locale", "=", "ko")
+					.where("status", "=", "draft")
+					.execute();
+			}),
+	);
 
+	const reads = [output, ...zoned, overlapped];
 	// ENT-READ-3.1
-	expect(output).toMatchObject({ slug: entry.slug, fields });
+	expect(reads.map(({ slug, fields, created_at }) => ({ slug, fields, created_at }))).toEqual(
+		reads.map(() => ({ slug: entry.slug, fields, created_at: draft?.created_at })),
+	);
 	// ENT-READ-3.2
-	expect(output.published_at).toEqual(PUBLISHED_AT);
+	expect(reads.map((one) => one.published_at)).toEqual(reads.map(() => published?.published_at));
 	// ENT-READ-3.3
-	expect([output.updated_at, output.published_updated_at]).toEqual([
-		(await dataRow(POSTS, entry.id, "ko", "draft"))?.updated_at,
-		(await dataRow(POSTS, entry.id, "ko", "published"))?.updated_at,
-	]);
+	expect(reads.map((one) => [one.updated_at, one.published_updated_at])).toEqual(
+		reads.map(() => [draft?.updated_at, published?.updated_at]),
+	);
 });
 
 it("ENT-READ-4 아직 발행하지 않은 글은 기본 발행본 조회에서 찾을 수 없다", async () => {
@@ -904,23 +1048,37 @@ it("ENT-READ-6 조건 없이 목록을 조회하면 활성 글의 발행된 원�
 	await seedCopy(POSTS, onlyEn.id, "en", "published");
 	await seedPublishedEntry({ trashed: true });
 
+	await tables
+		.updateTable(`${POSTS}_data`)
+		.set({ date: YEAR_END, published_at: HISTORICAL, updated_at: YEAR_END, created_at: HISTORICAL })
+		.where("entry_id", "=", both.id)
+		.where("locale", "=", "ko")
+		.where("status", "=", "published")
+		.execute();
+	const live = await dataRow(POSTS, both.id, "ko", "published");
 	const output = await montiOf().entries.list();
+	const zoned = await readInZones(SCHEMA, (monti) => monti.entries.list());
+	const reads = [output, ...zoned];
 
-	const [item] = output.items;
+	const items = reads.map((one) => one.items[0]);
 
 	// ENT-READ-6.1
-	expect({ entries: idsAndLocales(output.items), total: output.total }).toEqual({
-		entries: [{ id: both.id, locale: "ko" }],
-		total: 1,
-	});
+	expect(reads.map((one) => ({ entries: idsAndLocales(one.items), total: one.total }))).toEqual(
+		reads.map(() => ({ entries: [{ id: both.id, locale: "ko" }], total: 1 })),
+	);
 	// ENT-READ-6.2
-	expect({ slug: item.slug, fields: item.fields, published_at: item.published_at }).toEqual({
-		slug: published.slug,
-		fields: { title: "Live" },
-		published_at: PUBLISHED_AT,
-	});
+	expect(
+		items.map(({ slug, fields, published_at, created_at }) => ({ slug, fields, published_at, created_at })),
+	).toEqual(
+		items.map(() => ({
+			slug: published.slug,
+			fields: { title: "Live", date: YEAR_END },
+			published_at: live?.published_at,
+			created_at: live?.created_at,
+		})),
+	);
 	// ENT-READ-6.3
-	expect(item.published_updated_at).toEqual((await dataRow(POSTS, both.id, "ko", "published"))?.updated_at);
+	expect(items.map((item) => item.published_updated_at)).toEqual(items.map(() => live?.updated_at));
 });
 
 /** `gallery` 필드가 미디어 `id` 하나를 담는 `<collection>_rels` 행. */
@@ -931,46 +1089,61 @@ function galleryOf(id: string): RelSeed[] {
 it("ENT-READ-7 초안 상태로 목록을 조회하면 모든 활성 글의 원문 언어 작업본을 최근 수정순으로 돌려준다", async () => {
 	const [draftImage, liveImage, onlyDraftImage] = [await seedMedia(), await seedMedia(), await seedMedia()];
 	const publishedEntry = await seedEntry({
-		columns: { title: "Draft", updated_at: dayOf(1) },
+		columns: { title: "Draft", date: HISTORICAL, updated_at: HISTORICAL },
 		rels: galleryOf(draftImage),
 	});
 	await seedCopy(POSTS, publishedEntry.id, "ko", "published", {
-		columns: { title: "Live" },
+		columns: { title: "Live", published_at: HISTORICAL, updated_at: HISTORICAL },
 		rels: galleryOf(liveImage),
 	});
 	const unpublished = await seedEntry({
-		columns: { title: "Only draft", updated_at: dayOf(2) },
+		columns: { title: "Only draft", date: YEAR_END, updated_at: YEAR_END },
 		rels: galleryOf(onlyDraftImage),
 	});
 	await seedPublishedEntry({ trashed: true });
 
 	const output = await montiOf().entries.list({ draft: true });
-	const byId = new Map(output.items.map((entry) => [entry.id, entry]));
-
-	// ENT-READ-7.1
-	expect({
-		entries: output.items.map(({ id, fields }) => ({ id, fields })).sort((a, b) => a.id.localeCompare(b.id)),
-		total: output.total,
-	}).toEqual({
+	const zoned = await readInZones(SCHEMA, (monti) => monti.entries.list({ draft: true }));
+	const reads = [output, ...zoned];
+	const overlapped = await readAcrossCommit(
+		(hold) => heldMonti(/with "matched" as/i, hold).transaction((tx) => tx.entries.list({ draft: true })),
+		() => heldMonti().trash.move({ id: unpublished.id }),
+	);
+	const byId = reads.map((one) => new Map(one.items.map((entry) => [entry.id, entry])));
+	const expected = {
 		entries: [
-			{ id: publishedEntry.id, fields: { title: "Draft", gallery: [draftImage] } },
-			{ id: unpublished.id, fields: { title: "Only draft", gallery: [onlyDraftImage] } },
+			{ id: publishedEntry.id, fields: { title: "Draft", date: HISTORICAL, gallery: [draftImage] } },
+			{ id: unpublished.id, fields: { title: "Only draft", date: YEAR_END, gallery: [onlyDraftImage] } },
 		].sort((a, b) => a.id.localeCompare(b.id)),
 		total: 2,
-	});
+	};
+
+	// ENT-READ-7.1
+	expect(
+		[...reads, overlapped].map((one) => ({
+			entries: one.items.map(({ id, fields }) => ({ id, fields })).sort((a, b) => a.id.localeCompare(b.id)),
+			total: one.total,
+		})),
+	).toEqual([...reads, overlapped].map(() => expected));
 	// ENT-READ-7.2
-	expect(byId.get(publishedEntry.id)?.published_at).toEqual(PUBLISHED_AT);
+	expect(byId.map((items) => items.get(publishedEntry.id)?.published_at)).toEqual(
+		reads.map(() => new Date(HISTORICAL)),
+	);
 	// ENT-READ-7.3
-	expect(byId.get(unpublished.id)?.published_at).toBeNull();
+	expect(byId.map((items) => items.get(unpublished.id)?.published_at)).toEqual(reads.map(() => null));
 	// ENT-READ-7.4
-	expect(orderOf(output)).toEqual([unpublished.id, publishedEntry.id]);
+	expect(reads.map(orderOf)).toEqual(reads.map(() => [unpublished.id, publishedEntry.id]));
 	// ENT-READ-7.5
-	expect([byId.get(publishedEntry.id)?.updated_at, byId.get(unpublished.id)?.updated_at]).toEqual([dayOf(1), dayOf(2)]);
+	expect(
+		byId.map((items) => [items.get(publishedEntry.id)?.updated_at, items.get(unpublished.id)?.updated_at]),
+	).toEqual(reads.map(() => [new Date(HISTORICAL), new Date(YEAR_END)]));
 	// ENT-READ-7.6
-	expect([byId.get(publishedEntry.id)?.published_updated_at, byId.get(unpublished.id)?.published_updated_at]).toEqual([
-		(await dataRow(POSTS, publishedEntry.id, "ko", "published"))?.updated_at,
-		null,
-	]);
+	expect(
+		byId.map((items) => [
+			items.get(publishedEntry.id)?.published_updated_at,
+			items.get(unpublished.id)?.published_updated_at,
+		]),
+	).toEqual(reads.map(() => [new Date(HISTORICAL), null]));
 });
 
 it("ENT-READ-8 컬렉션·언어·폴더를 지정하면 모두 일치하는 해당 폴더 직속 글만 돌려준다", async () => {
@@ -1118,10 +1291,35 @@ it("ENT-READ-16 스키마에 없는 컬렉션으로는 글을 조회할 수 없�
 it("ENT-READ-17 초안 단건 조회에서 글의 모든 언어 발행 상태(초안·발행됨·바뀜)를 한 번에 돌려준다", async () => {
 	const { monti, entry } = await seedThreeStates();
 
+	await tables
+		.updateTable(`${TOPICS}_data`)
+		.set({ updated_at: HISTORICAL })
+		.where("entry_id", "=", entry.id)
+		.where("locale", "in", ["ko", "en"])
+		.execute();
+	await tables
+		.updateTable(`${TOPICS}_data`)
+		.set({ updated_at: "1900-01-01T00:00:00.124Z" })
+		.where("entry_id", "=", entry.id)
+		.where("locale", "=", "en")
+		.where("status", "=", "draft")
+		.execute();
+	const zoned = await readInZones(THREE_LOCALES, (monti) => monti.entries.get({ id: entry.id, draft: true }));
 	const output = await monti.entries.get({ id: entry.id, draft: true });
+	const ja = await monti.entries.get({ id: entry.id, locale: "ja", draft: true });
+	const overlapped = await readAcrossCommit(
+		(hold) =>
+			heldMonti(/from "topics" as "e" inner join "topics_data" as "d"/, hold, THREE_LOCALES).entries.get({
+				id: entry.id,
+				draft: true,
+			}),
+		() => monti.entries.publish(reviewedPublication(ja)),
+	);
+	const expected = { ko: "published", en: "changed", ja: "draft" };
 
+	const reads = [output, ...zoned, overlapped];
 	// ENT-READ-17.1
-	expect(output.locales).toEqual({ ko: "published", en: "changed", ja: "draft" });
+	expect(reads.map((one) => one.locales)).toEqual(reads.map(() => expected));
 });
 
 it("ENT-READ-26 초안 목록 조회에서도 각 글의 모든 언어 발행 상태를 한 번에 돌려준다", async () => {
@@ -1157,17 +1355,45 @@ it("ENT-READ-18 발행 상태 조건으로 해당 언어 행이 초안·발행�
 	expect(output.total).toBe(2);
 });
 
-/** 서식이 나뉜 두 글자 조각(`"안녕"` + `"하세요"`)으로 된 문단 하나의 본문. */
+/** 자식 블록 안에 서식이 나뉜 두 글자 조각(`"안녕"` + `"하세요"`)으로 된 문단 하나가 있다. */
 const SPLIT_GREETING = {
 	blocks: [
 		{
-			id: "p1",
-			type: "paragraph",
-			content: [
-				{ type: "text", text: "안녕", marks: [{ type: "bold" }] },
-				{ type: "text", text: "하세요" },
+			id: "q1",
+			type: "quote",
+			children: [
+				{
+					id: "q2",
+					type: "quote",
+					children: [
+						{
+							id: "p1",
+							type: "paragraph",
+							content: [
+								{ type: "text", text: "안녕", marks: [{ type: "bold" }] },
+								{ type: "text", text: "하세요" },
+							],
+						},
+					],
+				},
 			],
 		},
+	],
+};
+
+/** 검색어가 메타데이터와 서로 다른 블록에만 나뉘어 있어도 맞는 본문으로 세지 않는다. */
+const NONMATCHING_GREETING = {
+	blocks: [
+		{
+			id: "g1",
+			type: "gallery",
+			attrs: {
+				children: [{ type: "paragraph", content: [{ type: "text", text: "안녕하세요 paragraph" }] }],
+			},
+		},
+		{ id: "p2", type: "paragraph", content: [{ type: "text", text: "안녕" }] },
+		{ id: "p3", type: "paragraph", content: [{ type: "text", text: "하세요" }] },
+		{ id: "q3", type: "quote", children: [] },
 	],
 };
 
@@ -1177,6 +1403,7 @@ it("ENT-READ-19 검색어를 주면 슬러그·텍스트 필드·본문 글자�
 	const monti = await seedEntry({ columns: { title: "Monti CMS" } });
 	const special = await seedEntry({ columns: { layout: "plain", layout__plain__note: "Special" } });
 	const greeting = await seedEntry({ columns: { body: JSON.stringify(SPLIT_GREETING) } });
+	await seedEntry({ columns: { body: JSON.stringify(NONMATCHING_GREETING) } });
 	const search = (text: string) => montiOf().entries.list({ draft: true, search: text });
 
 	const [percent, slug, name, note, body, structure] = [

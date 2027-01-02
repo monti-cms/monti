@@ -76,21 +76,20 @@ export function whereOf(name: string, where: CheckedWhere): Condition {
 /**
  * 본문에 `pattern`에 맞는 블록이 있는지: 문서의 `blocks`에서 `children`만 따라 내려가며 각 블록의 직접 `content` 안
  * 글자 조각(`type: "text"`)을 순서대로 이어 붙여 비교하므로 서식으로 나뉜 글자도 찾고, 블록 구조 키나 `attrs` 안의
- * 메타데이터는 찾지 않는다.
+ * 메타데이터는 찾지 않는다. 재귀항은 한 깊이의 블록 배열을 다음 깊이 배열로 바꾼다. 자식 배열의 행 수를 재귀항마다
+ * 추정해 곱하는 대신 실제 블록만 펼쳐 비교한다.
  */
 function bodyMatches(pattern: string): Condition {
 	return sql<boolean>`exists (
-		with recursive nodes(block) as (
-			select elem from jsonb_array_elements(coalesce(d.body -> 'blocks', '[]'::jsonb)) as elem
+		with recursive levels(blocks) as (
+			select coalesce(d.body -> 'blocks', '[]'::jsonb)
 			union all
-			select child
-			from nodes,
-				jsonb_array_elements(
-					case when jsonb_typeof(block -> 'children') = 'array' then block -> 'children' else '[]'::jsonb end
-				) as child
+			select jsonb_path_query_array(blocks, 'strict $[*] ? (@.children.type() == "array").children[*]')
+			from levels
+			where blocks <> '[]'::jsonb
 		)
 		select 1
-		from nodes
+		from levels cross join lateral jsonb_array_elements(levels.blocks) as node(block)
 		where jsonb_typeof(block -> 'content') = 'array'
 			and (
 				select string_agg(t.node ->> 'text', '' order by t.ord)

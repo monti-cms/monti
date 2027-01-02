@@ -1,24 +1,10 @@
 import { z } from "zod";
-import type { ReadContext } from "../../engine/types";
 import { MAX_INTEGER } from "./input";
 
 /** 목록 작업이 돌려주는 것: 이번 페이지의 항목과, 페이지로 자르기 전 조건에 맞는 전체 개수. */
 export interface ListResult<T> {
 	items: T[];
 	total: number;
-}
-
-/**
- * 여러 조회 문장을 같은 DB 스냅샷에서 실행한다. 이미 트랜잭션 안이면 그 연결을 그대로 쓰고, 바깥 읽기 호출이면 읽기 전용
- * `REPEATABLE READ` 트랜잭션을 열어 개수·페이지·상세 조회 사이에 동시 쓰기가 끼어들지 않게 한다.
- */
-export async function inReadSnapshot<T>(ctx: ReadContext, run: (snapshot: ReadContext) => Promise<T>): Promise<T> {
-	if (ctx.db.isTransaction) return run(ctx);
-	return ctx.db
-		.transaction()
-		.setIsolationLevel("repeatable read")
-		.setAccessMode("read only")
-		.execute((trx) => run({ ...ctx, db: trx }));
 }
 
 /** 목록 입력이 함께 받는 정렬 방향과 페이지: `limit`은 1~200, `offset`은 0~`MAX_INTEGER`. */

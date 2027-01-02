@@ -1,8 +1,11 @@
+import { sql } from "kysely";
 import { MontiError } from "../../engine/errors";
 import type { CollectionSchema, ReadContext } from "../../engine/types";
 import { collectionNames, collectionOf } from "../_shared/collection";
 import { foundOf, isIn, type References, referencesIn } from "./active";
 import { decodeData, everyTarget, type Stored } from "./decode";
+import { type ReadSnapshot, snapshotColumn } from "./read-snapshot";
+import { slotsOf } from "./slots";
 import { type Row, tablesOf } from "./tables";
 import type { Entry, EntryData, PublicationState, Status } from "./types";
 
@@ -33,7 +36,7 @@ export function copyJoin(ctx: ReadContext, name: string, status: Status) {
  * `copyJoin`의 조회에서 `status` 행 전체와 글의 열, 같은 글·언어의 발행본이 발행·수정된 시각을 함께 고른다.
  * 발행본의 별칭에는 스키마 필드 키에 쓸 수 없는 점을 넣어 사용자가 만든 필드 열과 겹치지 않게 한다.
  */
-export function selectCopies(query: ReturnType<typeof copyJoin>) {
+function selectCopies(query: ReturnType<typeof copyJoin>) {
 	return query
 		.selectAll("d")
 		.select([
@@ -117,39 +120,86 @@ function localesOf(copies: Row[], entryId: string, status: Status): Record<strin
 	);
 }
 
-/** `copyQuery`가 읽은 행들을 돌려줄 글 모양으로 바꾼다. */
-export async function entriesOf(ctx: ReadContext, name: string, rows: Row[]): Promise<Entry[]> {
-	const stored = await storedOf(ctx, name, rows);
-	const data = await dataOf(ctx, collectionOf(ctx, name), stored);
-	const copies = await copiesOf(ctx, name, rows);
-	return rows.map((row, index) => ({
+/** 같은 글의 언어별 상태와 저장된 내용에서 반환할 글 모양을 만든다. */
+function entryOf(name: string, row: Row, data: EntryData, copies: Row[]): Entry {
+	return {
 		id: String(row.entry_id),
 		collection: name,
 		locale: String(row.locale),
 		source_locale: String(row.source_locale),
 		folder_id: row.folder_id as string | null,
 		slug: row.slug as string | null,
-		...data[index],
+		...data,
 		published_at: row["live.published_at"] as Date | null,
 		published_updated_at: row["live.updated_at"] as Date | null,
 		created_at: row.created_at as Date,
 		updated_at: row.updated_at as Date,
 		locales: localesOf(copies, String(row.entry_id), row.status as Status),
-	}));
+	};
+}
+
+/** `copyQuery`가 읽은 행들을 돌려줄 글 모양으로 바꾼다. */
+export async function entriesOf(ctx: ReadContext, name: string, rows: Row[]): Promise<Entry[]> {
+	const stored = await storedOf(ctx, name, rows);
+	const data = await dataOf(ctx, collectionOf(ctx, name), stored);
+	const copies = await copiesOf(ctx, name, rows);
+	return rows.map((row, index) => entryOf(name, row, data[index], copies));
+}
+
+/** JSON 투영이 담은 UTC 기준 밀리초를 기존 DB 조회와 같은 Date로 읽는다. */
+function readDate(value: unknown): Date {
+	return new Date(value as number);
+}
+
+function nullableDate(value: number | null): Date | null {
+	return value === null ? null : readDate(value);
+}
+
+/** 한 문장이 모은 저장값을 DB를 더 읽지 않고 기존 글 모양으로 바꾼다. */
+export function entryFromSnapshot(ctx: ReadContext, value: ReadSnapshot): Entry {
+	const collection = collectionOf(ctx, value.collection);
+	const row: Row = {
+		...value.row,
+		source_locale: value.source_locale,
+		folder_id: value.folder_id,
+		"live.published_at": nullableDate(value.published_at),
+		"live.updated_at": nullableDate(value.published_updated_at),
+		created_at: readDate(value.row.created_at),
+		updated_at: readDate(value.row.updated_at),
+	};
+	for (const { field, column } of slotsOf(collection)) {
+		if (field.type === "date" && row[column] !== null && row[column] !== undefined) row[column] = readDate(row[column]);
+	}
+	const active = new Map(Object.entries(value.active_targets).map(([table, ids]) => [table, new Set(ids)]));
+	const data = decodeData(
+		collection,
+		{ row, rels: value.rels },
+		row.status === "published" ? (table, id) => active.get(table)?.has(id) === true : everyTarget,
+	);
+	const copies = value.copies.map((copy) => ({ ...copy, updated_at: readDate(copy.updated_at) }));
+	return entryOf(value.collection, row, data, copies);
 }
 
 /** `key`가 가리키는 글의 `status` 행. 없거나 휴지통에 있거나 그 언어가 없으면 거절한다. */
 export async function findEntry(ctx: ReadContext, key: EntryKey, status: Status): Promise<Entry> {
 	const names = collectionNames(ctx, "collection" in key ? key.collection : undefined);
-	for (const name of names) {
-		let query = copyQuery(ctx, name, status);
+	const parts = names.map((name, index) => {
+		let query = copyJoin(ctx, name, status);
 		query = "id" in key ? query.where("e.id", "=", key.id) : query.where("d.slug", "=", key.slug);
 		query =
 			key.locale === undefined
 				? query.whereRef("d.locale", "=", "e.source_locale")
 				: query.where("d.locale", "=", key.locale);
-		const rows = await query.execute();
-		if (rows.length > 0) return (await entriesOf(ctx, name, rows))[0];
-	}
-	throw new MontiError("NOT_FOUND", "글을 찾을 수 없다");
+		return query.select([snapshotColumn(name, collectionOf(ctx, name), status), sql<number>`${index}::int`.as("rank")]);
+	});
+	const result =
+		parts.length === 0
+			? undefined
+			: await parts
+					.reduce((all, part) => all.unionAll(part))
+					.orderBy("rank")
+					.limit(1)
+					.executeTakeFirst();
+	if (result === undefined) throw new MontiError("NOT_FOUND", "글을 찾을 수 없다");
+	return entryFromSnapshot(ctx, result.snapshot);
 }
