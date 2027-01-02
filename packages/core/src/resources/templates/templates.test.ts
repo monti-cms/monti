@@ -61,6 +61,7 @@ function montiOf(withStorage = true) {
 beforeEach(async () => {
 	testDb = await createTestDatabase();
 	await migrate(testDb.db, "@monti-cms/core", coreMigrations);
+	await syncSchemaTables(testDb.db, SCHEMA);
 	db = testDb.db as Kysely<Database>;
 	storage = createMemoryStorage();
 });
@@ -581,7 +582,6 @@ it("TPL-UPD-10 같은 템플릿의 이름과 본문을 동시에 각각 바꿔�
 });
 
 it("TPL-UPD-12 미디어가 먼저 영구 삭제되면 그 미디어를 참조하는 템플릿 수정은 저장할 수 없다", async () => {
-	await syncSchemaTables(db, SCHEMA);
 	const media = await seedMedia(true);
 	/** 문단 하나와 그 미디어를 참조하는 이미지 블록 하나로 된 본문. */
 	const contentWith = (text: string) => ({
