@@ -696,8 +696,10 @@ export const ColumnSettingsPersistence: Story = {
 	},
 };
 
+let lifecycleClient: MemoryClient;
+
 export const CreateEntryAndFolderLifecycle: Story = {
-	name: "ADM-LST-8 헤더 + 버튼과 우클릭 ContextMenu로 새 글·템플릿 시작과 폴더 생성·이름 변경·휴지통 이동을 실행한다",
+	name: "ADM-LST-8 헤더 새 글 분할 버튼과 우클릭 ContextMenu로 새 글·템플릿 시작과 폴더 생성·이름 변경·휴지통 이동을 실행한다",
 	args: {
 		client: createStoryClient(() => ({})),
 		onCreateEntry: fn(),
@@ -714,12 +716,17 @@ export const CreateEntryAndFolderLifecycle: Story = {
 				updated_at: new Date(BASE_TIME),
 			},
 		];
-		const client = createStoryClient(() => ({
+		lifecycleClient = createStoryClient(() => ({
 			folders: [makeFolder("f-guide", "안내")],
-			entries: [...makeTagAndSeries(), makeEntry("p-1", "기존 글")],
+			entries: [
+				...makeTagAndSeries(),
+				makeEntry("p-1", "기존 글"),
+				makeEntry("p-2", "안내 글", { folderId: "f-guide", locales: { ko: "published", en: "published" } }),
+			],
 			templates,
 		}));
-		return <ListStoryHarness client={client} onCreateEntry={args.onCreateEntry} />;
+		spyOn(lifecycleClient.folders, "create");
+		return <ListStoryHarness client={lifecycleClient} onCreateEntry={args.onCreateEntry} allowSwitchCollection />;
 	},
 	play: async ({ args, canvas, canvasElement }) => {
 		await canvas.findByRole("link", { name: "기존 글" });
@@ -769,6 +776,109 @@ export const CreateEntryAndFolderLifecycle: Story = {
 			// ADM-LST-8.4
 			expect(canvas.queryByRole("link", { name: "보관함" })).toBeNull();
 		});
+
+		const keyboard = import.meta.env.MODE === "test" ? (await import("vitest/browser")).userEvent : userEvent;
+		const body = within(document.body);
+		const openCreateMenu = async (primaryName: string) => {
+			const primary = canvas.getByRole("button", { name: primaryName });
+			const arrow = canvas.getByRole("button", { name: "더 많은 만들기 방법" });
+			primary.focus();
+			await keyboard.keyboard("{Tab}");
+			// ADM-LST-8.5
+			expect(arrow).toHaveFocus();
+			await keyboard.keyboard("{Enter}");
+			const menu = await body.findByRole("menu");
+			await waitFor(() => {
+				// ADM-LST-8.5
+				expect(menu).toContainElement(document.activeElement as HTMLElement);
+			});
+			return { menu, arrow };
+		};
+		const dismiss = async (arrow: HTMLElement) => {
+			await keyboard.keyboard("{Escape}");
+			await waitForMenuClosed();
+			await waitFor(() => {
+				// ADM-LST-8.6
+				expect(arrow).toHaveFocus();
+			});
+			// ADM-LST-8.6
+			expect(args.onCreateEntry).toHaveBeenCalledTimes(2);
+			// ADM-LST-8.6
+			expect(lifecycleClient.folders.create).toHaveBeenCalledTimes(1);
+		};
+
+		const root = await openCreateMenu("새 글");
+		// ADM-LST-8.5
+		expect(
+			within(root.menu)
+				.getAllByRole("menuitem")
+				.map((item) => item.textContent),
+		).toEqual(["공지 틀로 시작하기", "새 폴더"]);
+		await dismiss(root.arrow);
+
+		await userEvent.click(canvas.getByRole("link", { name: "안내" }));
+		await canvas.findByRole("link", { name: "안내 글" });
+		await userEvent.click(canvas.getByRole("button", { name: /^언어: / }));
+		await userEvent.click(await body.findByRole("menuitemradio", { name: "English" }));
+		await userEvent.click(canvas.getByRole("radio", { name: "시트 보기" }));
+		await canvas.findByRole("link", { name: "안내 글" });
+		const sheet = await openCreateMenu("새 글");
+		const template = within(sheet.menu).getByRole("menuitem", { name: "공지 틀로 시작하기" });
+		const folder = within(sheet.menu).getByRole("menuitem", { name: "새 폴더" });
+		// ADM-LST-8.5
+		expect(template).toBeVisible();
+		// ADM-LST-8.5
+		expect(folder).toBeVisible();
+		await keyboard.keyboard("{Home}");
+		await waitFor(() => {
+			// ADM-LST-8.6
+			expect(template).toHaveFocus();
+		});
+		await keyboard.keyboard("{Enter}");
+		await waitFor(() => {
+			// ADM-LST-8.6
+			expect(args.onCreateEntry).toHaveBeenLastCalledWith({
+				collection: "posts",
+				locale: "en",
+				folderId: "f-guide",
+				templateId: "tpl-notice",
+			});
+		});
+		await waitForMenuClosed();
+
+		const again = await openCreateMenu("새 글");
+		await keyboard.keyboard("{Home}");
+		await keyboard.keyboard("{ArrowDown}");
+		await waitFor(() => {
+			// ADM-LST-8.6
+			expect(within(again.menu).getByRole("menuitem", { name: "새 폴더" })).toHaveFocus();
+		});
+		await keyboard.keyboard("{Enter}");
+		const folderName = await body.findByLabelText("폴더 이름");
+		await userEvent.type(folderName, "  하위 폴더  ");
+		await userEvent.click(body.getByRole("button", { name: "만들기" }));
+		await canvas.findByRole("link", { name: "하위 폴더" });
+		// ADM-LST-8.6
+		expect(lifecycleClient.folders.create).toHaveBeenLastCalledWith({
+			scope: "posts",
+			name: "하위 폴더",
+			parent_id: "f-guide",
+		});
+
+		await userEvent.click(canvas.getByRole("button", { name: "컬렉션:태그" }));
+		await canvas.findByRole("link", { name: "디자인" });
+		const tagMenu = await openCreateMenu("새 태그");
+		// ADM-LST-8.5
+		expect(
+			within(tagMenu.menu)
+				.getAllByRole("menuitem")
+				.map((item) => item.textContent),
+		).toEqual(["새 폴더"]);
+		await keyboard.keyboard("{Home}");
+		await keyboard.keyboard("{Enter}");
+		// ADM-LST-8.5
+		expect(await body.findByLabelText("폴더 이름")).toBeVisible();
+		await userEvent.click(body.getByRole("button", { name: "취소" }));
 	},
 };
 

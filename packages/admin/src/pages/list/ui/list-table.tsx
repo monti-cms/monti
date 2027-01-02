@@ -13,7 +13,7 @@ import { isOutdated, type RowStatus } from "../model/rows.ts";
 import { ColumnFilterPopover } from "./list-column-controls.tsx";
 import { ColumnsSettingsPopover } from "./list-columns-popover.tsx";
 import type { FilterOption } from "./list-filter-options.tsx";
-import { CanvasContextItems, type CanvasMenuActions, type EntryMenuActions } from "./list-menus.tsx";
+import { CanvasCreateItems, type CanvasMenuActions, type EntryMenuActions } from "./list-menus.tsx";
 import { EntryTableRow, FolderTableRow, ParentFolderTableRow } from "./list-table-rows.tsx";
 
 export interface ListTableProps {
@@ -231,7 +231,7 @@ export function ListTable({
 				</PageCanvas>
 			}
 		>
-			<CanvasContextItems {...canvasActions} />
+			<CanvasCreateItems kind="context" {...canvasActions} />
 		</ContextMenu>
 	);
 }
