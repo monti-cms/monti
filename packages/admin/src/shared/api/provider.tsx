@@ -46,9 +46,19 @@ function withUnauthorizedObserver(client: AdminClient, onUnauthorized?: () => vo
 	});
 }
 
-/** 앱 한 벌의 쿼리 캐시. 일부러 낸 오류가 바로 보이도록 실패한 읽기를 다시 시도하지 않는다. */
-export function createAdminQueryClient(): QueryClient {
-	return new QueryClient({ defaultOptions: { queries: { retry: false } } });
+/** HTTP 연결의 조회는 일시적인 내부 오류만 한 번 다시 읽는다. 메모리 데모와 시험에서는 일부러 낸 실패를 바로 보인다. */
+export function createAdminQueryClient(source: "http" | "memory" = "memory"): QueryClient {
+	return new QueryClient({
+		defaultOptions: {
+			queries: {
+				// 첫 재시도까지의 기본 지연은 1초다. 조회별 retry 및 retryDelay 설정은 TanStack Query가 그대로 적용한다.
+				retry:
+					source === "http"
+						? (count, error) => count === 0 && error instanceof AdminClientError && error.code === "INTERNAL_ERROR"
+						: false,
+			},
+		},
+	});
 }
 
 export function AdminClientProvider({

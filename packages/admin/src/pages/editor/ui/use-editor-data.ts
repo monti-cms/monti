@@ -46,7 +46,6 @@ export function useEditorData({ collectionKey, entryId, locale, templateId, fold
 	const detailQuery = useQuery({
 		...detailOptions,
 		enabled: !isNew,
-		retry: false,
 		refetchOnMount: "always",
 	});
 
@@ -55,20 +54,17 @@ export function useEditorData({ collectionKey, entryId, locale, templateId, fold
 	const sourceQuery = useQuery({
 		...entryQueries.detail(client, entryId),
 		enabled: isMissing && locale !== undefined,
-		retry: false,
 	});
 
 	const templateQuery = useQuery({
 		...entryQueries.template(client, templateId ?? ""),
 		enabled: isNew && Boolean(templateId),
-		retry: false,
 	});
 
 	const publishedOptions = entryQueries.published(client, entryId, locale);
 	const publishedQuery = useQuery({
 		...publishedOptions,
 		enabled: !isNew && version === "published",
-		retry: false,
 	});
 
 	const schema = schemaQuery.data;

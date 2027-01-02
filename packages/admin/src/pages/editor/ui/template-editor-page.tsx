@@ -91,7 +91,6 @@ function TemplateEditorLoader(props: TemplateEditorLoaderProps) {
 	const templateQuery = useQuery({
 		...templateQueries.get(client, props.id),
 		enabled: !isNewSession,
-		retry: false,
 	});
 	const bodyCollections = useMemo(() => templateBodyCollections(schemaQuery.data), [schemaQuery.data]);
 	const handleAdopt = useCallback(

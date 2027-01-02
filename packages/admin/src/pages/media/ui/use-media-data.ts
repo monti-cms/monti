@@ -69,7 +69,6 @@ export function useMediaData({ folder, file, onSearchChange }: UseMediaDataInput
 	const detailQuery = useQuery({
 		...mediaQueries.detail(client, file ?? ""),
 		enabled: hasStorage && Boolean(file),
-		retry: false,
 		placeholderData: () => listedDetail,
 	});
 

@@ -33,8 +33,8 @@ export function useTranslationStatus({ translation, session, pushToast }: UseTra
 	const enabled = translation !== null;
 	const statusOptions = entryQueries.translationStatus(client, id, locale);
 	const sourceOptions = entryQueries.detail(client, id, source_locale);
-	const sourceQuery = useQuery({ ...sourceOptions, enabled, retry: false });
-	const statusQuery = useQuery({ ...statusOptions, enabled, retry: false });
+	const sourceQuery = useQuery({ ...sourceOptions, enabled });
+	const statusQuery = useQuery({ ...statusOptions, enabled });
 	// 항목마다 보내는 중인 확인과 그다음에 보낼 확인. 연달아 누르면 state가 바뀌기 전이라 ref로 둔다. 다른 항목은 바로 받는다.
 	const lanes = useRef(new Map<string, [Confirmation, Confirmation?]>());
 
@@ -95,7 +95,7 @@ export function useTranslationStatus({ translation, session, pushToast }: UseTra
 		readStatus: () => (enabled ? queryClient.getQueryData(statusOptions.queryKey) : undefined),
 		/** 확인 상태를 읽을 때까지 기다린다. 읽지 못해도 끝난다. */
 		waitForStatus: async () => {
-			if (enabled) await queryClient.ensureQueryData({ ...statusOptions, retry: false }).catch(() => undefined);
+			if (enabled) await queryClient.ensureQueryData({ ...statusOptions }).catch(() => undefined);
 		},
 		source: enabled ? sourceQuery.data : undefined,
 		status: enabled ? statusQuery.data : undefined,

@@ -60,7 +60,6 @@ export const entryQueries = {
 			queryKey: [...entryQueries.all, "outdatedCounts", collection, locale] as const,
 			queryFn: () => client.translationStatus.list({ collection, locale }),
 			select: (rows) => new Map(rows.map((row) => [row.id, row.outdated_count])),
-			retry: false,
 		}),
 	/** 새 글 시작용 템플릿 단건. */
 	template: (client: AdminClient, id: string) =>

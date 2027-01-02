@@ -33,7 +33,7 @@ function makeFolder(id: string, scope: string, name: string): Folder {
 	return { id, scope, name, parent_id: null, created_at: new Date(BASE_TIME) };
 }
 
-function makeCoverMedia(): MediaDetail {
+export function makeCoverMedia(): MediaDetail {
 	return {
 		id: COVER_ID,
 		folder_id: null,

@@ -1,6 +1,5 @@
 import type { Block } from "../../../data/types.ts";
-import { collectBlockTexts } from "../../../entities/entry/model/blocks.ts";
-import { cellText, plainText, rowsOf } from "./translation-skeleton.ts";
+import { cellText, plainText, rowsOf } from "../../../entities/entry/model/blocks.ts";
 
 // `확인할 일`에서 본문 블록을 부르는 말: 어떤 블록인지(`본문 · 이미지`)와, 있으면 그 블록의 글.
 
@@ -60,7 +59,10 @@ function writtenText(block: Block): string | undefined {
 	if (block.type === "table") return firstText(rowsOf(block).flat().map(cellText));
 	const text = plainText(block.content ?? []);
 	if (block.type === "codeBlock") return firstText(text.split("\n"));
-	return firstText([text, ...collectBlockTexts(block.children ?? [])]);
+	return firstText([
+		text,
+		...Array.from(placedBlocks(block.children ?? []).values(), ({ block: child }) => plainText(child.content, "")),
+	]);
 }
 
 /** 본문 블록의 줄 이름과 설명. 이름은 늘 `본문`으로 시작하고, 설명은 블록에 글이 있을 때만 있다. */
