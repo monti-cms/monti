@@ -4,13 +4,15 @@
 
 | 액션 | 하는 일 | 주요 거절 |
 |---|---|---|
-| `keys.services` | 플러그인이 등록한 키 서비스의 `service`, `label`, `description`, `plugin`을 등록 순서대로 돌려준다(확인 함수는 내놓지 않는다) | 없음 |
-| `keys.create` | 등록된 키 서비스의 키를 암호화 저장하고 원문 없이 `id`, `service`, `name`, `last4`, `created_at` 반환 | 등록되지 않은 서비스·암호화 `secret` 미설정·빈 문자열 `BAD_REQUEST`, 이름 중복(동시 생성 포함) `CONFLICT` |
+| `keys.services` | 플러그인이 등록한 키 서비스의 `service`, `label`, `description`, `plugin`과 API 주소를 받는지(`baseUrl: true`)를 등록 순서대로 돌려준다(확인 함수는 내놓지 않는다) | 없음 |
+| `keys.create` | 등록된 키 서비스의 키를 암호화 저장하고 원문 없이 `id`, `service`, `name`, `last4`, `base_url`, `created_at` 반환 | 등록되지 않은 서비스·암호화 `secret` 미설정·빈 문자열·맞지 않는 `base_url` `BAD_REQUEST`, 이름 중복(동시 생성 포함) `CONFLICT` |
 | `keys.list` | 원문 `secret`을 제외한 키 목록을 돌려준다(등록한 플러그인이 없어진 서비스의 키도 들어 있다) | 없음 |
-| `keys.update` | 키 `name`과 선택 `secret` 갱신 | 빈 문자열·`secret` 변경 시 암호화 `secret` 미설정 `BAD_REQUEST`, 미존재 `NOT_FOUND`, 이름 중복 `CONFLICT` |
+| `keys.update` | 키 `name`과 선택 `secret`, `base_url` 갱신 | 빈 문자열·맞지 않는 `base_url`·`secret` 변경 시 암호화 `secret` 미설정 `BAD_REQUEST`, 미존재 `NOT_FOUND`, 이름 중복 `CONFLICT` |
 | `keys.delete` | 지정한 키 삭제 | 미존재 `NOT_FOUND` |
-| `keys.check` | 입력 `{ service, secret }` 또는 저장된 `{ id }`로 플러그인 `keyServices` 연결 확인 | 확인 실패·복호화 `secret` 미설정·복호화 실패 `BAD_REQUEST`, 미등록 서비스·없는 ID `NOT_FOUND` |
-| `monti.withStoredKey` | 서버 코드가 저장된 키 `{ id, service }`의 복호화된 원문을 콜백 `use`로 받아 쓰고 그 결과를 돌려받는다(Operation이 아니다) | 복호화 `secret` 미설정·저장된 `service` 불일치 `BAD_REQUEST`, 없는 ID `NOT_FOUND` |
+| `keys.check` | 입력 `{ service, secret, base_url? }` 또는 저장된 `{ id, base_url? }`로 플러그인 `keyServices` 연결 확인 | 확인 실패·맞지 않는 `base_url`·복호화 `secret` 미설정·복호화 실패 `BAD_REQUEST`, 미등록 서비스·없는 ID `NOT_FOUND` |
+| `monti.withStoredKey` | 서버 코드가 저장된 키 `{ id, service }`의 복호화된 원문과 저장된 API 주소를 콜백 `use`로 받아 쓰고 그 결과를 돌려받는다(Operation이 아니다) | 복호화 `secret` 미설정·저장된 `service` 불일치 `BAD_REQUEST`, 없는 ID `NOT_FOUND` |
+
+> **맞는 `base_url`**: 플러그인이 `baseUrl: true`로 등록한 서비스의 키에만 준다. 앞뒤 공백과 끝의 `/`를 뗀 `https:` 주소이고, 자격 증명·쿼리·해시가 없으며, 호스트가 공개 IP이거나 로컬 이름이 아닌 이름이다.
 
 ---
 
@@ -98,7 +100,7 @@
 - **전제**: 서로 다른 키 두 개가 저장되어 있다
 - **행동**: `keys.list`를 실행한다
 - **결과**:
-  - `KEY-LST-1.1` 두 키의 `id`, `service`, `name`, `last4` 목록을 돌려준다
+  - `KEY-LST-1.1` 두 키의 `id`, `service`, `name`, `last4`, `base_url`, `created_at` 목록을 돌려준다
   - `KEY-LST-1.2` 반환된 각 항목에 `secret`은 들어 있지 않다
 
 </details>
@@ -306,8 +308,18 @@
 - **전제**: 암호화 비밀값(`secret`)을 주고 `startMonti`로 만든 `monti`로 키를 하나 저장했다
 - **행동**: 저장된 키의 `id`와 `service`, 값을 돌려주는 콜백 `use`로 `monti.withStoredKey({ id, service }, use)`를 실행한다
 - **결과**:
-  - `KEY-USE-1.1` `use`가 복호화된 원문 `secret`으로 호출된다
+  - `KEY-USE-1.1` `use`가 복호화된 원문 `secret`과 `{ baseUrl: null }`로 호출된다
   - `KEY-USE-1.2` `use`가 돌려준 값을 돌려준다
+
+</details>
+
+<details>
+<summary><strong><code>KEY-USE-5</code></strong> 저장된 키를 받아 쓰는 콜백이 키와 함께 저장된 API 주소도 받는다</summary>
+
+- **전제**: `baseUrl: true`인 키 서비스를 등록한 플러그인이 있고, 그 서비스의 키가 `base_url`과 함께 저장되어 있다
+- **행동**: 저장된 키의 `id`와 `service`로 `monti.withStoredKey({ id, service }, use)`를 실행한다
+- **결과**:
+  - `KEY-USE-5.1` `use`가 복호화된 원문 `secret`과 `{ baseUrl: <저장된 base_url> }`로 호출된다
 
 </details>
 
@@ -381,5 +393,77 @@
 - **결과**:
   - `KEY-SRV-3.1` 두 번째 반환값이 고치기 전과 같다
   - `KEY-SRV-3.2` 원래 `service`로 실행한 `keys.check`가 `{ ok: true }`를 돌려준다
+
+</details>
+
+## 8. 키마다 다른 API 주소 (`base_url`)
+
+### 핵심 요구사항
+
+<details>
+<summary><strong><code>KEY-URL-1</code></strong> 키마다 API 주소를 받는 서비스의 키는 주소를 정리해 함께 저장하고 고친다</summary>
+
+- **전제**: `baseUrl: true`인 키 서비스와 그렇지 않은 키 서비스를 등록한 플러그인이 있다
+- **행동**: 앞뒤 공백과 끝의 `/`가 붙은 `base_url`로 `keys.create`를, `base_url` 없이 다른 서비스의 `keys.create`를 실행한 뒤, 첫 키에 `keys.update`를 `name`만으로 한 번, 새 `base_url`로 한 번 실행하고 `keys.list`를 실행한다
+- **결과**:
+  - `KEY-URL-1.1` 반환값의 `base_url`이 첫 키는 공백과 끝의 `/`를 뗀 주소이고, 다른 서비스의 키는 `null`이다
+  - `KEY-URL-1.2` `name`만 바꾼 키의 `base_url`이 그대로이다
+  - `KEY-URL-1.3` 새 `base_url`을 준 키의 `base_url`이 새 주소이다
+  - `KEY-URL-1.4` `keys.list`에 그 키가 새 주소와 함께 들어 있다
+
+</details>
+
+<details>
+<summary><strong><code>KEY-URL-2</code></strong> 연결 확인 함수가 입력한 주소를, 입력하지 않으면 저장된 주소를 받는다</summary>
+
+- **전제**: `baseUrl: true`인 키 서비스를 등록한 플러그인이 있고 그 서비스의 키가 하나 저장되어 있다
+- **행동**: `{ service, secret, base_url }`, `{ id }`, `{ id, base_url }`로 `keys.check`를 차례로 실행한다
+- **결과**:
+  - `KEY-URL-2.1` 연결 확인 함수가 차례로 입력한 `secret`과 입력한 주소, 저장된 `secret`과 저장된 주소, 저장된 `secret`과 입력한 주소로 호출된다
+
+</details>
+
+<details>
+<summary><strong><code>KEY-URL-3</code></strong> 주소를 받는 서비스만 서비스 목록에서 그렇다고 알린다</summary>
+
+- **전제**: `baseUrl: true`인 키 서비스와 그렇지 않은 키 서비스를 등록한 플러그인이 있다
+- **행동**: `keys.services`를 실행한다
+- **결과**:
+  - `KEY-URL-3.1` 첫 항목에만 `baseUrl: true`가 들어 있다
+
+</details>
+
+### 경계 · 방어 검증
+
+<details>
+<summary><strong><code>KEY-URL-4</code></strong> 주소를 받는 서비스의 키는 주소 없이 만들거나 확인할 수 없다</summary>
+
+- **전제**: `baseUrl: true`인 키 서비스를 등록한 플러그인이 있고 `api_keys`가 비어 있다
+- **행동**: `base_url` 없이 `keys.create`와 `keys.check({ service, secret })`를 각각 실행한다
+- **결과**:
+  - `KEY-URL-4.1` 두 호출 모두 `BAD_REQUEST` 오류를 던진다
+  - `KEY-URL-4.2` `api_keys`가 비어 있고 연결 확인 함수가 호출되지 않는다
+
+</details>
+
+<details>
+<summary><strong><code>KEY-URL-5</code></strong> 공개 https 주소가 아니면 키를 만들거나 고치거나 확인할 수 없다</summary>
+
+- **전제**: `baseUrl: true`인 키 서비스를 등록한 플러그인이 있고 그 서비스의 키가 하나 저장되어 있다
+- **행동**: 빈 문자열, `https:`가 아닌 주소, 자격 증명·쿼리·해시가 있는 주소, 루프백·사설망·링크 로컬·CGNAT·멀티캐스트·메타데이터 IP(IPv4를 품은 IPv6 포함)나 `localhost`·`*.localhost`·`*.local`을 가리키는 주소를 각각 `base_url`로 넣어 `keys.create`, `keys.update`, `keys.check({ service, secret, base_url })`, `keys.check({ id, base_url })`를 실행한다
+- **결과**:
+  - `KEY-URL-5.1` 모든 호출이 `BAD_REQUEST` 오류를 던진다
+  - `KEY-URL-5.2` `api_keys`의 행이 그대로이고 연결 확인 함수가 호출되지 않는다
+
+</details>
+
+<details>
+<summary><strong><code>KEY-URL-6</code></strong> 주소를 받지 않는 서비스의 키에는 주소를 줄 수 없다</summary>
+
+- **전제**: `baseUrl`이 없는 키 서비스의 키가 하나 저장되어 있다
+- **행동**: 올바른 `base_url`을 넣어 `keys.create`, `keys.update`, `keys.check({ service, secret, base_url })`, `keys.check({ id, base_url })`를 실행하고, 플러그인 없이 다시 만든 엔진에서도 `keys.update`를 실행한다
+- **결과**:
+  - `KEY-URL-6.1` 모든 호출이 `BAD_REQUEST` 오류를 던진다
+  - `KEY-URL-6.2` `api_keys`의 행이 그대로이고 연결 확인 함수가 호출되지 않는다
 
 </details>

@@ -303,3 +303,33 @@ test("AI-ADM-20 설정 저장이 서버 오류로 실패하면 선택 값을 유
 	// AI-ADM-20.3
 	expect(screenText()).not.toContain("sk-secret-raw-token");
 });
+
+test("AI-ADM-60 API 주소가 있는 키는 공급자 이름 대신 주소의 호스트로 고르기 목록에 보인다", async () => {
+	const { listKeys, listServices } = open(pluginOf(fakeAi()), "settings");
+	const kimi = { id: "key-kimi", service: "openai-compatible", name: "Kimi 작업용", last4: "9f2A" };
+	listKeys.mockResolvedValue([OPENAI_KEY, { ...kimi, base_url: "https://api.moonshot.ai/v1" }]);
+	listServices.mockResolvedValue([
+		{ service: "openai", label: "OpenAI", plugin: "@monti-cms/ai" },
+		{ service: "openai-compatible", label: "OpenAI 호환", plugin: "@monti-cms/ai" },
+	]);
+	await select("AI 키").findElement();
+	// AI-ADM-60.1
+	expect(await optionsOf("AI 키")).toEqual([
+		"선택 안 함",
+		"OpenAI · 블로그용 (···1a2b)",
+		"api.moonshot.ai · Kimi 작업용 (···9f2A)",
+	]);
+});
+
+test("AI-ADM-61 키 서비스를 불러오지 못하면 오류 안내를 보여 주고 다시 시도로 키 목록과 함께 복구된다", async () => {
+	const { listKeys, listServices } = open(pluginOf(fakeAi()), "settings");
+	listServices.mockRejectedValueOnce(new Error("실패"));
+	// AI-ADM-61.1
+	await expect.poll(alertText).toContain("AI 설정을 불러오지 못했어요");
+	const before = listKeys.mock.calls.length;
+	await button("다시 시도").click();
+	// AI-ADM-61.2
+	await expect.poll(() => select("AI 키").element()).toMatchTextContent("OpenAI · 블로그용");
+	// AI-ADM-61.3
+	expect(listKeys.mock.calls.length).toBe(before + 1);
+});

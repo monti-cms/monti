@@ -8,7 +8,7 @@ import { initial } from "../../db/migrations/0001-initial";
 import type { Database } from "../../db/types";
 import { createMonti } from "../../engine/engine";
 import { keyServicesOf } from "../../engine/plugins";
-import type { Plugin } from "../../engine/types";
+import type { KeyCheckContext, Plugin } from "../../engine/types";
 import { createKeys } from "./keys";
 
 let testDb: TestDatabase;
@@ -408,4 +408,139 @@ it("KEY-SRV-3 돌려받은 서비스 목록을 고쳐도 등록된 서비스는 
 	expect(await monti.keys.services({})).toEqual(before);
 	// KEY-SRV-3.2
 	expect(await monti.keys.check({ service: "mail", secret: "typed-secret" })).toEqual({ ok: true });
+});
+
+const compatible = vi.fn<(secret: string, context?: KeyCheckContext) => Promise<void>>();
+const compatiblePlugin: Plugin = {
+	name: "compatible-plugin",
+	keyServices: [
+		{ service: "compatible", label: "호환", baseUrl: true, check: compatible },
+		{ service: "mail", check: passing },
+	],
+};
+const BASE_URL = "https://api.moonshot.ai/v1";
+const compatibleKey = { service: "compatible", name: "Kimi", secret: "kimi-secret-9f2A", base_url: BASE_URL };
+
+/** 공개 `https:` API 주소가 아닌 값들. */
+const UNSAFE_URLS = [
+	...[
+		"",
+		"  ",
+		"api.moonshot.ai/v1",
+		"http://api.moonshot.ai/v1",
+		"https://user@api.moonshot.ai/v1",
+		"https://:pass@api.moonshot.ai/v1",
+	],
+	...["https://api.moonshot.ai/v1?a=1", "https://api.moonshot.ai/v1?", "https://api.moonshot.ai/v1#a"],
+	...["127.0.0.1", "0x7f.1", "0.0.0.0", "10.0.0.1", "172.16.0.1", "192.168.0.1", "169.254.169.254", "100.64.0.1"]
+		.concat(["224.0.0.1", "[::]", "[::1]", "[::ffff:127.0.0.1]", "[::ffff:8.8.8.8]", "[fd00::1]", "[fe80::1]"])
+		.concat(["[ff02::1]", "localhost", "localhost.", "api.localhost", "printer.local"])
+		.map((host) => `https://${host}/v1`),
+];
+
+/** `action`을 차례로 실행해 오류 코드들을 모은다. */
+async function codesOf<T>(items: readonly T[], action: (item: T) => Promise<unknown>) {
+	const codes: unknown[] = [];
+	for (const item of items) codes.push(await codeOf(action(item)));
+	return codes;
+}
+
+it("KEY-URL-1 키마다 API 주소를 받는 서비스의 키는 주소를 정리해 함께 저장하고 고친다", async () => {
+	const monti = montiOf([compatiblePlugin]);
+
+	const created = await monti.keys.create({ ...compatibleKey, base_url: " https://API.moonshot.ai/v1// " });
+	const plain = await monti.keys.create(mailKey);
+	const renamed = await monti.keys.update({ id: created.id, name: "Kimi 작업용" });
+	const moved = await monti.keys.update({ id: created.id, name: "Kimi 작업용", base_url: "https://8.8.8.8:8443/" });
+	const listed = await monti.keys.list({});
+
+	// KEY-URL-1.1
+	expect([created.base_url, plain.base_url]).toEqual([BASE_URL, null]);
+	// KEY-URL-1.2
+	expect(renamed).toEqual({ ...created, name: "Kimi 작업용" });
+	// KEY-URL-1.3
+	expect(moved).toEqual({ ...renamed, base_url: "https://8.8.8.8:8443" });
+	// KEY-URL-1.4
+	expect(listed.find(({ id }) => id === created.id)).toEqual(moved);
+});
+
+it("KEY-URL-2 연결 확인 함수가 입력한 주소를, 입력하지 않으면 저장된 주소를 받는다", async () => {
+	compatible.mockReset().mockResolvedValue(undefined);
+	const monti = montiOf([compatiblePlugin]);
+	const { id } = await monti.keys.create(compatibleKey);
+
+	await monti.keys.check({ service: "compatible", secret: "typed-secret", base_url: `${BASE_URL}/` });
+	await monti.keys.check({ id });
+	await monti.keys.check({ id, base_url: "https://api.moonshot.cn/v1/" });
+
+	// KEY-URL-2.1
+	expect(compatible.mock.calls).toEqual([
+		["typed-secret", { baseUrl: BASE_URL }],
+		[compatibleKey.secret, { baseUrl: BASE_URL }],
+		[compatibleKey.secret, { baseUrl: "https://api.moonshot.cn/v1" }],
+	]);
+});
+
+it("KEY-URL-3 주소를 받는 서비스만 서비스 목록에서 그렇다고 알린다", async () => {
+	// KEY-URL-3.1
+	expect(await montiOf([compatiblePlugin]).keys.services({})).toStrictEqual([
+		{ service: "compatible", label: "호환", baseUrl: true, plugin: "compatible-plugin" },
+		{ service: "mail", label: "mail", plugin: "compatible-plugin" },
+	]);
+});
+
+it("KEY-URL-4 주소를 받는 서비스의 키는 주소 없이 만들거나 확인할 수 없다", async () => {
+	compatible.mockReset().mockResolvedValue(undefined);
+	const monti = montiOf([compatiblePlugin]);
+	const { base_url: _, ...withoutUrl } = compatibleKey;
+
+	// KEY-URL-4.1
+	expect([
+		await codeOf(monti.keys.create(withoutUrl)),
+		await codeOf(monti.keys.check({ service: "compatible", secret: "typed-secret" })),
+	]).toEqual(["BAD_REQUEST", "BAD_REQUEST"]);
+	// KEY-URL-4.2
+	expect([await keyRows(), compatible.mock.calls]).toEqual([[], []]);
+});
+
+it("KEY-URL-5 공개 https 주소가 아니면 키를 만들거나 고치거나 확인할 수 없다", async () => {
+	compatible.mockReset().mockResolvedValue(undefined);
+	const monti = montiOf([compatiblePlugin]);
+	const { id } = await monti.keys.create(compatibleKey);
+	const before = await keyRows();
+
+	const codes = {
+		create: await codesOf(UNSAFE_URLS, (base_url) =>
+			monti.keys.create({ ...compatibleKey, name: "다른 키", base_url }),
+		),
+		update: await codesOf(UNSAFE_URLS, (base_url) => monti.keys.update({ id, name: "바꾼 이름", base_url })),
+		check: await codesOf(UNSAFE_URLS, (base_url) =>
+			monti.keys.check({ service: "compatible", secret: "typed-secret", base_url }),
+		),
+		checkStored: await codesOf(UNSAFE_URLS, (base_url) => monti.keys.check({ id, base_url })),
+	};
+	const refused = UNSAFE_URLS.map(() => "BAD_REQUEST");
+
+	// KEY-URL-5.1
+	expect(codes).toEqual({ create: refused, update: refused, check: refused, checkStored: refused });
+	// KEY-URL-5.2
+	expect([await keyRows(), compatible.mock.calls]).toEqual([before, []]);
+});
+
+it("KEY-URL-6 주소를 받지 않는 서비스의 키에는 주소를 줄 수 없다", async () => {
+	const monti = montiOf([compatiblePlugin]);
+	const { id } = await monti.keys.create(mailKey);
+	const orphaned = montiOf([]);
+	const before = await keyRows();
+
+	// KEY-URL-6.1
+	expect([
+		await codeOf(monti.keys.create({ ...mailKey, name: "다른 키", base_url: BASE_URL })),
+		await codeOf(monti.keys.update({ id, name: "바꾼 이름", base_url: BASE_URL })),
+		await codeOf(monti.keys.check({ service: "mail", secret: "typed-secret", base_url: BASE_URL })),
+		await codeOf(monti.keys.check({ id, base_url: BASE_URL })),
+		await codeOf(orphaned.keys.update({ id, name: "바꾼 이름", base_url: BASE_URL })),
+	]).toEqual(Array.from({ length: 5 }, () => "BAD_REQUEST"));
+	// KEY-URL-6.2
+	expect([await keyRows(), passing.mock.calls]).toEqual([before, []]);
 });

@@ -101,7 +101,7 @@
   - `DB-SCH-1.5` `loose_files` 테이블에 `key`, `kind`, `remove_after` 열이 있다
   - `DB-SCH-1.6` `admin` 테이블에 `id`, `email`, `password_hash` 열이 있다
   - `DB-SCH-1.7` `session` 테이블에 `token_hash`, `admin_id`, `expires_at` 열이 있다
-  - `DB-SCH-1.8` `api_keys` 테이블에 `id`, `service`, `name`, `secret`, `last4`, `created_at` 열이 있다
+  - `DB-SCH-1.8` `api_keys` 테이블에 `id`, `service`, `name`, `secret`, `last4`, `base_url`, `created_at` 열이 있다
   - `DB-SCH-1.9` `migrations`에 `("@monti-cms/core", "0001-initial")`이 기록된다
 
 </details>

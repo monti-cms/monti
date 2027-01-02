@@ -712,6 +712,178 @@ export const AdmTls36: Story = {
 	},
 };
 
+const KIMI_URL = "https://api.moonshot.ai/v1";
+const kimiKey = (): ApiKey => ({
+	...makeKey("k-kimi", "openai-compatible", "Kimi 작업용", "9f2A", 1),
+	base_url: KIMI_URL,
+});
+
+interface KeyCalls {
+	checks: unknown[];
+	creates: unknown[];
+	updates: unknown[];
+}
+
+/** 스토리의 `render`가 모으는 `keys` 호출을 `play`에서 꺼내 쓰는 자리. */
+const baseUrlCalls: { current: KeyCalls } = { current: { checks: [], creates: [], updates: [] } };
+
+/** `keys.check` · `keys.create` · `keys.update`가 받은 값을 모으며 실제로도 처리하는 클라이언트. */
+function createRecordingClient(items: readonly ApiKey[]): MemoryClient {
+	const client = createKeysClient(items);
+	const { check, create, update } = client.keys;
+	const calls: KeyCalls = { checks: [], creates: [], updates: [] };
+	client.keys.check = async (input) => {
+		calls.checks.push(input);
+		return check(input);
+	};
+	client.keys.create = async (input) => {
+		calls.creates.push(input);
+		return create(input);
+	};
+	client.keys.update = async (input) => {
+		calls.updates.push(input);
+		return update(input);
+	};
+	baseUrlCalls.current = calls;
+	return client;
+}
+
+function RecordingHost({ items }: { items: readonly ApiKey[] }) {
+	const [client] = useState(() => createRecordingClient(items));
+	return <ToolsKeysHost client={client} />;
+}
+
+export const AdmTls37: Story = {
+	name: "ADM-TLS-37 API 주소를 받는 공급자를 고르면 Base URL을 함께 적어 연결을 확인하고 등록한다",
+	render: () => <RecordingHost items={[]} />,
+	play: async ({ canvas }) => {
+		const dialog = await openCreateKeyDialog(canvas, "AI 키 등록");
+		const before = within(dialog).queryByLabelText("Base URL");
+		await pickProvider(dialog, "OpenAI 호환");
+		const baseUrl = within(dialog).getByLabelText("Base URL");
+		// ADM-TLS-37.1
+		expect([before, baseUrl.getAttribute("placeholder")]).toEqual([null, KIMI_URL]);
+		await userEvent.type(within(dialog).getByLabelText("이름"), "Kimi 작업용");
+		await userEvent.type(baseUrl, ` ${KIMI_URL}/ `);
+		await userEvent.type(within(dialog).getByLabelText("비밀 키"), "sk-kimi-9f2A");
+		await userEvent.click(within(dialog).getByRole("button", { name: "연결 확인" }));
+		await within(dialog).findByText("연결을 확인했어요");
+		const sent = { service: "openai-compatible", secret: "sk-kimi-9f2A", base_url: KIMI_URL };
+		// ADM-TLS-37.2
+		expect(baseUrlCalls.current.checks).toEqual([sent]);
+		await userEvent.click(within(dialog).getByRole("button", { name: "등록" }));
+		await waitFor(() => {
+			// ADM-TLS-37.3
+			expect(baseUrlCalls.current.creates).toEqual([{ ...sent, name: "Kimi 작업용" }]);
+		});
+		const row = (await canvas.findByText("Kimi 작업용")).closest("li");
+		// ADM-TLS-37.4
+		expect(row).toHaveTextContent(/^Kimi 작업용api\.moonshot\.ai••••9f2A/);
+	},
+};
+
+export const AdmTls38: Story = {
+	name: "ADM-TLS-38 Base URL이 비었거나 공개 https 주소가 아니면 확인도 등록도 하지 않고 칸 아래에 안내한다",
+	render: () => <RecordingHost items={[]} />,
+	play: async ({ canvas }) => {
+		const dialog = await openCreateKeyDialog(canvas, "AI 키 등록");
+		await pickProvider(dialog, "OpenAI 호환");
+		const baseUrl = within(dialog).getByLabelText("Base URL");
+		await userEvent.type(within(dialog).getByLabelText("이름"), "Kimi 작업용");
+		await userEvent.type(within(dialog).getByLabelText("비밀 키"), "sk-kimi-9f2A");
+		await userEvent.click(within(dialog).getByRole("button", { name: "등록" }));
+		// ADM-TLS-38.1
+		expect(baseUrl).toHaveAccessibleDescription("채워 주세요.");
+		for (const invalid of ["http://api.moonshot.ai/v1", "https://localhost:11434/v1"]) {
+			await userEvent.clear(baseUrl);
+			await userEvent.type(baseUrl, invalid);
+			for (const name of ["연결 확인", "등록"]) {
+				await userEvent.click(within(dialog).getByRole("button", { name }));
+				// ADM-TLS-38.2
+				expect(baseUrl).toHaveAccessibleDescription("https://로 시작하는 공개 주소를 적어 주세요.");
+				await waitFor(() => {
+					// ADM-TLS-38.3
+					expect(baseUrl).toHaveFocus();
+				});
+			}
+		}
+		// ADM-TLS-38.4
+		expect(baseUrlCalls.current).toEqual({ checks: [], creates: [], updates: [] });
+	},
+};
+
+export const AdmTls39: Story = {
+	name: "ADM-TLS-39 API 주소가 있는 키를 수정할 때 고친 Base URL로 연결을 확인하고 저장한다",
+	render: () => <RecordingHost items={[kimiKey()]} />,
+	play: async ({ canvas }) => {
+		const dialog = await openEditKeyDialog(canvas, "Kimi 작업용");
+		const baseUrl = within(dialog).getByLabelText("Base URL");
+		// ADM-TLS-39.1
+		expect({ value: baseUrl, title: within(dialog).getByRole("heading").textContent }).toEqual({
+			value: expect.objectContaining({ value: KIMI_URL }),
+			title: "API 키 수정openai-compatible",
+		});
+		await userEvent.clear(baseUrl);
+		await userEvent.type(baseUrl, "https://api.moonshot.cn/v1");
+		await userEvent.click(within(dialog).getByRole("button", { name: "연결 확인" }));
+		await within(dialog).findByText("연결을 확인했어요");
+		await userEvent.type(within(dialog).getByLabelText("비밀 키"), "sk-new-7777");
+		await userEvent.click(within(dialog).getByRole("button", { name: "연결 확인" }));
+		await within(dialog).findByText("연결을 확인했어요");
+		// ADM-TLS-39.2
+		expect(baseUrlCalls.current.checks).toEqual([
+			{ id: "k-kimi", base_url: "https://api.moonshot.cn/v1" },
+			{ service: "openai-compatible", secret: "sk-new-7777", base_url: "https://api.moonshot.cn/v1" },
+		]);
+		await userEvent.clear(within(dialog).getByLabelText("비밀 키"));
+		await userEvent.click(within(dialog).getByRole("button", { name: "저장" }));
+		await waitFor(() => {
+			// ADM-TLS-39.3
+			expect(baseUrlCalls.current.updates).toEqual([
+				{ id: "k-kimi", name: "Kimi 작업용", base_url: "https://api.moonshot.cn/v1" },
+			]);
+		});
+		// ADM-TLS-39.4
+		expect(await canvas.findByText("api.moonshot.cn")).toBeVisible();
+	},
+};
+
+export const AdmTls40: Story = {
+	name: "ADM-TLS-40 키가 없는 플러그인은 안내와 키 등록 버튼 한 줄만 보이고 서비스가 하나면 공급자를 고르지 않는다",
+	render: () => {
+		const [client] = useState(() => createKeysClient([], { keyServices: MAIL_SERVICES }));
+		return <ToolsKeysHost client={client} />;
+	},
+	play: async ({ canvas }) => {
+		const button = await canvas.findByRole("button", { name: "Resend 키 등록" });
+		const bodyOf = (title: string) =>
+			(sectionOf(canvas, title).getByRole("button").parentElement as HTMLElement).textContent;
+		// ADM-TLS-40.1
+		expect(bodyOf("AI")).toBe("등록된 키가 없어요키 등록");
+		// ADM-TLS-40.2
+		expect(bodyOf("newsletter")).toBe("Resend· 등록된 키 없음키 등록");
+		await userEvent.click(button);
+		const dialog = await screen.findByRole("dialog");
+		// ADM-TLS-40.3
+		expect([
+			within(dialog).getByRole("heading").textContent,
+			within(dialog).queryByRole("combobox", { name: "공급자" }),
+		]).toEqual(["Resend 키 등록resend", null]);
+	},
+};
+
+export const AdmTls41: Story = {
+	name: "ADM-TLS-41 API 주소가 있는 키의 삭제 확인 창에 Base URL이 끝까지 보인다",
+	render: () => <RecordingHost items={[kimiKey()]} />,
+	play: async ({ canvas }) => {
+		await userEvent.click(await canvas.findByRole("button", { name: "Kimi 작업용 더 보기" }));
+		await userEvent.click(await screen.findByRole("menuitem", { name: "삭제" }));
+		const dialog = within(await screen.findByRole("alertdialog"));
+		// ADM-TLS-41.1
+		await waitFor(() => expect(isWhole(dialog.getByText(KIMI_URL))).toBe(true));
+	},
+};
+
 const TWIN_PREFIX = "editorial-assistant-long-form-drafting-and-translation-service";
 const PRODUCTION = `${TWIN_PREFIX}-production`;
 const STAGING = `${TWIN_PREFIX}-staging`;

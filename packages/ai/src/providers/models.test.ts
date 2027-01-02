@@ -1,12 +1,14 @@
+import { Socket } from "node:net";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { coreMigrations, type Database, migrate, startMonti } from "@monti-cms/core";
+import { generateText } from "ai";
 import type { Kysely } from "kysely";
 import { afterEach, beforeEach, expect, it } from "vitest";
 import { keyServicesPlugin } from "../__test__/ai";
 import { codeOf, createTestDatabase, type TestDatabase } from "../__test__/database";
 import { exposes, type FakeLlm, modelListBody, secretOf, sentOf, startFakeLlm } from "../__test__/fake-llm";
-import { listModels } from "./models";
+import { listModels, storedModel } from "./models";
 
 let testDb: TestDatabase;
 let db: Kysely<Database>;
@@ -183,4 +185,24 @@ it("AI-MDL-6 signal이 취소되면 모델 목록 조회 요청을 중단한다"
 
 	// AI-MDL-6.1
 	expect({ name: Reflect.get(Object(error), "name"), hits: fake.hits }).toEqual({ name: "AbortError", hits: [] });
+});
+
+it("AI-MDL-7 OpenAI 호환 키는 저장된 API 주소에서 모델 목록을 조회하고 답변을 받는다", async () => {
+	const base_url = "https://api.moonshot.ai/v1";
+	const key = { service: "openai-compatible", name: "Kimi 작업용", secret: "sk-kimi", base_url };
+	const { id: keyId } = await monti.keys.create(key);
+	const network = { resolve: async () => ["93.184.216.34"], connect: () => new Socket() };
+	const named = { data: [{ id: "kimi-k2", name: "Kimi K2" }, { id: "kimi-latest" }, { id: "kimi-old", name: null }] };
+	fake.reply(() => ({ status: 200, body: named }));
+	const models = await listModels({ db, monti, keyId, fetch: fake.fetch, network });
+	const model = await storedModel({ db, monti, keyId, model: "kimi-k2", fetch: fake.fetch, network });
+	await generateText({ model, prompt: "안녕", maxRetries: 0 }).catch(() => undefined);
+
+	// AI-MDL-7.1
+	expect(models).toEqual([{ id: "kimi-k2", name: "Kimi K2" }, { id: "kimi-latest" }, { id: "kimi-old" }]);
+	// AI-MDL-7.2
+	expect(fake.requests.map(({ url, headers }) => [url, headers.get("authorization")])).toEqual([
+		["https://api.moonshot.ai/v1/models", "Bearer sk-kimi"],
+		["https://api.moonshot.ai/v1/chat/completions", "Bearer sk-kimi"],
+	]);
 });

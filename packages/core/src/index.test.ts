@@ -789,3 +789,18 @@ it("KEY-USE-4 다른 서비스의 키로 저장된 키는 받아 쓸 수 없다"
 	// KEY-USE-4.2
 	expect(use).not.toHaveBeenCalled();
 });
+
+it("KEY-USE-5 저장된 키를 받아 쓰는 콜백이 키와 함께 저장된 API 주소도 받는다", async () => {
+	const keyServices = [{ service: "compatible", baseUrl: true, check: async () => {} }];
+	await prepare([]);
+	const config = { name: "Monti Blog", plugins: [{ name: "compatible-plugin", keyServices }] };
+	const monti = startMonti({ db, schema, config, schemaFile, configFile, secret: "test monti secret" });
+	const key = { service: "compatible", name: "Kimi", secret: "kimi-secret", base_url: "https://api.moonshot.ai/v1" };
+	const { id } = await monti.keys.create(key);
+	const use = vi.fn<(apiKey: string, context: { baseUrl: string | null }) => Promise<void>>();
+
+	await monti.withStoredKey({ id, service: key.service }, use);
+
+	// KEY-USE-5.1
+	expect(use.mock.calls).toEqual([[key.secret, { baseUrl: key.base_url }]]);
+});
