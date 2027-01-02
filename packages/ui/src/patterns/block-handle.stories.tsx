@@ -61,9 +61,9 @@ export const BlockHandleShowcase: Story = {
 		// 전환은 옆으로 펼쳐지고, 지금 종류에 체크가 붙는다. 고르면 글은 그대로 두고 종류만 바뀐다.
 		screen.getByRole("menuitem", { name: "전환" }).focus();
 		await userEvent.keyboard("{ArrowRight}");
-		const heading = await screen.findByRole("menuitem", { name: "제목 3" });
+		const heading = await screen.findByRole("menuitemradio", { name: "제목 3" });
 		await waitFor(() => expect(heading).toBeVisible());
-		await expect(screen.getByRole("menuitem", { name: "문단" })).toHaveAttribute("aria-current", "true");
+		await expect(screen.getByRole("menuitemradio", { name: "문단" })).toHaveAttribute("aria-checked", "true");
 		heading.focus();
 		await userEvent.keyboard("{Enter}");
 		await waitFor(() => expect(screen.queryByRole("menu")).toBeNull());
