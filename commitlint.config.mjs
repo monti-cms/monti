@@ -23,6 +23,7 @@ export default {
 			"always",
 			// The packages that exist, and the repo's own areas. A new package adds its scope here.
 			[
+				"test-db",
 				"core",
 				"cli",
 				"http",

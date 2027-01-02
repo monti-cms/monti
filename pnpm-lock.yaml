@@ -319,6 +319,9 @@ importers:
       '@monti-cms/core':
         specifier: workspace:*
         version: link:../core
+      '@monti-cms/test-db':
+        specifier: workspace:*
+        version: link:../test-db
       '@monti-cms/ui':
         specifier: workspace:*
         version: link:../ui
@@ -471,6 +474,9 @@ importers:
       '@monti-cms/core':
         specifier: workspace:*
         version: link:../core
+      '@monti-cms/test-db':
+        specifier: workspace:*
+        version: link:../test-db
       '@stryker-mutator/core':
         specifier: ^10.1.1
         version: 10.1.1(@types/node@24.19.2)
@@ -496,6 +502,9 @@ importers:
         specifier: ^4.6.7
         version: 4.6.7
     devDependencies:
+      '@monti-cms/test-db':
+        specifier: workspace:*
+        version: link:../test-db
       '@stryker-mutator/core':
         specifier: ^10.1.1
         version: 10.1.1(@types/node@24.19.2)
@@ -520,6 +529,9 @@ importers:
       '@monti-cms/core':
         specifier: workspace:*
         version: link:../core
+      '@monti-cms/test-db':
+        specifier: workspace:*
+        version: link:../test-db
       '@stryker-mutator/core':
         specifier: ^10.1.1
         version: 10.1.1(@types/node@24.19.2)
@@ -563,6 +575,9 @@ importers:
       '@monti-cms/core':
         specifier: workspace:*
         version: link:../core
+      '@monti-cms/test-db':
+        specifier: workspace:*
+        version: link:../test-db
       '@monti-cms/ui':
         specifier: workspace:*
         version: link:../ui
@@ -787,6 +802,9 @@ importers:
       '@monti-cms/core':
         specifier: workspace:*
         version: link:../core
+      '@monti-cms/test-db':
+        specifier: workspace:*
+        version: link:../test-db
       '@monti-cms/ui':
         specifier: workspace:*
         version: link:../ui
@@ -930,6 +948,25 @@ importers:
         specifier: ^5.1.0
         version: 5.1.0(@types/node@24.19.2)(@vitest/browser-playwright@5.1.0)(@vitest/coverage-v8@5.1.0)(@vitest/ui@5.1.0)(happy-dom@21.0.4)(vite@8.3.2(@types/node@24.19.2)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1))
 
+  packages/test-db:
+    dependencies:
+      kysely:
+        specifier: ^0.29.8
+        version: 0.29.8
+      pg:
+        specifier: ^8.23.1
+        version: 8.23.1
+    devDependencies:
+      '@types/node':
+        specifier: ^24.19.2
+        version: 24.19.2
+      '@types/pg':
+        specifier: ^8.23.1
+        version: 8.23.1
+      vitest:
+        specifier: ^5.1.0
+        version: 5.1.0(@types/node@24.19.2)(@vitest/browser-playwright@5.1.0)(@vitest/coverage-v8@5.1.0)(@vitest/ui@5.1.0)(happy-dom@21.0.4)(vite@8.3.2(@types/node@24.19.2)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1))
+
   packages/transfer:
     dependencies:
       zod:
@@ -939,6 +976,9 @@ importers:
       '@monti-cms/core':
         specifier: workspace:*
         version: link:../core
+      '@monti-cms/test-db':
+        specifier: workspace:*
+        version: link:../test-db
       '@stryker-mutator/core':
         specifier: ^10.1.1
         version: 10.1.1(@types/node@24.19.2)

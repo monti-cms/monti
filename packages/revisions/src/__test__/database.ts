@@ -1,57 +1,21 @@
-import { randomUUID } from "node:crypto";
 import type { Database } from "@monti-cms/core";
+import { createTestDatabase as createDatabase, type TestDatabase as DatabaseFixture } from "@monti-cms/test-db";
+
+export { testServer } from "@monti-cms/test-db";
+
 import { Kysely, PostgresDialect, type QueryExecutorProvider, sql } from "kysely";
 import pg from "pg";
 import { vi } from "vitest";
 
-/**
- * 테스트 서버의 `database`에 닿는 연결 설정. `TEST_DATABASE_URL`이 없으면 드라이버 기본값(`PGHOST`·`PGPORT`·`PGUSER`,
- * 없으면 현재 사용자로 로컬 서버)을 쓰고, 있으면 URL의 경로만 바꿔 같은 서버의 다른 DB에 닿는다.
- */
-export function testServer(database?: string): pg.PoolConfig {
-	const url = process.env.TEST_DATABASE_URL;
-	if (url === undefined) return { database: database ?? "postgres" };
-	if (database === undefined) return { connectionString: url };
-	const other = new URL(url);
-	other.pathname = `/${database}`;
-	return { connectionString: other.toString() };
+export type TestDatabase = DatabaseFixture<Database>;
+
+export function createTestDatabase(): Promise<TestDatabase> {
+	return createDatabase<Database>("rev");
 }
 
-export interface TestDatabase {
-	name: string;
-	db: Kysely<Database>;
-	drop: () => Promise<void>;
-}
-
-/** 지정 연결 설정으로 Kysely DB 연결을 연다. */
+/** 지정 연결 설정으로 Kysely DB 연결을 연다. 호출자가 연결을 닫는다. */
 export function connectDb(config: pg.PoolConfig): Kysely<Database> {
 	return new Kysely<Database>({ dialect: new PostgresDialect({ pool: new pg.Pool({ ...config, max: 4 }) }) });
-}
-
-/** 서버 자체 DB에 연결해 `run`을 실행한다. 테스트 DB를 만들고 지울 때 쓴다. */
-async function onServer(run: (server: Kysely<Database>) => Promise<void>): Promise<void> {
-	const server = connectDb(testServer());
-	try {
-		await run(server);
-	} finally {
-		await server.destroy();
-	}
-}
-
-/** 테스트 하나만 쓰는 빈 PostgreSQL DB. `drop`은 연결을 닫고 DB를 지운다. */
-export async function createTestDatabase(): Promise<TestDatabase> {
-	const name = `monti_rev_test_${randomUUID().replaceAll("-", "")}`;
-	await onServer(async (server) => {
-		await sql`create database ${sql.id(name)} template template0`.execute(server);
-	});
-	const db = connectDb(testServer(name));
-	const drop = async () => {
-		await db.destroy();
-		await onServer(async (server) => {
-			await sql`drop database if exists ${sql.id(name)} with (force)`.execute(server);
-		});
-	};
-	return { name, db, drop };
 }
 
 /** `revisions` 스키마의 테이블 이름들, 코드 단위 순. */

@@ -1,0 +1,26 @@
+{
+	"name": "@monti-cms/test-db",
+	"version": "0.0.0",
+	"private": true,
+	"type": "module",
+	"license": "MIT",
+	"description": "PostgreSQL fixtures for workspace tests. Not a runtime package.",
+	"exports": {
+		".": "./src/index.ts"
+	},
+	"scripts": {
+		"test": "vitest run",
+		"lint:deps": "depcruise --config ../../dependency-cruiser.base.cjs src",
+		"lint:dup": "jscpd src",
+		"lint:unused": "knip --no-config-hints --include files,exports,nsExports,types,nsTypes,enumMembers,duplicates"
+	},
+	"dependencies": {
+		"kysely": "^0.29.8",
+		"pg": "^8.23.1"
+	},
+	"devDependencies": {
+		"@types/node": "^24.19.2",
+		"@types/pg": "^8.23.1",
+		"vitest": "^5.1.0"
+	}
+}

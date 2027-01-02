@@ -59,6 +59,7 @@
 	"devDependencies": {
 		"@monti-cms/admin": "workspace:*",
 		"@monti-cms/core": "workspace:*",
+		"@monti-cms/test-db": "workspace:*",
 		"@monti-cms/ui": "workspace:*",
 		"@stryker-mutator/core": "^10.1.1",
 		"@stryker-mutator/vitest-runner": "^10.1.1",
