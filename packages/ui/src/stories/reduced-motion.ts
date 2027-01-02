@@ -34,3 +34,6 @@ export function emulateReducedMotion(isReduced: boolean): () => void {
  * 사람이 보는 Storybook에서는 아무것도 바꾸지 않는다. 보는 사람의 설정을 지키고, 문서 쪽의 다른 스토리까지 바꾸지 않는다.
  */
 export const withMotion = () => (import.meta.env.MODE === "test" ? emulateReducedMotion(false) : undefined);
+
+/** 움직임 줄이기가 켜졌는지. 움직임 도중을 보는 단언만 건너뛰고 `play`의 나머지는 끝까지 보여 줄 때 쓴다. */
+export const prefersReducedMotion = () => matchMedia("(prefers-reduced-motion: reduce)").matches;

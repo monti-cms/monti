@@ -3,7 +3,7 @@ import { Check } from "lucide-react";
 import { useState } from "react";
 import { expect, fn, screen, waitFor } from "storybook/test";
 import { Icon } from "../../primitives/icon.tsx";
-import { emulateReducedMotion, withMotion } from "../../stories/reduced-motion.ts";
+import { emulateReducedMotion, prefersReducedMotion, withMotion } from "../../stories/reduced-motion.ts";
 import { Button } from "./button.tsx";
 import { Menu, MenuItem, MenuSeparator, Submenu } from "./dropdown-menu.tsx";
 
@@ -122,7 +122,8 @@ export const AfterClose: Story = {
 		const item = await screen.findByRole("menuitem", { name: "이력" });
 		await waitFor(() => expect(item).toBeVisible());
 		await userEvent.click(item);
-		await expect(canvas.queryByRole("button", { name: "돌아가기" })).toBeNull();
+		// 움직임 줄이기에서는 닫히는 도중이 없어 곧바로 바뀐다.
+		if (!prefersReducedMotion()) await expect(canvas.queryByRole("button", { name: "돌아가기" })).toBeNull();
 		await waitFor(() => expect(canvas.getByRole("button", { name: "돌아가기" })).toBeVisible());
 		await expect(screen.queryByRole("menu")).toBeNull();
 	},
