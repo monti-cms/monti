@@ -1,4 +1,5 @@
 import { type ControlledTransaction, type Kysely, sql } from "kysely";
+import { repairPendingEntryMediaUses } from "./media-use-reindex";
 import type { Migration } from "./types";
 
 /** 출처와 그 출처에서 실행할 단계들. */
@@ -29,6 +30,7 @@ async function ranNames<DB>(db: Kysely<DB>, source: string): Promise<Set<string>
 /** 실제 적용과 시험 실행이 함께 사용하는 단계 실행 및 이력 기록. */
 async function runRecorded<DB>(db: Kysely<DB>, source: string, migration: Migration): Promise<void> {
 	await migration.up(db);
+	await repairPendingEntryMediaUses(db, "step");
 	await sql`insert into migrations (source, name) values (${source}, ${migration.name})`.execute(db);
 }
 
@@ -86,10 +88,20 @@ async function rollbackQuietly<DB>(tx: ControlledTransaction<DB>): Promise<void>
 async function dryRunSources<DB>(db: Kysely<DB>, sources: readonly MigrationSource[]): Promise<AppliedStep[]> {
 	const tx = await db.startTransaction().execute();
 	try {
-		return await runPending(tx, sources, (source, step) => runRecorded(tx, source, step));
+		const applied = await runPending(tx, sources, (source, step) => runRecorded(tx, source, step));
+		await repairPendingEntryMediaUses(tx, applied.length === 0 ? "standalone" : "step");
+		return applied;
 	} finally {
 		await rollbackQuietly(tx);
 	}
+}
+
+async function realRunSources<DB>(db: Kysely<DB>, sources: readonly MigrationSource[]): Promise<AppliedStep[]> {
+	const applied = await runPending(db, sources, (source, step) =>
+		db.transaction().execute((tx) => runRecorded(tx, source, step)),
+	);
+	await db.transaction().execute((tx) => repairPendingEntryMediaUses(tx, "standalone"));
+	return applied;
 }
 
 /** 같은 출처 계획과 단계 실행을 사용한다. 실제 적용은 각 단계의 성공을 커밋하고 시험 실행은 모두 롤백한다. */
@@ -99,11 +111,7 @@ export async function runMigrationSources<DB>(
 	dryRun = false,
 ): Promise<AppliedStep[]> {
 	for (const [, steps] of sources) checkMigrationStepNames(steps);
-	return locked(db, (conn) =>
-		dryRun
-			? dryRunSources(conn, sources)
-			: runPending(conn, sources, (source, step) => conn.transaction().execute((tx) => runRecorded(tx, source, step))),
-	);
+	return locked(db, (conn) => (dryRun ? dryRunSources(conn, sources) : realRunSources(conn, sources)));
 }
 
 /**

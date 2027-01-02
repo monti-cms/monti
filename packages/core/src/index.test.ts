@@ -16,7 +16,8 @@ import {
 	testServer,
 } from "./__test__/database";
 import { createMemoryStorage } from "./__test__/memory-storage";
-import { codeOf, holdingAfter, overlap } from "./__test__/race";
+import { reviewedPublication } from "./__test__/publication";
+import { codeOf, gate, holdingAfter, overlap, waitForLockWaits } from "./__test__/race";
 import {
 	changedPath,
 	compatibleVariants,
@@ -45,6 +46,8 @@ import {
 	versionSchema,
 	withoutVersions,
 } from "./__test__/schema-versions";
+import { lockSchemaChanges } from "./db/locks";
+import { reindexRegisteredEntryMediaUses } from "./db/media-use-reindex";
 import { initial } from "./db/migrations/0001-initial";
 import type { Database, Migration, MigrationDb } from "./db/types";
 import { createMonti } from "./engine/engine";
@@ -255,6 +258,7 @@ it("START-1 코어와 플러그인의 내장 마이그레이션을 코어 먼저
 	expect(await recordedMigrations(testDb.db)).toEqual([
 		["@monti-cms/core", initial.name],
 		["@monti-cms/core", "0002-entry-revisions"],
+		["@monti-cms/core", "0003-entry-media-uses"],
 		["albums", "photos"],
 	]);
 	// START-1.2
@@ -1308,3 +1312,463 @@ it("START-35 중복 마이그레이션 단계 이름을 가진 설정은 단계 
 		await existing.drop();
 	}
 });
+
+const usageSchema: Schema = {
+	locales: ["ko"],
+	collections: {
+		posts: {
+			body: true,
+			fields: {
+				cover: { type: "media" },
+				gallery: { type: "media", many: true },
+				layout: {
+					type: "conditional",
+					options: {
+						hero: {
+							fields: {
+								image: { type: "media" },
+								photos: { type: "media", many: true },
+							},
+						},
+					},
+				},
+			},
+		},
+	},
+};
+const mediaPaths = ["body", "cover", "gallery", "layout.hero.image", "layout.hero.photos"];
+function entryUses(source_id: string, media_id: string, paths = mediaPaths) {
+	return paths.map((field_path) => ({ source_kind: "entry", source_id, media_id, field_path }));
+}
+async function usageRows() {
+	return db
+		.selectFrom("media_uses")
+		.selectAll()
+		.orderBy("source_kind")
+		.orderBy("source_id")
+		.orderBy("field_path")
+		.orderBy("media_id")
+		.execute();
+}
+type UseRow = Awaited<ReturnType<typeof usageRows>>[number];
+function sortedUses(uses: UseRow[]) {
+	return uses
+		.map(({ source_kind, source_id, media_id, field_path }) =>
+			JSON.stringify([source_kind, source_id, field_path, media_id]),
+		)
+		.sort();
+}
+async function usageContent(database = db) {
+	const rows = database.withTables<Record<string, Record<string, unknown>>>();
+	return [
+		await rows.selectFrom("posts").selectAll().orderBy("id").execute(),
+		await copyRowsOf(database, "posts"),
+		await relationRowsOf(database),
+		await database.selectFrom("media").selectAll().orderBy("id").execute(),
+	];
+}
+
+it("START-32 기존 적용 DB의 글 미디어 사용처를 모든 저장 사본의 참조로 교정한다", async () => {
+	await migrate(db, "@monti-cms/core", coreMigrations.slice(0, 2));
+	await runStatements(planSchemaDiff({ collections: {} }, usageSchema));
+	const a = randomUUID(),
+		b = randomUUID();
+	await db
+		.insertInto("media")
+		.values(
+			[a, b].map((id) => ({
+				id,
+				folder_id: null,
+				key: randomUUID(),
+				filename: "seed.png",
+				mime_type: "image/png",
+				size: 4,
+			})),
+		)
+		.execute();
+	const rows = db.withTables<Record<string, Record<string, unknown>>>();
+	const ids = [randomUUID(), randomUUID()];
+	for (const [i, id] of ids.entries()) {
+		await rows
+			.insertInto("posts")
+			.values({ id, source_locale: "ko", trashed_at: i === 1 ? new Date() : null })
+			.execute();
+		for (const [status, media_id] of [
+			["draft", b],
+			["published", a],
+		] as const) {
+			await rows
+				.insertInto("posts_data")
+				.values({
+					entry_id: id,
+					locale: "ko",
+					status,
+					slug: `post-${id}`,
+					cover: media_id,
+					layout: "hero",
+					layout__hero__image: media_id,
+					body: JSON.stringify({
+						blocks: [{ id: "q", type: "quote", children: [{ id: "i", type: "image", attrs: { mediaId: media_id } }] }],
+					}),
+					published_at: status === "published" ? new Date("2025-01-01") : null,
+				})
+				.execute();
+			await rows
+				.insertInto("posts_rels")
+				.values(
+					["gallery", "layout.hero.photos"].map((path) => ({
+						entry_id: id,
+						locale: "ko",
+						status,
+						path,
+						position: 0,
+						media_id,
+					})),
+				)
+				.execute();
+		}
+		await db.insertInto("media_uses").values(entryUses(id, b)).execute();
+	}
+	const unrelated = ["template", "inbox"].map((source_kind) => ({
+		source_kind,
+		source_id: randomUUID(),
+		media_id: a,
+		field_path: "body",
+	}));
+	await db.insertInto("media_uses").values(unrelated).execute();
+	const before = await usageContent();
+	await migrate(db, "@monti-cms/core", coreMigrations);
+	const after = await usageRows();
+	// START-32.1
+	expect(sortedUses(after.filter((row) => row.source_kind === "entry"))).toEqual(
+		sortedUses(ids.flatMap((id) => [...entryUses(id, a), ...entryUses(id, b)])),
+	);
+	// START-32.2
+	expect([sortedUses(after.filter((row) => row.source_kind !== "entry")), await usageContent()]).toEqual([
+		sortedUses(unrelated),
+		before,
+	]);
+	const history = await recordedMigrations(testDb.db);
+	await migrate(db, "@monti-cms/core", coreMigrations);
+	// START-32.3
+	expect([await usageRows(), await recordedMigrations(testDb.db), await usageContent()]).toEqual([
+		after,
+		history,
+		before,
+	]);
+});
+
+it("START-33 미디어 사용처 교정은 동시 쓰기와 충돌해도 오래된 사용처나 고아 행을 남기지 않는다", async () => {
+	const storage = createMemoryStorage(),
+		config = { dev: true, storage };
+	await prepare([], usageSchema, config);
+	const monti = start([], usageSchema, config);
+	const createMedia = async () => {
+		const { key } = await monti.media.startUpload({ mime_type: "image/png", size: 4 });
+		storage.seed(key, { mime: "image/png", size: 4 });
+		return (await monti.media.create({ key })).id;
+	};
+	const a = await createMedia(),
+		b = await createMedia();
+	const entry = await monti.entries.create({ collection: "posts", locale: "ko", slug: "post", fields: { cover: a } });
+	await monti.entries.publish(reviewedPublication(entry));
+	await monti.entries.update({ id: entry.id, fields: { cover: b } });
+	const draft = await monti.entries.get({ id: entry.id, draft: true });
+	const run = (name: string) => migrate(db, "usage-reindex-test", [{ name, up: reindexRegisteredEntryMediaUses }]);
+	const heldWrite = async (name: string, write: (pause: () => Promise<void>) => Promise<unknown>) => {
+		const hold = gate();
+		const writing = write(hold.pass);
+		await Promise.race([hold.reached, writing]);
+		const settled = Promise.allSettled([writing, run(name)]);
+		try {
+			await waitForLockWaits(db, 1);
+		} finally {
+			hold.open();
+		}
+		return settled;
+	};
+	const publication = await heldWrite("publish", (pause) =>
+		monti.transaction(async (tx) => {
+			await tx.entries.publish(reviewedPublication(draft));
+			await pause();
+		}),
+	);
+	await monti.trash.move({ id: a });
+	const removed = await heldWrite("delete", (pause) =>
+		monti.transaction(async (tx) => {
+			await tx.trash.delete({ id: a });
+			await pause();
+		}),
+	);
+	// START-33.1
+	expect([
+		[...publication, ...removed].map((result) => result.status),
+		sortedUses(await usageRows()),
+		await db.selectFrom("media").select("id").where("id", "=", a).execute(),
+	]).toEqual([["fulfilled", "fulfilled", "fulfilled", "fulfilled"], sortedUses(entryUses(entry.id, b, ["cover"])), []]);
+	await db.deleteFrom("media_uses").where("source_id", "=", entry.id).execute();
+	const before = [await usageRows(), await recordedMigrations(testDb.db), await usageContent()];
+	const hold = gate();
+	const blocked = db.transaction().execute(async (tx) => {
+		await lockSchemaChanges(tx);
+		await hold.pass();
+	});
+	await Promise.race([hold.reached, blocked]);
+	let error: string | null;
+	try {
+		error = await run("retry").then(
+			() => null,
+			(error) => String(error.message),
+		);
+	} finally {
+		hold.open();
+		await blocked;
+	}
+	// START-33.2
+	expect([error, [await usageRows(), await recordedMigrations(testDb.db), await usageContent()]]).toEqual([
+		expect.stringContaining("다시 실행"),
+		before,
+	]);
+	await run("retry");
+	// START-33.3
+	expect(sortedUses(await usageRows())).toEqual(sortedUses(entryUses(entry.id, b, ["cover"])));
+});
+
+/** 기존 SQL의 내용과 발행 상태를 실제 구형 물리 테이블로 준비한다. 새 미디어는 발행본의 본문에만 있다. */
+async function legacyMediaFixture(database: Kysely<Database>) {
+	const ids = await prepareLegacyCopies(database);
+	const media = randomUUID();
+	await database
+		.insertInto("media")
+		.values({
+			id: media,
+			folder_id: null,
+			key: randomUUID(),
+			filename: "live-only.png",
+			mime_type: "image/png",
+			size: 4,
+		})
+		.execute();
+	const body = JSON.stringify({ blocks: [{ id: "image", type: "image", attrs: { mediaId: media } }] });
+	await sql`update posts_data set body=${body}::jsonb where entry_id=${ids.published} and locale='ko' and status='published'`.execute(
+		database,
+	);
+	return { media, id: ids.published };
+}
+
+async function registerLegacyMedia(database: Kysely<Database>, includeQueue: boolean) {
+	await migrate(database, "@monti-cms/core", includeQueue ? coreMigrations : coreMigrations.slice(0, 2));
+	const snapshot = snapshotOf(legacyVersionSchema);
+	const previous = {
+		collections: Object.fromEntries(
+			Object.entries(snapshot.collections).map(([name, { data, rels }]) => [name, { data, rels }]),
+		),
+	};
+	await database.transaction().execute(async (tx) => {
+		for (const statement of planSchemaDiff(previous, legacyVersionSchema)) await sql.raw(statement).execute(tx);
+	});
+}
+function legacyMediaClient(database: Kysely<Database>, storage = createMemoryStorage()) {
+	return startMonti({
+		db: database,
+		schema: legacyVersionSchema,
+		config: { name: "기존", storage },
+		schemaFile,
+		configFile,
+	});
+}
+function liveUse(id: string) {
+	return { source_kind: "entry", source_id: id, field_path: "body" };
+}
+async function mediaGuardError(run: Promise<unknown>) {
+	return run.then(
+		() => null,
+		(error) => ({ code: error.code, message: String(error.message) }),
+	);
+}
+const needsUsageMigration = { code: "CONFLICT", message: expect.stringContaining("monti migrate up") };
+
+it("MED-READ-11 기존 사용처 교정이 끝나기 전에는 불완전한 사용처를 돌려주지 않는다", async () => {
+	const result = [];
+	for (const pending of [false, true]) {
+		const fixture = await createTestDatabase();
+		const legacy = fixture.db as Kysely<Database>;
+		try {
+			const { media, id } = await legacyMediaFixture(legacy);
+			await registerLegacyMedia(legacy, pending);
+			const client = legacyMediaClient(legacy);
+			const item = await client.entries.create({
+				collection: "posts",
+				locale: "ko",
+				slug: "new-write",
+				fields: { keep: "a" },
+			});
+			await client.entries.update({ id: item.id, fields: { keep: "b" } });
+			const saved = await client.entries.get({ id: item.id, draft: true });
+			const pub = await client.entries.publish(reviewedPublication(saved));
+			const read = await client.entries.get({ id: item.id, draft: true });
+			const unpub = await client.entries.unpublish(reviewedPublication(read));
+			const ordinary = [
+				saved.fields.keep,
+				pub.locales.ko,
+				read.fields.keep,
+				unpub.locales.ko,
+				(await client.media.list()).items.some((row) => row.id === media),
+			];
+			const before = [
+				await usesRowsOf(legacy),
+				await copyRowsOf(legacy, "posts"),
+				await recordedMigrations(fixture.db),
+			];
+			const error = await mediaGuardError(client.media.get({ id: media }));
+			const after = [await usesRowsOf(legacy), await copyRowsOf(legacy, "posts"), await recordedMigrations(fixture.db)];
+			await migrateMonti({ db: legacy, schema: legacyVersionSchema, config: { name: "기존" } });
+			result.push({
+				ordinary,
+				error,
+				before,
+				after,
+				uses: (await client.media.get({ id: media })).uses,
+				expected: [liveUse(id)],
+			});
+		} finally {
+			await fixture.drop();
+		}
+	}
+	// MED-READ-11.1
+	expect(result.map(({ ordinary }) => ordinary)).toEqual(
+		Array.from({ length: 2 }, () => ["b", "published", "b", "draft", true]),
+	);
+	// MED-READ-11.2
+	expect(result.map(({ error, after }) => [error, after])).toEqual(
+		result.map(({ before }) => [needsUsageMigration, before]),
+	);
+	// MED-READ-11.3
+	expect(result.map(({ uses }) => uses)).toEqual(result.map(({ expected }) => expected));
+}, 60000);
+
+it("START-36 새 컬렉션의 등록과 기존 컬렉션의 늦은 등록에서 사용처 준비 상태를 구분한다", async () => {
+	await migrate(db, "@monti-cms/core", coreMigrations);
+	await runStatements(planSchemaDiff({ collections: {} }, usageSchema));
+	const storage = createMemoryStorage();
+	const client = start([], usageSchema, { storage });
+	const { key } = await client.media.startUpload({ mime_type: "image/png", size: 4 });
+	storage.seed(key, { mime: "image/png", size: 4 });
+	const media = await client.media.create({ key });
+	const emptyUses = (await client.media.get({ id: media.id })).uses;
+	const item = await client.entries.create({
+		collection: "posts",
+		locale: "ko",
+		slug: "fresh",
+		fields: { cover: media.id },
+	});
+	// START-36.1
+	expect([emptyUses, (await client.media.get({ id: media.id })).uses]).toEqual([
+		[],
+		[{ source_kind: "entry", source_id: item.id, field_path: "cover" }],
+	]);
+	const direct = await createTestDatabase(),
+		dev = await createTestDatabase();
+	try {
+		const late = direct.db as Kysely<Database>,
+			synced = dev.db as Kysely<Database>;
+		const old = await legacyMediaFixture(late),
+			registered = await legacyMediaFixture(synced);
+		await registerLegacyMedia(late, true);
+		const lateClient = legacyMediaClient(late);
+		const error = await mediaGuardError(lateClient.media.get({ id: old.media }));
+		const prior = await recordedMigrations(direct.db);
+		await migrateMonti({ db: late, schema: legacyVersionSchema, config: { name: "기존" } });
+		// START-36.2
+		expect([error, await recordedMigrations(direct.db), (await lateClient.media.get({ id: old.media })).uses]).toEqual([
+			needsUsageMigration,
+			prior,
+			[liveUse(old.id)],
+		]);
+		const before = await copyRowsOf(synced, "posts"),
+			relations = await relationRowsOf(synced);
+		await migrateMonti({ db: synced, schema: legacyVersionSchema, config: { name: "기존", dev: true } });
+		const after = await copyRowsOf(synced, "posts");
+		// START-36.3
+		expect([
+			(await legacyMediaClient(synced).media.get({ id: registered.media })).uses,
+			withoutVersions(after),
+			copyState(after),
+			await relationRowsOf(synced),
+			validDistinct(await registryOf(synced, "posts"), after),
+		]).toEqual([[liveUse(registered.id)], before, copyState(before), relations, true]);
+	} finally {
+		await Promise.all([direct.drop(), dev.drop()]);
+	}
+}, 60000);
+
+it("TRH-DEL-10 미디어 사용처 교정 전에 미디어를 영구 삭제하지 않는다", async () => {
+	const fixtures: TestDatabase[] = [],
+		results = [];
+	try {
+		for (const pending of [false, true]) {
+			const fixture = await createTestDatabase();
+			fixtures.push(fixture);
+			const legacy = fixture.db as Kysely<Database>;
+			await legacyMediaFixture(legacy);
+			await registerLegacyMedia(legacy, pending);
+			const storage = createMemoryStorage();
+			const client = legacyMediaClient(legacy, storage);
+			const folder = await client.folders.create({ scope: "media", name: "미디어" });
+			const createMedia = async (folder_id?: string) => {
+				const { key } = await client.media.startUpload({ mime_type: "image/png", size: 4 });
+				storage.seed(key, { mime: "image/png", size: 4 });
+				return client.media.create({ key, folder_id });
+			};
+			const a = await createMedia(),
+				b = await createMedia(folder.id);
+			const item = await client.entries.create({ collection: "posts", locale: "ko", slug: "to-delete" });
+			for (const id of [a.id, folder.id, item.id]) await client.trash.move({ id });
+			const snapshot = async () => [
+				await usageContent(legacy),
+				await usesRowsOf(legacy),
+				await legacy.selectFrom("folders").selectAll().orderBy("id").execute(),
+				await legacy.selectFrom("loose_files").selectAll().orderBy("key").execute(),
+			];
+			const before = await snapshot(),
+				failures = [];
+			for (const input of [{ id: a.id }, { id: folder.id }, { ids: [item.id, a.id] }, { all: true } as const]) {
+				failures.push([await mediaGuardError(client.trash.delete(input)), await snapshot()]);
+			}
+			results.push({ legacy, client, folder, a, b, item, before, failures });
+		}
+		// TRH-DEL-10.1
+		expect(results.map(({ failures }) => failures)).toEqual(
+			results.map(({ before }) => Array.from({ length: 4 }, () => [needsUsageMigration, before])),
+		);
+		const removedEntries = [];
+		for (const { legacy, client, item } of results) {
+			await client.trash.delete({ id: item.id });
+			removedEntries.push(
+				await legacy
+					.withTables<Record<string, Record<string, unknown>>>()
+					.selectFrom("posts")
+					.select("id")
+					.where("id", "=", item.id)
+					.execute(),
+			);
+		}
+		// TRH-DEL-10.2
+		expect(removedEntries).toEqual([[], []]);
+		const afterRepair = [];
+		for (const { legacy, client, folder, a, b } of results) {
+			await migrateMonti({ db: legacy, schema: legacyVersionSchema, config: { name: "기존" } });
+			await client.trash.delete({ id: a.id });
+			await client.trash.delete({ id: folder.id });
+			afterRepair.push([
+				await legacy.selectFrom("media").select("id").where("id", "in", [a.id, b.id]).execute(),
+				await legacy.selectFrom("folders").select("id").where("id", "=", folder.id).execute(),
+				(await legacy.selectFrom("loose_files").select("key").execute()).map(({ key }) => key).sort(),
+			]);
+		}
+		// TRH-DEL-10.3
+		expect(afterRepair).toEqual(results.map(({ a, b }) => [[], [], [a.key, b.key].sort()]));
+	} finally {
+		await Promise.all(fixtures.map((fixture) => fixture.drop()));
+	}
+}, 60000);
