@@ -266,6 +266,7 @@
 - **결과**:
   - `TRH-RST-6.1` 휴지통 글의 해당 언어 작업본 `slug`가 원래 `slug`에 `-2`를 붙인 값이고 `trashed_at`이 `null`이다
   - `TRH-RST-6.2` 활성 글의 `slug`는 원래 그대로이다
+  - `TRH-RST-6.3` `slug`가 바뀐 작업본의 `updated_at`은 복원 전 시각보다 늦다(최소 1ms).
 
 </details>
 

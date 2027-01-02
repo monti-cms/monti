@@ -3,6 +3,7 @@ import type { z } from "zod";
 import { lockFolderScope } from "../../db/locks";
 import type { WriteContext } from "../../engine/types";
 import { firstFree } from "../_shared/names";
+import { nextUpdatedAt } from "../_shared/updated-at";
 import { freeSlug } from "../entries/duplicate";
 import { tablesOf } from "../entries/tables";
 import { activeChildren } from "../folders/folders";
@@ -37,7 +38,7 @@ async function untrash(ctx: WriteContext, table: string, id: string): Promise<vo
 	await tablesOf(ctx.db).updateTable(table).set({ trashed_at: null, folder_id }).where("id", "=", id).execute();
 }
 
-/** 글의 각 언어 작업본 `slug`가 같은 컬렉션·언어의 활성 글 작업본과 겹치면 `-2`, `-3`…을 붙인다. */
+/** 겹친 언어 작업본의 `slug`를 바꾸고, 기존 편집 토큰으로 덮어쓰지 못하도록 그 작업본의 수정 시각도 갱신한다. */
 async function freeSlugs(ctx: WriteContext, name: string, id: string): Promise<void> {
 	const copies = await tablesOf(ctx.db)
 		.selectFrom(`${name}_data`)
@@ -47,9 +48,11 @@ async function freeSlugs(ctx: WriteContext, name: string, id: string): Promise<v
 		.where("slug", "is not", null)
 		.execute();
 	for (const { locale, slug } of copies) {
+		const nextSlug = await freeSlug(ctx, name, String(locale), String(slug));
+		if (nextSlug === slug) continue;
 		await tablesOf(ctx.db)
 			.updateTable(`${name}_data`)
-			.set({ slug: await freeSlug(ctx, name, String(locale), String(slug)) })
+			.set({ slug: nextSlug, updated_at: nextUpdatedAt() })
 			.where("entry_id", "=", id)
 			.where("locale", "=", locale)
 			.where("status", "=", "draft")
