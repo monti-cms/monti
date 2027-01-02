@@ -97,6 +97,8 @@ export interface ApiKeysTable {
 	name: string;
 	secret: string;
 	last4: string;
+	/** 키마다 API 주소를 받는 서비스의 주소. 다른 서비스의 키는 비워 둔다. */
+	base_url: Nullable<string>;
 	created_at: StampedTimestamp;
 }
 

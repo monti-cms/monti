@@ -121,6 +121,7 @@ async function createApiKeys(db: MigrationDb): Promise<void> {
 		.addColumn("name", "text", (column) => column.notNull())
 		.addColumn("secret", "text", (column) => column.notNull())
 		.addColumn("last4", "text", (column) => column.notNull())
+		.addColumn("base_url", "text")
 		.addColumn("created_at", MS_TIMESTAMP, stampedNow)
 		.addUniqueConstraint("api_keys_name_key", ["name"])
 		.execute();

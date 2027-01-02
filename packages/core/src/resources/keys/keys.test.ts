@@ -137,8 +137,15 @@ it("KEY-LST-1 저장된 키들의 원문 비밀값을 제외한 목록을 돌려
 
 	// KEY-LST-1.1
 	expect([...output].sort(byName)).toEqual([
-		{ id: mail.id, service: "mail", name: "Mail", last4: "1234", created_at: mail.created_at },
-		{ id: storage.id, service: "storage", name: "Storage", last4: "5678", created_at: storage.created_at },
+		{ id: mail.id, service: "mail", name: "Mail", last4: "1234", base_url: null, created_at: mail.created_at },
+		{
+			id: storage.id,
+			service: "storage",
+			name: "Storage",
+			last4: "5678",
+			base_url: null,
+			created_at: storage.created_at,
+		},
 	]);
 	// KEY-LST-1.2
 	expect(output.filter((item) => "secret" in item)).toEqual([]);

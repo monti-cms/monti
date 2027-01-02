@@ -749,7 +749,7 @@ it("KEY-USE-1 서버 코드가 저장된 키의 원문을 받아 쓰고 그 결�
 	const output = await monti.withStoredKey({ id, service: mailKey.service }, use);
 
 	// KEY-USE-1.1
-	expect(use.mock.calls).toEqual([[mailKey.secret]]);
+	expect(use.mock.calls).toEqual([[mailKey.secret, { baseUrl: null }]]);
 	// KEY-USE-1.2
 	expect(output).toBe("모델 목록");
 });

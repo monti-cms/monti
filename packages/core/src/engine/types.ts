@@ -329,7 +329,15 @@ export interface KeyServiceDefinition {
 	service: string;
 	label?: string;
 	description?: string;
-	check(secret: string): Promise<void>;
+	/** `true`면 이 서비스의 키마다 API 주소(`base_url`)를 함께 받는다(OpenAI 호환 API처럼 주소가 정해지지 않은 서비스). */
+	baseUrl?: boolean;
+	/** `context.baseUrl`은 `baseUrl: true`인 서비스에서만 오는, 형식 검사를 마친 API 주소다. */
+	check(secret: string, context?: KeyCheckContext): Promise<void>;
+}
+
+/** 연결 확인 함수가 비밀값과 함께 받는 것. */
+export interface KeyCheckContext {
+	baseUrl?: string;
 }
 
 /** `keys.services`가 돌려주는 등록된 키 서비스 하나: 정의에서 `check`를 빼고, 등록한 플러그인의 이름(`plugin`)을 더한다. */
@@ -338,6 +346,8 @@ export interface KeyServiceInfo {
 	/** 정의에 이름이 없으면 `service`다. */
 	label: string;
 	description?: string;
+	/** 키마다 API 주소를 받는 서비스에만 있다. */
+	baseUrl?: true;
 	plugin: string;
 }
 
