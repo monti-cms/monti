@@ -1,10 +1,11 @@
-import { Banner, Button, ConfirmDialog, EmptyState, MontiMotion, PageCanvas } from "@monti-cms/ui";
+import { Button, ConfirmDialog, EmptyState, MontiMotion, PageCanvas } from "@monti-cms/ui";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
 import type { Template } from "../../../data/types.ts";
 import { mediaQueries } from "../../../entities/media/api/queries.ts";
 import { schemaQueries, templateQueries } from "../../../entities/schema/api/queries.ts";
 import { useAdminClient } from "../../../shared/api/provider.tsx";
+import { queryReadState } from "../../../shared/api/query-read-state.ts";
 import { errorMessage, useMessages } from "../../../shared/i18n/i18n.tsx";
 import { useWriteLock } from "../../../shared/lib/use-write-lock.ts";
 import { usePref } from "../../../shared/settings/prefs.ts";
@@ -16,6 +17,7 @@ import {
 	toggleToolsSort,
 } from "../model/tools-model.ts";
 import { TemplatesTable } from "./templates-table.tsx";
+import { ToolsReadBody } from "./tools-read-body.tsx";
 
 export interface TemplatesTabProps {
 	searchQuery: string;
@@ -50,6 +52,7 @@ export function TemplatesTab({
 
 	const schemaQuery = useQuery(schemaQueries.get(client));
 	const templatesQuery = useQuery(templateQueries.list(client));
+	const readState = queryReadState(templatesQuery, schemaQuery);
 	const bodyCollections = useMemo(() => bodyCollectionsOf(schemaQuery.data), [schemaQuery.data]);
 	const hasBodyCollections = bodyCollections.length > 0;
 
@@ -95,27 +98,6 @@ export function TemplatesTab({
 	};
 
 	const renderBody = () => {
-		if (templatesQuery.isPending || schemaQuery.isPending) {
-			return (
-				<output className="flex animate-delayed-reveal items-center justify-center py-20 text-ink-soft text-type-menu">
-					{m.list.loading}
-				</output>
-			);
-		}
-		if (templatesQuery.isLoadingError) {
-			return (
-				<div className="py-6">
-					<Banner tone="error">
-						<div className="flex items-center justify-between gap-3">
-							<span>{m.templates.loadErrorTitle}</span>
-							<Button variant="secondary" size="sm" onClick={() => void templatesQuery.refetch()}>
-								{m.list.retry}
-							</Button>
-						</div>
-					</Banner>
-				</div>
-			);
-		}
 		const allItems = templatesQuery.data ?? [];
 		if (allItems.length === 0) {
 			return (
@@ -178,7 +160,9 @@ export function TemplatesTab({
 
 	return (
 		<>
-			{renderBody()}
+			<ToolsReadBody state={readState} initialErrorTitle={m.templates.loadErrorTitle}>
+				{renderBody()}
+			</ToolsReadBody>
 			<ConfirmDialog
 				open={deleteTarget !== null}
 				onOpenChange={(open) => {

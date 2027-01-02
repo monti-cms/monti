@@ -1,16 +1,18 @@
-import { Banner, Button, EmptyState, MontiMotion } from "@monti-cms/ui";
+import { EmptyState, MontiMotion } from "@monti-cms/ui";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
 import type { ApiKey } from "../../../data/types.ts";
 import { keyQueries } from "../../../entities/schema/api/queries.ts";
 import { AdminClientError } from "../../../shared/api/client.ts";
 import { useAdminClient } from "../../../shared/api/provider.tsx";
+import { queryReadState } from "../../../shared/api/query-read-state.ts";
 import { errorMessage, useMessages } from "../../../shared/i18n/i18n.tsx";
 import { useWriteLock } from "../../../shared/lib/use-write-lock.ts";
 import { groupKeys, pluginLabel } from "../model/key-groups.ts";
 import { KeyDeleteDialog } from "./key-delete-dialog.tsx";
 import { KeyDialog, type KeyDialogProps } from "./key-dialog.tsx";
 import { KeySections } from "./key-sections.tsx";
+import { ToolsReadBody } from "./tools-read-body.tsx";
 
 export interface KeysTabProps {
 	/** 떠 있는 관리자 플러그인의 탭들. 플러그인 구역의 제목을 정한다. */
@@ -29,6 +31,7 @@ export function KeysTab({ pluginTabs, onNotify }: KeysTabProps) {
 
 	const keysQuery = useQuery(keyQueries.list(client));
 	const servicesQuery = useQuery(keyQueries.services(client));
+	const readState = queryReadState(keysQuery, servicesQuery);
 	const groups = useMemo(
 		() => groupKeys(servicesQuery.data ?? [], keysQuery.data ?? []),
 		[keysQuery.data, servicesQuery.data],
@@ -90,27 +93,6 @@ export function KeysTab({ pluginTabs, onNotify }: KeysTabProps) {
 	};
 
 	const renderBody = () => {
-		if (keysQuery.isLoadingError || servicesQuery.isLoadingError) {
-			return (
-				<div className="py-6">
-					<Banner tone="error">
-						<div className="flex items-center justify-between gap-3">
-							<span>{m.keys.loadErrorTitle}</span>
-							<Button variant="secondary" size="sm" onClick={() => void invalidateKeys()}>
-								{m.list.retry}
-							</Button>
-						</div>
-					</Banner>
-				</div>
-			);
-		}
-		if (keysQuery.isPending || servicesQuery.isPending) {
-			return (
-				<output className="flex animate-delayed-reveal items-center justify-center py-20 text-ink-soft text-type-menu">
-					{m.list.loading}
-				</output>
-			);
-		}
 		if (groups.plugins.length === 0 && groups.orphans.length === 0) {
 			return (
 				<div className="flex min-h-60 flex-1 items-center justify-center py-20">
@@ -142,7 +124,13 @@ export function KeysTab({ pluginTabs, onNotify }: KeysTabProps) {
 
 	return (
 		<>
-			{renderBody()}
+			<ToolsReadBody
+				state={readState}
+				initialErrorTitle={m.keys.loadErrorTitle}
+				onRetryInitial={() => void invalidateKeys()}
+			>
+				{renderBody()}
+			</ToolsReadBody>
 			<KeyDialog
 				openState={dialog}
 				pending={lock.pending}
