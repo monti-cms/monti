@@ -23,9 +23,18 @@ export function filterAiKeys<T extends { service: string }>(keys: readonly T[], 
 	return keys.filter(({ service }) => registered.includes(service));
 }
 
+/** 서비스의 이름. 등록된 서비스가 없으면 식별자다. */
+function serviceLabel(service: string, services: readonly KeyService[]): string {
+	return services.find((info) => info.service === service)?.label ?? service;
+}
+
 /** 키 고르기에 보이는 이름: 공급자와 키 이름, 뒤 네 글자(`OpenAI · 블로그용 (···1a2b)`). API 주소가 있는 키는 공급자 대신 그 호스트를 보인다. */
 export function aiKeyLabel(key: Omit<StoredKey, "id">, services: readonly KeyService[]): string {
-	const label = services.find(({ service }) => service === key.service)?.label ?? key.service;
-	const provider = key.base_url === null ? label : new URL(key.base_url).host;
+	const provider = key.base_url === null ? serviceLabel(key.service, services) : new URL(key.base_url).host;
 	return `${provider} · ${key.name} (···${key.last4})`;
+}
+
+/** 고른 키를 끝까지 적는 글: 키 이름, API 주소 전체(없으면 공급자), 뒤 네 글자. 앞부분이 같은 키들은 고르기 칸에서 똑같이 잘린다. */
+export function aiKeyDetail(key: Omit<StoredKey, "id">, services: readonly KeyService[]): string {
+	return `${key.name} · ${key.base_url ?? serviceLabel(key.service, services)} · ••••${key.last4}`;
 }

@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import type { AiSettings } from "../../run/types.ts";
-import { aiKeyLabel, filterAiKeys, type KeyService, type StoredKey } from "../model/keys.ts";
+import { aiKeyDetail, aiKeyLabel, filterAiKeys, type KeyService, type StoredKey } from "../model/keys.ts";
 import { useAi } from "./ai-context.tsx";
 
 interface KeysResource {
@@ -12,6 +12,8 @@ interface KeysResource {
 export interface AiKeyOption {
 	id: string;
 	label: string;
+	/** 고른 뒤 칸 아래에 끝까지 적는 글. */
+	detail: string;
 }
 
 export const settingsKey = (id: string) => ["ai", id, "settings"] as const;
@@ -31,7 +33,11 @@ export function useAiKeys() {
 	async function load({ signal }: { signal: AbortSignal }): Promise<AiKeyOption[]> {
 		const keys = api.resource<KeysResource>("keys");
 		const [stored, services] = await Promise.all([keys.list({}, { signal }), keys.services({}, { signal })]);
-		return filterAiKeys(stored, services).map((key) => ({ id: key.id, label: aiKeyLabel(key, services) }));
+		return filterAiKeys(stored, services).map((key) => ({
+			id: key.id,
+			label: aiKeyLabel(key, services),
+			detail: aiKeyDetail(key, services),
+		}));
 	}
 	return useQuery({ queryKey: ["keys", "ai"], queryFn: load });
 }
