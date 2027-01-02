@@ -614,3 +614,96 @@ it("CLI-MGR-15 버전 도입 SQL을 만들기 전에는 기존 및 빈 DB에 구
 		await rm(root, { recursive: true, force: true });
 	}
 }, 90000);
+
+/** 기존 구형 프로젝트의 실제 발행본에만 있는 본문 미디어. */
+async function publishedOnlyMedia(db: Kysely<Database>, id: string) {
+	const media_id = randomUUID();
+	await db
+		.insertInto("media")
+		.values({
+			id: media_id,
+			folder_id: null,
+			key: randomUUID(),
+			filename: "published.png",
+			mime_type: "image/png",
+			size: 4,
+		})
+		.execute();
+	const body = JSON.stringify({ blocks: [{ id: "image", type: "image", attrs: { mediaId: media_id } }] });
+	await sql`update posts_data set body=${body}::jsonb where entry_id=${id} and locale='ko' and status='published'`.execute(
+		db,
+	);
+	return [{ media_id, source_kind: "entry", source_id: id, field_path: "body" }];
+}
+it("CLI-MGR-16 버전 저장이 도입되기 전의 DB도 컬렉션 등록 후 기존 글 미디어 사용처가 교정된다", async () => {
+	const root = await mkdtemp(path.join(tmpdir(), "monti-cli-legacy-uses-"));
+	const first = await createTestDatabase(),
+		conflict = await createTestDatabase();
+	try {
+		const dir = path.join(root, "migrations");
+		const { id, oldSql, oldFile } = await prepareLegacy(first.db, dir);
+		// 같은 기존 SQL 파일을 적용한 두번째 운영 DB도 준비한다.
+		const separate = await prepareLegacy(conflict.db, path.join(root, "conflict"));
+		const expected = await publishedOnlyMedia(first.db, id),
+			expectedConflict = await publishedOnlyMedia(conflict.db, separate.id);
+		const generated = await generateMigration({ dir, schema: legacyMigrationSchema });
+		if (!generated) throw new Error("기존 버전 도입 SQL이 만들어지지 않았다");
+		const generatedFile = path.join(dir, generated.filename);
+		const sourceBefore = await readFile(generatedFile, "utf8");
+		const before = await copies(first.db);
+		const run = (db: Kysely<Database>) => runMigrations({ db, project: project(root, legacyMigrationSchema), dir });
+		await run(first.db);
+		const after = await relevantRows(first.db);
+		// CLI-MGR-16.1
+		expect([
+			after.uses,
+			legacyRows(after.copies),
+			publicationStates(after.copies),
+			await readFile(oldFile, "utf8"),
+			await readFile(generatedFile, "utf8"),
+		]).toEqual([expected, before, publicationStates(before), oldSql, sourceBefore]);
+		const histories = (await recordedMigrations(conflict.db)).filter(([source]) => source === "project");
+		const hold = Promise.withResolvers<void>(),
+			release = Promise.withResolvers<void>();
+		const occupied = conflict.db.transaction().execute(async (tx) => {
+			await sql`select pg_advisory_xact_lock(hashtextextended('monti:folders:posts',0))`.execute(tx);
+			hold.resolve();
+			await release.promise;
+		});
+		await Promise.race([hold.promise, occupied]);
+		let error: string | null;
+		try {
+			error = await run(conflict.db).then(
+				() => null,
+				(error) => String(error.message),
+			);
+		} finally {
+			release.resolve();
+			await occupied;
+		}
+		// CLI-MGR-16.2
+		expect([
+			error,
+			await registryOf(conflict.db, "posts"),
+			(await relevantRows(conflict.db)).uses,
+			(await recordedMigrations(conflict.db)).filter(([source]) => source === "project"),
+		]).toEqual([expect.stringContaining("다시 실행"), null, [], histories]);
+		await run(conflict.db);
+		const corrected = await relevantRows(conflict.db),
+			metadata = await registryOf(conflict.db, "posts"),
+			history = await recordedMigrations(conflict.db);
+		const rerun = await run(conflict.db);
+		// CLI-MGR-16.3
+		expect([
+			corrected.uses,
+			metadata?.semantic,
+			rerun,
+			await relevantRows(conflict.db),
+			await registryOf(conflict.db, "posts"),
+			await recordedMigrations(conflict.db),
+		]).toEqual([expectedConflict, expectedSemantic(legacyMigrationSchema, "posts"), [], corrected, metadata, history]);
+	} finally {
+		await Promise.all([first.drop(), conflict.drop()]);
+		await rm(root, { recursive: true });
+	}
+});

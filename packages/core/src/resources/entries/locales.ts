@@ -44,7 +44,7 @@ export async function addLocale(input: z.infer<typeof addLocaleInput>, ctx: Writ
 	const slug = input.slug === undefined ? source.slug : input.slug;
 	await rejectTakenSlug(ctx, name, { id, locale: input.locale, slug }, "draft");
 	await saveCopy(ctx, name, collection, { entry_id: id, locale: input.locale, status: "draft" }, { slug, data });
-	await recountEntryMediaUses(ctx, name, collection, id);
+	await recountEntryMediaUses(ctx, name, [id]);
 	return findEntryIn(ctx, name, { id, locale: input.locale }, "draft");
 }
 
@@ -62,7 +62,7 @@ export async function removeLocale(input: z.infer<typeof entryLocaleInput>, ctx:
 		.returning("locale")
 		.execute();
 	if (removed.length === 0) throw new MontiError("NOT_FOUND", "글에 이 언어가 없다");
-	await recountEntryMediaUses(ctx, entry.collection, collectionOf(ctx, entry.collection), entry.id);
+	await recountEntryMediaUses(ctx, entry.collection, [entry.id]);
 	return { id: entry.id, locale: input.locale };
 }
 

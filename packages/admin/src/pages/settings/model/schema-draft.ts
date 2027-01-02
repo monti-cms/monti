@@ -1,8 +1,16 @@
 import type { CollectionIcon } from "@monti-cms/core/icons";
 import type { Collection, Field } from "../../../data/types.ts";
-import { fieldAttributes } from "./field-attributes.ts";
+import {
+	editableDraftOf,
+	type FieldDraft,
+	fieldAttributes,
+	kindDraftOf,
+	writeEditableAttributes,
+} from "./field-attributes.ts";
 import type { FieldType } from "./schema-edit.ts";
 import { type KeyProblem, validateBranchName } from "./schema-keys.ts";
+
+export type { FieldDraft } from "./field-attributes.ts";
 
 // 컬렉션 · 필드를 고치는 동안의 초안. 입력칸 값 그대로 지니고, 저장할 때 스키마 모양으로 바꾼다.
 
@@ -15,23 +23,6 @@ export interface CollectionDraft {
 	icon?: CollectionIcon;
 }
 
-export interface FieldDraft {
-	type: FieldType;
-	label: string;
-	key: string;
-	description: string;
-	required: boolean;
-	many: boolean;
-	/** 관계 필드가 가리키는 컬렉션. */
-	to: string;
-	/** 최대 글자 칸에 적은 그대로. */
-	max: string;
-	/** 선택지나 분기 이름. 적힌 차례가 저장되는 차례다. */
-	options: readonly string[];
-	/** `+ 선택지 추가` · `+ 분기 추가` 칸에 적고 아직 더하지 않은 이름. */
-	pending: string;
-}
-
 /** 여러 개를 고를 수 있는 종류. */
 export const hasMany = fieldAttributes.many.applies;
 
@@ -42,20 +33,16 @@ export function collectionDraftOf(key: string, { label, description, body, icon 
 }
 
 export function emptyFieldDraft(to: string): FieldDraft {
-	const blank = { label: "", key: "", description: "", max: "", pending: "" };
-	return { ...blank, type: "text", required: false, many: false, to, options: [] };
+	return { ...fieldDraftOf("", { type: "text" }), to };
 }
 
 export function fieldDraftOf(key: string, field: Field): FieldDraft {
 	return {
 		type: field.type,
-		label: fieldAttributes.label.value(field),
+		...editableDraftOf(field),
 		key,
-		description: fieldAttributes.description.value(field),
-		required: fieldAttributes.required.value(field),
 		many: fieldAttributes.many.value(field),
 		to: fieldAttributes.to.value(field) ?? "",
-		max: String(fieldAttributes.max.value(field) ?? ""),
 		options: fieldAttributes.options.value(field),
 		pending: "",
 	};
@@ -63,7 +50,8 @@ export function fieldDraftOf(key: string, field: Field): FieldDraft {
 
 /** 종류를 바꾼 초안. 종류에 딸린 값은 처음으로 돌린다. */
 export function withType(draft: FieldDraft, type: FieldType): FieldDraft {
-	return { ...draft, type, many: false, max: "", options: [], pending: "" };
+	const next = { ...draft, type, many: false, options: [], pending: "" };
+	return { ...next, ...kindDraftOf(structuralField(next)) };
 }
 
 /** 초안이 처음 값과 달라 저장할 것이 있는지. 빈칸만 적은 추가 칸은 세지 않는다. */
@@ -89,20 +77,25 @@ export function collectionFromDraft(draft: CollectionDraft, saved?: Collection):
 	return { ...meta, fields: saved?.fields ?? {} };
 }
 
-/** 초안을 스키마 필드로 바꾼다. `saved`를 주면 이름이 같은 분기의 하위 필드를 이어받는다. */
-export function fieldFromDraft(draft: FieldDraft, saved?: Field): Field {
+/** 기존 종류라면 편집칸에 없는 속성도 이어받는다. 종류가 바뀌면 새 필드의 구조만 만든다. */
+function structuralField(draft: FieldDraft, saved?: Field): Field {
 	const { type } = draft;
-	const meta = { ...textMeta(draft, saved), ...(draft.required && { required: true }) };
+	const base = { ...(saved?.type === type ? saved : undefined) };
+	if ("many" in base) delete base.many;
 	const many = draft.many && { many: true };
-	if (type === "text") return { ...meta, type, ...(draft.max.trim() && { max: Number(draft.max) }) };
-	if (type === "select") return { ...meta, type, ...many, options: [...draft.options] };
-	if (type === "media") return { ...meta, type, ...many };
-	if (type === "relation") return { ...meta, type, to: draft.to, ...many };
-	if (type === "number" || type === "boolean" || type === "date") return { ...meta, type };
+	if (type === "text" || type === "number" || type === "boolean" || type === "date") return { ...base, type };
+	if (type === "select") return { ...base, type, ...many, options: [...draft.options] };
+	if (type === "media") return { ...base, type, ...many };
+	if (type === "relation") return { ...base, type, to: draft.to, ...many };
 	if (type !== "conditional") throw new Error(`지원하지 않는 필드 종류: ${type satisfies never}`);
 	const branches = saved?.type === "conditional" ? saved.options : {};
 	const options = draft.options.map((name) => [name, Object.hasOwn(branches, name) ? branches[name] : { fields: {} }]);
-	return { ...meta, type, options: Object.fromEntries(options) };
+	return { ...base, type, options: Object.fromEntries(options) };
+}
+
+/** 초안의 편집 값만 기존 필드의 구조에 얹는다. */
+export function fieldFromDraft(draft: FieldDraft, saved?: Field): Field {
+	return writeEditableAttributes(structuralField(draft, saved), draft, saved);
 }
 
 /** 1 이상이고 숫자로 바꿔도 값이 달라지지 않는 정수인지. */

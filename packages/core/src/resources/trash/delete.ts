@@ -4,6 +4,7 @@ import { lockFolderScope } from "../../db/locks";
 import type { WriteContext } from "../../engine/types";
 import { tablesOf } from "../entries/tables";
 import { lockStorageKey, queueLooseFilesNow } from "../media/queries";
+import { requireMediaUsesReady } from "../media/use-guard";
 import type { deleteInput } from "./input";
 import { anyOf, findTargets, listedTargets, type TrashRef, type TrashTarget } from "./items";
 import { entryTable, type Tree, treesOf } from "./tree";
@@ -118,6 +119,7 @@ export async function deleteItems(input: DeleteInput, ctx: WriteContext): Promis
 	const targets = await lockedTargets(ctx, input);
 	const trees = await treesOf(ctx, targets);
 	const media = trees.flatMap((tree) => tree.media);
+	if (media.length > 0) await requireMediaUsesReady(ctx.db);
 	await lockTrashedMediaKeys(ctx, media);
 	await lockTrashedMediaRows(ctx, media);
 	for (const tree of trees) await deleteTree(ctx, tree);

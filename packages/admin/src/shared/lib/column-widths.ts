@@ -7,6 +7,9 @@ const MAX_WEIGHT = 10000;
 /** 따로 정하지 않은 열의 최소 폭(px). */
 export const MIN_COL_PX = 80;
 
+/** 연도까지 포함한 짧은 날짜(13px)와 셀의 좌우 여백을 수용하는 폭. */
+export const DATE_COLUMN_FLOORS = { minPx: 104, fitPx: 100 } as const;
+
 export interface ColumnWidthSpec {
 	id: string;
 	size: number;

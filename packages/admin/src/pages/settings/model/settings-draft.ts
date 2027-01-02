@@ -1,4 +1,5 @@
 import type { Collection, Field, Schema } from "../../../data/types.ts";
+import { editableDraftKeys, type TextDraftAttributeKey } from "./field-attributes.ts";
 import { sameCollections, sameField } from "./schema-compare.ts";
 import {
 	type CollectionDraft,
@@ -29,7 +30,7 @@ import { mergeLocales } from "./settings-model.ts";
 // 설정 화면의 통합 초안: 사이트 이름 · 언어 · 컬렉션의 저장하지 않은 편집. 고치지 않은 것은 담지 않아 서버 값을 그대로 따른다.
 
 /** 스키마 값으로 아직 옮기지 못한 입력칸의 글자(잘못된 최대 글자, 더하지 않은 선택지, 앞뒤 공백). */
-type Written = Partial<Record<"label" | "description" | "max" | "pending", string>>;
+type Written = Partial<Record<"label" | "description" | "pending" | TextDraftAttributeKey, string>>;
 
 /** 컬렉션 편집. `base`는 고치기 시작할 때의 스키마이고 저장할 때 `expected`로 보낸다. */
 export interface CollectionsEdit extends Edit<Collections> {
@@ -89,10 +90,13 @@ export function withCollectionsEdit(draft: SettingsDraft, edit: CollectionsEdit)
 
 /** `draft`의 글자 가운데 스키마 값(`settled`)으로 옮기고 남은 것. */
 function leftover<D extends CollectionDraft | FieldDraft>(draft: D, settled: D): Written {
-	const names = ["label", "description", "max", "pending"] as const;
-	const read = (value: D, name: string) => (value as unknown as Record<string, string>)[name];
-	const left = names.filter((name) => name in draft && read(draft, name) !== read(settled, name));
-	return Object.fromEntries(left.map((name) => [name, read(draft, name)]));
+	const names: string[] = "pending" in draft ? [...editableDraftKeys, "pending"] : ["label", "description"];
+	const previous = new Map(Object.entries(settled));
+	return Object.fromEntries(
+		Object.entries(draft).filter(
+			([name, value]) => names.includes(name) && typeof value === "string" && value !== previous.get(name),
+		),
+	);
 }
 
 function withWritten(edit: CollectionsEdit, id: string, written: Written): CollectionsEdit {
