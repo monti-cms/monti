@@ -117,10 +117,12 @@ export function InboxItems({
 					label={m.loadMore}
 					retryLabel={m.retry}
 					loading={query.isFetchingNextPage}
-					paused={query.isFetching}
-					error={query.isFetchNextPageError ? m.listError : undefined}
+					paused={query.isFetching || query.isRefetchError}
+					error={query.isRefetchError ? m.refreshErrorTitle : query.isFetchNextPageError ? m.listError : undefined}
 					loaded={items.length}
-					onLoadMore={() => void query.fetchNextPage()}
+					onLoadMore={() =>
+						query.isRefetchError ? void query.refetch({ cancelRefetch: false }) : void query.fetchNextPage()
+					}
 				/>
 			) : null}
 		</div>

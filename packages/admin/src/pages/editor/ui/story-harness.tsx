@@ -24,10 +24,12 @@ configure({ asyncUtilTimeout: 5000 });
 export function EditorHarness({
 	client,
 	uploadTransport,
+	onQueryClient,
 	...props
 }: Omit<EditorPageProps, "onBack" | "onOpenEntry"> & {
 	client: AdminClient;
 	uploadTransport?: UploadTransport;
+	onQueryClient?: (queryClient: QueryClient) => void;
 	onBack?: () => void;
 	onOpenEntry?: (next: { id: string; locale?: string; replace?: boolean }) => void;
 }) {
@@ -35,7 +37,7 @@ export function EditorHarness({
 	const [currentLocale, setCurrentLocale] = useState(props.locale);
 
 	return (
-		<EditorProviders client={client} uploadTransport={uploadTransport}>
+		<EditorProviders client={client} uploadTransport={uploadTransport} onQueryClient={onQueryClient}>
 			<EditorPage
 				{...props}
 				id={currentId}
@@ -55,15 +57,18 @@ export function EditorHarness({
 export function EditorProviders({
 	client,
 	uploadTransport,
+	onQueryClient,
 	children,
 }: {
 	client: AdminClient;
 	uploadTransport?: UploadTransport;
+	onQueryClient?: (queryClient: QueryClient) => void;
 	children: ReactNode;
 }) {
 	const [queryClient] = useState(
 		() => new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: 0 } } }),
 	);
+	onQueryClient?.(queryClient);
 	return (
 		<I18nProvider language="ko">
 			<AdminClientProvider client={client} transport={uploadTransport ?? memoryTransport}>
@@ -104,6 +109,7 @@ export function selectTextInEditor(canvasElement: HTMLElement, word: string) {
 interface SceneOptions extends MemoryClientOptions {
 	/** 파일 전송기. 없으면 바로 성공한다. */
 	uploadTransport?: UploadTransport;
+	onQueryClient?: (queryClient: QueryClient) => void;
 	/** 여는 글. 기본은 `ENTRY_ID`(이미 발행한 뒤 고친 글)다. */
 	id?: string;
 	/** 사이트가 관리자에 준 맞춤 블록. 기본은 없음이다. */
@@ -115,7 +121,7 @@ const NO_SITE: SiteBlocks = {};
 /** 글 하나를 연 편집 화면과, 그 화면이 부른 작업의 기록. 자동 저장은 시험이 끝날 때까지 돌지 않는다. */
 export function editorScene(
 	mutate: (fixtures: Fixtures) => void,
-	{ uploadTransport, id = ENTRY_ID, site = NO_SITE, ...options }: SceneOptions = {},
+	{ uploadTransport, onQueryClient, id = ENTRY_ID, site = NO_SITE, ...options }: SceneOptions = {},
 ) {
 	let calls: Record<string, unknown[]> = {};
 	return {
@@ -130,6 +136,7 @@ export function editorScene(
 						id={id}
 						autosaveDelayMs={600_000}
 						uploadTransport={uploadTransport}
+						onQueryClient={onQueryClient}
 					/>
 				</SiteBlocksContext>
 			);

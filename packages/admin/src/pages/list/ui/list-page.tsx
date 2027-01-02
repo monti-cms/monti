@@ -14,6 +14,7 @@ import { useNotice } from "../../../shared/lib/use-notice.ts";
 import { useWriteLock } from "../../../shared/lib/use-write-lock.ts";
 import { BulkContextMenuProvider } from "../../../shared/ui/bulk-context-menu.tsx";
 import { DataTableActiveFilters } from "../../../shared/ui/data-table.tsx";
+import { ReadRefreshNotice } from "../../../shared/ui/read-refresh-notice.tsx";
 import { ScopeScroll } from "../../../shared/ui/scope-scroll.tsx";
 import type { ListSearch } from "../model/query.ts";
 import { resolveRowStatus } from "../model/rows.ts";
@@ -219,6 +220,7 @@ function ListPageBody({
 				/>
 			) : null}
 			{ready ? <ScopeScroll scope={data.selectionScope} /> : null}
+			{ready ? <ReadRefreshNotice state={data.readState} /> : null}
 			{data.view === "loading" ? (
 				<ListLoading />
 			) : data.view === "error" ? (

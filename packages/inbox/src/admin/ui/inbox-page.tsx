@@ -1,5 +1,5 @@
 import type { AdminPluginPageProps } from "@monti-cms/admin";
-import { Button, Chip, FileDropOverlay, PageShell, Toast } from "@monti-cms/ui";
+import { Button, Chip, FileDropOverlay, LoadErrorBanner, PageShell, Toast } from "@monti-cms/ui";
 import { Tag } from "lucide-react";
 import { type DragEvent, useEffect, useRef, useState } from "react";
 import type { InboxStatus } from "../../types.ts";
@@ -167,6 +167,13 @@ export function InboxPage({ search = "" }: Pick<AdminPluginPageProps, "search">)
 									</Button>
 								) : null}
 							</div>
+						) : null}
+						{list.query.isRefetchError ? (
+							<LoadErrorBanner
+								title={m.refreshErrorTitle}
+								retryLabel={m.retry}
+								onRetry={() => void list.query.refetch()}
+							/>
 						) : null}
 						<InboxItems
 							list={list}

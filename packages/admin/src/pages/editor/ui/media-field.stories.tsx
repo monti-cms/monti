@@ -1,4 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
+import type { QueryClient } from "@tanstack/react-query";
 import { expect, screen, userEvent, waitFor, within } from "storybook/test";
 import type { Doc, CoreFolder as Folder } from "../../../data/types.ts";
 import { allLoaded, collectByScrolling, loadMoreArea, scrollToEnd } from "../../../fixtures/batches.ts";
@@ -252,19 +253,44 @@ export const CloseWithoutPicking: Story = {
 };
 
 let pickerFails = 0;
-const failing = editorScene(emptyCover([mediaFile("m-1", "cover-1.png", "image/png")]), {
-	id: DRAFT_ID,
-	failOn: {
-		// 피커의 목록만 처음 한 번 실패한다. 화면이 미리 읽는 목록(200건)은 그대로 둔다.
-		"media.list": (input) =>
-			(input as { limit?: number }).limit === 60 && pickerFails-- > 0 ? "INTERNAL_ERROR" : undefined,
+let pickerRefreshFailure: "media.list" | "folders.list" | null = null;
+let pickerQueries: QueryClient;
+const failing = editorScene(
+	emptyCover([
+		mediaFile("m-1", "cover-1.png", "image/png"),
+		...Array.from({ length: 180 }, (_, index) =>
+			mediaFile(`bulk-${index}`, `bulk-${index}.png`, "image/png", BANNER_ID),
+		),
+	]),
+	{
+		id: DRAFT_ID,
+		onQueryClient: (next) => {
+			pickerQueries = next;
+		},
+		failOn: {
+			// 피커 목록(60건)만 실패한다. 화면이 미리 읽는 목록(200건)은 그대로 둔다.
+			"media.list": (input) => {
+				const request = input as { limit?: number; offset?: number } | undefined;
+				if (request?.limit !== 60) return undefined;
+				if (pickerFails > 0) {
+					pickerFails--;
+					return "INTERNAL_ERROR";
+				}
+				return pickerRefreshFailure === "media.list" && request.offset === 0 ? "INTERNAL_ERROR" : undefined;
+			},
+			"folders.list": (input) =>
+				pickerRefreshFailure === "folders.list" && (input as { scope?: string } | undefined)?.scope === "media"
+					? "INTERNAL_ERROR"
+					: undefined,
+		},
 	},
-});
+);
 
 export const RetryFailedList: Story = {
 	name: "ADM-BLK-19 미디어 피커 목록 조회가 실패하면 오류 안내에서 다시 시도할 수 있다",
 	render: () => {
 		pickerFails = 1;
+		pickerRefreshFailure = null;
 		return failing.render();
 	},
 	play: async ({ canvasElement }) => {
@@ -276,6 +302,107 @@ export const RetryFailedList: Story = {
 		await dialog.findByText("cover-1.png", { selector: "label" });
 		// ADM-BLK-19.1
 		expect([alert, dialog.queryByRole("alert")]).toEqual(["미디어를 불러오지 못했어요다시 시도", null]);
+
+		await userEvent.click(await dialog.findByText("배너"));
+		const first = await dialog.findByText("bulk-0.png", { selector: "label" });
+		await userEvent.click(first);
+		await waitFor(() => {
+			if (dialog.getByRole("radio", { name: "bulk-0.png" }).getAttribute("aria-checked") !== "true")
+				throw Error("고른 파일이 아직 반영되지 않았다");
+		});
+		const staleText = "최신 목록을 불러오지 못했어요. 이전 목록을 표시하고 있어요.";
+		const reads = () => failing.calls<{ limit?: number; offset?: number }>("media.list");
+		const folders = () => failing.calls("folders.list").length;
+		const failures = [];
+		const recoveries = [];
+		const active = () => pickerQueries.getQueryCache().findAll({ queryKey: ["media", "batches"], type: "active" })[0];
+		for (const operation of ["folders.list", "media.list"] as const) {
+			pickerRefreshFailure = operation;
+			await pickerQueries.invalidateQueries();
+			await waitFor(() => {
+				if (dialog.queryAllByText(staleText).length === 0) throw Error("이전 목록 안내 대기");
+			});
+			failures.push({
+				operation,
+				tile: dialog.queryByText("bulk-0.png", { selector: "label" }) !== null,
+				folder: dialog.queryByText("배너") !== null,
+				picked: dialog.queryByRole("radio", { name: "bulk-0.png" })?.getAttribute("aria-checked") === "true",
+				fullError: dialog.queryByText("미디어를 불러오지 못했어요") !== null,
+				notice: dialog.queryAllByText(staleText).length > 0,
+			});
+			const readCount = reads().length;
+			const folderCount = folders();
+			pickerRefreshFailure = null;
+			if (operation === "folders.list") {
+				await userEvent.click(await dialog.findByRole("button", { name: "다시 시도" }));
+				await waitFor(() => {
+					if (dialog.queryAllByText(staleText).length > 0) throw Error("폴더 복구 대기");
+				});
+				recoveries.push({
+					operation,
+					readOnly: reads().length === readCount && folders() === folderCount + 1,
+					paused: true,
+					visible: true,
+					resumed: true,
+				});
+			} else {
+				// 스크롤 끝의 재시도는 다음 묶음이 아니라 실패한 목록 전체를 다시 읽는다.
+				const area = loadMoreArea();
+				if (!area) throw Error("이어 불러오기 자리가 없다");
+				const retry = await within(area).findByRole("button", { name: "다시 시도" });
+				const scroller = area.closest<HTMLElement>('[data-slot="dialog-body"]');
+				if (!scroller) throw Error("피커 스크롤 칸이 없다");
+				const pages = () => (active().state.data as { pages: unknown[] }).pages.length;
+				const oldPages = pages();
+				scroller.scrollTop = scroller.scrollHeight;
+				await new Promise((resolve) => setTimeout(resolve, 300));
+				const paused = reads().length === readCount && pages() === oldPages;
+				const rect = retry.getBoundingClientRect(),
+					viewport = scroller.getBoundingClientRect();
+				const visible = rect.top >= viewport.top && rect.bottom <= viewport.bottom;
+				await userEvent.click(retry);
+				await waitFor(() => {
+					if (dialog.queryAllByText(staleText).length > 0) throw Error("목록 복구 대기");
+				});
+				scroller.scrollTop = scroller.scrollHeight;
+				await waitFor(() => {
+					if (pages() <= oldPages) throw Error("이어 불러오기 복구 대기");
+				});
+				recoveries.push({
+					operation,
+					readOnly:
+						folders() === folderCount &&
+						reads()[readCount]?.offset === 0 &&
+						reads()
+							.slice(readCount)
+							.every((r) => r.limit === 60),
+					paused,
+					visible,
+					resumed: pages() > oldPages,
+				});
+			}
+		}
+		// ADM-BLK-19.2
+		expect(failures).toEqual(
+			["folders.list", "media.list"].map((operation) => ({
+				operation,
+				tile: true,
+				folder: true,
+				picked: true,
+				fullError: false,
+				notice: true,
+			})),
+		);
+		// ADM-BLK-19.3
+		expect(recoveries).toEqual(
+			["folders.list", "media.list"].map((operation) => ({
+				operation,
+				readOnly: true,
+				paused: true,
+				visible: true,
+				resumed: true,
+			})),
+		);
 	},
 };
 

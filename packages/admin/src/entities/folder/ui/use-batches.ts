@@ -13,14 +13,14 @@ export interface LoadMoreState {
 	/** 지금까지 불러온 수. */
 	loaded: number;
 	loading: boolean;
-	/** 목록을 다시 읽거나 조건을 바꾸는 중이거나, 다음 묶음을 못 불러와 저절로 부르지 않는다. */
+	/** 목록을 다시 읽거나 조건을 바꾸는 중이거나, 읽기에 실패해 저절로 부르지 않는다. */
 	paused: boolean;
-	/** 다음 묶음을 못 불러왔다. 앞서 불러온 것은 그대로 있다. */
-	failed: boolean;
+	/** 목록 자체 재조회 실패와 다음 묶음 실패를 구분한다. 다시 시도는 실패한 읽기를 부른다. */
+	failure: "refresh" | "next" | null;
 	load: () => void;
 }
 
-/** 이어 불러온 묶음들을 목록 하나로 본다. `scope`는 조회 조건 전체다. `failed`는 목록 자체를 못 읽은 것이고, 다음 묶음만 못 읽은 것은 `more.failed`다. */
+/** 이어 불러온 묶음들을 목록 하나로 본다. `scope`는 조회 조건 전체다. `failed`는 첫 목록 조회 실패다. 이미 읽은 뒤의 실패는 `more.failure`로 구분한다. */
 export function useBatches<T extends { id: string }>(
 	query: UseInfiniteQueryResult<InfiniteData<Batch<T>>>,
 	scope: string,
@@ -35,7 +35,7 @@ export function useBatches<T extends { id: string }>(
 		error: query.error,
 		nextFailed: query.isFetchNextPageError,
 	});
-	const moreFailed = failure.current !== null;
+	const failed = query.isRefetchError ? "refresh" : failure.current !== null ? "next" : null;
 	return {
 		items,
 		total: pages?.at(-1)?.total ?? 0,
@@ -44,9 +44,12 @@ export function useBatches<T extends { id: string }>(
 			hasMore: query.hasNextPage,
 			loaded: items.length,
 			loading: query.isFetchingNextPage,
-			paused: query.isFetching || query.isPlaceholderData || moreFailed,
-			failed: moreFailed,
-			load: () => void query.fetchNextPage({ cancelRefetch: false }),
+			paused: query.isFetching || query.isPlaceholderData || failed !== null,
+			failure: failed,
+			load: () =>
+				failed === "refresh"
+					? void query.refetch({ cancelRefetch: false })
+					: void query.fetchNextPage({ cancelRefetch: false }),
 		},
 	};
 }
