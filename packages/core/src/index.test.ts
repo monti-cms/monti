@@ -16,7 +16,8 @@ import {
 	testServer,
 } from "./__test__/database";
 import { createMemoryStorage } from "./__test__/memory-storage";
-import { codeOf, holdingAfter, overlap } from "./__test__/race";
+import { reviewedPublication } from "./__test__/publication";
+import { codeOf, gate, holdingAfter, overlap, waitForLockWaits } from "./__test__/race";
 import {
 	changedPath,
 	compatibleVariants,
@@ -45,7 +46,9 @@ import {
 	versionSchema,
 	withoutVersions,
 } from "./__test__/schema-versions";
+import { lockSchemaChanges } from "./db/locks";
 import { initial } from "./db/migrations/0001-initial";
+import { reindexRegisteredEntryMediaUses } from "./db/migrations/0003-entry-media-uses";
 import type { Database, Migration, MigrationDb } from "./db/types";
 import { createMonti } from "./engine/engine";
 import { defineWrite } from "./engine/operation";
@@ -255,6 +258,7 @@ it("START-1 코어와 플러그인의 내장 마이그레이션을 코어 먼저
 	expect(await recordedMigrations(testDb.db)).toEqual([
 		["@monti-cms/core", initial.name],
 		["@monti-cms/core", "0002-entry-revisions"],
+		["@monti-cms/core", "0003-entry-media-uses"],
 		["albums", "photos"],
 	]);
 	// START-1.2
@@ -1222,3 +1226,224 @@ it("START-31 구버전 DB의 사본과 사용자 필드를 손상하지 않고 �
 		collisions.map(({ saved }) => [true, saved]),
 	);
 }, 90000);
+
+const usageSchema: Schema = {
+	locales: ["ko"],
+	collections: {
+		posts: {
+			body: true,
+			fields: {
+				cover: { type: "media" },
+				gallery: { type: "media", many: true },
+				layout: {
+					type: "conditional",
+					options: {
+						hero: {
+							fields: {
+								image: { type: "media" },
+								photos: { type: "media", many: true },
+							},
+						},
+					},
+				},
+			},
+		},
+	},
+};
+const mediaPaths = ["body", "cover", "gallery", "layout.hero.image", "layout.hero.photos"];
+function entryUses(source_id: string, media_id: string, paths = mediaPaths) {
+	return paths.map((field_path) => ({ source_kind: "entry", source_id, media_id, field_path }));
+}
+async function usageRows() {
+	return db
+		.selectFrom("media_uses")
+		.selectAll()
+		.orderBy("source_kind")
+		.orderBy("source_id")
+		.orderBy("field_path")
+		.orderBy("media_id")
+		.execute();
+}
+type UseRow = Awaited<ReturnType<typeof usageRows>>[number];
+function sortedUses(uses: UseRow[]) {
+	return uses
+		.map(({ source_kind, source_id, media_id, field_path }) =>
+			JSON.stringify([source_kind, source_id, field_path, media_id]),
+		)
+		.sort();
+}
+async function usageContent() {
+	const rows = db.withTables<Record<string, Record<string, unknown>>>();
+	return [
+		await rows.selectFrom("posts").selectAll().orderBy("id").execute(),
+		await copyRowsOf(db, "posts"),
+		await relationRowsOf(db),
+		await db.selectFrom("media").selectAll().orderBy("id").execute(),
+	];
+}
+
+it("START-32 기존 적용 DB의 글 미디어 사용처를 모든 저장 사본의 참조로 교정한다", async () => {
+	await migrate(db, "@monti-cms/core", coreMigrations.slice(0, 2));
+	await runStatements(planSchemaDiff({ collections: {} }, usageSchema));
+	const a = randomUUID(),
+		b = randomUUID();
+	await db
+		.insertInto("media")
+		.values(
+			[a, b].map((id) => ({
+				id,
+				folder_id: null,
+				key: randomUUID(),
+				filename: "seed.png",
+				mime_type: "image/png",
+				size: 4,
+			})),
+		)
+		.execute();
+	const rows = db.withTables<Record<string, Record<string, unknown>>>();
+	const ids = [randomUUID(), randomUUID()];
+	for (const [i, id] of ids.entries()) {
+		await rows
+			.insertInto("posts")
+			.values({ id, source_locale: "ko", trashed_at: i === 1 ? new Date() : null })
+			.execute();
+		for (const [status, media_id] of [
+			["draft", b],
+			["published", a],
+		] as const) {
+			await rows
+				.insertInto("posts_data")
+				.values({
+					entry_id: id,
+					locale: "ko",
+					status,
+					slug: `post-${id}`,
+					cover: media_id,
+					layout: "hero",
+					layout__hero__image: media_id,
+					body: JSON.stringify({
+						blocks: [{ id: "q", type: "quote", children: [{ id: "i", type: "image", attrs: { mediaId: media_id } }] }],
+					}),
+					published_at: status === "published" ? new Date("2025-01-01") : null,
+				})
+				.execute();
+			await rows
+				.insertInto("posts_rels")
+				.values(
+					["gallery", "layout.hero.photos"].map((path) => ({
+						entry_id: id,
+						locale: "ko",
+						status,
+						path,
+						position: 0,
+						media_id,
+					})),
+				)
+				.execute();
+		}
+		await db.insertInto("media_uses").values(entryUses(id, b)).execute();
+	}
+	const unrelated = ["template", "inbox"].map((source_kind) => ({
+		source_kind,
+		source_id: randomUUID(),
+		media_id: a,
+		field_path: "body",
+	}));
+	await db.insertInto("media_uses").values(unrelated).execute();
+	const before = await usageContent();
+	await migrate(db, "@monti-cms/core", coreMigrations);
+	const after = await usageRows();
+	// START-32.1
+	expect(sortedUses(after.filter((row) => row.source_kind === "entry"))).toEqual(
+		sortedUses(ids.flatMap((id) => [...entryUses(id, a), ...entryUses(id, b)])),
+	);
+	// START-32.2
+	expect([sortedUses(after.filter((row) => row.source_kind !== "entry")), await usageContent()]).toEqual([
+		sortedUses(unrelated),
+		before,
+	]);
+	const history = await recordedMigrations(testDb.db);
+	await migrate(db, "@monti-cms/core", coreMigrations);
+	// START-32.3
+	expect([await usageRows(), await recordedMigrations(testDb.db), await usageContent()]).toEqual([
+		after,
+		history,
+		before,
+	]);
+});
+
+it("START-33 미디어 사용처 교정은 동시 쓰기와 충돌해도 오래된 사용처나 고아 행을 남기지 않는다", async () => {
+	const storage = createMemoryStorage(),
+		config = { dev: true, storage };
+	await prepare([], usageSchema, config);
+	const monti = start([], usageSchema, config);
+	const createMedia = async () => {
+		const { key } = await monti.media.startUpload({ mime_type: "image/png", size: 4 });
+		storage.seed(key, { mime: "image/png", size: 4 });
+		return (await monti.media.create({ key })).id;
+	};
+	const a = await createMedia(),
+		b = await createMedia();
+	const entry = await monti.entries.create({ collection: "posts", locale: "ko", slug: "post", fields: { cover: a } });
+	await monti.entries.publish(reviewedPublication(entry));
+	await monti.entries.update({ id: entry.id, fields: { cover: b } });
+	const draft = await monti.entries.get({ id: entry.id, draft: true });
+	const run = (name: string) => migrate(db, "usage-reindex-test", [{ name, up: reindexRegisteredEntryMediaUses }]);
+	const heldWrite = async (name: string, write: (pause: () => Promise<void>) => Promise<unknown>) => {
+		const hold = gate();
+		const writing = write(hold.pass);
+		await Promise.race([hold.reached, writing]);
+		const settled = Promise.allSettled([writing, run(name)]);
+		try {
+			await waitForLockWaits(db, 1);
+		} finally {
+			hold.open();
+		}
+		return settled;
+	};
+	const publication = await heldWrite("publish", (pause) =>
+		monti.transaction(async (tx) => {
+			await tx.entries.publish(reviewedPublication(draft));
+			await pause();
+		}),
+	);
+	await monti.trash.move({ id: a });
+	const removed = await heldWrite("delete", (pause) =>
+		monti.transaction(async (tx) => {
+			await tx.trash.delete({ id: a });
+			await pause();
+		}),
+	);
+	// START-33.1
+	expect([
+		[...publication, ...removed].map((result) => result.status),
+		sortedUses(await usageRows()),
+		await db.selectFrom("media").select("id").where("id", "=", a).execute(),
+	]).toEqual([["fulfilled", "fulfilled", "fulfilled", "fulfilled"], sortedUses(entryUses(entry.id, b, ["cover"])), []]);
+	await db.deleteFrom("media_uses").where("source_id", "=", entry.id).execute();
+	const before = [await usageRows(), await recordedMigrations(testDb.db), await usageContent()];
+	const hold = gate();
+	const blocked = db.transaction().execute(async (tx) => {
+		await lockSchemaChanges(tx);
+		await hold.pass();
+	});
+	await Promise.race([hold.reached, blocked]);
+	let error: string | null;
+	try {
+		error = await run("retry").then(
+			() => null,
+			(error) => String(error.message),
+		);
+	} finally {
+		hold.open();
+		await blocked;
+	}
+	// START-33.2
+	expect([error, [await usageRows(), await recordedMigrations(testDb.db), await usageContent()]]).toEqual([
+		expect.stringContaining("다시 실행"),
+		before,
+	]);
+	await run("retry");
+	// START-33.3
+	expect(sortedUses(await usageRows())).toEqual(sortedUses(entryUses(entry.id, b, ["cover"])));
+});

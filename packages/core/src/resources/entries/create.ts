@@ -38,6 +38,6 @@ export async function createEntry(input: z.infer<typeof createInput>, ctx: Write
 	await rejectTakenSlug(ctx, name, { id, locale: input.locale, slug }, "draft");
 	await tablesOf(ctx.db).insertInto(name).values({ id, source_locale: input.locale, folder_id }).execute();
 	await saveCopy(ctx, name, collection, { entry_id: id, locale: input.locale, status: "draft" }, { slug, data });
-	await recountEntryMediaUses(ctx, name, collection, id);
+	await recountEntryMediaUses(ctx, name, [id]);
 	return findEntryIn(ctx, name, { id, locale: input.locale }, "draft");
 }

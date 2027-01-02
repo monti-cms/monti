@@ -6,6 +6,7 @@ import type { FieldSchema, WriteContext } from "../../engine/types";
 import { parseEntryVersion } from "../../entry-version";
 import { collectionOf } from "../_shared/collection";
 import { timestampInput, uuidInput } from "../_shared/input";
+import { recountEntryMediaUses } from "../media/uses";
 import { referencesOf, rejectInactive } from "./active";
 import { saveCopy } from "./copies";
 import { decodeData, everyTarget } from "./decode";
@@ -130,6 +131,7 @@ export async function publishEntry(input: z.infer<typeof publishInput>, ctx: Wri
 		return findEntryIn(ctx, name, { id, locale }, "published");
 	}
 	await saveCopy(ctx, name, collection, key, { slug, data: entry, published_at, stamps, publishedFromRevision: from });
+	await recountEntryMediaUses(ctx, name, [id]);
 	return findEntryIn(ctx, name, { id, locale }, "published");
 }
 
@@ -142,5 +144,6 @@ export async function unpublishEntry(input: z.infer<typeof unpublishInput>, ctx:
 		.where("locale", "=", entry.locale)
 		.where("status", "=", "published")
 		.execute();
+	await recountEntryMediaUses(ctx, entry.collection, [entry.id]);
 	return findEntryIn(ctx, entry.collection, { id: entry.id, locale: entry.locale }, "draft");
 }

@@ -1002,3 +1002,45 @@ it("TRH-DEL-9 휴지통 폴더를 되살리는 동안 전체 영구 삭제가 �
 		alone: undefined,
 	});
 });
+
+it("TRH-RST-12 글을 되살릴 때 삭제한 발행본만 사용하던 미디어의 사용처를 정리한다", async () => {
+	const monti = montiOf();
+	const a = (await createMedia()).id,
+		b = (await createMedia()).id;
+	const changed = async (folder_id?: string) => {
+		const entry = await createEntry({ folder_id, fields: { title: "공개", cover: a } });
+		await monti.entries.publish(reviewedPublication(entry));
+		await monti.entries.update({ id: entry.id, fields: { title: "작업본", cover: b } });
+		return entry.id;
+	};
+	const folder = await createFolder(POSTS);
+	const direct = await changed(),
+		first = await changed(folder.id),
+		second = await changed(folder.id),
+		separate = await changed(folder.id);
+	await trashEarlier(POSTS, separate);
+	const all = [direct, first, second, separate].sort();
+	const uses = async (id: string) => (await monti.media.get({ id })).uses.map((use) => use.source_id).sort();
+	const before = [await uses(a), await uses(b)];
+	await moveToTrash(direct);
+	await moveToTrash(folder.id);
+	// TRH-RST-12.1
+	expect([before, [await uses(a), await uses(b)]]).toEqual([
+		[all, all],
+		[all, all],
+	]);
+	await monti.trash.restore({ id: direct });
+	// TRH-RST-12.2
+	expect([await uses(a), await uses(b), (await monti.entries.get({ id: direct, draft: true })).fields.cover]).toEqual([
+		[first, second, separate].sort(),
+		all,
+		b,
+	]);
+	await monti.trash.restore({ id: folder.id });
+	// TRH-RST-12.3
+	expect([await uses(a), await uses(b), (await entryRow(separate))?.trashed_at instanceof Date]).toEqual([
+		[separate],
+		all,
+		true,
+	]);
+});

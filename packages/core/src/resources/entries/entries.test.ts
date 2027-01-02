@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { type Kysely, sql } from "kysely";
 import { afterEach, beforeEach, expect, it } from "vitest";
 import { createTestDatabase, type TestDatabase } from "../../__test__/database";
+import { createMemoryStorage } from "../../__test__/memory-storage";
 import { reviewedPublication } from "../../__test__/publication";
 import { gate, holdingAfter, overlap, waitForLockWaits } from "../../__test__/race";
 import { between } from "../../__test__/time";
@@ -12,6 +13,7 @@ import { createMonti } from "../../engine/engine";
 import type { MontiConfig, Schema } from "../../engine/types";
 import { compareEntryVersions } from "../../entry-version";
 import { validateDoc } from "../../rich-text/validate-doc";
+import { media } from "../media/media";
 import { applySchemaUpdate, syncSchemaTables } from "../schema/sync-tables";
 import { trash } from "../trash/trash";
 import { entries } from "./entries";
@@ -164,8 +166,8 @@ function montiOf(schema: Schema = SCHEMA) {
 /** `posts` 글의 작업본을 읽는 문장(`entries`가 글을 찾을 때 가장 먼저 실행한다). */
 const DRAFT_READ = /from "posts" as "e" inner join "posts_data" as "d"/;
 const OWNER_READ = /select "id" from "posts".*where "id" =/;
-/** `posts` 글의 모든 언어 작업본을 읽는 문장(언어 조건 없이 끝난다): 미디어 사용처를 다시 셀 때 실행한다. */
-const USES_READ = /from "posts" as "e" inner join "posts_data" as "d".* and "e"\."id" = \$\d+$/;
+/** 모든 사본의 미디어 사용처를 갱신한 직후 커밋 전의 경합을 만든다. */
+const USES_REFRESH = /^select "__monti_recount_entry_media_uses"\(/;
 /** 폴더 트리 안의 `posts` 글을 읽는 문장(폴더의 휴지통 이동이 함께 보낼 글을 모을 때 실행한다). */
 const TREE_ENTRIES_READ = /from "posts" as "item"/;
 /** `posts` 작업본의 슬러그가 비어 있는지 확인하는 문장. */
@@ -2314,10 +2316,10 @@ it("ENT-UPD-21 같은 글의 서로 다른 두 언어를 동시에 수정해도 
 	const entry = await seedEntry({ columns: { cover: null } });
 	await seedCopy(POSTS, entry.id, "en", "draft", { columns: { cover: null } });
 
-	// `ko` 수정이 작업본을 쓰고 모든 언어의 미디어를 읽은 직후(사용처를 쓰기 전) 멈춘 동안 `en` 수정이 시작된다.
+	// `ko` 수정이 미디어 사용처 갱신을 마친 직후(트랜잭션 커밋 전) 멈춘 동안 `en` 수정이 시작된다.
 	const [ko, en] = await overlap(
 		db,
-		(hold) => heldMonti(USES_READ, hold).entries.update({ id: entry.id, fields: { cover: first } }),
+		(hold) => heldMonti(USES_REFRESH, hold).entries.update({ id: entry.id, fields: { cover: first } }),
 		() => montiOf().entries.update({ id: entry.id, locale: "en", fields: { cover: second } }),
 	);
 	const covers = [
@@ -4173,4 +4175,72 @@ it("ENT-SRC-5 원문 언어 변경이 번역 언어 삭제보다 먼저 반영�
 		source_locale: (await entryRow(POSTS, entry.id)).source_locale,
 		en: (await dataRow(POSTS, entry.id, "en", "draft")) !== undefined,
 	}).toEqual({ source_locale: "en", en: true });
+});
+
+it("MED-READ-10 글의 모든 언어 작업본과 발행본이 참조하는 미디어를 함께 사용처로 기록한다", async () => {
+	const a = await seedMedia();
+	const b = await seedMedia();
+	const monti = createMonti(db, { entries, media }, [], {
+		schema: SCHEMA,
+		config: { ...CONFIG, storage: createMemoryStorage() },
+		schemaFile: "unused-schema-file",
+		configFile: "unused-config-file",
+	});
+	const fields = (id: string) => ({
+		title: "원문",
+		cover: id,
+		gallery: [id],
+		layout: { option: "hero", fields: { image: id, photos: [id] } },
+	});
+	const body = (id: string) => ({
+		blocks: [
+			{
+				id: "q1",
+				type: "quote",
+				children: [
+					{ id: "i1", type: "image", attrs: { mediaId: id } },
+					{ id: "g1", type: "gallery", attrs: { mediaIds: [id] } },
+				],
+			},
+		],
+	});
+	const entry = await monti.entries.create({
+		collection: POSTS,
+		locale: "ko",
+		slug: "hello",
+		fields: fields(a),
+		body: body(a),
+	});
+	const en = await monti.entries.addLocale({
+		id: entry.id,
+		locale: "en",
+		slug: "hello-en",
+		fields: { title: "Translation", cover: a },
+	});
+	await monti.entries.publish(reviewedPublication(entry));
+	await monti.entries.publish(reviewedPublication(en));
+	const koDraft = (await monti.entries.update({
+		id: entry.id,
+		locale: "ko",
+		fields: fields(b),
+		body: body(b),
+	})) as Entry;
+	const enDraft = (await monti.entries.update({
+		id: entry.id,
+		locale: "en",
+		fields: { title: "Translation", cover: b },
+	})) as Entry;
+	const uses = async (id: string) =>
+		(await monti.media.get({ id })).uses.sort((left, right) => left.field_path.localeCompare(right.field_path));
+	const expected = (paths: string[]) =>
+		paths.map((field_path) => ({ source_kind: "entry", source_id: entry.id, field_path }));
+	const all = expected(["body", "cover", "gallery", "layout.hero.image", "layout.hero.photos"]);
+	// MED-READ-10.1
+	expect([await uses(a), await uses(b)]).toEqual([all, all]);
+	await monti.entries.publish(reviewedPublication(koDraft));
+	// MED-READ-10.2
+	expect([await uses(a), await uses(b)]).toEqual([expected(["cover"]), all]);
+	await monti.entries.unpublish(reviewedPublication(enDraft));
+	// MED-READ-10.3
+	expect([await uses(a), await uses(b)]).toEqual([[], all]);
 });

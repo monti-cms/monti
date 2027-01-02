@@ -1,9 +1,8 @@
+import { reindexEntryMediaUses } from "../../db/entry-media-uses";
 import type { MediaUsesTable } from "../../db/types";
-import type { CollectionSchema, WriteContext } from "../../engine/types";
+import type { WriteContext } from "../../engine/types";
 import type { Doc } from "../../rich-text/types";
-import { bodyReferences, type References, referencesIn, rejectInactive } from "../entries/active";
-import { decodeData, everyTarget } from "../entries/decode";
-import { copyQuery, storedOf } from "../entries/read";
+import { bodyReferences, type References, rejectInactive } from "../entries/active";
 
 /** `media_uses` 행을 쓰는 글·템플릿·플러그인 항목. */
 interface UseSource {
@@ -74,36 +73,7 @@ export async function replaceMediaUses(
 	await writeUses(ctx, source, usesOf(refs));
 }
 
-/** 컬렉션 `name`의 활성 글 `entryId`가 모든 언어 작업본의 미디어 필드와 본문에서 참조하는 미디어, 경로별로. */
-async function draftUses(ctx: WriteContext, name: string, collection: CollectionSchema, entryId: string) {
-	const rows = await copyQuery(ctx, name, "draft").where("e.id", "=", entryId).execute();
-	const refs: References = new Map();
-	for (const stored of await storedOf(ctx, name, rows)) {
-		const data = decodeData(collection, stored, everyTarget);
-		bodyReferences("body", data.body, referencesIn(collection, data.fields, refs, "media"));
-	}
-	return usesOf(refs);
-}
-
-/**
- * 글의 `media_uses` 행을 그 글의 모든 언어 작업본이 참조하는 존재하는 미디어(휴지통 포함)의 합집합으로 바꾼다. 본문은
- * `"body"`, 최상위 미디어 필드는 `"<key>"`, 조건부 하위 미디어 필드는 `"<key>.<option>.<sub>"` 경로다(`_rels.path`와 같다).
- * 행을 바꾸기 전에 참조하는 미디어 행을 잠가, 겹친 영구 삭제와 서로 기다리다 멈추지 않는다. 그 삭제가 지운 미디어는 잠근
- * 뒤에 남은 행을 읽어 뺀다.
- */
-export async function recountEntryMediaUses(
-	ctx: WriteContext,
-	name: string,
-	collection: CollectionSchema,
-	entryId: string,
-): Promise<void> {
-	const uses = await draftUses(ctx, name, collection, entryId);
-	await lockUsedMedia(ctx, uses);
-	const ids = idsOf(uses);
-	const existing =
-		ids.length === 0
-			? new Set<string>()
-			: new Set((await ctx.db.selectFrom("media").select("id").where("id", "in", ids).execute()).map((r) => r.id));
-	for (const pathIds of uses.values()) for (const id of pathIds) if (!existing.has(id)) pathIds.delete(id);
-	await writeUses(ctx, { source_kind: "entry", source_id: entryId }, uses);
+/** 모든 언어의 작업본·발행본이 참조하는 미디어를 경로별로 합쳐 글들의 사용처를 교체한다. 복원도 한 범위의 글들을 한꺼번에 처리한다. */
+export async function recountEntryMediaUses(ctx: WriteContext, name: string, ids: string[]): Promise<void> {
+	if (ids.length > 0) await reindexEntryMediaUses(ctx.db, name, ids);
 }
