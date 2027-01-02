@@ -804,12 +804,26 @@ async function addCleanupCollection(site: CleanupSite, pause?: () => Promise<voi
 	});
 }
 
-function delayedSchemaCleanup(plugin: Plugin, hold: () => Promise<void>): Plugin {
+/** 실제 커밋 이벤트를 정리 핸들러 앞에서 지연시키고 데이터 변경은 그대로 커밋한다. */
+function delayedCleanup(
+	plugin: Plugin,
+	operation: "schema.update" | "trash.delete",
+	hold: () => Promise<void>,
+): Plugin {
 	async function onEvent(event: MontiEvent, ctx: Parameters<NonNullable<Plugin["onEvent"]>>[1]) {
-		if (event.operation === "schema.update") await hold();
+		if (event.operation === operation) await hold();
 		await plugin.onEvent?.(event, ctx);
 	}
 	return { ...plugin, onEvent };
+}
+
+async function reachedCleanup(monti: Monti, hold: ReturnType<typeof gate>): Promise<void> {
+	await Promise.race([
+		hold.reached,
+		monti.flushEvents().then(() => {
+			throw new Error("지연할 실제 커밋 이벤트가 없었다");
+		}),
+	]);
 }
 
 it("REV-CLN-8 구버전 실행기와 지연된 정리도 실제 남아 있는 컬렉션 이력을 유지한다", async () => {
@@ -820,7 +834,7 @@ it("REV-CLN-8 구버전 실행기와 지연된 정리도 실제 남아 있는 �
 				hold = gate();
 			const errors: unknown[] = [];
 			const plugin = revisions({ onError: (error) => errors.push(error) });
-			const config = cleanupConfig(delayed ? delayedSchemaCleanup(plugin, hold.pass) : plugin);
+			const config = cleanupConfig(delayedCleanup(plugin, delayed ? "schema.update" : "trash.delete", hold.pass));
 			const initial = delayed ? cleanupRetiredSchema : cleanupOldSchema;
 			const old = cleanupEngine(site, site.oldDb, initial, config);
 			try {
@@ -829,22 +843,18 @@ it("REV-CLN-8 구버전 실행기와 지연된 정리도 실제 남아 있는 �
 				const removed = await publishedCleanupEntry(old, delayed ? "retired" : "posts", "removed");
 				await publishedCleanupEntry(old, "posts", "kept");
 				await old.flushEvents();
-				if (delayed) {
-					await old.schema.update(cleanupOldSchema);
-					await Promise.race([
-						hold.reached,
-						old.flushEvents().then(() => {
-							throw new Error("지연할 이벤트가 없었다");
-						}),
-					]);
-				} else await old.trash.move({ id: removed.id });
+				if (delayed) await old.schema.update(cleanupOldSchema);
+				else {
+					await old.trash.move({ id: removed.id });
+					await old.trash.delete({ id: removed.id });
+				}
+				await reachedCleanup(old, hold);
 				await addCleanupCollection(site);
 				const fresh = cleanupEngine(site, site.newDb, cleanupNewSchema, cleanupConfig(revisions(), false));
 				const added = await publishedCleanupEntry(fresh, "notes", "added");
 				await fresh.flushEvents();
 				const before = await allRevisions(site.newDb);
-				if (delayed) hold.open();
-				else await old.trash.delete({ id: removed.id });
+				hold.open();
 				await old.flushEvents();
 				results.push({
 					delayed,
@@ -895,8 +905,10 @@ async function requireCleanupMigration(run: ReturnType<typeof settledCleanupMigr
 async function crossingCleanup(migrationFirst: boolean) {
 	const site = await cleanupSite(),
 		hold = gate(),
+		eventHold = gate(),
 		errors: unknown[] = [];
-	const config = cleanupConfig(revisions({ onError: (error) => errors.push(error) }));
+	const plugin = revisions({ onError: (error) => errors.push(error) });
+	const config = cleanupConfig(migrationFirst ? delayedCleanup(plugin, "trash.delete", eventHold.pass) : plugin);
 	const old = cleanupEngine(site, site.oldDb, cleanupOldSchema, config);
 	let inFlight: ReturnType<typeof settledCleanupMigration> | undefined,
 		sweep = old;
@@ -909,6 +921,9 @@ async function crossingCleanup(migrationFirst: boolean) {
 		const before = (await allRevisions(site.oldDb)).filter((row) => row.entry_id === kept.id);
 		let waited: boolean;
 		if (migrationFirst) {
+			// 영구 삭제 자체는 현재 구조에서 커밋하고, 그 이벤트의 정리만 마이그레이션 중에 시작한다.
+			await old.trash.delete({ id: removed.id });
+			await reachedCleanup(old, eventHold);
 			inFlight = settledCleanupMigration(site, hold.pass);
 			await Promise.race([
 				hold.reached,
@@ -916,7 +931,7 @@ async function crossingCleanup(migrationFirst: boolean) {
 					throw new Error("스키마 적용 문에 도달하지 않았다");
 				}),
 			]);
-			await old.trash.delete({ id: removed.id });
+			eventHold.open();
 			waited = await observesLockWait(site);
 			hold.open();
 			await requireCleanupMigration(inFlight);
@@ -951,6 +966,7 @@ async function crossingCleanup(migrationFirst: boolean) {
 		};
 	} finally {
 		hold.open();
+		eventHold.open();
 		await inFlight;
 		await sweep.flushEvents();
 		await site.close();
@@ -960,16 +976,24 @@ async function crossingCleanup(migrationFirst: boolean) {
 async function uncertainCleanup(
 	mode: "legacy" | "missing-registry" | "mismatch" | "missing-epoch" | "missing-semantic",
 ) {
-	const site = await cleanupSite();
-	const config = cleanupConfig();
+	const site = await cleanupSite(),
+		hold = gate();
+	const config = cleanupConfig(delayedCleanup(revisions(), "trash.delete", hold.pass));
+	const old = cleanupEngine(site, site.oldDb, cleanupOldSchema, config);
 	try {
-		await migrateMonti({ db: site.newDb, schema: cleanupNewSchema, config });
-		const fresh = cleanupEngine(site, site.newDb, cleanupNewSchema, config);
-		const target = await publishedCleanupEntry(fresh, "posts", "removed");
+		await migrateMonti({ db: site.oldDb, schema: cleanupOldSchema, config });
+		const target = await publishedCleanupEntry(old, "posts", "removed");
+		await old.flushEvents();
+		// 이전 엔진에서 정상 구조의 삭제를 커밋한 뒤 정리만 지연시키고 새 컬렉션을 등록한다.
+		await old.trash.move({ id: target.id });
+		await old.trash.delete({ id: target.id });
+		await reachedCleanup(old, hold);
+		await addCleanupCollection(site);
+		const fresh = cleanupEngine(site, site.newDb, cleanupNewSchema, cleanupConfig(revisions(), false));
 		const note = await publishedCleanupEntry(fresh, "notes", "retained");
 		await fresh.flushEvents();
 		const before = (await allRevisions(site.newDb)).filter((row) => row.entry_id === note.id);
-		// 불완전한 저장 상태를 직접 만든다. 다른 컬렉션에는 영구 삭제 이벤트를 실제로 발생시킨다.
+		// 새 컬렉션을 모르는 이전 엔진의 정리가 실행되기 전에 불완전한 저장 상태를 만든다.
 		if (mode === "legacy")
 			await sql`delete from __monti_collection_versions where collection='notes'`.execute(site.newDb);
 		else if (mode === "missing-registry") await sql`drop table __monti_collection_versions cascade`.execute(site.newDb);
@@ -981,12 +1005,12 @@ async function uncertainCleanup(
 				site.newDb,
 			);
 		}
-		const old = cleanupEngine(site, site.oldDb, cleanupOldSchema, cleanupConfig());
-		await old.trash.move({ id: target.id });
-		await old.trash.delete({ id: target.id });
+		hold.open();
 		await old.flushEvents();
 		return { before, after: (await allRevisions(site.newDb)).filter((row) => row.entry_id === note.id) };
 	} finally {
+		hold.open();
+		await old.flushEvents();
 		await site.close();
 	}
 }
