@@ -5,7 +5,7 @@ import type { Entry, Schema } from "../../../data/types.ts";
 import { type FolderListing, listingRows } from "../../../entities/folder/model/shelf.ts";
 import type { FolderMenuActions } from "../../../entities/folder/ui/folder-menus.tsx";
 import { useMessages } from "../../../shared/i18n/i18n.tsx";
-import { MIN_COL_PX } from "../../../shared/lib/column-widths.ts";
+import { DATE_COLUMN_FLOORS, MIN_COL_PX } from "../../../shared/lib/column-widths.ts";
 import { useResizableColumns } from "../../../shared/ui/data-table.tsx";
 import { VirtualTableBody } from "../../../shared/ui/virtual-list.tsx";
 import { type ColumnDef, columnAlign, defaultColumnSize } from "../model/columns.ts";
@@ -60,9 +60,9 @@ export interface ListTableProps {
 }
 
 /** 열의 최소 폭(`minPx`)과, 최소 폭의 합도 안 들어가는 좁은 표에서 지킬 폭(`fitPx`: 상태 · 날짜의 값 전체). 다국어 목록의 상태는 `발행됨 · 원문 바뀜`까지 선다. */
-function columnFloors({ kind }: ColumnDef, isMultilingual: boolean): { minPx: number; fitPx?: number } {
-	if (kind === "status") return isMultilingual ? { minPx: 168, fitPx: 168 } : { minPx: 100, fitPx: 92 };
-	if (kind === "created" || kind === "updated") return { minPx: 92, fitPx: 64 };
+function columnFloors({ kind, fieldType }: ColumnDef, isMultilingual: boolean): { minPx: number; fitPx?: number } {
+	if (kind === "status") return isMultilingual ? { minPx: 168, fitPx: 168 } : { minPx: 112, fitPx: 108 };
+	if (kind === "created" || kind === "updated" || fieldType === "date") return DATE_COLUMN_FLOORS;
 	if (kind === "title") return { minPx: 120 };
 	return { minPx: MIN_COL_PX };
 }

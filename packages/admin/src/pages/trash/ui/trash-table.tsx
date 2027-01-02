@@ -16,6 +16,7 @@ import type { Schema, TrashItem } from "../../../data/types.ts";
 import { collectionIconOf } from "../../../entities/schema/ui/collection-icon.ts";
 import { useMessages } from "../../../shared/i18n/i18n.tsx";
 import type { Messages } from "../../../shared/i18n/ko.ts";
+import { DATE_COLUMN_FLOORS } from "../../../shared/lib/column-widths.ts";
 import { RowContextMenu } from "../../../shared/ui/bulk-context-menu.tsx";
 import {
 	type ActiveFilterChip,
@@ -37,7 +38,7 @@ import {
 const TRASH_RESIZABLE_COLUMNS = [
 	{ id: "name", defaultSize: 460, minPx: 160 },
 	{ id: "kind", defaultSize: 140, minPx: 112 },
-	{ id: "trashed_at", defaultSize: 130, minPx: 96 },
+	{ id: "trashed_at", defaultSize: 130, ...DATE_COLUMN_FLOORS },
 ] as const;
 
 function trashRowIcon(item: TrashItem, schema?: Schema) {

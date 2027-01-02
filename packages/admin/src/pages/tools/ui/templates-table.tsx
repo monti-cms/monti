@@ -17,6 +17,7 @@ import { Ellipsis, FileText } from "lucide-react";
 import type { ReactNode } from "react";
 import type { Schema, Template } from "../../../data/types.ts";
 import { useMessages } from "../../../shared/i18n/i18n.tsx";
+import { DATE_COLUMN_FLOORS } from "../../../shared/lib/column-widths.ts";
 import {
 	type ActiveFilterChip,
 	DataTableActiveFilters,
@@ -29,7 +30,7 @@ import type { SortOrder, TemplateSortKey } from "../model/tools-model.ts";
 const TEMPLATE_COLUMNS = [
 	{ id: "name", defaultSize: 380, minPx: 160 },
 	{ id: "collection", defaultSize: 160, minPx: 112 },
-	{ id: "updated_at", defaultSize: 140, minPx: 100 },
+	{ id: "updated_at", defaultSize: 140, ...DATE_COLUMN_FLOORS },
 ] as const;
 
 interface TemplateRowActions {

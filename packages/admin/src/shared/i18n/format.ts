@@ -2,9 +2,12 @@
 
 const asDate = (value: string | Date): Date => (value instanceof Date ? value : new Date(value));
 
-/** 목록 · 편집의 날짜(`12. 10`). */
-export const shortDate = (date: string | Date, language: string): string =>
-	new Intl.DateTimeFormat(language, { month: "2-digit", day: "2-digit" }).format(asDate(date)).replace(/\.$/, "");
+/** 목록 · 편집의 날짜. 올해는 월·일, 그 밖의 해는 연도까지 지역 시간대로 적는다. */
+export function shortDate(date: string | Date, language: string): string {
+	const value = asDate(date);
+	const year = value.getFullYear() === new Date().getFullYear() ? undefined : "numeric";
+	return new Intl.DateTimeFormat(language, { year, month: "2-digit", day: "2-digit" }).format(value).replace(/\.$/, "");
+}
 
 /** 원문 날짜 필드의 값(`2026. 12. 10. 오후 6:00`): 연도와 시각까지 적는다. */
 export const dateTime = (date: string | Date, language: string): string =>
