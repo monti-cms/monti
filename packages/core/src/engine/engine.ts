@@ -16,7 +16,7 @@ import { uniqueConflictMessage } from "../db/unique-conflicts";
 import { MontiError } from "./errors";
 import { createEvents } from "./events";
 import { isOperation } from "./operation";
-import { withPlugins } from "./plugins";
+import { checkPluginDefinitions, withPlugins } from "./plugins";
 import { specsOf } from "./spec";
 import { createState } from "./state";
 import type {
@@ -67,9 +67,20 @@ export function createMonti<R extends ResourceTree>(
 	plugins: Plugin<NoInfer<R>>[] = [],
 	initial?: MontiState<NoInfer<R>>,
 ): Monti<R> {
+	checkPluginDefinitions(plugins);
+	return assembleMonti(db, resources, withPlugins(resources, plugins), plugins, initial);
+}
+
+/** 프로젝트 사전 검사에서 조립한 리소스 트리를 그대로 실행 엔진에 연결한다. */
+export function assembleMonti<R extends ResourceTree>(
+	db: Kysely<Database>,
+	resources: R,
+	tree: ResourceTree,
+	plugins: Plugin<NoInfer<R>>[],
+	initial?: MontiState<NoInfer<R>>,
+): Monti<R> {
 	const events = createEvents();
 	const state = createState((initial ?? {}) as MontiState);
-	const tree = withPlugins(resources, plugins);
 	const direct = directRunner(db, state, resources, events.emit);
 	const client = buildClient(tree, "", direct, DIRECT_KINDS) as MontiClient<R>;
 	function spec(): OperationSpec[] {

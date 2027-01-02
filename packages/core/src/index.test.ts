@@ -568,23 +568,38 @@ it("START-15 개발 서버를 동시에 두 번 띄워도 컬렉션 테이블 �
 	expect([await tableExists(testDb.db, "posts"), await tableExists(testDb.db, "posts_data")]).toEqual([true, true]);
 });
 
-it("START-16 이름이 같은 플러그인이 둘 이상 있으면 마이그레이션을 시작할 수 없다", async () => {
-	const migrated = prepare([{ name: "albums" }, { name: "albums" }]);
+/** 같은 플러그인을 엔진 직접 조립·코어 조립·명세·DB 준비에 각각 넘긴다. */
+function pluginCalls(plugins: Plugin[], on = db): (() => unknown)[] {
+	const config: MontiConfig = { name: "Monti Blog", plugins };
+	const definitions = plugins.map(({ name, keyServices, migrations }) => ({ name, keyServices, migrations }));
+	return [
+		() => createMonti(on, {}, definitions),
+		() => startMonti({ db: on, schema, config, schemaFile, configFile }),
+		() => specOf(plugins),
+		() => migrateMonti({ db: on, schema, config }),
+	];
+}
 
+async function pluginCodes(plugins: Plugin[], includeEngine = true): Promise<(string | null)[]> {
+	const calls = pluginCalls(plugins).slice(includeEngine ? 0 : 1);
+	const codes: (string | null)[] = [];
+	for (const call of calls) codes.push(await codeOf(Promise.resolve().then(call)));
+	return codes;
+}
+
+it("START-16 이름이 같은 플러그인이 둘 이상 있으면 조립하거나 마이그레이션할 수 없다", async () => {
+	const codes = await pluginCodes([{ name: "albums" }, { name: "albums" }]);
 	// START-16.1
-	await expect(migrated).rejects.toMatchObject({ code: "CONFLICT" });
+	expect(codes).toEqual(Array(4).fill("CONFLICT"));
 	// START-16.2
 	expect(await tableExists(testDb.db, "migrations")).toBe(false);
 });
 
-it("START-17 예약된 출처 이름의 플러그인으로는 마이그레이션을 시작할 수 없다", async () => {
-	const codes: unknown[] = [];
-	for (const name of ["@monti-cms/core", "project"]) {
-		codes.push(await prepare([{ name }]).catch((error: { code: string }) => error.code));
-	}
-
+it("START-17 예약된 출처 이름의 플러그인으로는 조립하거나 마이그레이션할 수 없다", async () => {
+	const codes = [];
+	for (const name of ["@monti-cms/core", "project"]) codes.push(await pluginCodes([{ name }]));
 	// START-17.1
-	expect(codes).toEqual(["BAD_REQUEST", "BAD_REQUEST"]);
+	expect(codes).toEqual([Array(4).fill("BAD_REQUEST"), Array(4).fill("BAD_REQUEST")]);
 	// START-17.2
 	expect(await tableExists(testDb.db, "migrations")).toBe(false);
 });
@@ -713,16 +728,13 @@ it("START-24 언어 목록이 비어 있거나 잘못된 언어 코드가 들어
 
 it("START-25 서비스 식별자가 빈 키 서비스를 등록한 플러그인으로는 시작하거나 마이그레이션할 수 없다", async () => {
 	const check = async () => {};
-
-	const results: { start: string | null; migrate: string | null }[] = [];
+	const results = [];
 	for (const service of ["", "  "]) {
 		const plugins: Plugin[] = [{ name: "mail", keyServices: [{ service, check }] }];
-		results.push({ start: conflictCode(() => start(plugins)), migrate: await codeOf(prepare(plugins)) });
+		results.push(await pluginCodes(plugins));
 	}
-
-	const rejected = { start: "BAD_REQUEST", migrate: "BAD_REQUEST" };
 	// START-25.1
-	expect(results).toEqual([rejected, rejected]);
+	expect(results).toEqual([Array(4).fill("BAD_REQUEST"), Array(4).fill("BAD_REQUEST")]);
 	// START-25.2
 	expect(await tableExists(testDb.db, "migrations")).toBe(false);
 });
@@ -734,11 +746,10 @@ it("START-26 같은 키 서비스를 둘 이상 등록한 플러그인으로는 
 		{ name: "mail", keyServices: [mail] },
 		{ name: "newsletter", keyServices: [mail] },
 	];
-
 	// START-26.1
-	expect([conflictCode(() => start(same)), await codeOf(prepare(same))]).toEqual(["CONFLICT", "CONFLICT"]);
+	expect(await pluginCodes(same)).toEqual(Array(4).fill("CONFLICT"));
 	// START-26.2
-	expect([conflictCode(() => start(across)), await codeOf(prepare(across))]).toEqual(["CONFLICT", "CONFLICT"]);
+	expect(await pluginCodes(across)).toEqual(Array(4).fill("CONFLICT"));
 	// START-26.3
 	expect(await tableExists(testDb.db, "migrations")).toBe(false);
 });
@@ -1222,3 +1233,78 @@ it("START-31 구버전 DB의 사본과 사용자 필드를 손상하지 않고 �
 		collisions.map(({ saved }) => [true, saved]),
 	);
 }, 90000);
+
+it("START-34 시작할 수 없는 작업 경로의 충돌은 DB 준비 전에 거절한다", async () => {
+	const tag = defineWrite({ input: z.object({ name: z.string() }), run: tagRun });
+	const collisions: Plugin[][] = [
+		[{ name: "core-path", operations: { entries: { get: tag } } }],
+		[
+			{ name: "first", operations: { extra: { tag } } },
+			{ name: "second", operations: { extra: { tag } } },
+		],
+		[{ name: "method", operations: { withStoredKey: { tag } } }],
+	];
+	const codes = [];
+	for (const plugins of collisions) codes.push(await pluginCodes(plugins, false));
+	// START-34.1
+	expect(codes).toEqual(collisions.map(() => Array(3).fill("CONFLICT")));
+	// START-34.2
+	expect(await tableExists(testDb.db, "migrations")).toBe(false);
+});
+
+async function rejectedMessage(call: () => unknown): Promise<string | null> {
+	return Promise.resolve()
+		.then(call)
+		.then(
+			() => null,
+			(error: Error) => error.message,
+		);
+}
+
+it("START-35 중복 마이그레이션 단계 이름을 가진 설정은 단계 실행 전에 거절한다", async () => {
+	const existing = await createTestDatabase();
+	const existingDb = existing.db as Kysely<Database>;
+	const initialStep = {
+		name: "same",
+		up: async (tx: MigrationDb) => {
+			await sql`create table step_witness (id int)`.execute(tx);
+		},
+	};
+	const name = "duplicate-steps";
+	try {
+		await migrateMonti({
+			db: existingDb,
+			schema,
+			config: { name: "Monti Blog", plugins: [{ name, migrations: [initialStep] }] },
+		});
+		const before = await recordedMigrations(existing.db);
+		let executed = 0;
+		const step = {
+			name: "same",
+			up: async () => {
+				executed += 1;
+			},
+		};
+		const steps = [step, step];
+		const plugins: Plugin[] = [{ name, migrations: steps }];
+		const messages = [];
+		for (const on of [db, existingDb]) {
+			const calls = [...pluginCalls(plugins, on), () => migrate(on, name, steps)];
+			messages.push(await Promise.all(calls.map(rejectedMessage)));
+		}
+		// START-35.1
+		expect(messages).toEqual([
+			Array(5).fill('마이그레이션 단계 이름 "same"이 중복된다'),
+			Array(5).fill('마이그레이션 단계 이름 "same"이 중복된다'),
+		]);
+		// START-35.2
+		expect([
+			executed,
+			await tableExists(testDb.db, "migrations"),
+			await recordedMigrations(existing.db),
+			await tableExists(existing.db, "step_witness"),
+		]).toEqual([0, false, before, true]);
+	} finally {
+		await existing.drop();
+	}
+});

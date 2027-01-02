@@ -4,9 +4,9 @@
 
 | 함수 / 객체 | 하는 일 | 주요 거절 |
 |---|---|---|
-| `startMonti` | DB를 변경하지 않고 스키마 검사·코어/플러그인 리소스 조립만 수행해 `monti`를 반환한다(`secret`은 `keys` 내부 격리, `sensitive: true` 코어 작업은 `onEvent` 미통지, 서버 전용 `monti.withStoredKey`는 명세와 플러그인 `onEvent`가 받는 `monti`에 없음) | 잘못된 스키마·빈 키 서비스 식별자 `BAD_REQUEST`, 중복 플러그인 경로·`monti` 최상위 메서드 이름(`engine.md`의 `ENG-PLG-2`·`ENG-PLG-3`)·키 서비스 중복 `CONFLICT` |
-| `migrateMonti` | 스키마 검사 → 코어(`"@monti-cms/core"`)·플러그인 내장 마이그레이션 순차 실행 → 개발 서버(`dev: true`)만 현재 DB 스키마의 컬렉션 테이블 동기화(동시 실행 안전) | 잘못된 스키마·예약 출처 플러그인 이름·빈 키 서비스 식별자 `BAD_REQUEST`, 플러그인 이름·키 서비스 중복 `CONFLICT` |
-| `monti.spec()` · `specOf` | DB 연결 유무와 무관하게 코어 전체 및 플러그인 Operation의 이름·종류·민감 여부·입력 JSON Schema 명세를 돌려준다 | 중복 플러그인 경로·`monti` 최상위 메서드 이름 `CONFLICT`(`engine.md`의 `ENG-PLG-2`·`ENG-PLG-3`) |
+| `startMonti` | DB를 변경하지 않고 스키마 검사·코어/플러그인 리소스 조립만 수행해 `monti`를 반환한다(`secret`은 `keys` 내부 격리, `sensitive: true` 코어 작업은 `onEvent` 미통지, 서버 전용 `monti.withStoredKey`는 명세와 플러그인 `onEvent`가 받는 `monti`에 없음) | 잘못된 스키마·예약 출처 플러그인 이름·빈 키 서비스 식별자 `BAD_REQUEST`, 플러그인 이름·작업 경로·엔진 메서드 이름·키 서비스 중복 `CONFLICT`, 중복 마이그레이션 단계 이름 오류 |
+| `migrateMonti` | 스키마 검사 → 코어(`"@monti-cms/core"`)·플러그인 내장 마이그레이션 순차 실행 → 개발 서버(`dev: true`)만 현재 DB 스키마의 컬렉션 테이블 동기화(동시 실행 안전) | 잘못된 스키마·예약 출처 플러그인 이름·빈 키 서비스 식별자 `BAD_REQUEST`, 플러그인 이름·작업 경로·엔진 메서드 이름·키 서비스 중복 `CONFLICT`, 중복 마이그레이션 단계 이름 오류 |
+| `monti.spec()` · `specOf` | DB 연결 유무와 무관하게 코어 전체 및 플러그인 Operation의 이름·종류·민감 여부·입력 JSON Schema 명세를 돌려준다 | 동일한 플러그인 구조 검사 오류 및 입력 JSON Schema 생성 오류(명세 호출에만 해당) |
 | `migrate` · `coreMigrations` | 지정한 출처(`source`)의 마이그레이션 단계를 순서대로 실행해 `migrations` 테이블에 기록하고, 코어 내장 마이그레이션 목록(`coreMigrations`)을 공개한다 | 실패한 단계 롤백, 배열 내 중복 단계 이름 거절 |
 | `snapshotOf` · `planSchemaDiff` | 스키마의 DB 테이블·열 스냅샷을 만들고, 이전 스냅샷과 새 스키마의 차이를 개발 서버 동기화와 동일한 PostgreSQL DDL 문장 목록으로 생성한다 | 잘못된 스키마, 쓸 수 없는 SQL 식별자나 예약된 컬렉션 키가 든 이전 스냅샷 `BAD_REQUEST` |
 
@@ -181,23 +181,23 @@
 </details>
 
 <details>
-<summary><strong><code>START-16</code></strong> 이름이 같은 플러그인이 둘 이상 있으면 마이그레이션을 시작할 수 없다</summary>
+<summary><strong><code>START-16</code></strong> 이름이 같은 플러그인이 둘 이상 있으면 조립하거나 마이그레이션할 수 없다</summary>
 
 - **전제**: 비어 있는 DB와, 같은 `name`을 가진 플러그인 둘이 들어 있는 설정이 있다
-- **행동**: `migrateMonti({ db, schema, config })`를 실행한다
+- **행동**: 해당 설정의 플러그인으로 `createMonti`, `startMonti`, `specOf`, `migrateMonti`를 각각 실행한다
 - **결과**:
-  - `START-16.1` `CONFLICT` 오류를 던진다
+  - `START-16.1` 네 호출 모두 `CONFLICT` 오류를 던진다
   - `START-16.2` DB에 `migrations` 테이블이 만들어지지 않는다
 
 </details>
 
 <details>
-<summary><strong><code>START-17</code></strong> 예약된 출처 이름의 플러그인으로는 마이그레이션을 시작할 수 없다</summary>
+<summary><strong><code>START-17</code></strong> 예약된 출처 이름의 플러그인으로는 조립하거나 마이그레이션할 수 없다</summary>
 
 - **전제**: 비어 있는 DB와, 이름이 `"@monti-cms/core"`인 플러그인이 들어 있는 설정, 이름이 `"project"`인 플러그인이 들어 있는 설정이 각각 있다
-- **행동**: 각 설정으로 `migrateMonti({ db, schema, config })`를 실행한다
+- **행동**: 각 예약 이름 설정의 플러그인으로 `createMonti`, `startMonti`, `specOf`, `migrateMonti`를 각각 실행한다
 - **결과**:
-  - `START-17.1` 두 호출 모두 `BAD_REQUEST` 오류를 던진다
+  - `START-17.1` 각 설정의 네 호출 모두 `BAD_REQUEST` 오류를 던진다
   - `START-17.2` DB에 `migrations` 테이블이 만들어지지 않는다
 
 </details>
@@ -249,9 +249,9 @@
 <summary><strong><code>START-25</code></strong> 서비스 식별자가 빈 키 서비스를 등록한 플러그인으로는 시작하거나 마이그레이션할 수 없다</summary>
 
 - **전제**: 비어 있는 DB와, `service`가 빈 문자열이거나 공백뿐인 `keyServices`를 가진 플러그인이 있다
-- **행동**: 그 플러그인으로 `startMonti` 또는 `migrateMonti`를 실행한다
+- **행동**: 그 플러그인으로 `createMonti`, `startMonti`, `specOf`, `migrateMonti`를 각각 실행한다
 - **결과**:
-  - `START-25.1` `startMonti`와 `migrateMonti` 호출 모두 `BAD_REQUEST` 오류를 던진다
+  - `START-25.1` 네 호출 모두 `BAD_REQUEST` 오류를 던진다
   - `START-25.2` DB에 `migrations` 테이블이 만들어지지 않는다
 
 </details>
@@ -260,10 +260,10 @@
 <summary><strong><code>START-26</code></strong> 같은 키 서비스를 둘 이상 등록한 플러그인으로는 시작하거나 마이그레이션할 수 없다</summary>
 
 - **전제**: 비어 있는 DB와, `service`가 같은 `keyServices` 둘이 한 플러그인 안에, 또는 서로 다른 두 플러그인에 있다
-- **행동**: 그 플러그인들로 `startMonti` 또는 `migrateMonti`를 실행한다
+- **행동**: 그 플러그인들로 `createMonti`, `startMonti`, `specOf`, `migrateMonti`를 각각 실행한다
 - **결과**:
-  - `START-26.1` 한 플러그인 안에서 겹치면 `startMonti`와 `migrateMonti` 호출 모두 `CONFLICT` 오류를 던진다
-  - `START-26.2` 서로 다른 플러그인 사이에서 겹쳐도 `startMonti`와 `migrateMonti` 호출 모두 `CONFLICT` 오류를 던진다
+  - `START-26.1` 한 플러그인 안에서 겹치면 네 호출 모두 `CONFLICT` 오류를 던진다
+  - `START-26.2` 서로 다른 플러그인 사이에서 겹쳐도 네 호출 모두 `CONFLICT` 오류를 던진다
   - `START-26.3` DB에 `migrations` 테이블이 만들어지지 않는다
 
 </details>
@@ -333,5 +333,27 @@
   - `START-31.5` 두 번째 동기화는 사본 버전과 저장 의미·세대를 변경하지 않는다.
   - `START-31.6` 새 DB에서 정상 사본 조회·쓰기가 성공한다.
   - `START-31.7` 예약 이름 충돌 DB는 기존 객체·사용자 데이터를 변경하지 않고 오류를 던진다.
+
+</details>
+
+<details>
+<summary><strong><code>START-34</code></strong> 시작할 수 없는 작업 경로의 충돌은 DB 준비 전에 거절한다</summary>
+
+- **전제**: 비어 있는 DB, 코어 작업과 같은 경로, 서로 다른 플러그인의 같은 작업 경로, 엔진 메서드와 같은 리소스 이름을 가진 플러그인 설정이 각각 있다
+- **행동**: 각 설정으로 `startMonti`, `specOf`, `migrateMonti`를 실행한다
+- **결과**:
+  - `START-34.1` 세 종류의 충돌에 대해 세 호출 모두 `CONFLICT` 오류를 던진다
+  - `START-34.2` DB에 `migrations` 테이블이 만들어지지 않는다
+
+</details>
+
+<details>
+<summary><strong><code>START-35</code></strong> 중복 마이그레이션 단계 이름을 가진 설정은 단계 실행 전에 거절한다</summary>
+
+- **전제**: 한 플러그인 안에 같은 이름의 마이그레이션 단계 둘이 있다. 비어 있는 DB와 이미 그 이름의 단계가 적용된 DB가 각각 있다
+- **행동**: 이 설정으로 `createMonti`, `startMonti`, `specOf`, `migrateMonti`를 호출하고 같은 단계 목록으로 공개 `migrate`도 호출한다
+- **결과**:
+  - `START-35.1` 모든 호출은 적용 이력 유무와 관계없이 중복 단계 이름을 알리는 같은 오류로 거절된다
+  - `START-35.2` 단계가 하나도 실행되지 않고 빈 DB에 `migrations` 테이블이 없으며 기존 DB의 적용 이력과 테이블은 그대로이다
 
 </details>
