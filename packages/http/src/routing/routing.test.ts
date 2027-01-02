@@ -348,12 +348,14 @@ it("HTTP-RUT-18 쓰기 요청에 `dryRun` 외의 쿼리 키가 하나라도 붙�
 
 it("HTTP-RUT-19 본문이 비어 있지 않을 때 `Content-Type`이 `application/json`이 아니면 거절한다(`400`)", async () => {
 	const text = '{"name":"a"}';
-	const plain = parse(core, "POST", "/api/templates", { body: text, type: "text/plain" });
-	const untyped = parse(core, "POST", "/api/templates", { body: new TextEncoder().encode(text) });
 	// HTTP-RUT-19.1
-	await expect(plain).rejects.toMatchObject(BAD_REQUEST);
+	await expect(parse(core, "POST", "/api/templates", { body: text, type: "text/plain" })).rejects.toMatchObject(
+		BAD_REQUEST,
+	);
 	// HTTP-RUT-19.2
-	await expect(untyped).rejects.toMatchObject(BAD_REQUEST);
+	await expect(parse(core, "POST", "/api/templates", { body: new TextEncoder().encode(text) })).rejects.toMatchObject(
+		BAD_REQUEST,
+	);
 });
 
 it("HTTP-RUT-20 깨진 JSON 본문이나 객체가 아닌 최상위 JSON 본문은 거절한다(`400`)", async () => {
@@ -397,11 +399,12 @@ it("HTTP-RUT-22 점(`.`) 중첩 쿼리의 위험한 프로토타입 키와 키 �
 });
 
 it("HTTP-RUT-23 허용 크기(1 MiB)를 넘는 요청 본문은 끝까지 읽지 않고 거절하고, 정확히 1 MiB인 JSON 본문은 조립한다", async () => {
-	const tooLarge = parse(core, "POST", "/api/templates", { body: unendingStream(), type: "application/json" });
+	// HTTP-RUT-23.1
+	await expect(
+		parse(core, "POST", "/api/templates", { body: unendingStream(), type: "application/json" }),
+	).rejects.toMatchObject({ code: "PAYLOAD_TOO_LARGE" });
 	const name = "a".repeat(MIB - JSON.stringify({ name: "" }).length);
 	const exact = await parse(core, "POST", "/api/templates", json({ name }));
-	// HTTP-RUT-23.1
-	await expect(tooLarge).rejects.toMatchObject({ code: "PAYLOAD_TOO_LARGE" });
 	// HTTP-RUT-23.2
 	expect(exact.input).toEqual({ name });
 });
