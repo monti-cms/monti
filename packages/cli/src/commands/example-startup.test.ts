@@ -1,4 +1,5 @@
 import { spawn } from "node:child_process";
+import { randomUUID } from "node:crypto";
 import { cp, mkdtemp, rm, symlink } from "node:fs/promises";
 import { createRequire } from "node:module";
 import { createServer } from "node:net";
@@ -6,6 +7,7 @@ import { userInfo } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { sql } from "kysely";
+import pg from "pg";
 import { expect, it } from "vitest";
 import { createTestDatabase } from "../__test__/database";
 
@@ -84,56 +86,105 @@ async function closedPort(): Promise<number> {
 	return address.port;
 }
 
+/** 비밀번호 인증이 설정된 실제 PostgreSQL인지 확인한다. trust 서버의 잘못된 비밀번호는 실패 사례가 아니다. */
+async function requirePasswordRejection(url: URL): Promise<void> {
+	const client = new pg.Client({ connectionString: url.href });
+	try {
+		await client.connect();
+	} catch (error) {
+		if ((error as { code?: string }).code === "28P01") return;
+		throw new Error("CLI-EX-1에는 비밀번호 인증을 사용하는 로컬 테스트 PostgreSQL이 필요하다");
+	} finally {
+		await client.end();
+	}
+	throw new Error("CLI-EX-1에는 비밀번호 인증을 사용하는 로컬 테스트 PostgreSQL이 필요하다");
+}
+
 it("CLI-EX-1 개발 DB를 준비하지 못하면 실행 방법을 알려 주고 시작하지 않는다", async () => {
 	const testDb = await createTestDatabase();
 	const dir = await mkdtemp(path.join(path.dirname(example), ".startup-test-"));
+	const rolePrefix = `monti_example_${randomUUID().replaceAll("-", "").slice(0, 12)}`;
+	const safeRole = `${rolePrefix}_login`;
+	const unsafeRole = `${rolePrefix};echo injected`;
+	const deniedRole = `${rolePrefix}_denied`;
+	const roles: string[] = [];
+	const password = `fixture-${randomUUID()}`;
+	const wrongPassword = `wrong-${randomUUID()}`;
 	try {
 		await copyExample(dir);
 		const base = new URL(testDb.url);
 		base.hostname ||= "localhost";
 		base.username ||= userInfo().username;
-		base.password ||= "fake-example-password";
+		base.search = "";
+		if (!["localhost", "127.0.0.1", "[::1]"].includes(base.hostname))
+			throw new Error("CLI-EX-1에는 로컬 테스트 PostgreSQL이 필요하다");
 		const existing = await sql<{ datname: string }>`select datname from pg_database`.execute(testDb.db);
 		const knownName = ["monti_blog_dev", "monti_blog"].find(
 			(name) => !existing.rows.some(({ datname }) => datname === name),
 		);
 		if (!knownName) throw new Error("테스트용 PostgreSQL에 예제 기본 DB가 하나 이상 없어야 한다");
-		const known = new URL(base);
-		known.pathname = `/${knownName}`;
-		const unknown = new URL(base);
-		unknown.pathname += "_missing";
-		const refused = new URL(base);
+		for (const name of [safeRole, unsafeRole]) {
+			await sql`create role ${sql.id(name)} login password ${sql.lit(password)}`.execute(testDb.db);
+			roles.push(name);
+		}
+		await sql`create role ${sql.id(deniedRole)} nologin password ${sql.lit(password)}`.execute(testDb.db);
+		roles.push(deniedRole);
+		function address(user = safeRole, dbName = testDb.name) {
+			const url = new URL(base);
+			url.username = user;
+			url.password = password;
+			url.pathname = `/${dbName}`;
+			return url;
+		}
+		const known = address(safeRole, knownName);
+		const unsafe = address(unsafeRole, knownName);
+		const unknown = address(safeRole, `${testDb.name}_missing`);
+		const refused = address();
 		refused.hostname = "127.0.0.1";
 		refused.port = String(await closedPort());
+		const denied = address(deniedRole);
+		const wrong = address();
+		wrong.password = wrongPassword;
+		await requirePasswordRejection(wrong);
 		const secret = "test-monti-secret-not-for-display";
 		const results = [];
-		for (const url of [known, unknown, refused]) results.push(await failedDev(dir, url.href, secret));
+		for (const url of [known.href, unsafe.href, unknown.href, refused.href, denied.href, wrong.href, ""]) {
+			results.push(await failedDev(dir, url, secret));
+		}
 		const diagnostics = results.map(({ stderr }) => stderr.split("\n").filter((line) => line.startsWith("Monti: ")));
+		const host = known.hostname === "[::1]" ? "::1" : known.hostname;
 		// CLI-EX-1.1
 		expect(results.map(({ code, timedOut }) => ({ code, timedOut }))).toEqual(
-			Array(3).fill({ code: 1, timedOut: false }),
+			Array(7).fill({ code: 1, timedOut: false }),
 		);
 		// CLI-EX-1.2
 		expect(diagnostics).toEqual([
 			[
-				`Monti: DB가 없다. createdb -h ${known.hostname}${known.port ? ` -p ${known.port}` : ""} ${knownName} 또는 DATABASE_URL을 확인한다.`,
+				`Monti: DB가 없다. createdb -h ${host}${known.port ? ` -p ${known.port}` : ""} -U ${safeRole} ${knownName} 또는 DATABASE_URL을 확인한다.`,
 			],
 			["Monti: DB가 없다. PostgreSQL에서 사용할 DB를 만들거나 DATABASE_URL을 확인한다."],
+			["Monti: DB가 없다. PostgreSQL에서 사용할 DB를 만들거나 DATABASE_URL을 확인한다."],
 			["Monti: DB에 연결하지 못했다. PostgreSQL 서버가 실행 중인지와 DATABASE_URL을 확인한다."],
+			["Monti: PostgreSQL에 로그인할 수 없다. 역할과 DATABASE_URL을 확인한다."],
+			["Monti: PostgreSQL 인증에 실패했다. 사용자·비밀번호와 DATABASE_URL을 확인한다."],
+			["Monti: DATABASE_URL이 없다. .env.local에 PostgreSQL 주소를 적는다."],
 		]);
 		// CLI-EX-1.3
 		expect(
 			results.some(({ stderr, stdout }) =>
 				[stderr, stdout].some(
 					(text) =>
-						text.includes(base.password) ||
-						text.includes(secret) ||
+						[password, wrongPassword, secret, unsafeRole, unsafe.username].some((value) => text.includes(value)) ||
 						/An error occurred while loading instrumentation hook|\n\s+at /.test(text),
 				),
 			),
 		).toBe(false);
 	} finally {
-		await rm(dir, { recursive: true, force: true });
-		await testDb.drop();
+		try {
+			for (const role of roles.reverse()) await sql`drop role ${sql.id(role)}`.execute(testDb.db);
+		} finally {
+			await rm(dir, { recursive: true, force: true });
+			await testDb.drop();
+		}
 	}
-}, 200_000);
+}, 450_000);

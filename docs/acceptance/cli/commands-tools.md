@@ -5,12 +5,12 @@
 | 명령 / 파일 | 하는 일 | 주요 거절 |
 |---|---|---|
 | `monti migrate generate` | DB 연결 없이 스냅샷과 스키마 차이로 SQL 파일을 생성하고, `--dry-run` 시 `{ sql }` JSON을, 변경 없음 시 `stdout` `null`과 `stderr` 안내를 출력한다 | 잘못된 스키마 시 실행 오류(`1`) |
-| `monti migrate up` · `status` | `up`은 대상 DB 정보(비밀번호 제외)를 `stderr`에 출력한 뒤 미적용 SQL을 적용(`--dry-run`은 빈 DB에도 무변경), `status`는 `migrations` 테이블 생성 없이 상태 JSON을 출력하며 `migrate --help`는 전체 도움말을 출력한다 | 개발 설정 `up`·SQL 오류 시 `1`, `up`의 최초 DB 연결 실패 시 확인 안내와 `1` |
+| `monti migrate up` · `status` | `up`은 대상 DB 정보(비밀번호 제외)를 `stderr`에 출력한 뒤 미적용 SQL을 적용(`--dry-run`은 빈 DB에도 무변경), `status`는 `migrations` 테이블 생성 없이 상태 JSON을 출력하며 `migrate --help`는 전체 도움말을 출력한다 | 개발 설정 `up`·SQL 오류 시 `1` |
 | `monti clean-files` | 만료된 임시 파일을 저장소와 DB에서 제거하고 `stdout`에 `null`을 출력한다 | `storage` 미설정·일부 삭제 실패 시 `1`, `--dry-run` 시 `2` |
 | `monti prepare` | DB 연결 없이 `monti.config.ts`의 플러그인에서 `./admin`·`./admin.css`를 판별해 `.monti/admin-plugins.ts`·`.monti/admin.css`를 생성하고 결과 JSON을 출력한다 | 프로젝트 밖 `--out`·설정 파일 누락 시 `1`, `--dry-run`·값 없는 `--out`·남는 인자 시 `2` |
 | `bin.mjs` | 실제 프로세스 진입점에서 `.env.local`·`.env` 값을 `process.env`에 채우고 단일 `jiti` 로더와 표준 입력(`--input -`) 파이프를 연결해 명령을 실행한다 | 오류 시 `process.exitCode` 반영 |
 
-> **공통 계약**: 어떤 명령이든 오류 출력(`stderr`)에는 `DATABASE_URL`의 연결 비밀번호와 `MONTI_SECRET` 원문이 나오지 않는다(`CLI-TLS-17`).
+> **공통 계약**: 어떤 명령이든 오류 출력(`stderr`)에는 `DATABASE_URL`의 연결 비밀번호와 `MONTI_SECRET` 원문이 나오지 않는다(`CLI-TLS-17`). DB에 연결하는 명령은 최초 연결에서 DB가 없거나 연결이 거절되면 안전한 확인 안내와 `1`로 끝난다(`CLI-TLS-21`).
 
 ---
 
@@ -158,10 +158,10 @@
 </details>
 
 <details>
-<summary><strong><code>CLI-TLS-21</code></strong> DB에 연결하지 못하면 마이그레이션 전에 무엇을 확인할지 알려 준다</summary>
+<summary><strong><code>CLI-TLS-21</code></strong> DB에 연결하지 못하면 명령 실행 전에 무엇을 확인할지 알려 준다</summary>
 
-- **전제**: 운영 설정 프로젝트의 `DATABASE_URL`에 아직 없는 DB 또는 연결을 거절하는 PostgreSQL 주소가 들어 있다. 접속 비밀번호와 `MONTI_SECRET`도 설정되어 있다.
-- **행동**: 각 경우에 `monti migrate up`을 실행한다.
+- **전제**: 운영 설정 및 저장소 어댑터를 갖춘 프로젝트의 `DATABASE_URL`에 아직 없는 DB 또는 연결을 거절하는 PostgreSQL 주소가 들어 있다. 접속 비밀번호와 `MONTI_SECRET`도 설정되어 있다.
+- **행동**: 각 경우에 DB 연결이 필요한 `monti migrate up`, `monti migrate status`, `monti entries list`, `monti clean-files`를 독립 실행한다.
 - **결과**:
   - `CLI-TLS-21.1` 종료 코드는 `1`이며 `stdout`은 비어 있다.
   - `CLI-TLS-21.2` `stderr`는 DB 생성 또는 PostgreSQL 서버 확인과 `DATABASE_URL` 확인 안내를 한 줄로 출력한다.

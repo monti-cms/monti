@@ -5,7 +5,7 @@ import { loadEnv } from "../boot/env";
 import { generateMigration } from "../migrate/files";
 import { getMigrationStatus, runMigrations } from "../migrate/runner";
 import { type ParsedArgs, rejectUnusedArgs } from "../parse/args";
-import { CliError, CliUsageError } from "../parse/error";
+import { CliUsageError } from "../parse/error";
 import { writeJson } from "./output";
 import { loadProject, migrationsDir } from "./project";
 import type { CliIo, Command } from "./types";
@@ -49,26 +49,12 @@ async function up(parsed: ParsedArgs, io: CliIo): Promise<void> {
 	const project = await loadProject(parsed, io);
 	const dir = migrationsDir(parsed, io);
 	const applied = await withDb(env, async (db) => {
-		io.stderr(`대상 DB: ${await migrationTarget(db)}\n`);
+		io.stderr(`대상 DB: ${await describeConnection(db)}\n`);
 		const applied = await runMigrations({ db, project, dir, dryRun: parsed.dryRun });
 		if (!parsed.dryRun) await warnMissingRegistrations(db, Object.keys(project.schema.collections), io);
 		return applied;
 	});
 	writeJson(io, applied);
-}
-
-/** 마이그레이션의 첫 DB 연결 실패만 실행 전 준비 안내로 바꾼다. 이후 SQL 오류는 그대로 둔다. */
-async function migrationTarget(db: Kysely<Database>): Promise<string> {
-	try {
-		return await describeConnection(db);
-	} catch (error) {
-		const { code } = Object(error) as { code?: unknown };
-		if (code === "3D000")
-			throw new CliError(1, "DB가 없다. PostgreSQL에서 사용할 DB를 만들거나 DATABASE_URL을 확인한다.");
-		if (code === "ECONNREFUSED")
-			throw new CliError(1, "DB에 연결하지 못했다. PostgreSQL 서버가 실행 중인지와 DATABASE_URL을 확인한다.");
-		throw error;
-	}
 }
 
 /** 실제 적용은 이미 끝났으므로 확인 실패를 적용 오류로 바꾸지 않는다. */

@@ -29,12 +29,27 @@ export async function withDb<T>(env: Env, run: (db: Kysely<Database>) => Promise
 	const pool = new pg.Pool({ connectionString: url });
 	const db = new Kysely<Database>({ dialect: new PostgresDialect({ pool }) });
 	try {
+		await connectPool(pool);
 		return await run(db);
 	} finally {
 		await db.destroy();
-		// Kysely는 한 번도 쿼리하지 않은 인스턴스의 풀을 닫지 않는다. 그대로 두면 끝난 뒤의 쿼리가 아무도 닫지 않는 새 연결을
-		// 열므로, 그때는 풀을 직접 닫는다.
+		// Kysely는 한 번도 쿼리하지 않은 인스턴스의 풀을 닫지 않는다. 먼저 확보했던 연결과 초기 연결 실패도 같은 경로로 정리한다.
 		if (!pool.ending) await pool.end();
+	}
+}
+
+/** 처음 연결할 때만 DB 준비 오류를 실행 전 안내로 바꾼다. 콜백에서 발생한 SQL·외부 연결 오류는 그대로 전달한다. */
+async function connectPool(pool: pg.Pool): Promise<void> {
+	try {
+		const connection = await pool.connect();
+		connection.release();
+	} catch (error) {
+		const { code } = Object(error) as { code?: unknown };
+		if (code === "3D000")
+			throw new CliError(1, "DB가 없다. PostgreSQL에서 사용할 DB를 만들거나 DATABASE_URL을 확인한다.");
+		if (code === "ECONNREFUSED")
+			throw new CliError(1, "DB에 연결하지 못했다. PostgreSQL 서버가 실행 중인지와 DATABASE_URL을 확인한다.");
+		throw error;
 	}
 }
 
