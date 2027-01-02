@@ -53,7 +53,6 @@ function toolOf(call: Call, schema: JSONSchema7, description?: string): Tool {
 		try {
 			return jsonSafe(await call(input));
 		} catch (error) {
-			if (options?.abortSignal?.aborted) throw options.abortSignal.reason;
 			if (error instanceof MontiError) throw error;
 			throw new Error("작업을 실행하는 중 오류가 발생했습니다");
 		}

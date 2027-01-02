@@ -148,7 +148,7 @@ export function startAi(options: StartAiOptions): Promise<MontiAi>;
   - `ai.run({ conversationId, approvals })`: 실행 전에 대기 중인 `approvalId`를 직접 검사해 없는·중복·누락된 `approvalId`나 빈 배열은 `BAD_REQUEST`, 이미 응답된 `approvalId`는 `CONFLICT`로 거절한다. 검증을 통과하면 **도구 실행 전에 먼저 승인 결정을 `ai.messages`에 저장**해 스트림이 중간에 끊겨도 같은 `approvalId`가 두 번 실행되지 않게 한다. 이후 `convertToModelMessages`로 `streamText`를 재개해 승인된 도구를 순서대로 실행하고, `onEnd`에서 갱신된 `UIMessage` 행을 upsert한다.
   - 글 발행·취소의 승인에는 최초 조회한 `expected_version`·`expected_published_version`(미발행은 `null`)을 그대로 저장해 전달한다. 이전 날짜 기반 비교 키나 누락된 버전을 새 값으로 자동 치환하지 않으며 승인 실행 오류로 남긴다.
   - 대기 중(`approval-requested`)이거나 중단된(`approval-responded`, 결과 없음) 도구 파트가 남아 있는 대화에 새 `message`를 보내면, 미응답 파트와 거절 후 중단된 파트는 `output-denied`로, 승인 후 중단된 파트는 `output-error`로 확정 저장한 뒤 새 `user` 메시지를 붙여 모델에 넘긴다.
-  - 단일 서버 프로세스 기준 프로세스 내 활성 대화 집합으로 같은 대화의 동시 `run` 및 실행 중 `conversations.delete`를 모두 `CONFLICT`로 거절하고, 종료·오류·`AbortSignal`·스트림 취소 시 `finally`에서 해제한다.
+  - 단일 서버 프로세스 기준 프로세스 내 활성 대화 집합으로 같은 대화의 동시 `run` 및 실행 중 `conversations.delete`를 모두 `CONFLICT`로 거절한다. 응답 중단(`AbortSignal` 또는 읽개 취소)은 스트림 및 후속 모델·도구 실행만 즉시 멈춘다. 이미 시작한 승인 도구는 실제 작업이 끝날 때까지 기다리고, 성공 결과 또는 안전하게 처리한 실제 오류를 대응하는 저장 메시지에 반영한다. 실제 결과 저장이 끝난 뒤 대화 잠금을 해제한다. 아직 시작하지 않은 도구는 기존 중단 규칙을 따른다.
 - **임시 대화 (`messages`, 에디터 버블 등)**:
   - `conversationId` 없이 `UIMessage[]`를 넘기면 DB에 저장하지 않고 서버 CMS 도구 없이 `ReadableStream<UIMessageChunk>`를 돌려준다.
 
