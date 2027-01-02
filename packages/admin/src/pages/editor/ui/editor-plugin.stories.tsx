@@ -5,7 +5,7 @@ import type { Meta, StoryObj } from "@storybook/react-vite";
 import { FileCode2, History } from "lucide-react";
 import { useState } from "react";
 import { expect, screen, userEvent, waitFor, within } from "storybook/test";
-import type { Entry } from "../../../data/types.ts";
+import type { Block, Entry } from "../../../data/types.ts";
 import {
 	type AdminEntryCreatedEvent,
 	type AdminPlugin,
@@ -17,8 +17,21 @@ import { PluginsProvider } from "../../../entities/plugin/ui/plugins-provider.ts
 import { fixtureVersions } from "../../../fixtures/builders.ts";
 import { prefersReducedMotion, withMotion } from "../../../fixtures/motion.ts";
 import type { AdminClient } from "../../../shared/api/client.ts";
-import { BASE_TIME, ENTRY_ID, PUBLISHED_ID, seedFixtures } from "./story-fixtures.ts";
-import { EditorHarness, findBody, isSaved, line, press, pressSave, putCaret } from "./story-harness.tsx";
+import { tiptapToDoc } from "../model/doc-adapter.ts";
+import type { TiptapDoc } from "../model/tiptap-json.ts";
+import { BASE_TIME, COVER_ID, DRAFT_ID, ENTRY_ID, PUBLISHED_ID, seedFixtures } from "./story-fixtures.ts";
+import {
+	EditorHarness,
+	editorOf,
+	findBody,
+	focusReturns,
+	isSaved,
+	line,
+	press,
+	pressSave,
+	putCaret,
+	text,
+} from "./story-harness.tsx";
 
 const meta: Meta<typeof EditorHarness> = {
 	title: "Tests/Editor/Plugin",
@@ -591,5 +604,130 @@ export const LeavingIsToldAfterFirstSave: Story = {
 			["created", name],
 			["ended", name],
 		]);
+	},
+};
+
+const placementBody: Block[] = [
+	line("code", "const value = 42;", "codeBlock", { language: "javascript" }),
+	{ id: "image", type: "image", attrs: { mediaId: COVER_ID, alt: "원래 이미지" } },
+	{ id: "text", type: "paragraph", content: [text("abcdef"), { type: "footnoteRef", id: "note" }] },
+	{ id: "blank", type: "paragraph", content: [] },
+	line("note", "원래 각주", "footnote"),
+];
+const placementInsert: Block[] = [
+	{ id: "code", type: "paragraph", content: [text("추가 문장"), { type: "footnoteRef", id: "note" }] },
+	line("image", ADDRESS),
+	line("note", "추가 각주", "footnote"),
+];
+const placementPlugin = defineAdminPlugin({
+	name: "placement",
+	statusBar: [
+		{
+			id: "main",
+			label: "본문 삽입",
+			Popup: ({ api }) => <Button onClick={() => api.insertBodyBlocks(placementInsert)}>본문 넣기</Button>,
+		},
+	],
+});
+
+const blockText = (block: Block) =>
+	block.content?.flatMap((inline) => (inline.type === "text" ? [inline.text] : [])).join("");
+
+export const PluginInsertionKeepsBlocks: Story = {
+	name: "ADM-EDT-75 플러그인 본문 삽입은 기존 블록을 쪼개거나 지우지 않고 공용 삽입 위치를 따른다",
+	render: editor([placementPlugin], DRAFT_ID, () =>
+		seedFixtures((fixtures) => {
+			const entry = fixtures.entries.find(({ id }) => id === DRAFT_ID);
+			if (entry) entry.body = { blocks: placementBody };
+		}),
+	),
+	play: async ({ canvasElement }) => {
+		const body = await findBody(canvasElement);
+		const instance = editorOf(body);
+		const original = instance.state.doc;
+		const source = tiptapToDoc(instance.state.doc.toJSON() as TiptapDoc).blocks;
+		const originalIds = new Set(source.map(({ id }) => id));
+		const snapshot = () => {
+			const blocks = tiptapToDoc(instance.state.doc.toJSON() as TiptapDoc).blocks;
+			const added = blocks.filter(({ id }) => !originalIds.has(id));
+			const first = added.find((block) => blockText(block) === "추가 문장");
+			const address = added.find((block) => blockText(block)?.startsWith(ADDRESS));
+			const note = added.find((block) => block.type === "footnote" && blockText(block) === "추가 각주");
+			const rawIds: string[] = [];
+			instance.state.doc.descendants((node) => {
+				if (typeof node.attrs.blockId === "string") rawIds.push(node.attrs.blockId);
+			});
+			return {
+				kept: blocks.filter(({ id }) => originalIds.has(id)),
+				order: blocks
+					.filter(({ type }) => type !== "footnote")
+					.map(({ id }) => (id === first?.id ? "added-first" : id === address?.id ? "added-address" : id)),
+				fresh:
+					added.length === 3 &&
+					rawIds.length === new Set(rawIds).size &&
+					first?.content?.some((inline) => inline.type === "footnoteRef" && inline.id === note?.id) === true,
+				address: address && blockText(address),
+			};
+		};
+		const at = (id: string) => {
+			let pos = -1;
+			instance.state.doc.descendants((node, offset) => {
+				if (node.attrs.blockId === id) pos = offset;
+			});
+			if (pos < 0) throw new Error("블록을 찾지 못했다");
+			return pos;
+		};
+		const insert = async () => {
+			if (!screen.queryByRole("button", { name: "본문 넣기" })) await openPopup("본문 삽입");
+			await press("본문 넣기");
+			await focusReturns(body);
+			return snapshot();
+		};
+		const restored: boolean[] = [];
+		const undo = () => {
+			instance.commands.undo();
+			restored.push(instance.state.doc.eq(original));
+		};
+		const code = [];
+		for (const offset of [0, 6, "const value = 42;".length]) {
+			instance.commands.setTextSelection(at("code") + 1 + offset);
+			code.push(await insert());
+			undo();
+		}
+		instance.commands.setNodeSelection(at("image"));
+		const image = await insert();
+		undo();
+		const paragraph = at("text") + 1;
+		instance.commands.setTextSelection({ from: paragraph + 2, to: paragraph + 4 });
+		const range = await insert();
+		undo();
+		instance.commands.setTextSelection(at("blank") + 1);
+		await insert();
+		await userEvent.keyboard("a");
+		const blank = snapshot();
+
+		// ADM-EDT-75.1
+		expect(code.map(({ kept, order }) => ({ kept, order }))).toEqual(
+			Array.from({ length: 3 }, () => ({
+				kept: source,
+				order: ["code", "added-first", "added-address", "image", "text", "blank"],
+			})),
+		);
+		// ADM-EDT-75.2
+		expect([image, range].map(({ kept, order }) => ({ kept, order }))).toEqual([
+			{ kept: source, order: ["code", "added-first", "added-address", "image", "text", "blank"] },
+			{ kept: source, order: ["code", "image", "text", "added-first", "added-address", "blank"] },
+		]);
+		// ADM-EDT-75.3
+		expect({ fresh: [...code, image, range, blank].map(({ fresh }) => fresh), restored }).toEqual({
+			fresh: Array(6).fill(true),
+			restored: Array(5).fill(true),
+		});
+		// ADM-EDT-75.4
+		expect({ kept: blank.kept, order: blank.order, address: blank.address }).toEqual({
+			kept: source.filter(({ id }) => id !== "blank"),
+			order: ["code", "image", "text", "added-first", "added-address"],
+			address: `${ADDRESS}a`,
+		});
 	},
 };
