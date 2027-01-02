@@ -612,8 +612,8 @@ it("AI-RUN-22 예전 방식으로 저장된 승인 요청에 확인한 글 버�
 		})),
 	);
 	await saveMessages(t.db, conversation.id, [
-		{ id: randomUUID(), role: "user", parts: [{ type: "text", text: "글을 발행해 줘" }] },
-		{ id: randomUUID(), role: "assistant", parts },
+		{ position: 0, message: { id: randomUUID(), role: "user", parts: [{ type: "text", text: "글을 발행해 줘" }] } },
+		{ position: 1, message: { id: randomUUID(), role: "assistant", parts } },
 	]);
 	const before = await publicationCopies(id);
 	spies.publish.mockClear();
