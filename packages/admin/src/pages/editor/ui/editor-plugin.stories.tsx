@@ -14,6 +14,7 @@ import {
 	type PluginEntryWrite,
 } from "../../../entities/plugin/plugin.ts";
 import { PluginsProvider } from "../../../entities/plugin/ui/plugins-provider.tsx";
+import { fixtureVersions } from "../../../fixtures/builders.ts";
 import { prefersReducedMotion, withMotion } from "../../../fixtures/motion.ts";
 import type { AdminClient } from "../../../shared/api/client.ts";
 import { BASE_TIME, ENTRY_ID, PUBLISHED_ID, seedFixtures } from "./story-fixtures.ts";
@@ -86,7 +87,7 @@ export const ContextReachesPlugin: Story = {
 };
 
 /** 단추를 누르면 `write`로 글을 바꾸는 플러그인. 거절되면 그 까닭을 팝업에 적는다. */
-function replacePlugin(write: (entry: Entry, expectedUpdatedAt: string) => ReturnType<PluginEntryWrite>) {
+function replacePlugin(write: (entry: Entry, expectedVersion: string) => ReturnType<PluginEntryWrite>) {
 	function ReplacePopup({ context, api }: AdminPluginPopupProps) {
 		return (
 			<Button
@@ -109,6 +110,7 @@ const replacedEntry = (entry: Entry): Entry => ({
 	slug: "replaced-slug",
 	fields: { ...entry.fields, title: "플러그인이 바꾼 제목" },
 	updated_at: new Date(BASE_TIME + 60_000).toISOString(),
+	version: fixtureVersions().version,
 });
 
 export const ReplaceReturnsToDraft: Story = {
@@ -170,7 +172,7 @@ const serial = (() => {
 				update: async (input) => {
 					await held;
 					const saved = await base.entries.update(input);
-					seen.saved = Array.isArray(saved) ? null : saved.updated_at;
+					seen.saved = Array.isArray(saved) ? null : saved.version;
 					return saved;
 				},
 			},
