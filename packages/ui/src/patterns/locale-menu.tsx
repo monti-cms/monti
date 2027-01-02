@@ -11,9 +11,10 @@ import {
 	type PublishStatus,
 	Submenu,
 } from "../foundation.ts";
+import { useUiMessages } from "../lib/i18n.tsx";
 import { countLabel } from "../lib/translation.ts";
 import { cn } from "../lib/utils.ts";
-import { STATUS_LABELS, StatusGlyph } from "../primitives/status-dot.tsx";
+import { StatusGlyph } from "../primitives/status-dot.tsx";
 
 // 이 글의 언어를 바꾸고, 없는 언어를 더하고, 지금 언어를 관리하는 메뉴 단추. 편집 화면 하단 상태 줄과 목록 머리에 같은 것을 둔다.
 // 확인 창(원문 언어로 바꾸기 · 이 언어 지우기)은 부르는 쪽이 띄운다. 단일 언어 사이트에서는 부르는 쪽이 그리지 않는다.
@@ -78,12 +79,14 @@ export function LocaleMenu({
 	disabled = false,
 	labels,
 }: LocaleMenuProps) {
+	const uiText = useUiMessages();
+
 	const {
-		trigger = "언어",
-		source = "원문",
-		add = "언어 추가",
-		setSource = "원문 언어로 바꾸기",
-		remove = "이 언어 지우기",
+		trigger = uiText.language,
+		source = uiText.source,
+		add = uiText.addLanguage,
+		setSource = uiText.setSourceLanguage,
+		remove = uiText.removeLanguage,
 	} = labels ?? {};
 	const site = scope === "site";
 	const present = site ? locales : locales.filter((locale) => locale.status !== undefined);
@@ -161,6 +164,7 @@ function LocaleRow({
 	/** 앞의 발행 상태 점 자리. 사이트 언어(`site`)에는 없다. */
 	statusSlot: boolean;
 }) {
+	const uiText = useUiMessages();
 	const outdated = locale.outdated ?? 0;
 	return (
 		<MenuRadioItem value={locale.code} data-slot="locale-menu-item">
@@ -169,7 +173,7 @@ function LocaleRow({
 					{locale.status ? (
 						<>
 							<StatusGlyph status={locale.status} />
-							<span className="sr-only">{STATUS_LABELS[locale.status]}</span>
+							<span className="sr-only">{uiText.status[locale.status]}</span>
 						</>
 					) : null}
 				</span>

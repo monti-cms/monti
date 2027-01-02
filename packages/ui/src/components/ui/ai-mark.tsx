@@ -1,5 +1,6 @@
 import { createContext, useLayoutEffect, useRef } from "react";
 import loop from "../../assets/monti-loop.json";
+import { useUiMessages } from "../../lib/i18n.tsx";
 import { inkAlong } from "../../lib/ink.ts";
 
 // Monti가 손끝으로 그은 한 고리. 제안이 걸린 칸의 이름 옆에 그어지며 나타나고, 수락하거나 거절하거나 직접 고치면 제안과 함께 바로 사라진다.
@@ -27,7 +28,10 @@ export interface AiMarkProps {
  * AI가 제안한 값의 표시. 17×10px 빨간 한 고리이고, 화면 읽기 프로그램에는 `Monti가 제안한 값`으로 읽힌다.
  * 나타날 때 한 번 그어지고, 버튼 안에 있으면(제안 창을 여는 고리) 마우스를 올릴 때마다 처음부터 다시 그어진다. 움직임 줄이기 설정에서는 다 그은 고리가 바로 선다.
  */
-export function AiMark({ id, label = "Monti가 제안한 값" }: AiMarkProps) {
+export function AiMark(inputProps: AiMarkProps) {
+	const uiText = useUiMessages();
+	const { id, label = uiText.aiMark } = inputProps;
+
 	const ink = useRef<SVGPathElement>(null);
 	useLayoutEffect(() => {
 		const path = ink.current;

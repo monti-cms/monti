@@ -1,6 +1,7 @@
 import { ChevronDown, ChevronRight } from "lucide-react";
 import type { ComponentProps, ReactNode } from "react";
 import { Button, Icon } from "../foundation.ts";
+import { useUiMessages } from "../lib/i18n.tsx";
 import { cn, focusRing } from "../lib/utils.ts";
 import { CodeBlockHeader } from "./code-block.tsx";
 
@@ -200,6 +201,7 @@ function FoldCell({ fold, edge }: Pick<CodeNumberProps, "fold" | "edge">) {
 
 /** 코드 한 줄의 번호. 접기 버튼이나 접힌 범위의 세로선, 번호, `+` · `−` 표시, 연결된 줄의 점이 차례로 선다. */
 export function CodeNumber(props: CodeNumberProps) {
+	const uiText = useUiMessages();
 	const {
 		number,
 		tone,
@@ -242,7 +244,7 @@ export function CodeNumber(props: CodeNumberProps) {
 			{pickable ? (
 				<button
 					type="button"
-					aria-label={`${number}번째 줄`}
+					aria-label={uiText.numberLine(number)}
 					{...digits}
 					className={cn(
 						"m-0 h-full cursor-pointer rounded-mark border-0 bg-transparent p-0 font-[inherit] text-inherit outline-none",

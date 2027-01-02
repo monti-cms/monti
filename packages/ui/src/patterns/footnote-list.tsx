@@ -1,6 +1,7 @@
 import { Trash2 } from "lucide-react";
 import type { ReactNode } from "react";
 import { Icon } from "../foundation.ts";
+import { useUiMessages } from "../lib/i18n.tsx";
 import { EditorButton } from "./editor-button.tsx";
 
 export interface FootnoteListProps {
@@ -11,7 +12,10 @@ export interface FootnoteListProps {
 }
 
 /** 본문 맨 아래에 각주가 모이는 자리. 가는 선으로 본문과 나눈다. 각주가 없으면 두지 않는다. */
-export function FootnoteList({ label = "각주", children }: FootnoteListProps) {
+export function FootnoteList(inputProps: FootnoteListProps) {
+	const uiText = useUiMessages();
+	const { label = uiText.footnotes, children } = inputProps;
+
 	return (
 		<section data-slot="footnote-list" aria-label={label} className="border-line border-t pt-4 font-sans text-ink">
 			<ol className="m-0 flex list-none flex-col gap-2 p-0">{children}</ol>
@@ -38,16 +42,19 @@ export interface FootnoteItemProps {
 }
 
 /** 각주 하나: 번호 · 글 · 지우기. 본문보다 작고 흐린 글자다. */
-export function FootnoteItem({
-	number,
-	onNumberClick,
-	numberLabel = `각주 ${number}의 본문 자리로`,
-	children,
-	readOnly = false,
-	onRemove,
-	removeLabel = `각주 ${number} 지우기`,
-	blockId,
-}: FootnoteItemProps) {
+export function FootnoteItem(inputProps: FootnoteItemProps) {
+	const uiText = useUiMessages();
+	const {
+		number,
+		onNumberClick,
+		numberLabel = uiText.footnoteToBody(number),
+		children,
+		readOnly = false,
+		onRemove,
+		removeLabel = uiText.footnoteRemove(number),
+		blockId,
+	} = inputProps;
+
 	return (
 		// 번호를 눌러 찾아오면 스크롤 칸 끝에 붙지 않고 조금 안쪽에 선다.
 		<li

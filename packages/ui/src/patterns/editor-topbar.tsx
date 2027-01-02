@@ -1,6 +1,7 @@
 import { ChevronLeft, type LucideIcon } from "lucide-react";
 import type { ReactNode } from "react";
 import { Button, Icon, Tooltip } from "../foundation.ts";
+import { useUiMessages } from "../lib/i18n.tsx";
 import { cn } from "../lib/utils.ts";
 import { CORNER_CAPSULE, cornerSurface, useEditorCorners } from "./editor-corners.ts";
 
@@ -20,7 +21,10 @@ export interface EditorTopbarProps {
  * 서고, 가운데는 비어 있어 아래의 글을 그대로 누르고 고를 수 있다. 밖에 따로 세우면 제 높이를 가진 한 줄이다.
  * 줄이 컨테이너(`@container`)라 안의 할 일 버튼이 줄 폭에 따라 줄어들 수 있다.
  */
-export function EditorTopbar({ onBack, backLabel = "글 목록", actions, floating }: EditorTopbarProps) {
+export function EditorTopbar(inputProps: EditorTopbarProps) {
+	const uiText = useUiMessages();
+	const { onBack, backLabel = uiText.backToEntries, actions, floating } = inputProps;
+
 	const corners = useEditorCorners();
 	const isFloating = floating ?? corners?.floating ?? false;
 	const surface = cornerSurface(isFloating);

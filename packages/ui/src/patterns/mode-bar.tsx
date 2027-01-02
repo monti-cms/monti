@@ -1,6 +1,7 @@
 import type { LucideIcon } from "lucide-react";
 import type { ReactNode } from "react";
 import { Button, Icon, Kbd } from "../foundation.ts";
+import { useUiMessages } from "../lib/i18n.tsx";
 
 export interface ModeBarProps {
 	/** 지금 상태를 한 줄로(`연결할 번역 블록을 클릭하세요`). 바뀌면 화면 읽기 프로그램이 읽는다. */
@@ -23,7 +24,10 @@ const Line = () => <span aria-hidden="true" className="h-4 w-px flex-none bg-lin
  * 잠깐 들어간 상태(블록 잇는 중 등)를 알리고 끝내게 하는 뒤집힌 떠 있는 막대. `BulkActionBar`와 같은 판이고,
  * 자리는 `SourceSplit`의 `floatingBar`처럼 판 아래 가운데다. [아이콘] 글 | `연결 Enter` | `취소 Esc`.
  */
-export function ModeBar({ children, icon, action, onCancel, cancelLabel = "취소", shortcut }: ModeBarProps) {
+export function ModeBar(inputProps: ModeBarProps) {
+	const uiText = useUiMessages();
+	const { children, icon, action, onCancel, cancelLabel = uiText.cancel, shortcut } = inputProps;
+
 	return (
 		<div
 			data-slot="mode-bar"

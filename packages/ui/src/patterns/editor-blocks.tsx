@@ -2,6 +2,7 @@ import { Check, Copy, Eraser, ExternalLink, FileText, FileX, type LucideIcon, Pe
 import { type ReactNode, useEffect, useState } from "react";
 import { Tooltip } from "../components/ui/tooltip.tsx";
 import { Icon } from "../foundation.ts";
+import { useUiMessages } from "../lib/i18n.tsx";
 import { cn, focusRing } from "../lib/utils.ts";
 import { EDITOR_TRANSITION } from "./editor-button.tsx";
 import { BAR_BUTTON, FloatingBar, FloatingBarButton } from "./floating-bar.tsx";
@@ -80,15 +81,6 @@ export interface LinkCardLabels {
 	unlink: string;
 }
 
-const LINK_LABELS: LinkCardLabels = {
-	card: "링크",
-	open: "열기",
-	copy: "복사",
-	copied: "복사했어요",
-	edit: "수정",
-	unlink: "링크 빼기",
-};
-
 export interface LinkCardProps {
 	/** 링크 주소. 안전한 주소인지는 쓰는 쪽이 먼저 검사한다. */
 	href: string;
@@ -159,7 +151,7 @@ function CardEdits({ edit, remove, removeIcon, onEdit, onRemove }: CardEditsProp
 
 /** 커서가 링크 위에 있을 때 뜨는 작은 카드. `Anchored place="below-start"`에 담는다. */
 export function LinkCard({ href, onEdit, onUnlink, readOnly = false, labels }: LinkCardProps) {
-	const text = { ...LINK_LABELS, ...labels };
+	const text = { ...useUiMessages().linkCard, ...labels };
 	const [copied, setCopied] = useState(false);
 	useEffect(() => {
 		if (!copied) return;
@@ -214,8 +206,6 @@ export interface MarkCardLabels {
 	remove: string;
 }
 
-const MARK_LABELS: MarkCardLabels = { edit: "수정", remove: "제거" };
-
 export interface MarkCardProps {
 	/** 마크의 아이콘(`Highlighter`). */
 	icon: LucideIcon;
@@ -231,7 +221,7 @@ export interface MarkCardProps {
 
 /** 커서가 속성 있는 맞춤 마크 안에 있을 때 뜨는 작은 카드. `LinkCard`와 같은 막대에 아이콘 · 이름 · 값과 수정 · 제거가 선다. */
 export function MarkCard({ icon, name, value, onEdit, onRemove, labels }: MarkCardProps) {
-	const text = { ...MARK_LABELS, ...labels };
+	const text = { ...useUiMessages().markCard, ...labels };
 	return (
 		<FloatingBar label={name}>
 			<span className="flex min-w-0 items-center gap-1.5 ps-2 pe-1.5">

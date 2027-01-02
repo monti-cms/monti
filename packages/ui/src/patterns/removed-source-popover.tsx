@@ -2,6 +2,7 @@ import { Popover as PopoverPrimitive } from "@base-ui/react/popover";
 import { type ReactNode, useRef, useState } from "react";
 import { SOURCE_CARD, SourceCardSections } from "../components/ui/source-card.tsx";
 import { Button } from "../foundation.ts";
+import { useUiMessages } from "../lib/i18n.tsx";
 import { useOverlayHost } from "../lib/overlay-host.tsx";
 import { POPUP_POSITIONER } from "../lib/popup.ts";
 
@@ -52,12 +53,14 @@ export function RemovedSourcePopover({
 	labels,
 	initialFocus = true,
 }: RemovedSourcePopoverProps) {
+	const uiText = useUiMessages();
+
 	const {
-		badge = "원문 삭제",
-		title = "연결했던 원문이 삭제되었어요",
-		close = "닫기",
-		keep = "번역 유지",
-		remove = "번역 삭제",
+		badge = uiText.sourceRemoved,
+		title = uiText.sourceRemovedTitle,
+		close = uiText.close,
+		keep = uiText.keepTranslation,
+		remove = uiText.removeTranslation,
 	} = labels ?? {};
 	const host = useOverlayHost();
 	const keepRef = useRef<HTMLButtonElement>(null);
