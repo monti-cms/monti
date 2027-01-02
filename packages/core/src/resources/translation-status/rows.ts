@@ -1,7 +1,10 @@
+import { sql } from "kysely";
 import { MontiError } from "../../engine/errors";
 import type { ReadContext } from "../../engine/types";
 import type { Block } from "../../rich-text/types";
-import { copyQuery, entriesOf, findEntry } from "../entries/read";
+import { collectionNames, collectionOf } from "../_shared/collection";
+import { copyJoin, entryFromSnapshot } from "../entries/read";
+import { snapshotColumn } from "../entries/read-snapshot";
 import type { Entry, EntryData } from "../entries/types";
 
 /** 번역 언어 작업본의 `translation_seen`이 담는 것: 번역하는 사람이 확인한 원문 값을 그때 모습 그대로. */
@@ -31,57 +34,103 @@ export interface TranslationRow {
 	translation_seen: Partial<SeenRecord>;
 }
 
-/** 번역 언어 작업본을 거르는 조건. 주지 않은 조건은 거르지 않는다. */
-interface TranslationFilter {
-	id?: string;
-	locale?: string;
+/** 조회할 번역 언어 작업본의 조건. 단건 조회는 없는 번역이어도 원문을 읽어서 거절 이유를 판정한다. */
+type TranslationFilter = { kind: "entry"; id: string; locale: string } | { kind: "list"; id?: string; locale?: string };
+
+interface TranslationCopy {
+	entry: Entry;
+	translation_seen: Partial<SeenRecord>;
 }
 
-/** 컬렉션 `name`에서 `ids` 글들의 원문 작업본을 글 `id`별로. */
-async function sourcesOf(ctx: ReadContext, name: string, ids: string[]): Promise<Map<string, Entry>> {
-	// `in ()`는 SQL이 아니다: 번역 언어가 없으면 읽을 원문도 없다.
-	if (ids.length === 0) return new Map();
-	const rows = await copyQuery(ctx, name, "draft")
-		.whereRef("d.locale", "=", "e.source_locale")
-		.where("e.id", "in", ids)
-		.execute();
-	return new Map((await entriesOf(ctx, name, rows)).map((entry) => [entry.id, entry]));
-}
-
-/**
- * 컬렉션 `name`(스키마에 있는 이름)의 활성 글들에서 `filter`에 맞는 원문이 아닌 언어의 작업본들. `name`은
- * `collectionOf`를 거친 것만 넘긴다.
- */
-export async function translationRowsIn(
-	ctx: ReadContext,
-	name: string,
-	filter: TranslationFilter,
-): Promise<TranslationRow[]> {
-	let query = copyQuery(ctx, name, "draft").whereRef("d.locale", "<>", "e.source_locale");
+/** 컬렉션 하나에서 원문과 필요한 번역 언어 작업본을 같이 고르는 공용 투영. */
+function copyPart(ctx: ReadContext, name: string, index: number, filter: TranslationFilter) {
+	let query = copyJoin(ctx, name, "draft");
 	if (filter.id !== undefined) query = query.where("e.id", "=", filter.id);
-	if (filter.locale !== undefined) query = query.where("d.locale", "=", filter.locale);
-	const rows = await query.execute();
-	const translations = await entriesOf(ctx, name, rows);
-	const sources = await sourcesOf(ctx, name, [...new Set(translations.map((entry) => entry.id))]);
-	return translations.map((entry, index) => ({
+	if (filter.kind === "entry") {
+		query = query.where((eb) =>
+			eb.or([eb("d.locale", "=", eb.ref("e.source_locale")), eb("d.locale", "=", filter.locale)]),
+		);
+	} else {
+		query = query.where((eb) => {
+			const nonSource = eb("d.locale", "<>", eb.ref("e.source_locale"));
+			const translated =
+				filter.locale === undefined ? nonSource : eb.and([nonSource, eb("d.locale", "=", filter.locale)]);
+			let matching = eb
+				.selectFrom(`${name}_data as t`)
+				.select("t.entry_id")
+				.whereRef("t.entry_id", "=", "e.id")
+				.where("t.status", "=", "draft")
+				.whereRef("t.locale", "<>", "e.source_locale");
+			if (filter.locale !== undefined) matching = matching.where("t.locale", "=", filter.locale);
+			// 목록에서는 실제로 고른 번역 언어가 있는 글의 원문만 함께 읽는다.
+			return eb.or([translated, eb.and([eb("d.locale", "=", eb.ref("e.source_locale")), eb.exists(matching)])]);
+		});
+	}
+	return query.select([
+		snapshotColumn(name, collectionOf(ctx, name), "draft"),
+		"d.translation_seen",
+		sql<number>`${index}::int`.as("rank"),
+	]);
+}
+
+/** 번역 작업본과 그 원문을 모든 컬렉션에서 같은 SQL 문의 읽기 시점으로 읽는다. */
+async function copiesIn(ctx: ReadContext, names: string[], filter: TranslationFilter): Promise<TranslationCopy[]> {
+	const parts = names.map((name, index) => copyPart(ctx, name, index, filter));
+	if (parts.length === 0) return [];
+	const rows = await parts
+		.reduce((all, part) => all.unionAll(part))
+		.orderBy("rank")
+		.execute();
+	return rows.map(({ snapshot, translation_seen }) => ({
+		entry: entryFromSnapshot(ctx, snapshot),
+		translation_seen: translation_seen as Partial<SeenRecord>,
+	}));
+}
+
+/** 다른 컬렉션의 같은 id와도 섞이지 않는 글의 키. */
+function entryKey(entry: Entry): string {
+	return `${entry.collection}:${entry.id}`;
+}
+
+function rowOf(source: Entry, { entry, translation_seen }: TranslationCopy): TranslationRow {
+	return {
 		id: entry.id,
-		collection: name,
+		collection: entry.collection,
 		locale: entry.locale,
 		source_locale: entry.source_locale,
-		// 활성 글에는 늘 원문 작업본이 있다.
-		source: sources.get(entry.id) as Entry,
+		source,
 		data: entry,
-		translation_seen: rows[index].translation_seen as Partial<SeenRecord>,
-	}));
+		translation_seen,
+	};
+}
+
+/** 선택한 컬렉션들의 활성 글에서 조건에 맞는 비원문 언어 작업본마다 원문과 짝을 지어 반환한다. */
+export async function translationRowsIn(
+	ctx: ReadContext,
+	names: string[],
+	filter: { id?: string; locale?: string },
+): Promise<TranslationRow[]> {
+	const copies = await copiesIn(ctx, names, { ...filter, kind: "list" });
+	const sources = new Map(
+		copies.filter(({ entry }) => entry.locale === entry.source_locale).map(({ entry }) => [entryKey(entry), entry]),
+	);
+	return copies.flatMap((copy) => {
+		if (copy.entry.locale === copy.entry.source_locale) return [];
+		const source = sources.get(entryKey(copy.entry));
+		if (source === undefined) throw new Error("활성 글의 원문 작업본이 없다");
+		return [rowOf(source, copy)];
+	});
 }
 
 /** 활성 글 하나의 번역 언어 작업본. 원문 언어는 거절하고, 글이 없거나 휴지통이거나 그 언어가 없으면 찾지 못한다. */
 export async function findTranslation(ctx: ReadContext, key: { id: string; locale: string }): Promise<TranslationRow> {
-	const entry = await findEntry(ctx, { id: key.id }, "draft");
-	if (key.locale === entry.source_locale) throw new MontiError("BAD_REQUEST", "원문 언어에는 번역 상태가 없다");
-	const [row] = await translationRowsIn(ctx, entry.collection, key);
-	if (row === undefined) throw new MontiError("NOT_FOUND", "글에 이 언어가 없다");
-	return row;
+	const copies = await copiesIn(ctx, collectionNames(ctx), { ...key, kind: "entry" });
+	const source = copies.find(({ entry }) => entry.locale === entry.source_locale)?.entry;
+	if (source === undefined) throw new MontiError("NOT_FOUND", "글을 찾을 수 없다");
+	if (key.locale === source.locale) throw new MontiError("BAD_REQUEST", "원문 언어에는 번역 상태가 없다");
+	const copy = copies.find(({ entry }) => entry.collection === source.collection && entry.locale === key.locale);
+	if (copy === undefined) throw new MontiError("NOT_FOUND", "글에 이 언어가 없다");
+	return rowOf(source, copy);
 }
 
 /** 행에 담긴 기록. 비어 있는 쪽은 아무것도 확인하지 않은 것으로 본다. */
