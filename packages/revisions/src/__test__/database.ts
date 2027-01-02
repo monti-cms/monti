@@ -1,11 +1,10 @@
 import type { Database } from "@monti-cms/core";
 import { createTestDatabase as createDatabase, type TestDatabase as DatabaseFixture } from "@monti-cms/test-db";
-
-export { testServer } from "@monti-cms/test-db";
-
 import { Kysely, PostgresDialect, type QueryExecutorProvider, sql } from "kysely";
 import pg from "pg";
 import { vi } from "vitest";
+
+export { testServer } from "@monti-cms/test-db";
 
 export type TestDatabase = DatabaseFixture<Database>;
 

@@ -1,8 +1,7 @@
 import { createTestDatabase as createDatabase, type TestDatabase as DatabaseFixture } from "@monti-cms/test-db";
+import { type Kysely, sql } from "kysely";
 
 export { testServer } from "@monti-cms/test-db";
-
-import { type Kysely, sql } from "kysely";
 
 export type TestDatabase = DatabaseFixture<unknown>;
 
