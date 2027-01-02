@@ -282,6 +282,8 @@ export function createMutationRefreshWitness(input: {
 		method === "restore" ? canvas.queryByText(text) !== null : canvas.queryByRole("link", { name: text }) !== null;
 	const changed = () => client.getSnapshot().trash.some((row) => row.id === id) === (method === "move");
 	return {
+		expectedFailure: { writes: 1, changed: true, old: true, kept: true, feedback: true, stale: true },
+		expectedRecovery: { writes: 1, changed: true, old: false, kept: true, stale: false, retryOnly: true },
 		setup() {
 			fail = false;
 			writes = 0;

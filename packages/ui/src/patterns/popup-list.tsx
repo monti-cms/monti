@@ -90,13 +90,7 @@ export function PopupListItem({
 	);
 }
 
-/** 갈래가 다른 줄 묶음 사이의 가로 선. 틀 바탕의 떠 있는 창에서도 보이도록 `line`으로 긋고, 어두운 팝오버에서는 `line-soft`로 선다. */
+/** 갈래가 다른 줄 묶음 사이의 가로 선. `line`으로 긋고, 그 선의 색은 놓인 판이 정한다. */
 export function PopupListSeparator() {
-	return (
-		<Separator
-			render={<li />}
-			data-slot="popup-list-separator"
-			className="mx-2.5 my-1.5 h-px bg-line in-data-[monti-surface=popover]:dark:bg-line-soft"
-		/>
-	);
+	return <Separator render={<li />} data-slot="popup-list-separator" className="mx-2.5 my-1.5 h-px bg-line" />;
 }

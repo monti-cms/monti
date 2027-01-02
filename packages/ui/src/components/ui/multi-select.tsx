@@ -13,8 +13,7 @@ import type { SelectOption } from "./select.tsx";
 
 const CREATE_SENTINEL = "\0__monti_create__";
 
-const popupAnimation =
-	"motion-safe:duration-100 ease-out data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2 motion-safe:data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 motion-safe:data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-95";
+const popupAnimation = "popup-side-motion popup-quick-motion";
 
 export interface MultiSelectProps {
 	options: readonly SelectOption[];

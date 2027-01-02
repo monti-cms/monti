@@ -1,48 +1,16 @@
 import { waitFor } from "storybook/test";
-import type { BrowserCommands } from "vitest/browser";
+import { pointerAt, renderedInput, sendGesture } from "../../../ui/.storybook/gesture-client.ts";
 
-// 테스트 입력을 시작할 때만 Vitest 브라우저 모듈을 읽는다. 일반 Storybook 화면에서도 이 도우미를 불러올 수 있다.
-const sendGesture = async (input: Parameters<BrowserCommands["gestureInput"]>[0]) =>
-	(await import("vitest/browser")).commands.gestureInput(input);
-
-/** Storybook의 안쪽 프레임 좌표를 실제 브라우저 입력 좌표로 옮긴다. */
-function viewportPoint(x: number, y: number) {
-	for (let frame = window.frameElement; frame; frame = frame.ownerDocument.defaultView?.frameElement ?? null) {
-		const rect = frame.getBoundingClientRect();
-		x += rect.left + frame.clientLeft;
-		y += rect.top + frame.clientTop;
-	}
-	return { x, y };
-}
-
-export function pointerAt(element: Element, id = 0, yRatio = 0.5) {
-	const rect = element.getBoundingClientRect();
-	return { id, ...viewportPoint(rect.left + rect.width / 2, rect.top + rect.height * yRatio) };
-}
-
-type TouchPoint = ReturnType<typeof pointerAt>;
-
-/** Chrome 입력 장치 자체를 통해 여러 손가락을 움직인다. touchEnd에는 놓을 손가락만 넣는다. */
-export async function touch(type: "touchStart" | "touchMove" | "touchEnd" | "touchCancel", touchPoints: TouchPoint[]) {
-	await sendGesture({ kind: "touch", type, points: touchPoints });
-	await renderedInput();
-}
-
-/** 입력을 받은 뒤 화면 갱신을 한 프레임 더 기다린다. */
-export const renderedInput = () =>
-	new Promise<void>((resolve) => window.requestAnimationFrame(() => window.requestAnimationFrame(() => resolve())));
-
-export async function withTouch(run: () => Promise<void>) {
-	await sendGesture({ kind: "touchMode", enabled: true });
-	try {
-		await run();
-	} catch (error) {
-		await touch("touchCancel", []).catch(() => undefined);
-		throw error;
-	} finally {
-		await sendGesture({ kind: "touchMode", enabled: false });
-	}
-}
+export {
+	controlShown,
+	overlayTextLayout,
+	pointerAt,
+	renderedInput,
+	tap,
+	touch,
+	withTouch,
+	withTouchOnly,
+} from "../../../ui/.storybook/gesture-client.ts";
 
 export const sliderValue = (grip: HTMLElement) => Number(grip.getAttribute("aria-valuenow"));
 

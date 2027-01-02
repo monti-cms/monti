@@ -1,5 +1,12 @@
 import { expect, it, vi } from "vitest";
-import { page, userEvent } from "vitest/browser";
+import { commands, page, userEvent } from "vitest/browser";
+import {
+	controlShown,
+	overlayTextLayout,
+	pointerAt,
+	tap,
+	withTouchOnly,
+} from "../../../../ui/.storybook/gesture-client.ts";
 import { doc, stored } from "../../../dev/memory-store.ts";
 import inboxAdmin from "../index.ts";
 import { captureParagraphs } from "../model/capture.ts";
@@ -337,4 +344,76 @@ it("INB-ADM-57 변경에 성공했지만 목록을 다시 읽지 못하면 읽�
 			inbox.tags.mock.calls.length - before[1],
 		])
 		.toEqual([1, "archived", false, true, false, 1, 0]);
+});
+
+it("INB-ADM-56 터치 화면에서도 조각을 바로 고르거나 고정하고 원문을 열 수 있다", async () => {
+	const href = "https://example.test/collected";
+	const inbox = fakeInbox([
+		stored({
+			link_url: href,
+			link_title: "터치 조각",
+			body: { blocks: captureParagraphs(href, href) },
+		}),
+		stored({ body: doc("그림 없는 메모") }),
+	]);
+	openInbox(inbox);
+	await withTouchOnly(async () => {
+		const choice = page.getByRole("checkbox", { name: "터치 조각 선택" });
+		const pin = () =>
+			card("터치 조각").query()?.closest("article")?.querySelector<HTMLButtonElement>('button[aria-label="상단 고정"]');
+		const source = () => page.getByRole("link", { name: "원문", exact: true });
+		// INB-ADM-56.1
+		await expect
+			.poll(() => [choice.query(), source().query(), pin()].map((control) => !!control && controlShown(control)))
+			.toEqual([true, true, true]);
+		const textLayouts = () =>
+			["터치 조각", "그림 없는 메모"].map((name) => {
+				const text = card(name).element();
+				const item = text.closest("article") as HTMLElement;
+				return overlayTextLayout(text, item, [...item.querySelectorAll('[role="checkbox"], [role="toolbar"]')]);
+			});
+		await vi.waitFor(() => {
+			if (!shown(card("그림 없는 메모"))) throw new Error("아직 메모를 불러오지 않았다");
+		});
+		const before = textLayouts();
+		await tap(pin() as HTMLButtonElement);
+		// INB-ADM-56.2
+		await expect
+			.poll(() => ({
+				pinned: pin()?.getAttribute("aria-pressed"),
+				group: shown(page.getByText("고정됨", { exact: true })),
+			}))
+			.toEqual({ pinned: "true", group: true });
+		await tap(choice.element());
+		// INB-ADM-56.3
+		await expect
+			.poll(() => ({ picked: choice.element().getAttribute("aria-checked"), dialog: detail().query() }))
+			.toEqual({ picked: "true", dialog: null });
+		const afterLink = textLayouts();
+		await tap(choice.element());
+		const memoChoice = page.getByRole("checkbox", { name: "그림 없는 메모 선택" });
+		await tap(memoChoice.element());
+		await vi.waitFor(() => {
+			if (memoChoice.element().getAttribute("aria-checked") !== "true") throw new Error("메모가 아직 선택되지 않았다");
+		});
+		const afterMemo = textLayouts();
+		await tap(memoChoice.element());
+		await vi.waitFor(() => {
+			if (memoChoice.element().getAttribute("aria-checked") !== "false")
+				throw new Error("메모 선택이 아직 해제되지 않았다");
+		});
+		const afterClear = textLayouts();
+		// INB-ADM-56.6
+		expect([before, afterLink, afterMemo, afterClear]).toEqual(
+			Array.from({ length: 4 }, () => before.map(({ positions }) => ({ clear: true, positions }))),
+		);
+		await tap(radio("리스트").element());
+		// INB-ADM-56.4
+		await expect.poll(() => !!source().query() && controlShown(source().element())).toBe(true);
+		const link = source().element();
+		link.scrollIntoView({ block: "nearest" });
+		const opened = await commands.tapTestPopup(pointerAt(link), href);
+		// INB-ADM-56.5
+		expect({ opened, dialog: detail().query() }).toEqual({ opened: href, dialog: null });
+	});
 });

@@ -11,11 +11,10 @@ import { cn } from "../lib/utils.ts";
 
 // shadcn/ui(base-nova) dialog · alert-dialog를 한 부품씩으로 묶었다. 떠 있는 판(popover) · block 모서리 · shadow-float.
 
-const OVERLAY =
-	"fixed inset-0 isolate bg-overlay motion-safe:duration-100 ease-out motion-safe:data-closed:animate-out motion-safe:data-open:animate-in data-closed:fade-out-0 data-open:fade-in-0";
+const OVERLAY = "fixed inset-0 isolate bg-overlay popup-fade-motion popup-quick-motion";
 
 const CONTENT =
-	"fixed top-1/2 left-1/2 flex max-h-[calc(100dvh-2rem)] w-full max-w-[calc(100%-2rem)] -translate-x-1/2 -translate-y-1/2 flex-col gap-4 overflow-hidden rounded-block sm:max-w-96 bg-popover p-5 font-sans text-ink shadow-float outline-none motion-safe:duration-100 ease-out motion-safe:data-closed:animate-out motion-safe:data-open:animate-in data-closed:fade-out-0 data-open:fade-in-0 data-closed:zoom-out-95 data-open:zoom-in-95";
+	"fixed top-1/2 left-1/2 flex max-h-[calc(100dvh-2rem)] w-full max-w-[calc(100%-2rem)] -translate-x-1/2 -translate-y-1/2 flex-col gap-4 overflow-hidden rounded-block sm:max-w-96 bg-popover p-5 font-sans text-ink shadow-float outline-none popup-scale-motion popup-quick-motion";
 
 const HEADER = "flex flex-col gap-1.5";
 const HEADER_ROW = "flex min-h-8 items-center justify-between gap-3";
@@ -30,8 +29,8 @@ const DANGER_CONTENT = "gap-3 pb-4";
 const DANGER_FOOTER = "pt-0";
 /** `children` 본문이 있는 확인 창은 머리 · 본문 · 버튼 줄 3구획을 판 끝까지 닿는 1px 선으로 나눈다. */
 const BODY_CONTENT = "gap-0 p-0";
-const BODY_HEADER = "border-line border-b px-5 pt-4 pb-3.5 dark:border-line-soft";
-const BODY_FOOTER = "border-line border-t p-3 dark:border-line-soft";
+const BODY_HEADER = "border-line border-b px-5 pt-4 pb-3.5";
+const BODY_FOOTER = "border-line border-t p-3";
 
 /** 넓은 대화상자: 높이를 592px(미디어 격자 두 줄 반)로 고정해 찾은 개수가 달라져도 창이 출렁이지 않는다. 내용은 버튼 줄 위 선까지 스크롤된다. */
 const WIDE_CONTENT = "h-148 max-h-[calc(100%-2rem)] sm:max-w-[min(54rem,calc(100%-2rem))]";
@@ -46,7 +45,7 @@ const SPLIT_MAIN = "flex min-h-0 min-w-0 flex-1 flex-col";
 const SPLIT_SIDE =
 	"flex max-h-[45dvh] min-h-0 flex-none flex-col border-line border-t bg-frame sm:max-h-none sm:w-62 sm:border-s sm:border-t-0";
 /** 넓은 대화상자의 버튼 줄: 판 가장자리까지 닿는 49px 띠(선 1 + 위아래 10 + 28px 버튼). 버튼은 `size="sm"`으로 준다. */
-const WIDE_FOOTER = "-mx-5 -mb-5 border-line border-t dark:border-line-soft px-3 py-2.5";
+const WIDE_FOOTER = "-mx-5 -mb-5 border-line border-t px-3 py-2.5";
 
 interface DialogBaseProps {
 	open?: boolean;

@@ -8,8 +8,7 @@ import type { FieldSize } from "./input.tsx";
 
 // shadcn/ui(base-nova) select(SelectTrigger · SelectContent · SelectItem)와 그 위의 Monti Select(보기 목록 API).
 
-const popupAnimation =
-	"motion-safe:duration-100 ease-out data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2 motion-safe:data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 motion-safe:data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-95";
+const popupAnimation = "popup-side-motion popup-quick-motion";
 
 /** `∨`의 가운데는 다른 칸 끝 아이콘(태그 칸의 `∨` · 날짜 칸의 달력 · 비밀 값 칸의 눈)과 같이 칸 끝에서 16px(sm은 14px)에 선다. */
 function SelectTrigger({

@@ -34,7 +34,8 @@ export interface SourceMarginLabels extends OutdatedCardLabels {
 
 /**
  * 가리키거나 초점이 들어오면 보이는 것. 이 자리(`group/margin`)를 가리킬 때 드러나고, 짝인 글을 가리킬 때는 부르는 쪽이 `revealed`를 켠다.
- * 숨은 동안에도 초점을 받고, 터치 화면에서는 늘 보인다.
+ * 숨은 동안에도 초점을 받는다. 손가락 입력(pointer-coarse)에서는 늘 드러나되 비활성 단추는 40%로 서고,
+ * 오른쪽 상태 표시는 같은 손가락 조건에서 단추로 바뀐다. 이 여백과 짝인 본문이 맡는 드러남 규칙을 함께 유지한다.
  */
 const ON_HOVER =
 	"opacity-0 disabled:opacity-0 group-focus-within/margin:opacity-100 group-focus-within/margin:disabled:opacity-40 group-hover/margin:opacity-100 group-hover/margin:disabled:opacity-40 pointer-coarse:opacity-100 pointer-coarse:disabled:opacity-40";

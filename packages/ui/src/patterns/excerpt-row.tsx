@@ -48,7 +48,7 @@ export interface ExcerptRowProps {
  * 메뉴가 열려 있거나 단추가 일하는 동안에도 남는다. 가리킬 수 없는 터치 화면에서는 늘 보인다.
  */
 const ACTIONS =
-	"absolute end-2 top-1.5 z-10 flex items-center gap-0.5 bg-fill opacity-0 transition-opacity duration-150 before:pointer-events-none before:absolute before:inset-y-0 before:end-full before:w-6 before:rotate-180 before:fade-end-6 before:bg-fill group-hover/excerpt:opacity-100 group-has-focus-visible/excerpt:opacity-100 group-has-aria-busy/excerpt:opacity-100 group-has-data-popup-open/excerpt:opacity-100 motion-reduce:transition-none [@media(hover:none)]:opacity-100";
+	"absolute end-2 top-1.5 z-10 flex items-center gap-0.5 bg-fill interaction-reveal interaction-opacity-motion before:pointer-events-none before:absolute before:inset-y-0 before:end-full before:w-6 before:rotate-180 before:fade-end-6 before:bg-fill group-hover/excerpt:opacity-100 group-has-focus-visible/excerpt:opacity-100 group-has-aria-busy/excerpt:opacity-100 group-has-data-popup-open/excerpt:opacity-100";
 
 /** 글감 한 줄. 이름 링크가 줄 전체를 덮고, 단추들만 그 위에 선다. */
 export function ExcerptRow({

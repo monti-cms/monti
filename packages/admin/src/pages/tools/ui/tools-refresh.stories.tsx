@@ -84,7 +84,9 @@ function refreshScene(input: {
 				await canvas.findByText(names[index], { exact: true });
 				failure = operation;
 				await queryClient.invalidateQueries();
-				await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+				// 캐시 응답이 끝나도 React가 새 상태를 화면에 그리기까지 기다린다.
+				await canvas.findByText(staleNotice);
+				const retryButton = await canvas.findByRole("button", { name: "다시 시도" });
 				failures.push({
 					operation,
 					failed: queryClient
@@ -101,7 +103,7 @@ function refreshScene(input: {
 				if (index === 0) client.updateSnapshot((prev) => ({ ...prev, ...sceneRows(changedName) }));
 				else auxiliary.change(client);
 				calls.length = 0;
-				await userEvent.click(await canvas.findByRole("button", { name: "다시 시도" }));
+				await userEvent.click(retryButton);
 				if (index === 0) await canvas.findByText(changedName, { exact: true });
 				else
 					await waitFor(() => {

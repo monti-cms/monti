@@ -74,7 +74,7 @@ export function ChatThread(inputProps: ChatThreadProps) {
 					<MessageScroller.Button
 						data-slot="message-scroller-button"
 						direction="end"
-						className={`state-layer absolute start-1/2 bottom-4 inline-flex size-8 -translate-x-1/2 cursor-pointer items-center justify-center rounded-full border border-line bg-block text-ink outline-none transition-[--state-layer,translate,scale,opacity] duration-200 data-[active=false]:pointer-events-none data-[active=false]:translate-y-full data-[active=true]:translate-y-0 data-[active=false]:scale-95 data-[active=true]:scale-100 data-[active=false]:opacity-0 data-[active=true]:opacity-100 rtl:translate-x-1/2 ${focusRing}`}
+						className={`state-layer absolute start-1/2 bottom-4 inline-flex size-8 -translate-x-1/2 cursor-pointer items-center justify-center rounded-full border border-line bg-block text-ink outline-none data-[active=false]:pointer-events-none data-[active=false]:translate-y-full data-[active=true]:translate-y-0 data-[active=false]:scale-95 data-[active=true]:scale-100 data-[active=false]:opacity-0 data-[active=true]:opacity-100 motion-safe:transition-[--state-layer,translate,scale,opacity] motion-safe:duration-200 rtl:translate-x-1/2 ${focusRing}`}
 					>
 						<Icon icon={ArrowDown} />
 						<span className="sr-only">{latestLabel}</span>

@@ -53,12 +53,11 @@ function useStopPointerDown() {
 }
 
 /** 올리거나 초점이 안에 있거나 메뉴가 열렸을 때만 보이는 것. */
-const REVEALED =
-	"opacity-0 transition-opacity duration-150 motion-reduce:transition-none group-focus-within/tile:opacity-100 group-hover/tile:opacity-100 group-data-[popup-open]/tile:opacity-100";
+const REVEALED = "interaction-opacity-motion tile-control-reveal";
 
 /** 고르기 상자가 드러나면 물러나는 아이콘. */
 const YIELDING =
-	"transition-opacity duration-150 motion-reduce:transition-none group-focus-within/tile:opacity-0 group-hover/tile:opacity-0 group-data-[popup-open]/tile:opacity-0";
+	"interaction-yield interaction-opacity-motion group-focus-within/tile:opacity-0 group-hover/tile:opacity-0 group-data-[popup-open]/tile:opacity-0";
 
 /** 아이콘 자리(16px)에 아이콘과 고르기 상자를 겹쳐 둔다. 둘을 바꿔도 이름이 밀리지 않고, 누르는 영역은 상자 둘레 6px까지다. */
 function SelectSlot({

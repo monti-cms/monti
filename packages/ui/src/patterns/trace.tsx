@@ -43,11 +43,14 @@ export function Trace({ summary, defaultOpen, open, onOpenChange, children }: Tr
 				className={`group/trace-summary relative flex w-fit cursor-pointer items-center gap-1 rounded-mark text-ink-soft text-type-caption tabular-nums transition-colors after:absolute after:inset-x-0 after:-inset-y-1 hover:text-ink ${focusRing}`}
 			>
 				{summary}
-				<span aria-hidden="true" className={`${ICON} transition-transform group-aria-expanded/trace-summary:rotate-90`}>
+				<span
+					aria-hidden="true"
+					className={`${ICON} group-aria-expanded/trace-summary:rotate-90 motion-safe:transition-transform`}
+				>
 					<ChevronRight />
 				</span>
 			</Collapsible.Trigger>
-			<Collapsible.Panel className="h-(--collapsible-panel-height) min-w-0 overflow-hidden transition-[height] duration-200 data-ending-style:h-0 data-starting-style:h-0">
+			<Collapsible.Panel className="collapse-height-motion h-(--collapsible-panel-height) min-w-0 overflow-hidden data-ending-style:h-0 data-starting-style:h-0">
 				<div className="pt-2">{lines}</div>
 			</Collapsible.Panel>
 		</Collapsible.Root>
@@ -155,7 +158,7 @@ export function TraceCollapsibleTrigger({ children }: { children: ReactNode }) {
 			<span
 				data-slot="trace-icon"
 				aria-hidden="true"
-				className={`${ICON} transition-transform group-aria-expanded/trace-collapsible-trigger:rotate-90`}
+				className={`${ICON} group-aria-expanded/trace-collapsible-trigger:rotate-90 motion-safe:transition-transform`}
 			>
 				<ChevronRight />
 			</span>
@@ -168,7 +171,7 @@ export function TraceCollapsibleContent({ children }: { children: ReactNode }) {
 	return (
 		<Collapsible.Panel
 			data-slot="trace-collapsible-content"
-			className="h-(--collapsible-panel-height) min-w-0 overflow-hidden transition-[height] duration-200 data-ending-style:h-0 data-starting-style:h-0"
+			className="collapse-height-motion h-(--collapsible-panel-height) min-w-0 overflow-hidden data-ending-style:h-0 data-starting-style:h-0"
 		>
 			<div
 				data-slot="trace-collapsible-content-inner"

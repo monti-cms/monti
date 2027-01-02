@@ -836,8 +836,8 @@ export const MutationRefetchFailure: Story = {
 	play: async ({ canvas }) => {
 		const { failure, recovery } = await trashMutationRefresh.observe(canvas);
 		// ADM-TRH-23.1
-		expect(failure).toEqual({ writes: 1, changed: true, old: true, kept: true, feedback: true, stale: true });
+		expect(failure).toEqual(trashMutationRefresh.expectedFailure);
 		// ADM-TRH-23.2
-		expect(recovery).toEqual({ writes: 1, changed: true, old: false, kept: true, stale: false, retryOnly: true });
+		expect(recovery).toEqual(trashMutationRefresh.expectedRecovery);
 	},
 };
