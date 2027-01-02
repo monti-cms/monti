@@ -4,6 +4,7 @@ import type { MarkRenderProps } from "@monti-cms/render";
 import { type KeyboardEvent, type MouseEvent, useCallback, useEffect, useRef, useState } from "react";
 import type { z } from "zod";
 import type { codeRef } from "../../marks";
+import type { LabelProps } from "../labels";
 import { type Jump, PreviewPopover, PreviewSheet, ReturnButton } from "./code-preview";
 import {
 	type CodeRefSource,
@@ -18,7 +19,7 @@ import { useTouch } from "./use-media";
 import { useReturnSpot } from "./use-return-spot";
 
 export type { CodeRefSource };
-export type CodeRefProps = MarkRenderProps<z.input<typeof codeRef.attrs>> & CodeRefSource;
+export type CodeRefProps = MarkRenderProps<z.input<typeof codeRef.attrs>> & CodeRefSource & LabelProps;
 
 /** 미리보기를 여는 때와 닫는 때, 옮겨 간 줄을 강조해 두는 시간(ms). */
 const OPEN_AFTER = 200;
@@ -75,7 +76,7 @@ function useLineFocus() {
  * 글에서 코드 줄을 가리키는 연결. 코드가 화면에 보이면 그 자리에서 줄을 강조하고, 보이지 않으면 미리보기를 띄운다. 가리키는 줄이 없으면 그냥
  * 글자다.
  */
-export function CodeRef({ attrs, children, blockLinks, scope }: CodeRefProps) {
+export function CodeRef({ attrs, children, blockLinks, scope, labels }: CodeRefProps) {
 	const trigger = useRef<HTMLButtonElement>(null);
 	const jumpButton = useRef<HTMLButtonElement>(null);
 	const isTouch = useTouch();
@@ -158,13 +159,14 @@ export function CodeRef({ attrs, children, blockLinks, scope }: CodeRefProps) {
 			</button>
 			<Preview
 				lines={preview}
+				labels={labels}
 				anchor={trigger}
 				jumpButton={jumpButton}
 				onJump={jump}
 				onClose={isTouch ? close : lookAway}
 				onKeep={cancel}
 			/>
-			{isAway ? <ReturnButton anchor={trigger.current} jump={lastJump} onClick={comeBack} /> : null}
+			{isAway ? <ReturnButton anchor={trigger.current} jump={lastJump} onClick={comeBack} labels={labels} /> : null}
 		</>
 	);
 }

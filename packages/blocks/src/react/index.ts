@@ -29,6 +29,7 @@ export type {
 export { CHART_THEME_TOKENS, CHART_TYPES, type ChartThemeToken, type ChartType, chartColor } from "../chart/values";
 export { codeFold, codeMarks, codeRef, codeTip, color, marks, tooltip } from "../marks";
 export { CALLOUT_TONES, type CalloutTone, COLOR_NAMES, type ColorName } from "../values";
+export type { BlockLabels } from "./labels";
 export { columnsGridTemplate, parseColumnWidths } from "./model/column-widths";
 export {
 	ancestorsOf,

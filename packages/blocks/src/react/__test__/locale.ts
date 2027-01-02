@@ -1,0 +1,28 @@
+import type { BlockLabels } from "../index";
+
+export const english: BlockLabels = {
+	copy: "Copy code",
+	copied: "Copied",
+	copyFailed: "Copy failed",
+	collapsibleTitle: "Expand",
+	tab: "Tab {number}",
+	fileTree: "Files",
+	expandFileTree: "Show file tree",
+	collapseFileTree: "Hide file tree",
+	codeNotes: "Code notes",
+	expandFold: "Expand folded text",
+	collapseFold: "Collapse text",
+	linkedCode: "Linked code",
+	viewCode: "View full code",
+	closePreview: "Close",
+	returnToReading: "Return to reading",
+	barChart: "Bar chart",
+	lineChart: "Line chart",
+	areaChart: "Area chart",
+	pieChart: "Pie chart",
+	emptyChart: "No data to display",
+	lineProblem: "Line {line}: {message}",
+	chartErrors: { first_line: "Expected chart type" },
+	mermaidFailed: "Unable to render diagram",
+	mermaidTooLong: "Diagram exceeds 50,000 characters",
+};

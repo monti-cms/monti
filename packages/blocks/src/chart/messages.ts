@@ -24,5 +24,8 @@ const MESSAGES: Readonly<Record<ChartDslErrorCode, string>> = {
 };
 
 /** 오류 하나를 알리는 문장. 줄 번호는 넣지 않는다. */
-export const chartErrorMessage = ({ code, values = {} }: ChartDslParseError): string =>
-	MESSAGES[code].replace(/\{(\w+)\}/g, (_, name: string) => values[name] ?? "");
+export function chartMessageOf({ code, values = {} }: ChartDslParseError, template?: string): string {
+	return (template ?? MESSAGES[code]).replace(/\{(\w+)\}/g, (_, name: string) => values[name] ?? "");
+}
+
+export const chartErrorMessage = (error: ChartDslParseError): string => chartMessageOf(error);
